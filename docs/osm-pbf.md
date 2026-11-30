@@ -9,7 +9,7 @@ nothing and holds no decoded block in memory. All the decoding happens in
 and
 [`osmstat_stream.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_stream.cpp).
 [`pbf_input.hpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/pbf_input.hpp)
-reads the file for both programs, cuts it into pieces and inflates them.
+reads the file for both programs, cuts it into pieces and inflates the zlib-compressed ones.
 [`osm_stats.hpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osm_stats.hpp)
 keeps their counters and prints them.
 
@@ -120,8 +120,8 @@ columns.
 
 Each way and each relation is a message of its own, with an `id`, packed `keys` and `vals` arrays
 of string indexes for its tags, and its metadata in an `Info` sub-message. A `Way` lists its nodes'
-ids in `refs` and a `Relation` its members' ids in `memids`, both delta-coded. Plain `Node`
-messages carry the same fields as a way, plus a `lat` and `lon` that aren't delta-coded.
+ids in `refs`, and a `Relation` lists its members' ids in `memids`. Both lists are delta-coded. A
+plain `Node` has the same `id`, tags and `Info`, plus a `lat` and `lon` that aren't delta-coded.
 
 Coordinates are stored as integers. A latitude in nanodegrees is `lat_offset + granularity * lat`,
 and a longitude works the same way with `lon_offset`. A block that leaves these fields out uses the
@@ -189,9 +189,9 @@ The oneof's method, `data()`, calls the handler whose
 [member tag type](arena.md#what-each-field-kind-returns) names the member that's set, or the
 `std::monostate` handler when none is. For any member besides `raw` and `zlib_data`,
 `unsupported()` prints a message such as `osmstat: unsupported blob compression 'lz4'` and returns
-`true`. The handler stores that in `failed`. If it's set when `data()` returns, the program stops.
-`blob_payload` prints its own errors. It passes raw bytes through and inflates zlib data into
-`inflated`. The program reuses that string for every frame.
+`true`. The handler stores that in `failed`, and once `data()` returns, a set flag stops the
+program. `blob_payload` passes raw bytes through and inflates zlib data into the one `inflated`
+string the program reuses for every frame. It prints its own errors.
 
 An `"OSMHeader"` payload is decoded as a `HeaderBlock` into the same arena. The program checks each
 name in its `required_features()`. A name other than `OsmSchema-V0.6`, `DenseNodes` or
@@ -247,8 +247,8 @@ stats.merge_block_keys(key_counts, [&](std::size_t i) { return strings[i]; });
 ```
 
 `granularity()` returns a `std::optional<std::int32_t>` because the field is `optional`. RapidProto
-doesn't apply the schema's `[default=100]` ([absent fields](semantics.md#absent-fields)). The walk
-applies it with `value_or`. The `id`, `lat` and `lon` columns come back as
+doesn't apply the schema's `[default=100]` ([absent fields](semantics.md#absent-fields)), so the
+walk does it with `value_or`. The `id`, `lat` and `lon` columns come back as
 `rapidproto::ArrayView<std::int64_t>`. A running total in each loop undoes the delta coding. The
 walk counts tag keys by their index into the string table, `strings`, and looks up the names only
 at the end of the block.
@@ -374,13 +374,13 @@ during the decode. One `decode+walk` line covers both. The
 splitting the file into frames and inflating them takes more of the whole-file time than decoding
 the blocks.
 
-A malformed file stops either program with an `osmstat:` message on stderr, nothing on stdout and
-exit status 1. The streaming program checks only the parts its handlers decode
-([what a decode checks](streaming.md#what-a-decode-checks)) and lets through some files that the
-arena program refuses. Each reads the whole file into memory first, and neither bounds the memory a
-block needs after that. The arena program sets no [capacity limit](arena.md#limiting-memory) on
-its arena, and the streaming program keeps a view of every entry in a block's string table. A
-crafted file can run either one out of memory.
+When either program stops on bad input, it prints an `osmstat:` message on stderr, leaves stdout
+empty and exits with status 1. The streaming program checks only the parts its handlers decode
+([what a decode checks](streaming.md#what-a-decode-checks)), so some malformed files that the arena
+program refuses get through it. Each program reads the whole file into memory first and doesn't
+bound the memory a block needs after that. The arena program sets no
+[capacity limit](arena.md#limiting-memory) on its arena, and the streaming program keeps a view of
+every entry in a block's string table. A crafted file can run either one out of memory.
 
 The [Rust version](https://github.com/VeaaC/rapidproto/tree/main/rust/examples/osm-pbf) of this
 example is a single program, `osmstat`, which uses the streaming decoder when given `--stream`.
