@@ -25,6 +25,14 @@ runtime headers.
 
 - `rapidprotoc` reports an entry file it cannot read, even when an earlier entry already resolved a
   file of that name. It used to skip that entry.
+- `--field-modes`, `--drop`, `--raw` and `--unknown` also take their value as the next argument, as
+  in `--drop shop.Order.placed_at`, like the other flags with a value. They used to need the `=`.
+  An empty value, such as `--out-dir=`, is now a usage error for every flag.
+- `rapidprotoc --help` groups the flags and describes them in the manual's words. A usage error
+  prints its message and the one-line usage instead of the whole flag list, and a flag missing its
+  value or a run with no `.proto` file now says so.
+- When `rapidprotoc` can't write or read a file, the error gives the system's reason. Errors that
+  need a hint print it on a second line starting with `note:`.
 
 ### Fixed
 

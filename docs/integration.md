@@ -80,9 +80,8 @@ as one with `--stream` alone, any of them is a usage error.
 | `--unknown=<message>` | add [`has_unknown_fields()`](profiles.md#unknown-fields) to one message |
 | `--unknown-present` | add `has_unknown_fields()` to every message |
 
-`-I`, `--out-dir`, `--namespace-prefix` and [`--depfile`](#depfiles-and-dry-runs) can also take
-their value from the following argument, as in `-I proto`. The profile flags that take a value
-can't. Given `--drop shop.Order.placed_at`, `rapidprotoc` prints `error: unknown flag '--drop'`.
+A flag that takes a value can also take it from the following argument, as in `-I proto` or
+`--drop shop.Order.placed_at`.
 
 `rapidprotoc` exits with 0 on success and with 1 when it can't generate, for example on a schema
 error or a missing import. A usage error, such as an unknown flag or a refused `--namespace-prefix`,
@@ -104,8 +103,8 @@ would both be `order`. Passing both, as in
 `rapidprotoc --out-dir=gen api/v1/order.proto api/v2/order.proto`, fails without writing anything:
 
 ```text
-error: '/home/me/shop/api/v1/order.proto' and '/home/me/shop/api/v2/order.proto' both generate gen/order.*
-  one would overwrite the other; pass an -I they share, so each keeps a distinct path relative to it
+error: '/home/me/shop/api/v1/order.proto' and '/home/me/shop/api/v2/order.proto' both generate 'gen/order.*'
+note: add an -I directory that holds both
 ```
 
 With `-I api` added, the stems are `v1/order` and `v2/order`. The run also refuses an import such

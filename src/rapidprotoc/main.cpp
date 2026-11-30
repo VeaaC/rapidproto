@@ -11,6 +11,7 @@
 // rapidproto/cli/driver.hpp.
 
 #include <algorithm>
+#include <cerrno>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -37,32 +38,35 @@
 #include "rapidproto/streamgen/generator.hpp"
 
 int main(int argc, char** argv) {
-    const std::string usage =
-        std::string("usage: ") + argv[0] + " [options] <entry.proto>...\n" +
-        "  -I <dir>                 add an import search path (repeatable)\n"
-        "  --out-dir <dir>          write the generated headers here (default: .)\n"
-        "  --arena                  emit the arena object-tree decoder (<stem>.rp.hpp) [default]\n"
-        "  --stream                 emit the streaming callback decoder (<stem>.rp.stream.hpp)\n"
-        "  --dump                   emit a JSON-like debug dumper (<stem>.rp.dump.hpp; implies"
-        " --arena)\n"
-        "  --unknown-present        arena: reserve the \"unknown fields present\" bit on every"
-        " message\n"
-        "  --unknown=<msg>          arena: reserve that bit on one message (repeatable)\n"
-        "  --field-modes=<file>     arena: a decode profile"
-        " (`name|drop|raw|unknown-fields <name>` lines; repeatable)\n"
-        "  --drop=<name>            arena: drop a field or type (no storage, no accessor)\n"
-        "  --raw=<name>             arena: keep a message field's or type's payloads for deferred"
-        " decodes\n"
-        "  --namespace-prefix <ns>  root namespace for generated code (dot-separated; "
-        "default: rp; cannot be empty)\n"
-        "  --depfile <file>         write a Make/Ninja depfile covering every input .proto\n"
-        "  --list-outputs           dry run: print every path generation would write, relative\n"
-        "                           to --out-dir, one per line; write nothing\n"
-        "  --list-inputs            dry run: print the on-disk .proto closure (absolute paths;\n"
-        "                           embedded well-known types excluded); write nothing\n"
-        "  --no-wellknown           don't load the bundled well-known-type definitions\n"
-        "  -v, --verbose            log each written file\n"
-        "  -h, --help               show this help\n"
+    const std::string help =
+        "usage: rapidprotoc [options] <entry.proto>...\n"
+        "\n"
+        "Input and output:\n"
+        "  -I <dir>                 look for imported schemas in <dir> (repeatable)\n"
+        "  --no-wellknown           don't fall back on the bundled well-known types\n"
+        "  --out-dir <dir>          write the generated files under <dir> (default: .)\n"
+        "\n"
+        "Generated code:\n"
+        "  --arena                  write <stem>.rp.hpp, the arena decoder (default)\n"
+        "  --stream                 write <stem>.rp.stream.hpp, the streaming decoder\n"
+        "  --dump                   write <stem>.rp.dump.hpp, the debug dumper; implies --arena\n"
+        "  --namespace-prefix <ns>  set the root namespace (default: rp)\n"
+        "\n"
+        "Decode profile, arena decoder only; each flag can be repeated:\n"
+        "  --field-modes <file>     read a profile from <file>; see docs/profiles.md\n"
+        "  --drop <name>            drop a field, or every field of a type\n"
+        "  --raw <name>             keep a field, or every field of a type, as raw bytes\n"
+        "  --unknown <message>      add has_unknown_fields() to <message>\n"
+        "  --unknown-present        add has_unknown_fields() to every message\n"
+        "\n"
+        "Build systems:\n"
+        "  --depfile <file>         also write <file>, a Make-style depfile\n"
+        "  --list-outputs           list the files the run would write; write nothing\n"
+        "  --list-inputs            list the schema files the run reads; write nothing\n"
+        "\n"
+        "Other:\n"
+        "  -v, --verbose            print the path of each file written\n"
+        "  -h, --help               print this help\n"
         "  --version                print the version\n";
     bool arena = false;
     bool stream = false;
@@ -70,48 +74,33 @@ int main(int argc, char** argv) {
     std::vector<std::string> modes_files;
     rapidproto::arenagen::FieldModesSpec
         modes_spec;  // direct --drop/--raw/--unknown + file entries
-    const auto parsed = rapidproto::cli::parse_args(argc, argv, usage, [&](std::string_view arg) {
-        constexpr std::string_view kModesFile = "--field-modes=";
-        constexpr std::string_view kDrop = "--drop=";
-        constexpr std::string_view kRaw = "--raw=";
-        constexpr std::string_view kUnknown = "--unknown=";
-        if (arg == "--arena") {
-            arena = true;
-            return true;
-        }
-        if (arg == "--stream") {
-            stream = true;
-            return true;
-        }
-        if (arg == "--dump") {  // debug dumper (implies --arena; needs the arena header)
-            dump = true;
-            arena = true;
-            return true;
-        }
-        if (arg == "--unknown-present") {
-            modes_spec.unknown_all = true;  // the unknown bit on every message (folds into the id)
-            return true;
-        }
-        if (arg.rfind(kModesFile, 0) == 0) {
-            modes_files.emplace_back(arg.substr(kModesFile.size()));
-            return true;
-        }
-        if (arg.rfind(kDrop, 0) == 0) {
-            modes_spec.entries.push_back({rapidproto::arenagen::FieldMode::Drop,
-                                          std::string(arg.substr(kDrop.size())), "--drop"});
-            return true;
-        }
-        if (arg.rfind(kRaw, 0) == 0) {
-            modes_spec.entries.push_back({rapidproto::arenagen::FieldMode::Raw,
-                                          std::string(arg.substr(kRaw.size())), "--raw"});
-            return true;
-        }
-        if (arg.rfind(kUnknown, 0) == 0) {
-            modes_spec.unknowns.push_back({std::string(arg.substr(kUnknown.size())), "--unknown"});
-            return true;
-        }
-        return false;
-    });
+    using rapidproto::arenagen::FieldMode;
+    const std::vector<rapidproto::cli::Flag> flags = {
+        {"--arena", false, [&](std::string_view) { arena = true; }},
+        {"--stream", false, [&](std::string_view) { stream = true; }},
+        // The debug dumper reads the arena decoder's classes, so it needs the arena header.
+        {"--dump", false,
+         [&](std::string_view) {
+             dump = true;
+             arena = true;
+         }},
+        {"--field-modes", true, [&](std::string_view file) { modes_files.emplace_back(file); }},
+        {"--drop", true,
+         [&](std::string_view name) {
+             modes_spec.entries.push_back({FieldMode::Drop, std::string(name), "--drop"});
+         }},
+        {"--raw", true,
+         [&](std::string_view name) {
+             modes_spec.entries.push_back({FieldMode::Raw, std::string(name), "--raw"});
+         }},
+        {"--unknown", true,
+         [&](std::string_view name) {
+             modes_spec.unknowns.push_back({std::string(name), "--unknown"});
+         }},
+        // The unknown bit on every message (folds into the profile id).
+        {"--unknown-present", false, [&](std::string_view) { modes_spec.unknown_all = true; }},
+    };
+    const auto parsed = rapidproto::cli::parse_args(argc, argv, help, flags);
     if (!parsed.options) {
         return parsed.exit_code;
     }
@@ -119,24 +108,36 @@ int main(int argc, char** argv) {
     if (!arena && !stream) {
         arena = true;  // arena is the default model
     }
-    const bool modes_requested = !modes_files.empty() || !modes_spec.entries.empty() ||
-                                 !modes_spec.unknowns.empty() || modes_spec.unknown_all;
-    if (modes_requested && !arena) {
-        std::cerr << "error: field modes (--field-modes/--drop/--raw/--unknown[-present]) apply to"
-                     " the arena decoder; add --arena\n";
+    // A decode profile flag that was given, or "" for none. Every entry so far comes from a flag;
+    // the files' entries are read below.
+    std::string profile_flag;
+    if (!modes_files.empty()) {
+        profile_flag = "--field-modes";
+    } else if (!modes_spec.entries.empty()) {
+        profile_flag = modes_spec.entries[0].origin;
+    } else if (!modes_spec.unknowns.empty()) {
+        profile_flag = "--unknown";
+    } else if (modes_spec.unknown_all) {
+        profile_flag = "--unknown-present";
+    }
+    if (!profile_flag.empty() && !arena) {
+        std::cerr << "error: '" << profile_flag << "' applies only to the arena decoder\n"
+                  << "note: add --arena to generate it next to the streaming decoder\n";
         return 2;
     }
     for (const std::string& file : modes_files) {
-        // is_regular_file: ifstream opens a DIRECTORY successfully on Linux and reads nothing --
-        // a typo'd path would silently decay into an empty (no-op) profile.
+        // ifstream opens a directory successfully on Linux and reads nothing, so a typo'd path
+        // would silently become an empty profile.
         std::error_code ec;
-        if (!std::filesystem::is_regular_file(file, ec)) {
-            std::cerr << "error: field-modes file " << file << " is not a readable file\n";
+        if (std::filesystem::is_directory(file, ec)) {
+            std::cerr << "error: '" << file << "' is a directory, not a decode profile\n";
             return 1;
         }
+        errno = 0;
         const std::ifstream in(file, std::ios::binary);
         if (!in) {
-            std::cerr << "error: cannot read field-modes file " << file << '\n';
+            std::cerr << "error: cannot read '" << file << "'"
+                      << rapidproto::cli::errno_reason(errno) << '\n';
             return 1;
         }
         std::ostringstream text;
@@ -182,8 +183,7 @@ int main(int argc, char** argv) {
         if (!fresh && it->second != (ec ? entry : disk)) {
             std::cerr << "error: '" << it->second << "' and '" << (ec ? entry : disk)
                       << "' are both '" << name << "' relative to the include paths\n"
-                      << "  only one of them would be generated; give them include paths that "
-                         "keep their names distinct\n";
+                      << "note: pick -I directories under which their paths differ\n";
             return 1;
         }
     }
@@ -208,15 +208,11 @@ int main(int argc, char** argv) {
                     break;
                 }
             }
-            std::cerr << "error: '" << file.filename << "' would write outside --out-dir ("
-                      << opts->out_dir << ")\n";
-            if (importer.empty()) {
-                std::cerr << "  rewrite it relative to an -I directory (protoc rejects '..' in an "
-                             "import too)\n";
-            } else {
-                std::cerr << "  it is imported by '" << importer
-                          << "'; rewrite that import relative to an -I directory (protoc rejects "
-                             "'..' in an import too)\n";
+            std::cerr << "error: the headers for '" << file.filename
+                      << "' would land outside --out-dir '" << opts->out_dir << "'\n";
+            if (!importer.empty()) {
+                std::cerr << "note: write the import in '" << importer
+                          << "' relative to an -I directory\n";
             }
             return 1;
         }
@@ -231,9 +227,8 @@ int main(int argc, char** argv) {
         const auto [it, fresh] = by_output.emplace(stem, file.filename);
         if (!fresh) {
             std::cerr << "error: '" << it->second << "' and '" << file.filename
-                      << "' both generate " << stem << ".*\n"
-                      << "  one would overwrite the other; pass an -I they share, so each keeps a "
-                         "distinct path relative to it\n";
+                      << "' both generate '" << stem << ".*'\n"
+                      << "note: add an -I directory that holds both\n";
             return 1;
         }
     }
@@ -258,7 +253,7 @@ int main(int argc, char** argv) {
     std::optional<rapidproto::arenagen::LayoutSet> layouts;
     rapidproto::arenagen::FieldModes modes;  // inactive unless a selection resolved
     if (arena) {
-        if (modes_requested) {
+        if (!profile_flag.empty()) {
             auto resolved = rapidproto::arenagen::resolve_field_modes(modes_spec, set, symbols);
             if (resolved.is_err()) {
                 std::cerr << "error: " << resolved.error().message << '\n';

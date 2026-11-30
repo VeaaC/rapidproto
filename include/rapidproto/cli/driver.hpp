@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -35,24 +36,14 @@
 
 namespace rapidproto::cli {
 
-// A --namespace-prefix is a NON-EMPTY dot-separated list of C++ identifiers
-// (`[A-Za-z_][A-Za-z0-9_]*`), none of which the generator would have to rename. This catches CLI
-// typos (`rp:`) up front instead of emitting uncompilable generated code, and refuses values that
-// would quietly become something else.
-//
-// Empty is rejected rather than meaning "no prefix". The generated models sit under per-model root
-// segments (`arena`, `stream`, `common`), so an empty prefix would put those three ordinary words at
-// GLOBAL scope, where a consumer's own `class arena` or `namespace stream` collides with them. The
-// prefix is what keeps them in one namespace the consumer can rename; `rp` is only its default.
+// A --namespace-prefix is a dot-separated list of C++ identifiers (`[A-Za-z_][A-Za-z0-9_]*`), none
+// of which the generator would have to rename. This catches CLI typos (`rp:`) up front instead of
+// emitting uncompilable generated code, and refuses values that would quietly become something
+// else. parse_args refuses an empty prefix before this runs, like any empty flag value; it would put
+// the `arena`, `stream` and `common` roots at global scope.
 //
 // Returns "" when `p` is usable, else the reason, ready to print.
 inline std::string namespace_prefix_problem(std::string_view p) {
-    if (p.empty()) {
-        return "it cannot be empty: the arena/stream/common roots would land at global scope. Pass "
-               "a "
-               "name instead (default: " +
-               std::string(codegen::kDefaultNsPrefix) + ")";
-    }
     std::size_t start = 0;
     while (true) {
         const std::size_t dot = p.find('.', start);
@@ -110,27 +101,47 @@ struct ParseResult {
     int exit_code = 0;
 };
 
-// Parse argv into Options. `extra` is invoked for an argument none of the shared flags matched
-// (a model-specific flag, e.g. the arena model's --unknown-present); it returns true if it consumed
-// the argument. An unconsumed argument starting with '-' is an unknown flag (usage error), so a
-// typo can't be silently treated as an entry file; anything else is a positional entry file.
-// --help/-h prints `usage` to stdout and --version prints the tool version; both yield exit 0.
-// Usage errors (a flag missing its value, no entries, a malformed --namespace-prefix) print to
-// stderr and yield exit 2.
+// A flag a generator adds to the shared ones. `apply` gets the flag's value, or "" for a flag that
+// takes none.
+struct Flag {
+    std::string_view name;
+    bool takes_value = false;
+    std::function<void(std::string_view)> apply;
+};
+
+// Parse argv into Options, with `extra` added to the shared flags. A flag that takes a value accepts
+// `--flag <value>` and `--flag=<value>`, and `-I` also `-I<dir>`; an empty value is refused. An
+// argument starting with '-' that names no flag is refused too, so a typo can't become an entry
+// file; any other argument is an entry. --help prints `help` to stdout and --version the tool
+// version, both with exit 0. A usage error prints its message and, when the command line itself is
+// malformed, the first line of `help` (the one-line usage), both to stderr, with exit 2.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat flag-by-flag dispatch chain
-inline ParseResult parse_args(int argc, char** argv, std::string_view usage,
-                              const std::function<bool(std::string_view)>& extra = {}) {
-    const auto usage_error = [&] {
-        std::cerr << usage;
+inline ParseResult parse_args(int argc, char** argv, std::string_view help,
+                              const std::vector<Flag>& extra = {}) {
+    const std::string_view usage = help.substr(0, help.find('\n') + 1);
+    Options opts;
+    std::vector<Flag> flags = {
+        {"-I", true, [&](std::string_view dir) { opts.config.include_paths.emplace_back(dir); }},
+        {"--no-wellknown", false, [&](std::string_view) { opts.config.use_wellknown = false; }},
+        {"--out-dir", true, [&](std::string_view dir) { opts.out_dir = dir; }},
+        {"--namespace-prefix", true, [&](std::string_view ns) { opts.namespace_prefix = ns; }},
+        {"--depfile", true, [&](std::string_view file) { opts.depfile = file; }},
+        {"--list-outputs", false, [&](std::string_view) { opts.list_outputs = true; }},
+        {"--list-inputs", false, [&](std::string_view) { opts.list_inputs = true; }},
+        {"--verbose", false, [&](std::string_view) { opts.verbose = true; }},
+        {"-v", false, [&](std::string_view) { opts.verbose = true; }},
+    };
+    flags.insert(flags.end(), extra.begin(), extra.end());
+    const auto usage_error = [&](const std::string& message) {
+        std::cerr << "error: " << message << '\n' << usage;
         return ParseResult{std::nullopt, 2};
     };
-    Options opts;
     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): argv is C's contract
     const std::vector<std::string> args(argv + 1, argv + argc);
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string& arg = args[i];
         if (arg == "--help" || arg == "-h") {
-            std::cout << usage;
+            std::cout << help;
             return {std::nullopt, 0};
         }
         if (arg == "--version") {
@@ -143,75 +154,71 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view usage,
             std::cout << tool << ' ' << kVersion << '\n';
             return {std::nullopt, 0};
         }
-        if (arg == "-I") {
-            if (++i >= args.size()) {
-                return usage_error();
+        if (!arg.empty() && arg[0] == '-') {
+            std::string name = arg;
+            std::optional<std::string> value;
+            if (const std::size_t eq = arg.find('=');
+                arg.rfind("--", 0) == 0 && eq != std::string::npos) {
+                name = arg.substr(0, eq);
+                value = arg.substr(eq + 1);
+            } else if (arg.rfind("-I", 0) == 0 && arg.size() > 2) {
+                name = "-I";
+                value = arg.substr(2);
             }
-            opts.config.include_paths.push_back(args[i]);
-        } else if (arg.rfind("-I", 0) == 0) {
-            opts.config.include_paths.push_back(arg.substr(2));
-        } else if (arg == "--out-dir") {
-            if (++i >= args.size()) {
-                return usage_error();
+            const auto flag = std::find_if(flags.begin(), flags.end(),
+                                           [&](const Flag& known) { return known.name == name; });
+            if (flag == flags.end()) {
+                return usage_error("unknown flag '" + name + "'");
             }
-            opts.out_dir = args[i];
-        } else if (arg.rfind("--out-dir=", 0) == 0) {
-            opts.out_dir = arg.substr(std::string_view("--out-dir=").size());
-        } else if (arg == "--no-wellknown") {
-            opts.config.use_wellknown = false;
-        } else if (arg == "--namespace-prefix") {
-            if (++i >= args.size()) {
-                return usage_error();
+            if (!flag->takes_value) {
+                if (value) {
+                    return usage_error("'" + name + "' takes no value");
+                }
+                flag->apply({});
+                continue;
             }
-            opts.namespace_prefix = args[i];
-        } else if (arg.rfind("--namespace-prefix=", 0) == 0) {
-            opts.namespace_prefix = arg.substr(std::string_view("--namespace-prefix=").size());
-        } else if (arg == "--depfile") {
-            if (++i >= args.size()) {
-                return usage_error();
+            if (!value && i + 1 < args.size()) {
+                value = args[++i];
             }
-            opts.depfile = args[i];
-        } else if (arg.rfind("--depfile=", 0) == 0) {
-            opts.depfile = arg.substr(std::string_view("--depfile=").size());
-        } else if (arg == "--list-outputs") {
-            opts.list_outputs = true;
-        } else if (arg == "--list-inputs") {
-            opts.list_inputs = true;
-        } else if (arg == "--verbose" || arg == "-v") {
-            opts.verbose = true;
-        } else if (extra && extra(arg)) {
-            // consumed by the generator-specific flag hook
-        } else if (!arg.empty() && arg[0] == '-') {
-            std::cerr << "error: unknown flag '" << arg << "'\n";
-            return usage_error();
-        } else {
-            // Absolutised here, which decides where the header lands. canonical_entry_name rebases
-            // an entry onto the first -I that contains it and otherwise returns the spelling it was
-            // given -- so a relative spelling became the header's PATH, and one with `../` put the
-            // header outside --out-dir entirely. Absolute, the fallback is a path header_path
-            // reduces to its basename, which is the rule the CMake helper documents and follows
-            // (it absolutises too, which is why generated builds never saw this). An entry that
-            // does resolve under an -I is unaffected: canonical_entry_name absolutises internally
-            // before relativizing, so it rebases exactly as before.
-            // absolute() only prepends the cwd; it does NOT collapse `..`, and must not -- that
-            // is a textual rewrite, so `lnk/../x.proto` with `lnk` a symlink would name a file the
-            // OS never would (measured: it generated from a different schema, exit 0). Resolution
-            // stays with canonical_entry_name's weakly_canonical, which follows links.
-            std::error_code ec;
-            const std::filesystem::path abs = std::filesystem::absolute(arg, ec);
-            opts.entries.push_back(ec ? arg : abs.string());
+            if (!value || value->empty()) {
+                return usage_error("'" + name + "' needs a value");
+            }
+            flag->apply(*value);
+            continue;
         }
+        // Absolutised here, which decides where the header lands. canonical_entry_name rebases
+        // an entry onto the first -I that contains it and otherwise returns the spelling it was
+        // given -- so a relative spelling became the header's PATH, and one with `../` put the
+        // header outside --out-dir entirely. Absolute, the fallback is a path header_path
+        // reduces to its basename, which is the rule the CMake helper documents and follows
+        // (it absolutises too, which is why generated builds never saw this). An entry that
+        // does resolve under an -I is unaffected: canonical_entry_name absolutises internally
+        // before relativizing, so it rebases exactly as before.
+        // absolute() only prepends the cwd; it does NOT collapse `..`, and must not -- that
+        // is a textual rewrite, so `lnk/../x.proto` with `lnk` a symlink would name a file the
+        // OS never would (measured: it generated from a different schema, exit 0). Resolution
+        // stays with canonical_entry_name's weakly_canonical, which follows links.
+        std::error_code ec;
+        const std::filesystem::path abs = std::filesystem::absolute(arg, ec);
+        opts.entries.push_back(ec ? arg : abs.string());
     }
     if (opts.entries.empty()) {
-        return usage_error();
+        return usage_error("no .proto file given");
     }
     // One question per invocation: a combined listing would need markers to be parseable, and a
     // depfile is a generation artifact a dry run must not write.
-    if ((opts.list_outputs && opts.list_inputs) ||
-        ((opts.list_outputs || opts.list_inputs) && !opts.depfile.empty())) {
-        std::cerr << "error: --list-outputs / --list-inputs are dry runs -- pass one of them, and "
-                     "no --depfile\n";
-        return {std::nullopt, 2};
+    if (opts.list_outputs || opts.list_inputs) {
+        const std::string_view dry_run = opts.list_outputs ? "--list-outputs" : "--list-inputs";
+        std::string_view other;
+        if (opts.list_outputs && opts.list_inputs) {
+            other = "--list-inputs";
+        } else if (!opts.depfile.empty()) {
+            other = "--depfile";
+        }
+        if (!other.empty()) {
+            std::cerr << "error: '" << dry_run << "' and '" << other << "' cannot be combined\n";
+            return {std::nullopt, 2};
+        }
     }
     if (const std::string problem = namespace_prefix_problem(opts.namespace_prefix);
         !problem.empty()) {
@@ -243,6 +250,12 @@ inline std::optional<std::pair<ResolvedFileSet, SymbolTable>> resolve_and_analyz
     return std::make_pair(std::move(set), std::move(analyzed).value());
 }
 
+// ": <reason>" for the errno a failed file operation left, or "" if it left none. The streams don't
+// promise to set errno, but they do on the platforms we build for.
+inline std::string errno_reason(int err) {
+    return err == 0 ? std::string() : ": " + std::generic_category().message(err);
+}
+
 // Write `content` to `path`, creating parent directories; `log_write` (--verbose) logs
 // "wrote <path>" to stdout. Returns `path` on success (so a caller can collect every written
 // output, e.g. to list them as a depfile's targets); on failure prints an error to stderr and
@@ -254,16 +267,17 @@ inline std::optional<std::pair<ResolvedFileSet, SymbolTable>> resolve_and_analyz
         std::error_code error;
         std::filesystem::create_directories(parent, error);
         if (error) {
-            std::cerr << "error: cannot create directory " << parent.string() << ": "
-                      << error.message() << '\n';
+            std::cerr << "error: cannot create directory '" << parent.string()
+                      << "': " << error.message() << '\n';
             return std::nullopt;
         }
     }
+    errno = 0;
     std::ofstream out(path, std::ios::binary);
     out << content;
     out.close();  // flushes; a full-disk or unwritable-path failure surfaces in the stream state
     if (!out) {
-        std::cerr << "error: cannot write " << path.string() << '\n';
+        std::cerr << "error: cannot write '" << path.string() << "'" << errno_reason(errno) << '\n';
         return std::nullopt;
     }
     if (log_write) {
@@ -585,11 +599,12 @@ inline void dedup_sorted(std::vector<std::filesystem::path>& paths) {
         std::error_code error;
         std::filesystem::create_directories(depfile_dir, error);
         if (error) {
-            std::cerr << "error: cannot create directory " << depfile_dir.string() << ": "
-                      << error.message() << '\n';
+            std::cerr << "error: cannot create directory '" << depfile_dir.string()
+                      << "': " << error.message() << '\n';
             return false;
         }
     }
+    errno = 0;
     std::ofstream depfile(depfile_path, std::ios::binary);
     for (std::size_t i = 0; i < outputs.size(); ++i) {
         depfile << (i == 0 ? "" : " ") << escape(outputs[i]);
@@ -601,7 +616,8 @@ inline void dedup_sorted(std::vector<std::filesystem::path>& paths) {
     depfile << '\n';
     depfile.close();
     if (!depfile) {
-        std::cerr << "error: cannot write " << depfile_path.string() << '\n';
+        std::cerr << "error: cannot write '" << depfile_path.string() << "'" << errno_reason(errno)
+                  << '\n';
         return false;
     }
     return true;

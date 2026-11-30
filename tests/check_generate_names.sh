@@ -164,7 +164,7 @@ printf 'syntax = "proto3";\nimport "../iup/u.proto";\nmessage R { U u = 1; }\n' 
 refusals=(
   "two schemas, one header|both generate|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
   "two schemas, one name|relative to the include paths|-I $WORK/c1 -I $WORK/c2 --out-dir $WORK/cwd/o2 $WORK/c1/dup.proto $WORK/c2/dup.proto"
-  "import escaping the out-dir|would write outside --out-dir|-I $WORK/isub --out-dir $WORK/cwd/o3 $WORK/isub/root.proto"
+  "import escaping the out-dir|would land outside --out-dir|-I $WORK/isub --out-dir $WORK/cwd/o3 $WORK/isub/root.proto"
 )
 for spec in "${refusals[@]}"; do
   IFS='|' read -r label want args <<<"$spec"
