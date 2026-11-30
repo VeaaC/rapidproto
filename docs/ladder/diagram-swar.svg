@@ -3,7 +3,7 @@
 <style>.t{font-size:14.5px;font-weight:600;fill:#0b0b0b}.a{font-size:11px;fill:#52514e}.g{font-size:10px;fill:#52514e}.m{font-size:11px;font-family:ui-monospace,monospace;fill:#0b0b0b}.mg{font-size:10px;font-family:ui-monospace,monospace;fill:#52514e}</style>
 <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#52514e"/></marker><marker id="ahb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#2a78d6"/></marker></defs>
 <text x="60" y="30" class="g" text-anchor="start">one 64-bit load</text>
-<text x="60" y="66" class="a" text-anchor="start">wire bytes</text>
+<text x="60" y="66" class="a" text-anchor="start">input bytes</text>
 <rect x="190" y="44" width="70" height="32" fill="none" stroke="#52514e" stroke-width="1" rx="3"/>
 <rect x="191" y="45" width="10" height="30" fill="#eb6834" fill-opacity="0.85" stroke="none"/>
 <text x="231.0" y="64" class="m" text-anchor="middle">0x96</text>
@@ -59,7 +59,8 @@
 <text x="757.0" y="153" class="m" text-anchor="middle">0</text>
 <line x1="757.0" y1="80" x2="757.0" y2="134" stroke="#52514e" stroke-width="1.3" stroke-dasharray="2 3" marker-end="url(#ah)"/>
 <text x="60" y="222" class="a" text-anchor="start">decoded values</text>
-<text x="60" y="236" class="g" text-anchor="start">3 shift-and-mask rounds</text>
+<text x="60" y="236" class="g" text-anchor="start">3 shift-and-mask</text>
+<text x="60" y="249" class="g" text-anchor="start">rounds per value</text>
 <rect x="190" y="208" width="146" height="30" fill="#2a78d6" stroke="#52514e" stroke-width="1" rx="3"/>
 <text x="263.0" y="227" text-anchor="middle" fill="#ffffff" font-size="11" font-family="ui-monospace,monospace">150</text>
 <line x1="263.0" y1="164" x2="263.0" y2="204" stroke="#52514e" stroke-width="1.3" stroke-dasharray="2 3" marker-end="url(#ah)"/>
@@ -72,5 +73,5 @@
 <rect x="570" y="208" width="222" height="30" fill="#2a78d6" stroke="#52514e" stroke-width="1" rx="3"/>
 <text x="681.0" y="227" text-anchor="middle" fill="#ffffff" font-size="11" font-family="ui-monospace,monospace">49874</text>
 <line x1="681.0" y1="164" x2="681.0" y2="204" stroke="#52514e" stroke-width="1.3" stroke-dasharray="2 3" marker-end="url(#ah)"/>
-<text x="190" y="266" class="a" text-anchor="start">one branch per 64-bit word replaces one branch per byte</text>
+<text x="190" y="266" class="a" text-anchor="start">the mask shows where each value ends, with no test per byte</text>
 </svg>

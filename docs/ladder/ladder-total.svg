@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" font-family="system-ui,sans-serif">
+<rect width="760" height="330" fill="#fcfcfb"/>
+<style>.t{font-size:15px;font-weight:600;fill:#0b0b0b}.a{font-size:11px;fill:#52514e}.v,.c{font-size:11px;paint-order:stroke;stroke:#fcfcfb;stroke-width:4px}.v{fill:#0b0b0b}.c{font-weight:600}</style>
+<text x="46" y="24" class="t">The baseline build against the finished decoder</text>
+<text x="46" y="42" class="a">Arena decoder throughput as a multiple of protoc&#8217;s on the same input.</text>
+<text x="46" y="57" class="a">Grey: the baseline build. <tspan fill="#2a78d6" font-weight="600">&#9632; gained over all eight builds</tspan></text>
+<line x1="46" y1="254.2" x2="744" y2="254.2" stroke="#52514e" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="40" y="257.7" class="a" text-anchor="end">1&#215;</text>
+<line x1="46" y1="222.4" x2="744" y2="222.4" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="225.9" class="a" text-anchor="end">2&#215;</text>
+<line x1="46" y1="190.6" x2="744" y2="190.6" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="194.1" class="a" text-anchor="end">3&#215;</text>
+<line x1="46" y1="158.9" x2="744" y2="158.9" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="162.4" class="a" text-anchor="end">4&#215;</text>
+<line x1="46" y1="127.1" x2="744" y2="127.1" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="130.6" class="a" text-anchor="end">5&#215;</text>
+<line x1="46" y1="95.3" x2="744" y2="95.3" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="98.8" class="a" text-anchor="end">6&#215;</text>
+<rect x="60.0" y="208.4" width="80.6" height="77.6" fill="#d9d8d5"/>
+<rect x="60.0" y="91.3" width="80.6" height="117.0" fill="#2a78d6"/>
+<text x="100.3" y="71.3" class="c" fill="#2a78d6" text-anchor="middle">2.5&#215; as fast</text>
+<text x="100.3" y="85.3" class="v" text-anchor="middle">6.1&#215;</text>
+<text x="100.3" y="302" class="a" text-anchor="middle">Dataset</text>
+<rect x="154.6" y="215.9" width="80.6" height="70.1" fill="#d9d8d5"/>
+<rect x="154.6" y="168.4" width="80.6" height="47.5" fill="#2a78d6"/>
+<text x="194.9" y="148.4" class="c" fill="#2a78d6" text-anchor="middle">+68%</text>
+<text x="194.9" y="162.4" class="v" text-anchor="middle">3.7&#215;</text>
+<text x="194.9" y="302" class="a" text-anchor="middle">google_message1</text>
+<rect x="249.1" y="262.7" width="80.6" height="23.3" fill="#d9d8d5"/>
+<rect x="249.1" y="218.5" width="80.6" height="44.2" fill="#2a78d6"/>
+<text x="289.4" y="198.5" class="c" fill="#2a78d6" text-anchor="middle">2.9&#215; as fast</text>
+<text x="289.4" y="212.5" class="v" text-anchor="middle">2.1&#215;</text>
+<text x="289.4" y="302" class="a" text-anchor="middle">scalar records</text>
+<rect x="343.7" y="257.1" width="80.6" height="28.9" fill="#d9d8d5"/>
+<rect x="343.7" y="238.3" width="80.6" height="18.9" fill="#2a78d6"/>
+<text x="384.0" y="218.3" class="c" fill="#2a78d6" text-anchor="middle">+65%</text>
+<text x="384.0" y="232.3" class="v" text-anchor="middle">1.5&#215;</text>
+<text x="384.0" y="302" class="a" text-anchor="middle">osm_blocks</text>
+<rect x="460.3" y="268.2" width="80.6" height="17.8" fill="#d9d8d5"/>
+<rect x="460.3" y="252.4" width="80.6" height="15.9" fill="#2a78d6"/>
+<text x="500.6" y="232.4" class="c" fill="#2a78d6" text-anchor="middle">+89%</text>
+<text x="500.6" y="246.4" class="v" text-anchor="middle">1.1&#215;</text>
+<text x="500.6" y="302" class="a" text-anchor="middle">packed double</text>
+<text x="500.6" y="315" class="a" text-anchor="middle">(fixed)</text>
+<rect x="554.9" y="253.0" width="80.6" height="33.0" fill="#d9d8d5"/>
+<rect x="554.9" y="132.1" width="80.6" height="120.9" fill="#2a78d6"/>
+<text x="595.1" y="112.1" class="c" fill="#2a78d6" text-anchor="middle">4.7&#215; as fast</text>
+<text x="595.1" y="126.1" class="v" text-anchor="middle">4.8&#215;</text>
+<text x="595.1" y="302" class="a" text-anchor="middle">rv fx1</text>
+<text x="595.1" y="315" class="a" text-anchor="middle">1-byte varints</text>
+<rect x="649.4" y="259.9" width="80.6" height="26.1" fill="#d9d8d5"/>
+<rect x="649.4" y="209.2" width="80.6" height="50.7" fill="#2a78d6"/>
+<text x="689.7" y="189.2" class="c" fill="#2a78d6" text-anchor="middle">2.9&#215; as fast</text>
+<text x="689.7" y="203.2" class="v" text-anchor="middle">2.4&#215;</text>
+<text x="689.7" y="302" class="a" text-anchor="middle">rv mix13</text>
+<text x="689.7" y="315" class="a" text-anchor="middle">1&#8211;3-byte varints</text>
+<line x1="46" y1="286" x2="744" y2="286" stroke="#52514e" stroke-width="1"/>
+</svg>
