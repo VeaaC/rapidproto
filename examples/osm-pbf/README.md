@@ -14,8 +14,8 @@ Both print identical statistics (counts, tags, bbox, top tag keys) on stdout; a 
 them to a hand-derived golden on [`testdata/mini.osm.pbf`](testdata/mini.osm.pbf), which in
 turn must reproduce byte-for-byte from [`testdata/make_fixture.py`](testdata/make_fixture.py).
 
-The manual's [OpenStreetMap PBF page](../../docs/osm-pbf.md) walks through the format and both
-programs, and shows how to run them on real data.
+The manual page [Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and
+both programs, and shows how to run them on real data.
 
 The schema ([`proto/fileformat.proto`](proto/fileformat.proto),
 [`proto/osmformat.proto`](proto/osmformat.proto)) is vendored from

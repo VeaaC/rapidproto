@@ -1,18 +1,17 @@
-# OpenStreetMap PBF example
+# Reading OpenStreetMap files
 
 The two C++ programs in [`examples/osm-pbf/`](../examples/osm-pbf/) read an
 [OpenStreetMap](https://www.openstreetmap.org/) PBF file and print statistics about it.
 `osmstat-arena` builds each block of the file in an arena with the [arena decoder](arena.md), then
 reads it. `osmstat-stream` counts while the [streaming decoder](streaming.md) decodes. It builds
-nothing, so no decoded block takes up memory. All the decoding happens in
+nothing and holds no decoded block in memory. All the decoding happens in
 [`osmstat_arena.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_arena.cpp)
 and
 [`osmstat_stream.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_stream.cpp).
-Both include
-[`pbf_input.hpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/pbf_input.hpp),
-which reads the file, splits it into frames and inflates zlib-compressed blobs, and
-[`osm_stats.hpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osm_stats.hpp),
-which keeps the counters and prints them.
+[`pbf_input.hpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/pbf_input.hpp)
+reads the file for both programs, cuts it into pieces and inflates them.
+[`osm_stats.hpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osm_stats.hpp)
+keeps their counters and prints them.
 
 After [building them](#building-and-running), run one on the 377-byte test file
 [`testdata/mini.osm.pbf`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/testdata/mini.osm.pbf):
@@ -37,9 +36,9 @@ distinct keys    3
 ```
 
 `osmstat-stream` prints the same lines. `metadata rows` counts the entities that come with
-metadata. `id sum` adds up every entity's id, wrapping at 64 bits, and prints the total in hex,
-which makes two runs easy to compare. The list under `distinct keys` stops at the ten most-used
-keys.
+metadata. `id sum` adds up every entity's id, wrapping at 64 bits, and prints the total in hex as a
+quick check that two runs saw the same entities. The list under `distinct keys` stops at the ten
+most-used keys.
 
 ## The format
 
@@ -76,7 +75,7 @@ message Blob {
 The file is cut into frames. Each frame opens with the size of its `BlobHeader`, written as a
 4-byte big-endian number. The header's `type` says what the blob holds, and its `datasize` gives
 the length of the `Blob` after it. The blob's payload sits in the `data` oneof, either uncompressed
-in `raw` or compressed one of five ways. For a compressed payload, `raw_size` gives the size it
+in `raw` or compressed in one of five ways. For a compressed payload, `raw_size` gives the size it
 inflates to. Files usually use zlib.
 
 The first blob is of type `"OSMHeader"` and holds a `HeaderBlock`. Its `required_features` lists
@@ -110,19 +109,19 @@ message DenseNodes {
 }
 ```
 
-Strings live in each block's `stringtable`, and entities refer to them by index.
+Entities refer to strings by their index in the block's `stringtable`.
 
 A `PrimitiveGroup` holds one kind of entity. Nodes usually come as `DenseNodes`, stored as columns
-with an element per node. The `id`, `lat` and `lon` columns are delta-coded, so an element holds
-the difference from the element before it. In `keys_vals`, each node's tags appear as pairs of key
-and value indexes, and a 0 ends the node's list. No tag can use index 0, because entry 0 of the
-string table is always empty. `denseinfo` keeps the nodes' metadata, such as their versions, in
-more columns.
+with an element per node. The `id`, `lat` and `lon` columns are delta-coded. Each element holds the
+difference from the element before it. In `keys_vals`, each node's tags appear as pairs of key and
+value indexes, and a 0 ends the node's list. Because 0 is the end marker, entry 0 of the string
+table is always left empty. `denseinfo` keeps the nodes' metadata, such as their versions, in more
+columns.
 
 Each way and each relation is a message of its own, with an `id`, packed `keys` and `vals` arrays
 of string indexes for its tags, and its metadata in an `Info` sub-message. A `Way` lists its nodes'
-ids in `refs`, delta-coded. A `Relation` lists its members' ids in `memids`. Plain `Node` messages
-carry the same fields, plus a `lat` and `lon` that aren't delta-coded.
+ids in `refs` and a `Relation` its members' ids in `memids`, both delta-coded. Plain `Node`
+messages carry the same fields as a way, plus a `lat` and `lon` that aren't delta-coded.
 
 Coordinates are stored as integers. A latitude in nanodegrees is `lat_offset + granularity * lat`,
 and a longitude works the same way with `lon_offset`. A block that leaves these fields out uses the
@@ -189,12 +188,13 @@ if (!payload) {
 The oneof's method, `data()`, calls the handler whose
 [member tag type](arena.md#what-each-field-kind-returns) names the member that's set, or the
 `std::monostate` handler when none is. For any member besides `raw` and `zlib_data`,
-`unsupported()` prints a message such as `osmstat: unsupported blob compression 'lz4'` and sets
-`failed`, which ends the run. `blob_payload` prints its own errors. It passes raw bytes through and
-inflates zlib data into `inflated`, which the program reuses for every frame.
+`unsupported()` prints a message such as `osmstat: unsupported blob compression 'lz4'` and returns
+`true`. The handler stores that in `failed`. If it's set when `data()` returns, the program stops.
+`blob_payload` prints its own errors. It passes raw bytes through and inflates zlib data into
+`inflated`. The program reuses that string for every frame.
 
-An `"OSMHeader"` payload is decoded as a `HeaderBlock` into the same arena, and the program checks
-each name in its `required_features()`. A name other than `OsmSchema-V0.6`, `DenseNodes` or
+An `"OSMHeader"` payload is decoded as a `HeaderBlock` into the same arena. The program checks each
+name in its `required_features()`. A name other than `OsmSchema-V0.6`, `DenseNodes` or
 `HistoricalInformation` stops the run with `osmstat: file requires unsupported feature '<name>'`.
 Blobs of any type other than `"OSMHeader"` and `"OSMData"` are skipped. A data block takes a single
 decode:
@@ -226,7 +226,7 @@ for (const pbf::PrimitiveGroup& group : block->primitivegroup()) {
             id += static_cast<std::uint64_t>(d);
             stats.id_sum += id;
         }
-        std::int64_t lat = 0;
+        std::int64_t lat = 0, lon = 0;
         for (const std::int64_t d : dense->lat()) {
             lat = osmstat::wrap_add(lat, d);
             stats.see_lat(osmstat::coord_nano(lat_offset, granularity, lat));
@@ -247,15 +247,15 @@ stats.merge_block_keys(key_counts, [&](std::size_t i) { return strings[i]; });
 ```
 
 `granularity()` returns a `std::optional<std::int32_t>` because the field is `optional`. RapidProto
-doesn't apply the schema's `[default=100]` ([absent fields](semantics.md#absent-fields)), so the
-walk applies it with `value_or`. The `id`, `lat` and `lon` columns come back as
+doesn't apply the schema's `[default=100]` ([absent fields](semantics.md#absent-fields)). The walk
+applies it with `value_or`. The `id`, `lat` and `lon` columns come back as
 `rapidproto::ArrayView<std::int64_t>`. A running total in each loop undoes the delta coding. The
 walk counts tag keys by their index into the string table, `strings`, and looks up the names only
 at the end of the block.
 
 The walk has to finish before the next frame starts, because that frame's `reset()` discards the
-decoded block. The entries of `strings` aren't in the arena. They point into the input, which for a
-zlib block is `inflated`. The next inflate overwrites them.
+decoded block. The bytes of the strings in `strings` aren't copied into the arena. They stay in the
+input. For a zlib block that's `inflated`, which the next inflate replaces.
 
 ## The streaming program
 
@@ -300,6 +300,9 @@ if (!st.ok()) {
 }
 ```
 
+The locals begin at the schema's default values because a field the block leaves out never reaches
+a handler.
+
 The decoder calls handlers in the order it meets their fields. The walk converts each coordinate as
 it arrives, so it needs the three scaling fields before it starts. It also sizes its key counters
 by the string table. A writer may put all four fields after the groups. One that writes fields in
@@ -308,9 +311,6 @@ number order puts `granularity`, `lat_offset` and `lon_offset` (17, 19 and 20) a
 fields and nothing else, and skips each group by jumping over its length. The second pass handles
 only `primitivegroup` and jumps over the string table the same way. No sub-message is decoded
 twice.
-
-The locals begin at the schema's default values because a field the block leaves out never reaches
-a handler.
 
 The second pass, trimmed to the dense nodes' coordinates:
 
@@ -368,17 +368,19 @@ curl -o build/bremen-latest.osm.pbf https://download.geofabrik.de/europe/germany
 
 Statistics go to stdout and timings to stderr. `osmstat-arena` times `decode` and `walk` apart,
 since it builds the message first and reads it afterwards. In `osmstat-stream` the handlers count
-during the decode, so a single `decode+walk` line covers both. The
+during the decode. One `decode+walk` line covers both. The
 [OpenStreetMap benchmarks](benchmarks.md#openstreetmap-data) compare the two decoders on a January
-2025 snapshot of this extract, with decode and walk code of their own. On the whole file, more of
-the time there goes to splitting frames and inflating them than to decoding the blocks.
+2025 snapshot of this extract, with decode and walk code of their own. In those benchmarks,
+splitting the file into frames and inflating them takes more of the whole-file time than decoding
+the blocks.
 
 A malformed file stops either program with an `osmstat:` message on stderr, nothing on stdout and
 exit status 1. The streaming program checks only the parts its handlers decode
-([what a decode checks](streaming.md#what-a-decode-checks)), so it lets through some files that
-the arena program refuses. Both read the entire file into memory first. Neither limits what a
-decode takes after that, so a crafted file can run either program out of memory. In the arena
-program, a [capacity limit](arena.md#limiting-memory) would bound it.
+([what a decode checks](streaming.md#what-a-decode-checks)) and lets through some files that the
+arena program refuses. Each reads the whole file into memory first, and neither bounds the memory a
+block needs after that. The arena program sets no [capacity limit](arena.md#limiting-memory) on
+its arena, and the streaming program keeps a view of every entry in a block's string table. A
+crafted file can run either one out of memory.
 
 The [Rust version](https://github.com/VeaaC/rapidproto/tree/main/rust/examples/osm-pbf) of this
 example is a single program, `osmstat`, which uses the streaming decoder when given `--stream`.

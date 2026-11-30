@@ -17,7 +17,7 @@
   url: /docs/profiles.html
 - title: CLI & CMake
   url: /docs/integration.html
-- title: OpenStreetMap PBF example
+- title: Reading OpenStreetMap files
   url: /docs/osm-pbf.html
 - title: One optimization at a time
   url: /docs/optimizations.html

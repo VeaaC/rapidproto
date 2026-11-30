@@ -238,11 +238,11 @@ int main(int argc, char** argv) {
                         failed = true;
                     }
                 });
-            if (!st.ok()) {
-                std::fprintf(stderr, "osmstat: bad OSMHeader block\n");
+            if (failed) {
                 return 1;
             }
-            if (failed) {
+            if (!st.ok()) {
+                std::fprintf(stderr, "osmstat: bad OSMHeader block\n");
                 return 1;
             }
             header_seen = true;
