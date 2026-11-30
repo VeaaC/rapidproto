@@ -8,17 +8,15 @@ gains blue, losses orange -- with the change printed above it. Changes within th
 measured protoc drift stay uncolored. ladder-total.svg sets the baseline build against the last."""
 import json
 import os
-import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 BASE, GAIN, LOSS = "#d9d8d5", "#2a78d6", "#eb6834"
 INK, INK2, GRID, SURF = "#0b0b0b", "#52514e", "#e7e6e3", "#fcfcfb"
 
-data = json.load(open(sys.argv[1] if len(sys.argv) > 1
-                      else os.path.join(HERE, "ladder-data.json")))
+data = json.load(open(os.path.join(HERE, "ladder-data.json")))
 ROWS = data["rows"]
-HI = max(max(r["ratios"]) for r in ROWS) * 1.13
+HI = max(max(r["ratios"]) for r in ROWS) * 1.2
 GROUP = 4  # the first four rows are whole messages, the rest single packed arrays
 
 

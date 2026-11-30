@@ -1939,11 +1939,11 @@ void emit_decode_def(const Emit& emit, const MessageNode& message) {
     // out/arena are [[maybe_unused]]: an empty message writes nothing to `out`, and a scalar-only
     // message allocates nothing from `arena`.
     // RP_FLATTEN: force the calls in this function inline. GCC's flatten goes on to any depth (the
-    // wire primitives, dispatch, sub-decodes); Clang's takes only the calls written here. Neither
-    // inliner does as much on its own in a large TU, and decoding is slower for it.
+    // wire primitives, dispatch, sub-decodes); Clang's takes only the calls written here. Without
+    // it, neither compiler inlines enough in a large TU, and decoding is slower.
     //
     // RP_NOINLINE additionally when the layout planner's flatten budget marked this message: that
-    // stops a PARENT's flatten from absorbing this decoder's body, which is what bounds GCC's
+    // stops a parent's flatten from absorbing this decoder's body, which is what bounds GCC's
     // whole-closure growth on a large schema. RP_FLATTEN still applies here, so this decoder keeps
     // inlining its own callees (with GCC, down to the next marked message).
     p.print(

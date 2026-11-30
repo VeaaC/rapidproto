@@ -14,7 +14,7 @@
 <line x1="250" y1="80" x2="346" y2="80" stroke="#2a78d6" stroke-width="1.3" marker-end="url(#ahb)"/>
 <text x="298" y="70" class="mg" text-anchor="middle">next == 0x10?</text>
 <path d="M 160 60 C 250 8, 620 8, 696 56" fill="none" stroke="#2a78d6" stroke-width="1.3" marker-end="url(#ahb)"/>
-<text x="430" y="22" class="mg" text-anchor="middle">or == 0x1a?</text>
+<text x="430" y="13" class="mg" text-anchor="middle">or == 0x1a?</text>
 <line x1="530" y1="80" x2="626" y2="80" stroke="#2a78d6" stroke-width="1.3" marker-end="url(#ahb)"/>
 <text x="578" y="70" class="mg" text-anchor="middle">next == 0x1a?</text>
 <path d="M 810 68 C 856 44, 856 96, 814 90" fill="none" stroke="#2a78d6" stroke-width="1.3" marker-end="url(#ahb)"/>

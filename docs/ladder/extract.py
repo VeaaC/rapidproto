@@ -7,7 +7,7 @@
 campaign. The committed json is the source the charts render from (charts.py).
 
 Output: ladder-data.json (next to this script)
-  { "rungs": [names...], "titles": [...], "rows": [ {id, label, ratios[9], thresh} ... ] }
+  { "titles": [9 build names], "rows": [ {id, label, ratios[9], thresh} ... ] }
 ratio = the arena decoder's throughput / protoc's, from the SAME snapshot; thresh = the
 scenario's own protoc drift across all nine builds (max/min - 1), floored at 3%.
 """
@@ -43,11 +43,11 @@ for f in glob.glob(os.path.join(ROOT, "bench_snapshots", "ladder-R*.ndjson")):
             rows[(r["decoder"], r["scenario"], r["arm"])] = r["gb_s"]
     snaps[name] = rows
 
-def series(dec, scen, gen_arm, ref_arm):
+def series(scen):
     ratios, refs = [], []
     for rg in RUNGS:
-        g = snaps[rg].get((dec, scen, gen_arm))
-        p = snaps[rg].get((dec, scen, ref_arm))
+        g = snaps[rg].get(("arena", scen, "arena-warm"))
+        p = snaps[rg].get(("arena", scen, "protoc"))
         if g is None or p is None:
             return None
         ratios.append(g / p)
@@ -58,12 +58,12 @@ def series(dec, scen, gen_arm, ref_arm):
 
 rows = []
 for scen, label in ROWS:
-    s = series("arena", scen, "arena-warm", "protoc")
+    s = series(scen)
     if s is None:
         print(f"MISSING: {scen}")
         continue
     rows.append({"id": scen, "label": label, **s})
-out = {"rungs": RUNGS, "titles": RUNG_TITLES, "rows": rows}
+out = {"titles": RUNG_TITLES, "rows": rows}
 json.dump(out, open(os.path.join(HERE, "ladder-data.json"), "w"), indent=1)
 print(f"wrote ladder-data.json: {len(rows)} bars")
 # quick sanity: biggest per-rung movers

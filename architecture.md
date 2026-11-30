@@ -663,21 +663,16 @@ and locked at their chosen values; each is a single constant with a rationale co
 
 - **Flatten budget = 4 decode arms** (`LayoutOptions::flatten_budget`, applied in `arenagen/layout.cpp`).
   Forcing `RP_FLATTEN` is itself an optimization over letting the compiler decide, taken because
-  GCC's and Clang's
-  inliners both leave throughput on the table in a large TU. GCC's flatten inlines a message's whole
-  sub-message closure; Clang's stops at the calls written in the decoder itself. This
-  budget is
-  what keeps that choice affordable: without it, forcing flatten costs so much build time on a large
-  schema that it is not a viable default at all. The planner walks the message graph, accumulates
-  each
-  message's closure cost in decode arms, and emits `RP_NOINLINE` alongside `RP_FLATTEN` where that
-  cost
-  exceeds the budget - stopping a *parent's* flatten there, which bounds every ancestor. A message
-  that
-  would inline no closure anyway (a leaf, or one whose every target is already marked) is exempt:
-  marking it would bound nothing below it and only cost a call. Cycles are broken by marking the
-  message
-  the back edge points at.
+  GCC's and Clang's inliners both leave throughput on the table in a large TU. GCC's flatten inlines
+  a message's whole sub-message closure. Clang's stops at the calls written in the decoder itself,
+  and a sub-message's decoder sits one call deeper, behind `arena_detail::decode_into`. This budget
+  is what keeps the choice affordable with GCC: without it, forcing flatten costs so much build time
+  on a large schema that it is not a viable default at all. The planner walks the message graph,
+  accumulates each message's closure cost in decode arms, and emits `RP_NOINLINE` alongside
+  `RP_FLATTEN` where that cost exceeds the budget - stopping a *parent's* flatten there, which
+  bounds every ancestor. A message that would inline no closure anyway (a leaf, or one whose every
+  target is already marked) is exempt: marking it would bound nothing below it and only cost a
+  call. Cycles are broken by marking the message the back edge points at.
 
   Tuned on **compile cost**, the cost the bound exists to control. Measured over eight googleapis
   schemas
@@ -707,8 +702,8 @@ and locked at their chosen values; each is a single constant with a rationale co
 
   **Known gap:** the exemption is on inlining nothing *itself*, not on being small. A message far
   over
-  budget on its own arms whose every target is already marked stays flattened, so each of its
-  parents
+  budget on its own arms whose every target is already marked stays flattened, so with GCC each of
+  its parents
   absorbs its whole body - on a synthetic schema whose parent holds ten such 41-arm children, that
   parent's decoder is 134 KB of `.text` against 20 KB when the child is marked instead. It is
   reachable
@@ -1131,9 +1126,9 @@ reflected (a documented simplification; decoders accept both wire forms).
   a fixed set of schemas on both compilers; `bench.py run`/`experiment` embed the same sweep into
   their snapshots under `--compile` (opt-in) and gate it, so a codegen-cost regression fails an
   experiment run with that flag. It
-  exists because those costs were invisible while scaling badly: `RP_FLATTEN` on every
-  `rp_decode_into` inlines (with GCC, transitively) the sub-message closure, bounded by the
-  flatten budget above; the headline magnitudes live in
+  exists because those costs were invisible while scaling badly: with GCC, `RP_FLATTEN` on every
+  `rp_decode_into` inlines the whole sub-message closure, bounded by the flatten budget above; the
+  headline magnitudes live in
   [docs/benchmarks.md](docs/benchmarks.md#compile-cost). Peak RSS is measured because it is the failure that actually stops a
   build: one arena TU peaks near 1 GB on gcc.
 

@@ -558,8 +558,8 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     const std::string owner = cpp_type_name(symbols, message.fqn);
     printer.print("template <class... rp_Callbacks>\n");
     // RP_FLATTEN: force the calls in this function inline. GCC's flatten goes on to any depth (the
-    // wire primitives, dispatch, sub-decodes); Clang's takes only the calls written here. Neither
-    // inliner does as much on its own in a large TU, and decoding is slower for it.
+    // wire primitives, dispatch, sub-decodes); Clang's takes only the calls written here. Without
+    // it, neither compiler inlines enough in a large TU, and decoding is slower.
     printer.print(
         "RP_FLATTEN ::rapidproto::DecodeStatus $Q$::decode(rp_Callbacks&&... rp_callbacks) const "
         "{\n",

@@ -4,50 +4,52 @@
 <text x="46" y="24" class="t">Step 3: Forced inlining</text>
 <text x="46" y="42" class="a">Arena decoder throughput as a multiple of protoc&#8217;s on the same input.</text>
 <text x="46" y="57" class="a"><tspan fill="#2a78d6" font-weight="600">&#9632; gained</tspan>&#160;&#160;<tspan fill="#eb6834" font-weight="600">&#9632; lost</tspan>&#160;&#160;Changes within a benchmark&#8217;s measurement noise stay grey.</text>
-<line x1="46" y1="254.2" x2="744" y2="254.2" stroke="#52514e" stroke-width="1" stroke-dasharray="5 4"/>
-<text x="40" y="257.7" class="a" text-anchor="end">1&#215;</text>
-<line x1="46" y1="222.4" x2="744" y2="222.4" stroke="#e7e6e3" stroke-width="1"/>
-<text x="40" y="225.9" class="a" text-anchor="end">2&#215;</text>
-<line x1="46" y1="190.6" x2="744" y2="190.6" stroke="#e7e6e3" stroke-width="1"/>
-<text x="40" y="194.1" class="a" text-anchor="end">3&#215;</text>
-<line x1="46" y1="158.9" x2="744" y2="158.9" stroke="#e7e6e3" stroke-width="1"/>
-<text x="40" y="162.4" class="a" text-anchor="end">4&#215;</text>
-<line x1="46" y1="127.1" x2="744" y2="127.1" stroke="#e7e6e3" stroke-width="1"/>
-<text x="40" y="130.6" class="a" text-anchor="end">5&#215;</text>
-<line x1="46" y1="95.3" x2="744" y2="95.3" stroke="#e7e6e3" stroke-width="1"/>
-<text x="40" y="98.8" class="a" text-anchor="end">6&#215;</text>
-<rect x="60.0" y="174.0" width="80.6" height="112.0" fill="#d9d8d5"/>
-<rect x="60.0" y="149.4" width="80.6" height="24.5" fill="#2a78d6"/>
-<text x="100.3" y="129.4" class="c" fill="#2a78d6" text-anchor="middle">+22%</text>
-<text x="100.3" y="143.4" class="v" text-anchor="middle">4.3&#215;</text>
+<line x1="46" y1="256.1" x2="744" y2="256.1" stroke="#52514e" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="40" y="259.6" class="a" text-anchor="end">1&#215;</text>
+<line x1="46" y1="226.1" x2="744" y2="226.1" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="229.6" class="a" text-anchor="end">2&#215;</text>
+<line x1="46" y1="196.2" x2="744" y2="196.2" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="199.7" class="a" text-anchor="end">3&#215;</text>
+<line x1="46" y1="166.3" x2="744" y2="166.3" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="169.8" class="a" text-anchor="end">4&#215;</text>
+<line x1="46" y1="136.3" x2="744" y2="136.3" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="139.8" class="a" text-anchor="end">5&#215;</text>
+<line x1="46" y1="106.4" x2="744" y2="106.4" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="109.9" class="a" text-anchor="end">6&#215;</text>
+<line x1="46" y1="76.5" x2="744" y2="76.5" stroke="#e7e6e3" stroke-width="1"/>
+<text x="40" y="80.0" class="a" text-anchor="end">7&#215;</text>
+<rect x="60.0" y="180.5" width="80.6" height="105.5" fill="#d9d8d5"/>
+<rect x="60.0" y="157.4" width="80.6" height="23.1" fill="#2a78d6"/>
+<text x="100.3" y="137.4" class="c" fill="#2a78d6" text-anchor="middle">+22%</text>
+<text x="100.3" y="151.4" class="v" text-anchor="middle">4.3&#215;</text>
 <text x="100.3" y="302" class="a" text-anchor="middle">Dataset</text>
-<rect x="154.6" y="199.6" width="80.6" height="86.4" fill="#d9d8d5"/>
-<text x="194.9" y="193.6" class="v" text-anchor="middle">2.7&#215;</text>
+<rect x="154.6" y="204.7" width="80.6" height="81.3" fill="#d9d8d5"/>
+<text x="194.9" y="198.7" class="v" text-anchor="middle">2.7&#215;</text>
 <text x="194.9" y="302" class="a" text-anchor="middle">google_message1</text>
-<rect x="249.1" y="262.3" width="80.6" height="23.7" fill="#d9d8d5"/>
-<rect x="249.1" y="255.1" width="80.6" height="7.2" fill="#2a78d6"/>
-<text x="289.4" y="235.1" class="c" fill="#2a78d6" text-anchor="middle">+30%</text>
-<text x="289.4" y="249.1" class="v" text-anchor="middle">0.97&#215;</text>
+<rect x="249.1" y="263.7" width="80.6" height="22.3" fill="#d9d8d5"/>
+<rect x="249.1" y="256.9" width="80.6" height="6.8" fill="#2a78d6"/>
+<text x="289.4" y="236.9" class="c" fill="#2a78d6" text-anchor="middle">+30%</text>
+<text x="289.4" y="250.9" class="v" text-anchor="middle">0.97&#215;</text>
 <text x="289.4" y="302" class="a" text-anchor="middle">scalar records</text>
-<rect x="343.7" y="251.7" width="80.6" height="34.3" fill="#d9d8d5"/>
-<rect x="343.7" y="240.5" width="80.6" height="11.2" fill="#2a78d6"/>
-<text x="384.0" y="220.5" class="c" fill="#2a78d6" text-anchor="middle">+33%</text>
-<text x="384.0" y="234.5" class="v" text-anchor="middle">1.4&#215;</text>
+<rect x="343.7" y="253.7" width="80.6" height="32.3" fill="#d9d8d5"/>
+<rect x="343.7" y="243.2" width="80.6" height="10.6" fill="#2a78d6"/>
+<text x="384.0" y="223.2" class="c" fill="#2a78d6" text-anchor="middle">+33%</text>
+<text x="384.0" y="237.2" class="v" text-anchor="middle">1.4&#215;</text>
 <text x="384.0" y="302" class="a" text-anchor="middle">osm_blocks</text>
-<rect x="460.3" y="252.2" width="80.6" height="33.8" fill="#d9d8d5"/>
-<text x="500.6" y="246.2" class="v" text-anchor="middle">1.1&#215;</text>
+<rect x="460.3" y="254.2" width="80.6" height="31.8" fill="#d9d8d5"/>
+<text x="500.6" y="248.2" class="v" text-anchor="middle">1.1&#215;</text>
 <text x="500.6" y="302" class="a" text-anchor="middle">packed double</text>
 <text x="500.6" y="315" class="a" text-anchor="middle">(fixed)</text>
-<rect x="554.9" y="241.6" width="80.6" height="44.4" fill="#d9d8d5"/>
-<rect x="554.9" y="151.1" width="80.6" height="90.5" fill="#2a78d6"/>
-<text x="595.1" y="131.1" class="c" fill="#2a78d6" text-anchor="middle">3.0&#215; as fast</text>
-<text x="595.1" y="145.1" class="v" text-anchor="middle">4.2&#215;</text>
+<rect x="554.9" y="244.2" width="80.6" height="41.8" fill="#d9d8d5"/>
+<rect x="554.9" y="158.9" width="80.6" height="85.3" fill="#2a78d6"/>
+<text x="595.1" y="138.9" class="c" fill="#2a78d6" text-anchor="middle">3.0&#215; as fast</text>
+<text x="595.1" y="152.9" class="v" text-anchor="middle">4.2&#215;</text>
 <text x="595.1" y="302" class="a" text-anchor="middle">rv fx1</text>
 <text x="595.1" y="315" class="a" text-anchor="middle">1-byte varints</text>
-<rect x="649.4" y="254.6" width="80.6" height="31.4" fill="#d9d8d5"/>
-<rect x="649.4" y="248.0" width="80.6" height="6.6" fill="#2a78d6"/>
-<text x="689.7" y="228.0" class="c" fill="#2a78d6" text-anchor="middle">+21%</text>
-<text x="689.7" y="242.0" class="v" text-anchor="middle">1.2&#215;</text>
+<rect x="649.4" y="256.4" width="80.6" height="29.6" fill="#d9d8d5"/>
+<rect x="649.4" y="250.3" width="80.6" height="6.2" fill="#2a78d6"/>
+<text x="689.7" y="230.3" class="c" fill="#2a78d6" text-anchor="middle">+21%</text>
+<text x="689.7" y="244.3" class="v" text-anchor="middle">1.2&#215;</text>
 <text x="689.7" y="302" class="a" text-anchor="middle">rv mix13</text>
 <text x="689.7" y="315" class="a" text-anchor="middle">1&#8211;3-byte varints</text>
 <line x1="46" y1="286" x2="744" y2="286" stroke="#52514e" stroke-width="1"/>

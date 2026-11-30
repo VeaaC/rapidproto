@@ -95,7 +95,7 @@ def strings():
                               (460, "step 1: borrow", True)):
         pw = 380
         o.append(txt(px + pw / 2, 30, cap, "t"))
-        # input buffer with a string span inside
+        # the input with a string span inside
         o.append(box(px, 52, pw, 30))
         o.append(txt(px + 4, 46, "input", "g", "start"))
         sx, sw = px + 150, 120
@@ -108,8 +108,8 @@ def strings():
         o.append(box(fx, 188, fw, 32))
         o.append(txt(fx + fw / 2, 208, "msg.path", "m"))
         if borrowed:
-            o.append(txt(px + pw / 2, 158, "no string copy, no allocation", "g"))
-            # the field points straight into the input buffer
+            o.append(txt(px + 12, 158, "no string copy, no allocation", "g", "start"))
+            # the field points straight into the input
             o.append(path_arrow(f'M {fx + fw / 2} 188 C {fx + fw / 2} 140, '
                                 f'{sx + sw / 2} 130, {sx + sw / 2} 84'))
             o.append(txt(fx + fw + 8, 208, "{pointer,", "mg", "start"))
@@ -191,8 +191,7 @@ def swar():
         x = X(i) + bw / 2 - 11
         o.append(box(x, 138, 22, 22, BASE if cont else "none"))
         o.append(txt(x + 11, 153, str(cont), "m"))
-        o.append(arrow(X(i) + bw / 2, 80, X(i) + bw / 2, 134, GRID.replace(GRID, INK2),
-                       dash="2 3"))
+        o.append(arrow(X(i) + bw / 2, 80, X(i) + bw / 2, 134, INK2, dash="2 3"))
     # row 3: compacted values
     o.append(txt(60, 222, "decoded values", "a", "start"))
     o.append(txt(60, 236, "3 shift-and-mask", "g", "start"))
@@ -245,7 +244,7 @@ def threading():
     o.append(arrow(250, 80, 346, 80, GAIN, marker="ahb"))
     o.append(txt(298, 70, "next == 0x10?", "mg"))
     o.append(path_arrow('M 160 60 C 250 8, 620 8, 696 56', GAIN, marker="ahb"))
-    o.append(txt(430, 22, "or == 0x1a?", "mg"))
+    o.append(txt(430, 13, "or == 0x1a?", "mg"))
     o.append(arrow(530, 80, 626, 80, GAIN, marker="ahb"))
     o.append(txt(578, 70, "next == 0x1a?", "mg"))
     # repeated self-check on field 3
