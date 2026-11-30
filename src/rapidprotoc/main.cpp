@@ -215,9 +215,8 @@ int main(int argc, char** argv) {
             std::cerr << "error: the headers for '" << file.filename
                       << "' would land outside --out-dir '" << opts->out_dir << "'\n";
             if (!importer.empty()) {
-                std::cerr << "note: in '" << importer
-                          << "', import it without '..', by its path below an -I directory that "
-                             "holds it\n";
+                std::cerr << "note: pass an -I directory above it and import it from '" << importer
+                          << "' without '..'\n";
             }
             return 1;
         }

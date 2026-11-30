@@ -205,7 +205,7 @@ public:
     [[nodiscard]] std::string text() const { return m_text.str(); }
 
 private:
-    std::ostringstream m_text;
+    mutable std::ostringstream m_text;  // written through std::cerr, also on a const capture
     std::streambuf* m_saved;
 };
 
@@ -361,7 +361,7 @@ TEST_CASE("driver: parse_args takes a flag's value after '=' or as the next argu
     }
 }
 
-TEST_CASE("driver: a usage error prints its message and only the usage line", "[cli]") {
+TEST_CASE("driver: a usage error prints its message and at most the usage line", "[cli]") {
     const std::vector<cli::Flag> extra = {{"--arena", false, [](std::string_view) {}},
                                           {"--drop", true, [](std::string_view) {}}};
     const std::vector<std::pair<std::vector<const char*>, std::string>> cases = {
@@ -371,7 +371,7 @@ TEST_CASE("driver: a usage error prints its message and only the usage line", "[
         {{"--help=x"}, "error: '--help' takes no value\nusage: test\n"},
         {{}, "error: no .proto file given\nusage: test\n"},
         // A flag that took the only .proto as its value says so.
-        {{"--drop", "a.proto"},
+        {{"--drop", "a.proto", "--out-dir", "o"},
          "error: no .proto file given\nnote: 'a.proto' was taken as the value of '--drop'\n"
          "usage: test\n"},
         // A conflict between valid flags prints no usage line.

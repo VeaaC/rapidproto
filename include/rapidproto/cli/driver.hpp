@@ -111,11 +111,11 @@ struct Flag {
 
 // Parse argv into Options, with `extra` added to the shared flags. A flag that takes a value accepts
 // `--flag <value>` and `--flag=<value>`, and `-I` also `-I<dir>` and, as protoc reads it,
-// `-I=<dir>`; an empty value is refused. An
-// argument starting with '-' that names no flag is refused too, so a typo can't become an entry
-// file; any other argument is an entry. --help prints `help` to stdout and --version the tool
-// version, both with exit 0. A usage error prints its message and, when the command line itself is
-// malformed, the first line of `help` (the one-line usage), both to stderr, with exit 2.
+// `-I=<dir>`; an empty value is refused. An argument starting with '-' that names no flag is
+// refused too, so a typo can't become an entry file; any other argument is an entry. --help prints
+// `help` to stdout and --version the tool version, both with exit 0. A usage error prints its
+// message and, when the command line itself is malformed, the first line of `help` (the one-line
+// usage), both to stderr, with exit 2.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass over argv, every flag spelling
 inline ParseResult parse_args(int argc, char** argv, std::string_view help,
                               const std::vector<Flag>& extra = {}) {
@@ -137,8 +137,9 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
         std::cerr << "error: " << message << '\n' << usage;
         return ParseResult{std::nullopt, 2};
     };
-    // The last flag that took its value from the following argument, and that value.
-    std::pair<std::string, std::string> last_taken;
+    // The last flag that took a .proto file as its value from the following argument, and the file.
+    static constexpr std::string_view kProto = ".proto";
+    std::pair<std::string, std::string> proto_taken;
     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): argv is C's contract
     const std::vector<std::string> args(argv + 1, argv + argc);
     for (std::size_t i = 0; i < args.size(); ++i) {
@@ -185,7 +186,10 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
             }
             if (!value && i + 1 < args.size()) {
                 value = args[++i];
-                last_taken = {name, *value};
+                if (value->size() > kProto.size() &&
+                    std::string_view(*value).substr(value->size() - kProto.size()) == kProto) {
+                    proto_taken = {name, *value};
+                }
             }
             if (!value || value->empty()) {
                 return usage_error("'" + name + "' needs a value");
@@ -211,11 +215,8 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
     }
     if (opts.entries.empty()) {
         std::cerr << "error: no .proto file given\n";
-        const auto& [flag, value] = last_taken;
-        static constexpr std::string_view kProto = ".proto";
-        if (value.size() > kProto.size() &&
-            std::string_view(value).substr(value.size() - kProto.size()) == kProto) {
-            std::cerr << "note: '" << value << "' was taken as the value of '" << flag << "'\n";
+        if (const auto& [flag, file] = proto_taken; !file.empty()) {
+            std::cerr << "note: '" << file << "' was taken as the value of '" << flag << "'\n";
         }
         std::cerr << usage;
         return {std::nullopt, 2};
