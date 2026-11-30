@@ -304,8 +304,8 @@ cover Rust as well.
   [`Config::field_modes`](https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes).
 - [CLI & CMake](docs/integration.md): generator flags, CMake, package managers, cross-compiling
 - [OSM PBF walkthrough](docs/osm-pbf.md): one small program per decoder reading OSM planet files
-- [One optimization at a time](docs/optimizations.md): how the C++ decoders got fast, each step
-  measured
+- [One optimization at a time](docs/optimizations.md): how protobuf is decoded and how the C++
+  arena decoder got fast, each step measured
 - [Benchmarks](docs/benchmarks.md): the current numbers for both languages and how to reproduce
   them, with prost, rust-protobuf, quick-protobuf, femtopb and google-protobuf in the
   [Rust comparison](docs/benchmarks.md#other-rust-decoders)

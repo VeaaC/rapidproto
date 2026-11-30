@@ -445,7 +445,7 @@ Key properties:
   those. A field with no callback is skipped through a dedicated compile-time-wire skip keyed off
   its
   wire type, so a sparse-extract consumer (handling a few of many fields) stays cheap on the skipped
-  majority (measured at ins/B 10.6 → 4.1; see [Decoder performance](#decoder-performance)).
+  majority.
 - **Exact-match dispatch.** A callback claims a field only when its value type is *exactly*
   the field's `Value`; a wrong-but-convertible type or a duplicate is a **compile error**. The whole
   dispatch is compile-time: a hub `switch` (over the whole 1-byte tag for the common fields 1–15,
@@ -663,20 +663,16 @@ and locked at their chosen values; each is a single constant with a rationale co
 
 - **Flatten budget = 4 decode arms** (`LayoutOptions::flatten_budget`, applied in `arenagen/layout.cpp`).
   Forcing `RP_FLATTEN` is itself an optimization over letting the compiler decide, taken because
-  GCC's
-  inliner leaves throughput on the table in a large TU (Clang's does not need the help). This
-  budget is
-  what keeps that choice affordable: without it, forcing flatten costs so much build time on a large
-  schema that it is not a viable default at all. The planner walks the message graph, accumulates
-  each
-  message's closure cost in decode arms, and emits `RP_NOINLINE` alongside `RP_FLATTEN` where that
-  cost
-  exceeds the budget - stopping a *parent's* flatten there, which bounds every ancestor. A message
-  that
-  would inline no closure anyway (a leaf, or one whose every target is already marked) is exempt:
-  marking it would bound nothing below it and only cost a call. Cycles are broken by marking the
-  message
-  the back edge points at.
+  GCC's and Clang's inliners both leave throughput on the table in a large TU. GCC's flatten inlines
+  a message's whole sub-message closure. Clang's stops at the calls written in the decoder itself,
+  and a sub-message's decoder sits one call deeper, behind `arena_detail::decode_into`. This budget
+  is what keeps the choice affordable with GCC: without it, forcing flatten costs so much build time
+  on a large schema that it is not a viable default at all. The planner walks the message graph,
+  accumulates each message's closure cost in decode arms, and emits `RP_NOINLINE` alongside
+  `RP_FLATTEN` where that cost exceeds the budget - stopping a *parent's* flatten there, which
+  bounds every ancestor. A message that would inline no closure anyway (a leaf, or one whose every
+  target is already marked) is exempt: marking it would bound nothing below it and only cost a
+  call. Cycles are broken by marking the message the back edge points at.
 
   Tuned on **compile cost**, the cost the bound exists to control. Measured over eight googleapis
   schemas
@@ -706,8 +702,8 @@ and locked at their chosen values; each is a single constant with a rationale co
 
   **Known gap:** the exemption is on inlining nothing *itself*, not on being small. A message far
   over
-  budget on its own arms whose every target is already marked stays flattened, so each of its
-  parents
+  budget on its own arms whose every target is already marked stays flattened, so with GCC each of
+  its parents
   absorbs its whole body - on a synthetic schema whose parent holds ten such 41-arm children, that
   parent's decoder is 134 KB of `.text` against 20 KB when the child is marked instead. It is
   reachable
@@ -985,39 +981,8 @@ constant, and reproduce rather than quote. What the results mean structurally:
   conservative against those floors) and the arm's own measured spread. A genuine *sub*-floor codegen
   change is confirmed instead by retired **instructions/byte**, deterministic and
   placement-invariant
-  (a rough proxy for work, blind to the stalls above). Shipped so far: **field-order threading**
-  of both
-  decode loops (see [Field-order threading](#field-order-threading)) - after each field a depth-2
-  constant-tag probe jumps straight to the next expected field, converting per-field N-way
-  dispatch into a
-  predictable 2-way branch for the common ascending-order wire, and giving on gcc ≈2× throughput on
-  scalar-heavy dispatch-bound arena records (ins/B 15.2 → 11.3), +16% on the mixed `Dataset`
-  (ins/B 11.4 → 9.7), ≈2× on a dense streaming consumer (ins/B 12.7 → 7.8), and ≈2.3× on a
-  sparse-extract
-  streaming consumer (ins/B 10.6 → 4.1, the biggest winner, since the dedicated per-wire skip
-  makes the
-  skipped majority cheap) - at about −11% arena bench `.text` (the threaded label is emitted once
-  per
-  field); a fused 1-byte-tag fast path in `read_tag` (~10% on both compilers);
-  driving both decode loops with a fused `read_tag_or_end` (one bounds check instead of `at_end()` +
-  `read_tag()`, tag held as a value not `std::optional`), which closed most of the protozero gap on
-  nested/message-heavy decode (≈2× nested-message throughput on gcc, at or above protozero on
-  clang); a
-  raw-byte peek switch that dispatches single-byte tags (fields 1–15) without splitting field from
-  wire;
-  `RP_FLATTEN` on generated `decode()`, which recovers the inlining GCC leaves on the table in a
-  large
-  translation unit (~30% more retired instructions on message/skip-heavy shapes, where Clang was
-  already
-  inlining - but a large closure is what makes a schema slow, or impossible, to compile, so the
-  planner
-  bounds it: see the flatten budget under [Tuning](#tuning-benchmark-driven-knobs)); and, for the
-  arena's packed scalars, pre-sizing the array from the wire length plus a single
-  bulk copy of a packed **fixed-width** array on little-endian (≈2–2.5× packed varint, ≈5× packed
-  fixed,
-  ahead of protoc). That bulk copy moves a whole packed *array* in one `memcpy`; an earlier
-  attempt to
-  `memcpy` a *single* fixed-width field, by contrast, showed no effect under the same control.
+  (a rough proxy for work, blind to the stalls above). The decoder optimizations shipped so far,
+  what each changes and what it bought, are in [`docs/optimizations.md`](docs/optimizations.md).
 
 **The `protoc` baseline version matters - and is selectable without vendoring protobuf.** An old
 baseline flatters the arena (libprotobuf's own decoder has sped up markedly across releases).
@@ -1041,7 +1006,8 @@ apart (shuffle-relink calibration, recipe in docs/running-benchmarks.md; the ben
   fixed-width field);
   others reproduced on both compilers and *were* shipped (the fused `read_tag` /
   `read_tag_or_end`, the
-  peek-switch dispatch, and the packed-array bulk copy above).
+  peek-switch dispatch, and the
+  [packed-array bulk copy](docs/optimizations.md#packed-pre-sizing)).
 - **Quiesce the box, and measure the floor rather than assuming one** - `tests/bench_box.sh setup` /
   `restore`, then compare a revision against *itself* to bound what the run can resolve.
   See [Reproducing](docs/benchmarks.md#reproducing) for the box and
@@ -1160,9 +1126,9 @@ reflected (a documented simplification; decoders accept both wire forms).
   a fixed set of schemas on both compilers; `bench.py run`/`experiment` embed the same sweep into
   their snapshots under `--compile` (opt-in) and gate it, so a codegen-cost regression fails an
   experiment run with that flag. It
-  exists because those costs were invisible while scaling badly: `RP_FLATTEN` on every
-  `rp_decode_into` transitively inlines the sub-message closure, bounded by the flatten budget
-  above; the headline magnitudes live in
+  exists because those costs were invisible while scaling badly: with GCC, `RP_FLATTEN` on every
+  `rp_decode_into` inlines the whole sub-message closure, bounded by the flatten budget above; the
+  headline magnitudes live in
   [docs/benchmarks.md](docs/benchmarks.md#compile-cost). Peak RSS is measured because it is the failure that actually stops a
   build: one arena TU peaks near 1 GB on gcc.
 

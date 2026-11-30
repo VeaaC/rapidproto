@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 192" font-family="system-ui,sans-serif">
+<rect width="880" height="192" fill="#fcfcfb"/>
+<style>.t{font-size:14.5px;font-weight:600;fill:#0b0b0b}.a{font-size:11px;fill:#52514e}.g{font-size:10px;fill:#52514e}.m{font-size:11px;font-family:ui-monospace,monospace;fill:#0b0b0b}.mg{font-size:10px;font-family:ui-monospace,monospace;fill:#52514e}</style>
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#52514e"/></marker><marker id="ahb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#2a78d6"/></marker></defs>
+<path d="M 96 50 L 96 44 L 362 44 L 362 50" fill="none" stroke="#52514e" stroke-width="1"/>
+<text x="229.0" y="36" class="m" text-anchor="middle">field 1, name = "ab"</text>
+<path d="M 380 50 L 380 44 L 578 44 L 578 50" fill="none" stroke="#52514e" stroke-width="1"/>
+<text x="479.0" y="36" class="m" text-anchor="middle">field 2, id = 150</text>
+<path d="M 596 50 L 596 44 L 794 44 L 794 50" fill="none" stroke="#52514e" stroke-width="1"/>
+<text x="695.0" y="36" class="m" text-anchor="middle">field 3, tags = ["x"]</text>
+<rect x="96" y="56" width="62" height="32" fill="#d9d8d5" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="127.0" y="76" class="m" text-anchor="middle">0x0a</text>
+<text x="127.0" y="104" class="g" text-anchor="middle">tag</text>
+<rect x="164" y="56" width="62" height="32" fill="none" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="195.0" y="76" class="m" text-anchor="middle">0x02</text>
+<text x="195.0" y="104" class="g" text-anchor="middle">length</text>
+<rect x="232" y="56" width="62" height="32" fill="none" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="263.0" y="76" class="m" text-anchor="middle">0x61</text>
+<text x="263.0" y="104" class="g" text-anchor="middle">'a'</text>
+<rect x="300" y="56" width="62" height="32" fill="none" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="331.0" y="76" class="m" text-anchor="middle">0x62</text>
+<text x="331.0" y="104" class="g" text-anchor="middle">'b'</text>
+<rect x="380" y="56" width="62" height="32" fill="#d9d8d5" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="411.0" y="76" class="m" text-anchor="middle">0x10</text>
+<text x="411.0" y="104" class="g" text-anchor="middle">tag</text>
+<rect x="448" y="56" width="62" height="32" fill="none" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="479.0" y="76" class="m" text-anchor="middle">0x96</text>
+<text x="479.0" y="104" class="g" text-anchor="middle">value</text>
+<rect x="516" y="56" width="62" height="32" fill="none" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="547.0" y="76" class="m" text-anchor="middle">0x01</text>
+<text x="547.0" y="104" class="g" text-anchor="middle">value</text>
+<rect x="596" y="56" width="62" height="32" fill="#d9d8d5" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="627.0" y="76" class="m" text-anchor="middle">0x1a</text>
+<text x="627.0" y="104" class="g" text-anchor="middle">tag</text>
+<rect x="664" y="56" width="62" height="32" fill="none" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="695.0" y="76" class="m" text-anchor="middle">0x01</text>
+<text x="695.0" y="104" class="g" text-anchor="middle">length</text>
+<rect x="732" y="56" width="62" height="32" fill="none" stroke="#52514e" stroke-width="1" rx="3"/>
+<text x="763.0" y="76" class="m" text-anchor="middle">0x78</text>
+<text x="763.0" y="104" class="g" text-anchor="middle">'x'</text>
+<text x="60" y="76" class="a" text-anchor="start">bytes</text>
+<rect x="96" y="124" width="266" height="54" fill="none" stroke="#52514e" stroke-width="1" rx="3" stroke-dasharray="3 3"/>
+<text x="106" y="144" class="mg" text-anchor="start">tag 0x0a = 1 &#215; 8 + 2</text>
+<text x="106" y="162" class="g" text-anchor="start">field 1, wire type 2: a length follows</text>
+<rect x="380" y="124" width="348" height="54" fill="none" stroke="#52514e" stroke-width="1" rx="3" stroke-dasharray="3 3"/>
+<text x="390" y="144" class="mg" text-anchor="start">0x96 0x01: 7 bits per byte, the high bit set</text>
+<text x="390" y="162" class="mg" text-anchor="start">while more follow: 0x16 + 0x01 &#215; 128 = 150</text>
+</svg>

@@ -1938,13 +1938,14 @@ void emit_decode_def(const Emit& emit, const MessageNode& message) {
         "// NOLINTNEXTLINE(readability-function-cognitive-complexity): generated field dispatch\n");
     // out/arena are [[maybe_unused]]: an empty message writes nothing to `out`, and a scalar-only
     // message allocates nothing from `arena`.
-    // RP_FLATTEN: inline the wire primitives / dispatch / sub-decodes into this one function. GCC's
-    // large-TU inliner is otherwise far more conservative than Clang's, leaving them out-of-line.
+    // RP_FLATTEN: force the calls in this function inline. GCC's flatten goes on to any depth (the
+    // wire primitives, dispatch, sub-decodes); Clang's takes only the calls written here. Without
+    // it, neither compiler inlines enough in a large TU, and decoding is slower.
     //
     // RP_NOINLINE additionally when the layout planner's flatten budget marked this message: that
-    // stops a PARENT's flatten from absorbing this decoder's body, which is what bounds the
+    // stops a parent's flatten from absorbing this decoder's body, which is what bounds GCC's
     // whole-closure growth on a large schema. RP_FLATTEN still applies here, so this decoder keeps
-    // inlining its own callees down to the next marked message.
+    // inlining its own callees (with GCC, down to the next marked message).
     p.print(
         "RP_FLATTEN $NI$inline bool $Q$::rp_decode_into([[maybe_unused]] $Q$& out,"
         " ::rapidproto::ByteView body, [[maybe_unused]] ::rapidproto::Arena& arena,"

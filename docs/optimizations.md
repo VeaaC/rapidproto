@@ -1,243 +1,360 @@
-# A protobuf decoder, one optimization at a time
+# One optimization at a time
 
-*How the decoders got fast: seven optimizations, re-enabled one at a time and measured. Back
-to the [README](../README.md); the maintained numbers live in [benchmarks.md](benchmarks.md).*
+RapidProto generates a decoder for each message in a protobuf schema. Its C++
+[arena decoder](arena.md) reads a message's bytes into a struct generated for that message. Most of
+its speed comes from seven optimizations. We switched all seven off in the shipped code, then put
+them back one at a time and measured after each. Together they take the decoder from 2.4 to 6.1
+times the throughput of
+[protoc's generated code](https://protobuf.dev/reference/cpp/cpp-generated/) on `Dataset`, a
+benchmark payload of mixed records. RapidProto also generates a [streaming decoder](streaming.md),
+which passes the fields you ask for to your [handlers](streaming.md#handlers) instead of building
+a message. It comes up once here, where forced inlining changed it most.
 
-RapidProto is a code generator that turns protobuf schemas into C++ decoders - an arena
-decoder that materializes a whole message tree, and a streaming decoder that hands each field
-to a callback. Both ended up fast, but "fast" arrived one change at a time, and some of these
-optimizations are quite interesting. This article tries to go through a few of them, explain
-them, and show the impact they have.
+## How a decoder reads protobuf
 
-## How these numbers were made
+On the wire a message is nothing but its fields, one after another, each made of a tag and a value.
+The tag holds the field's number, which the schema assigns, and the wire type, which says how the
+value is stored. It's written as a varint, seven bits per byte with the low bits first. Every byte
+but the last has its high bit set. Since a tag's value is the field number times eight plus the
+wire type, the tags of fields 1 to 15 fit in one byte.
 
-What is measured is the generated decoder's throughput divided by a reference decoder's
-throughput on the same bytes in the same binary: protoc (libprotobuf 4.25.3) for arena
-benchmarks, protozero for streaming benchmarks. A step's change on a benchmark is shown in
-the charts only when it exceeds that benchmark's own measured noise.
+Most numbers are varints too, while `double`, `fixed32` and the other fixed-width types take 4 or 8
+bytes. Strings, bytes, sub-messages and packed arrays are length-delimited, with a varint length in
+front of their bytes. A repeated number field can arrive as one tagged value per element, or as a
+packed array that holds its elements back to back in one length-delimited value under a single
+tag. The protobuf [encoding guide](https://protobuf.dev/programming-guides/encoding/) covers the
+rest.
 
-The suite mixes synthetic sweeps (packed varints, zigzag, enums), record shapes, and real
-payloads - a mixed-record `Dataset`, Google's two reference messages, and OSM PBF blocks.
+Take this example message:
 
-Most are narrow on purpose: a sweep isolates one wire shape, so a step that does not touch that
-shape leaves it flat - which is why each chart moves only a few bars. `Dataset` is the one that
-exercises the whole decoder at once; read it as the end-to-end number, and the sweeps as where that
-number comes from.
+```proto
+message Item {
+  string name = 1;
+  uint32 id = 2;
+  repeated string tags = 3;
+}
+```
 
-One caveat: everything here was produced at one point in time (one revision, clang 20,
-September 2026); the maintained numbers are in [benchmarks.md](benchmarks.md).
+With `name = "ab", id = 150, tags = ["x"]` it encodes to ten bytes. Its first byte, `0x0a`, is the
+tag of field 1 with wire type 2, length-delimited. The value 150 needs more than seven bits and
+takes two bytes, `0x96 0x01`.
+
+![The ten bytes 0a 02 61 62 10 96 01 1a 01 78 split into three fields, with the tag 0x0a worked out as field 1, wire type 2, and the varint 0x96 0x01 as 150.](ladder/diagram-wire.svg)
+
+A decoder for this message is a loop. It reads a tag, picks the field by its number, checks the wire
+type against the schema and decodes the value into the field's member of the struct. The arena
+decoder allocates the struct and its arrays from its arena, where an allocation usually only moves a
+pointer forward and everything is freed at once.
 
 ## The baseline
 
-The starting point is the decoder a careful first implementation would produce. One loop per
-message: read a tag, switch on the field number, decode the value into the struct, validate
-everything on the way. Repeated fields append to a geometrically growing array. Varint
-readers have a 1-byte fast path. Strings are copied. The compiler inlines whatever it feels
-like.
-
-With all of that, the arena baseline decodes `Dataset` at 2.4× protoc - and the streaming
-baseline ranges from 0.9× protozero on the 1-byte varint sweep to 1.8× on `sparse-skip`.
-
-![Baseline](ladder/ladder-step0.svg)
-
-## Step 1: borrowed strings
-
-A decoded string does not need its own bytes - the input buffer already has them. The arena
-stores every string and bytes field as a {pointer, length} view into the input: no copy, no
-allocation, no small-string optimization to branch on.
-
-![Copied vs borrowed strings](ladder/diagram-strings.svg)
-
-`Dataset` is string-heavy and gains ×1.42; `google_message2` gains ×1.14 and
-`many msgs, tiny arrays` ×1.18. Arena memory for
-`Dataset` drops from 1.23 MB to 1.03 MB - against protoc's 1.97 MB for the same payload.
-The streaming side is unaffected by construction: its API has handed out `string_view`s from
-the beginning.
-
-![Step 1](ladder/ladder-step1.svg)
-
-## Step 2: packed pre-sizing
-
-A packed repeated field arrives length-prefixed, and the length says a lot. For fixed-width
-elements it gives the exact element count; for varints it bounds the count from above (each
-element is at least one byte). So instead of growing an array element by element, the
-decoder allocates the bound once, decodes into place, and returns the unused tail to the
-arena - the trim just moves the arena's bump cursor back, since nothing else allocated in
-between.
-
-![Packed pre-sizing](ladder/diagram-presize.svg)
-
-For fixed-width elements on a little-endian machine there is a second consequence: the wire
-span already is the array's byte image, so the whole fill is one `memcpy`. That is how
-`packed double` gains ×1.93. The varint sweeps gain ×1.14-1.4 from the pre-sizing alone, and
-`few msgs, big arrays` gains ×1.57. Twenty benchmarks speed up on this step, none slow
-down. The streaming decoder passes each value to a callback, so there is no array to
-pre-size and it stays where it was.
-
-![Step 2](ladder/ladder-step2.svg)
-
-## Step 3: forced inlining
-
-The decode loop calls small wire primitives constantly - read a varint, read a length, skip
-a value. `RP_FLATTEN` (gcc and clang's `flatten` attribute) tells the compiler to inline
-the entire call tree into each generated decode function, and it turns out compilers are
-far too conservative, clang included: without the attribute, per-element read helpers stay
-out of line and the cursor round-trips through calls.
-
-This is the broadest optimization step - 36 benchmarks improve. The all-1-byte varint sweep
-gains ×3.04, the streaming version of the same sweep gains ×2.25 (crossing protozero here for
-the first time), and `sparse-skip` gains ×1.71 because the skip helpers now inline too.
-
-Two costs. First, unbounded flattening would inline entire sub-message decoders into their
-parents, so a custom layout planner marks large decoders as inline barriers - flatten inside,
-never inline into parent. Second, one regression: the nesting-heavy streaming `nested-msg` benchmark
-falls to 0.68× of its previous speed on this step and never recovers; flattening a recursion-heavy shape can make it
-worse. Compile time and code size also pay for this step; the shipped build's compile costs
-are tracked in [benchmarks.md](benchmarks.md).
-
-![Step 3](ladder/ladder-step3.svg)
-
-## Step 4: fused tag reads
-
-Decoding every field starts with the same three questions: is the buffer done, is the next varint a
-valid tag, what field is it. Asking them separately means two bounds checks per field. The
-fused read answers all three from one bounds check, returning end, tag, or error in a single
-step - and inside it, a tag byte below 128 short-circuits: field number and wire type fall
-out of one byte with a shift and a mask.
+With all seven optimizations off, the loop for the example message comes down to this:
 
 ```cpp
-// Before: three separate questions, two bounds checks.
-if (p == end) return done;                   // buffer finished?
-uint64_t tag;
-p = read_varint(p, end, &tag);               // read the tag varint (checks bounds again)
-if (!p) return error;                        // valid?
-uint32_t field = tag >> 3, wire = tag & 7;   // which field, which wire type
-
-// After: the common case - a single-byte tag - settled by one check.
-if (p < end && (*p & 0x80) == 0) {           // in range AND one byte
-    uint32_t field = *p >> 3;                // field number
-    uint32_t wire  = *p & 7;                 // wire type
-    ++p;
-    // ... dispatch on (field, wire); reject field 0 and wire types 6, 7
+// The baseline's loop for the example message, with plain names; error checks and the readers'
+// bodies are left out.
+while (p < end) {
+    Tag tag;
+    p = read_tag(p, end, &tag);  // a varint, split into field number and wire type
+    switch (tag.field) {
+    case 1:  // name
+        if (tag.wire != WireType::Len) break;
+        p = read_length_delimited(p, end, &bytes);
+        msg.name = copy_to_arena(bytes, arena);
+        continue;
+    case 2:  // id
+        if (tag.wire != WireType::Varint) break;
+        p = read_varint(p, end, &value);
+        msg.id = static_cast<std::uint32_t>(value);
+        continue;
+    case 3:  // one element of tags
+        if (tag.wire != WireType::Len) break;
+        p = read_length_delimited(p, end, &bytes);
+        *append(msg.tags, arena) = copy_to_arena(bytes, arena);
+        continue;
+    }
+    p = skip_value(p, end, tag);  // an unknown field, or a wrong wire type
 }
-// multi-byte or invalid tags fall through to the full validating read
 ```
 
-The gains concentrate where fields are small and plentiful: `Dataset` +11%,
-`google_message1` +10%, `google_message2` +10%, `many msgs, tiny arrays` +11%. Two enum
-sweeps lose ground, `rv-enum fx1` by 11% and `rv-enum mix13` by 3%, and the streaming
-`mixed` benchmark reads 5% slower.
+`append` starts an array with room for four elements and doubles it when it's full, copying the
+elements over. `copy_to_arena` copies the string's bytes into the arena. Every build in the series
+checks the input as thoroughly as the shipped decoder does (see the
+[decoding rules](semantics.md)).
 
-![Step 4](ladder/ladder-step4.svg)
+We measured in September 2026 with clang++-20 and protoc from libprotobuf 4.25.3. Each figure is
+the arena decoder's throughput over protoc's on the same input in the same program, each
+throughput the median of five runs. Where a change needs explaining, we also give two figures from
+the CPU's counters. Instructions per byte of input measure how much work the decoder does, and
+instructions per cycle how smoothly that work runs. [Benchmarks](benchmarks.md) has today's
+figures. Every chart shows the same benchmarks, whole messages first:
 
-## Step 5: SWAR varint kernels
+- [`Dataset`](benchmarks.md#c): 2,000 proto3 records that mix numbers, strings and sub-messages,
+  each with a packed array of five `int32`.
+- `google_message1`: a 228-byte proto2 message from
+  [Google's benchmark payloads](benchmarks.md#googles-benchmark-payloads).
+- `scalar records (dispatch-bound)`: 20,000 records of small numeric fields and two small
+  sub-messages, the fields always in the same order and nearly all of them present. Most of the
+  time goes to finding out which field comes next.
+- `osm_blocks`: the 246 data blocks of an
+  [OpenStreetMap extract](benchmarks.md#openstreetmap-data) of Bremen, decompressed before timing.
+  They're mostly packed arrays.
+- `packed double(fixed)`: 200 messages, each one packed array of 1,000 `double`s.
+- `rv fx1`: arrays of a million packed varints, every one a single byte, from the
+  [`rv` pools](benchmark-method.md#payloads).
+- `rv mix13`: the same, with varints of one to three bytes in a uniform mix.
 
-In the builds so far, a packed repeated varint is decoded one byte at a time: read a byte,
-test the continuation bit, read the next byte if it is set. This is inherently sequential,
-and on mixed-width data branch prediction cannot help much - the mispredictions hurt a lot.
+![Bar chart of the baseline build: the arena decoder's throughput as a multiple of protoc's on each benchmark, from 2.4 on Dataset down to 0.56 on packed double(fixed).](ladder/ladder-step0.svg)
 
-One idea is to have dedicated decoders (so-called kernels) for various value distributions.
-A kernel loads 64 bits at a time and tries to decode multiple varints in parallel,
-optimizing for a specific distribution. The high bit of each byte marks continuation, a
-multiply-and-shift gathers those eight bits into a mask, and three shift-and-mask rounds
-compact each value's 7-bit groups into a contiguous result. One branch for the whole 64-bit
-word now replaces one branch per byte.
+Each bar is one of those figures, and the dashed line marks protoc. In the step charts, the part of
+a bar that a step changed is blue for a gain, orange for a loss and grey when the change is within
+that benchmark's noise. We take the noise to be how far protoc's own throughput on the same input
+drifted across the builds, or 3% where that's less. For `scalar records` it's about 20%, which
+keeps its gains of 18% and 16% at steps 4 and 6 grey.
 
-![SWAR varint decode](ladder/diagram-swar.svg)
+## Borrowed strings
 
-This requires, of course, that the decoder properly predicts the distribution: it probes the
-first 64 bytes of each span and picks the kernel to match. As this adds overhead it only
-makes sense for larger payloads (in our case 256+ bytes).
+In the baseline every non-empty string cost an allocation and a copy. The decoder took room for the
+string from the arena, copied its bytes there with `memcpy` and stored a pointer to the copy. Now it
+leaves the bytes where they are, in the input you passed to `decode`, and stores a pointer to them.
+Nothing is allocated or copied. In both builds the field is the same 12-byte `ArenaString` of
+pointer and length, with an accessor that returns a `std::string_view`.
 
-The kernels are written in a portable fashion - no SIMD intrinsics, just basic integer
-instructions, a technique called SWAR (SIMD within a register) - but often compile into SIMD
-instructions anyway.
+![In the baseline the string "/index.html" is copied from the input into the arena; with borrowed strings the field in the arena holds a pointer into the input and a length.](ladder/diagram-strings.svg)
 
-The diagram's two operations are a function each. The continuation mask gathers every byte's
-high bit into eight bits - one multiply and one shift - and the compaction folds each value's
-7-bit groups into a contiguous integer in three shift-and-mask rounds:
+`Dataset` decoded 42% faster and used 1.03 MB of arena memory instead of 1.23 MB.
+
+![Bar chart of step 1, borrowed strings: Dataset gains 42% and reaches 3.5 times protoc's throughput; the other bars stay grey.](ladder/ladder-step1.svg)
+
+The cost is a rule about lifetimes. Since the message points into the input, the input has to
+[stay alive](arena.md#the-arena) for as long as you read the message. When that's awkward,
+[`decode_owned`](arena.md#owned-messages) keeps the input, the arena and the message together.
+
+## Packed pre-sizing
+
+The baseline decoded a packed array value by value, as if each value had arrived on its own. Every
+value went through a capacity check. Whenever the array filled up, the decoder allocated one twice
+the size and copied everything over.
+
+Yet the length in front of a packed array, read before the first value, bounds how many values it
+holds. For fixed-width values it gives the count outright, 80 bytes being ten `double`s. With at
+least one byte per varint, a packed varint array holds at most one value per byte. The decoder now
+reserves that many slots up front and writes the values straight into them with no capacity check.
+Afterwards it hands back the slots it didn't fill. Since the array is still the arena's most recent
+allocation, that takes nothing more than moving the arena's pointer back.
+
+![The baseline grows an array for 87 varints from 4 slots to 8, 16, 32 and on, doubling and copying each time; step 2 allocates 190 slots for the 190-byte packed array once and returns the unused tail to the arena.](ladder/diagram-presize.svg)
+
+On a little-endian machine a packed array of fixed-width values has the same bytes as the finished
+array, and the decoder copies it with one `memcpy`, the way protoc does.
+
+`packed double(fixed)` decoded 93% faster, from about half protoc's speed to slightly ahead of it.
+`rv fx1` gained 34%, `rv mix13` 20%, `osm_blocks` 18%, and `Dataset`, with its five-value array in
+every record, 4%.
+
+![Bar chart of step 2, packed pre-sizing: packed double(fixed) gains 93%, rv fx1 34%, rv mix13 20%, osm_blocks 18% and Dataset 4%.](ladder/ladder-step2.svg)
+
+While a varint array decodes, the arena holds a slot for every one of the array's input bytes, 8
+bytes of arena per input byte for 64-bit values. That peak counts when you
+[limit the arena's memory](arena.md#limiting-memory).
+
+## Forced inlining
+
+The decode loop reads every value through small functions in RapidProto's `wire` namespace, such as
+one that reads a varint and one that skips a field. In the baseline the compiler's own heuristics
+decided which of those calls to inline.
+
+This step marks every generated decode function `RP_FLATTEN`. The macro expands to the `flatten`
+attribute, which makes the compiler inline every call written in the function. GCC then goes on
+into the calls inside those, to any depth. Clang, the compiler we measured with, leaves those deeper
+calls to its usual heuristics. A parent reaches a sub-message's decoder through a small helper, so
+with Clang that decoder is one of the deeper calls and mostly stays a call. Unbounded, GCC's flatten
+would copy every sub-message's decoder into its parent's, and the parent's into the grandparent's.
+The generator counts a message's fields together with those of the sub-messages it pulls in. A
+message that pulls in at least one and counts more than four stays a call in its parent.
+RapidProto's design notes call this the
+[flatten budget](https://github.com/VeaaC/rapidproto/blob/main/architecture.md#tuning-benchmark-driven-knobs).
+
+`rv fx1` became 3.0 times as fast with flatten, running 11.75 instructions per byte of input instead
+of 25.75. `osm_blocks` gained 33% and `Dataset` 22%.
+
+![Bar chart of step 3, forced inlining: rv fx1 becomes 3.0 times as fast, osm_blocks gains 33%, scalar records 30%, Dataset 22% and rv mix13 21%.](ladder/ladder-step3.svg)
+
+The streaming decoder, measured against [protozero](https://github.com/mapbox/protozero), gained
+here too. On `rv fx1` it went from 11% slower than protozero to 2.0 times its throughput, and on
+`sparse-skip`, where three fields in four have no handler and get skipped, it ran 71% faster. On
+`nested-msg`, 2,000,000 one-field sub-messages each decoded from a handler, it ran 32% slower for a
+reason we didn't look into.
+
+Flattening makes the code bigger and slower to compile. With g++-13, a schema of 288 messages from
+Google's public API definitions didn't finish compiling within 280 seconds under unbounded flatten.
+With the budget it took 129.
+
+## Fused tag reads
+
+Before each field the loop has to know whether any input is left, whether the next tag is valid and
+which field it names. In the baseline the loop compared its position with the end before `read_tag`
+compared it again inside its varint read. Only once the whole varint was read did it split off the
+field number and wire type and check them.
+
+`read_tag_or_end` settles all three with one comparison against the end and reports a tag, the end
+of the input or an error. When the first byte's high bit is clear, that byte is the whole tag. A
+shift and a mask then give the field number and wire type without a varint loop. A second fast path
+handles two-byte tags.
 
 ```cpp
-// continuation mask: bit i = high bit of byte i (one multiply, one shift)
-uint64_t continuation_mask(uint64_t w) {
-    return ((w & 0x8080808080808080) * 0x0002040810204081) >> 56;
+// The top of the loop after this step, with error reporting left out.
+TagState state;
+p = read_tag_or_end(p, end, &tag, &state);  // the only end check
+if (state == TagState::End) break;
+if (state == TagState::Error) return false;
+
+// Inside read_tag_or_end, after the end check, a one-byte tag:
+if ((*p & 0x80) == 0) {
+    field = *p >> 3;
+    wire = *p & 7;
+    if (field != 0 && wire != 6 && wire != 7) {  // field 0 and wire types 6 and 7 are invalid
+        // ... store the tag, set state to TagState::Tag ...
+        return p + 1;
+    }
+}
+```
+
+The fused read made `Dataset` 11% faster and `google_message1` 10%.
+
+![Bar chart of step 4, fused tag reads: Dataset gains 11% and google_message1 10%; the other bars stay grey.](ladder/ladder-step4.svg)
+
+## SWAR varint kernels
+
+A pre-sized packed varint array still decoded a byte at a time. The loop added each byte's low
+seven bits to the value and tested its high bit to see whether the value went on, one branch per
+byte. When all values have the same length, the branch predictor learns the pattern. When
+lengths vary from value to value, it keeps guessing wrong. At this point `rv mix13`, with values of
+one to three bytes, ran at 1.14 instructions per cycle, against 4.84 on `rv fx1`.
+
+SWAR, short for SIMD within a register, treats a 64-bit integer as eight bytes side by side. The
+decoder loads eight input bytes at once and handles them together with plain integer arithmetic.
+`bytemask8` gathers the eight high bits into a mask with a multiply and a shift. One instruction
+then finds the next value's end in the mask, which gives its length and where the value after it
+starts, with no test per byte. `compact7` joins that value's seven-bit groups into one number in
+three rounds of shifts and masks.
+
+```cpp
+#include <cstdint>
+
+// Bit i of the result is the high bit of byte i of w: set while a varint continues.
+inline std::uint64_t bytemask8(std::uint64_t w) noexcept {
+    return ((w & 0x8080808080808080ULL) * 0x0002040810204081ULL) >> 56U;
 }
 
-// compact each value's 7-bit groups into a contiguous integer (three shift-and-mask rounds)
-uint64_t compact7(uint64_t x) {   // continuation bits already cleared
-    x = ((x & 0x7F007F007F007F00) >> 1) | (x & 0x007F007F007F007F);
-    x = ((x & 0x3FFF00003FFF0000) >> 2) | (x & 0x00003FFF00003FFF);
-    x = ((x & 0x0FFFFFFF00000000) >> 4) | (x & 0x000000000FFFFFFF);
+// Joins the low seven bits of each byte into one value, byte 0 lowest.
+inline std::uint64_t compact7(std::uint64_t x) noexcept {
+    x = ((x & 0x7F007F007F007F00ULL) >> 1U) | (x & 0x007F007F007F007FULL);
+    x = ((x & 0x3FFF00003FFF0000ULL) >> 2U) | (x & 0x00003FFF00003FFFULL);
+    x = ((x & 0x0FFFFFFF00000000ULL) >> 4U) | (x & 0x000000000FFFFFFFULL);
     return x;
 }
 ```
 
-A kernel loads a word, uses the mask to find where each varint ends, and runs `compact7` on
-the pieces - one branch per 64-bit word instead of one per byte.
+![Eight bytes in one 64-bit load: one multiply and one shift turn their high bits into the mask 1 0 1 0 0 1 1 0, and three shift-and-mask rounds per value turn the bytes into the values 150, 300, 8 and 49874.](ladder/diagram-swar.svg)
 
-The all-1-byte sweep (`rv fx1`) gains 13% - its continuation bit never varies, so the branch
-it lost was a predicted one. The multi-byte and mixed sweeps gain the most: ×2.33 on the
-enum mix, ×1.96 on the all-10-byte sweep, ×1.29 on uniformly random widths. The streaming
-side stays unaffected: that decoder hands each value to a callback as
-it is decoded, and without a bulk fill the kernels remain unused.
+Each loop built this way is a kernel fitted to one mix of value lengths. The decoder has several and
+picks one by the lengths it finds in an array's first 64 bytes. An array shorter than 256 bytes
+stays with the byte loop, where scanning those 64 bytes first would cost more than it saves.
 
-![Step 5](ladder/ladder-step5.svg)
+The kernels made `rv mix13` 2.1 times as fast while it ran 80% more instructions per byte, now at
+4.3 per cycle. `rv fx1` gained only 13%, though its instructions per byte fell by two thirds. With
+every value one byte long, its branch had always gone the same way and been predicted all along.
 
-## Step 6: the one-byte peek hub
+![Bar chart of step 5, SWAR varint kernels: rv mix13 becomes 2.1 times as fast, rv fx1 gains 13% and osm_blocks 4%.](ladder/ladder-step5.svg)
 
-Fields numbered 1 through 15 have single-byte tags, and most messages live entirely in that
-range. So before doing a full tag read, the loop peeks at the raw byte and switches on it
-directly - each known tag byte jumps straight to a label that decodes that field, tag
-already consumed. Anything else (higher fields, unknown fields, a non-minimal encoding)
-falls through to the general path from step 4, unchanged.
+The kernels make the decoder bigger. They're compiled once per element type and kept out of line,
+where every packed field of that type shares them.
 
-![One-byte peek hub](ladder/diagram-hub.svg)
+## The one-byte peek hub
 
-A single benchmark moves on this step, but it is `Dataset`, the suite's mixed real-world
-payload, at ×1.23. Elsewhere a switch on a byte is still a switch. The hub's second job is
-structural - it turns each field's decode into an addressable label, and labels are what the
-next step needs.
+Until this step, every field's tag was split into field number and wire type before a switch on the
+number picked the field. For fields 1 to 15 the tag is a single byte that already names both. This
+step puts a hub at the top of the loop. It peeks at the next byte without consuming it and switches
+on the byte's raw value. Each case is the one-byte tag of a field the schema declares and jumps
+straight to that field's code, a `goto` label inside the decode function. Any other byte goes on to
+the fused read and the old switch, which now jumps to the same labels. For the example message, the
+hub has three cases, and the compiler turns them into three compares.
 
-![Step 6](ladder/ladder-step6.svg)
+![The hub peeks at one byte: 0x0a jumps to name, 0x10 to id and 0x1a to tags, and any other byte goes to the general fused tag read.](ladder/diagram-hub.svg)
 
-## Step 7: field-order threading
+A message with more fields, like the records of `Dataset` or `scalar records`, gets a jump table
+instead, one indirect jump per field, just as its switch on the field number did. The hub saves the
+work around that jump, since matching the raw byte takes the place of splitting the tag and
+checking the wire type. `Dataset` decoded 23% faster, with 9% fewer instructions per byte and more
+of them done per cycle.
 
-Encoders write fields in ascending field-number order - protoc does, and the spec recommends
-it. That makes the next tag predictable: after field 3, expect field 4 or 5. So each
-field's label ends by comparing the next byte against the constant tags of the next two
-expected fields, and jumping straight to the matching field's label. A repeated field checks for another
-element of itself first. A oneof's siblings are skipped - at most one member occurs. On an
-in-order wire the decoder becomes a chain of direct, mostly correctly predicted branches; the
-dispatch switch from step 6 only catches the exceptions.
+![Bar chart of step 6, the one-byte peek hub: Dataset gains 23% and reaches 5.8 times protoc's throughput; the other bars stay grey.](ladder/ladder-step6.svg)
 
-Concretely, this is the generated label for field 1, ending by trying the next expected tags:
+Fields numbered 16 and up take the general path as before, since their two-byte tags never match a
+case.
+
+## Field-order threading
+
+protoc writes a message's fields in field-number order, so field 2 usually follows field 1. The
+wire format doesn't [promise that order](https://protobuf.dev/programming-guides/encoding/#order),
+and a decoder has to accept any, but it can bet on field-number order. Threading links each field's
+code to the code of the fields that usually come next. Each field now ends with probes, each a
+compare of the next byte with the tag of a likely successor. There are up to two for the fields
+that usually follow, and a repeated field first checks for another value of its own. On a match the
+decoder jumps straight to that field's code. When no probe matches, it goes back to the hub, having
+spent a few compares. For the example message, the probes chain the three fields together.
+
+![The example message threaded: after name the decoder tests the next byte for 0x10 or 0x1a, after id for 0x1a, after tags for another element, and on a miss it falls back to the hub.](ladder/diagram-threading.svg)
+
+In a message with many fields, the hub's indirect jump lands somewhere different on every field,
+and the CPU has to guess where. A probe is a compare and a branch to a fixed place. With the fields
+in order, its outcome barely changes from one message to the next. Here are two of the example
+message's labels as the generator writes them:
 
 ```cpp
-do_field_1:
-    // ... decode field 1 into the struct ...
-    // fields arrive in ascending order, so try the next tags and jump straight there:
-    if (p < end && *p == raw_tag(2, Varint)) { ++p; goto do_field_2; }
-    if (p < end && *p == raw_tag(3, Len))    { ++p; goto do_field_3; }
-    continue;   // guessed wrong -> back to the step-6 dispatch switch
+// Trimmed: namespace qualifiers, the value reads and the error checks are left out.
+// raw_tag(2, WireType::Varint) is 0x10 and raw_tag(3, WireType::Len) is 0x1a.
+rp_do_1: {  // name
+    // ... read the string, store it as the name ...
+    if (rp_c < rp_cend && *rp_c == raw_tag(2, WireType::Varint)) { ++rp_c; goto rp_do_2; }
+    if (rp_c < rp_cend && *rp_c == raw_tag(3, WireType::Len)) { ++rp_c; goto rp_do_3; }
+    continue;  // back to the hub
+}
+rp_do_3: {  // one element of tags
+    // ... append the string ...
+    if (rp_c < rp_cend && *rp_c == raw_tag(3, WireType::Len)) { ++rp_c; goto rp_do_3; }
+    continue;
+}
 ```
 
-![Field-order threading](ladder/diagram-threading.svg)
+Threading took `scalar records` from 1.4 to 2.1 times protoc's throughput, a gain of 56%. It ran
+26% fewer instructions per byte, at 5.2 instructions per cycle instead of 4.1.
+`google_message1` gained 23%.
 
-The dispatch-bound benchmark gains ×1.56, `google_message1` ×1.23, the streaming 1-byte
-sweep picks up 9%, and `Dataset` finishes at 6.1× protoc. Two benchmarks lose ground:
-`osm_blocks` -4% and `many msgs, tiny arrays` -10%. Their fields often arrive in an order
-the probes do not expect, and each miss adds a failed comparison before the dispatch switch
-takes over.
+![Bar chart of step 7, field-order threading: scalar records gains 56%, google_message1 23% and Dataset 6%, while osm_blocks runs 4% slower.](ladder/ladder-step7.svg)
 
-![Step 7](ladder/ladder-step7.svg)
+`osm_blocks` ran 4% slower, because the measured build had a bug. When a packed array came next,
+the probe tested for the tag a single element of that field carries. A packed array arrives under
+its one length-delimited tag, so the probe always missed, and the decoder paid for the failed
+compares on top of the hub's jump. The shipped decoder probes for the tag a packed array arrives
+with. A later measurement found the fix made it 6% faster on `osm_blocks`.
 
-## Where it lands
+## The finished decoder
 
-Across the seven steps `Dataset` went from 2.4× protoc to 6.1× (clang; ~7× on gcc) - a full message
-tree, materialized and validated on the way. The sweeps spread out around that: several sit still on
-any step that misses their shape, and two - `osm_blocks` and `many msgs, tiny arrays` - give a little
-back on the last step (−4% and −10%, the field-order probes mispredicting their wire order), though
-both still finish far ahead of where they started (0.9×→1.5× and 1.5×→2.5× protoc). The decoder is
-specialized to each schema at compile time, so the figure you get tracks the shape of your data. The
-maintained numbers are in [benchmarks.md](benchmarks.md).
+![Bar chart of the baseline build against the finished decoder: every benchmark gains, Dataset becoming 2.5 times as fast at 6.1 times protoc's throughput and rv fx1 4.7 times as fast.](ladder/ladder-total.svg)
 
+The totals include one build that has no section. Right after borrowed strings, it turned on a
+tighter memory layout for the structs and moved no benchmark beyond its noise.
+
+Each step's gain was measured on top of the steps before it, so another order would give other
+numbers. With every other step in place, taking forced inlining back out costs `Dataset` 31% and
+`rv fx1` nothing, because the SWAR kernel that now decodes that array runs as many instructions
+either way. Borrowed strings are worth 55% on `Dataset` in the finished decoder, against the 42%
+they gained as the first step.
+
+Which optimizations matter depends on the data. Messages with many strings gain from borrowing,
+packed arrays from pre-sizing and the SWAR kernels, and messages of many small fields from the
+fused tag read, the hub and threading. Forced inlining sped up five of the seven benchmarks.
+RapidProto's Rust arena decoder borrows strings, pre-sizes packed arrays, runs the same SWAR kernels
+and has a hub too, but this series measured only C++.

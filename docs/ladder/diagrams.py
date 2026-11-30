@@ -56,6 +56,38 @@ def path_arrow(d, color=INK2, dash="", marker="ah"):
             f'marker-end="url(#{marker})"/>')
 
 
+# ---------------------------------------------------------------- the wire format
+def wire():
+    o = []
+    bw, gap, x0 = 62, 6, 96
+    bytes_ = [("0a", "tag"), ("02", "length"), ("61", "'a'"), ("62", "'b'"),
+              ("10", "tag"), ("96", "value"), ("01", "value"),
+              ("1a", "tag"), ("01", "length"), ("78", "'x'")]
+    fields = [(0, 4, 'field 1, name = "ab"'), (4, 3, "field 2, id = 150"),
+              (7, 3, 'field 3, tags = ["x"]')]
+    X = lambda i: x0 + i * (bw + gap) + (12 if i >= 4 else 0) + (12 if i >= 7 else 0)
+    for s, n, cap in fields:
+        a, b = X(s), X(s + n - 1) + bw
+        o.append(f'<path d="M {a} 50 L {a} 44 L {b} 44 L {b} 50" fill="none" '
+                 f'stroke="{INK2}" stroke-width="1"/>')
+        o.append(txt((a + b) / 2, 36, cap, "m"))
+    for i, (hx, role) in enumerate(bytes_):
+        x = X(i)
+        o.append(box(x, 56, bw, 32, BASE if role == "tag" else "none"))
+        o.append(txt(x + bw / 2, 76, "0x" + hx, "m"))
+        o.append(txt(x + bw / 2, 104, role, "g"))
+    o.append(txt(60, 76, "bytes", "a", "start"))
+    # how to read a tag and a varint
+    o.append(box(X(0), 124, X(3) + bw - X(0), 54, dash="3 3"))
+    o.append(txt(X(0) + 10, 144, "tag 0x0a = 1 &#215; 8 + 2", "mg", "start"))
+    o.append(txt(X(0) + 10, 162, "field 1, wire type 2: a length follows", "g", "start"))
+    o.append(box(X(4), 124, X(6) + bw - X(4) + 150, 54, dash="3 3"))
+    o.append(txt(X(4) + 10, 144, "0x96 0x01: 7 bits per byte, the high bit set", "mg", "start"))
+    o.append(txt(X(4) + 10, 162, "while more follow: 0x16 + 0x01 &#215; 128 = 150", "mg",
+                 "start"))
+    svg(880, 192, o, "diagram-wire.svg")
+
+
 # ---------------------------------------------------------------- borrowed strings
 def strings():
     o = []
@@ -63,9 +95,9 @@ def strings():
                               (460, "step 1: borrow", True)):
         pw = 380
         o.append(txt(px + pw / 2, 30, cap, "t"))
-        # input buffer with a string span inside
+        # the input with a string span inside
         o.append(box(px, 52, pw, 30))
-        o.append(txt(px + 4, 46, "input buffer", "g", "start"))
+        o.append(txt(px + 4, 46, "input", "g", "start"))
         sx, sw = px + 150, 120
         o.append(box(sx, 52, sw, 30, BASE))
         o.append(txt(sx + sw / 2, 71, '"/index.html"', "m"))
@@ -76,8 +108,8 @@ def strings():
         o.append(box(fx, 188, fw, 32))
         o.append(txt(fx + fw / 2, 208, "msg.path", "m"))
         if borrowed:
-            o.append(txt(px + pw / 2, 158, "no string copy, no allocation", "g"))
-            # the field points straight into the input buffer
+            o.append(txt(px + 12, 158, "no string copy, no allocation", "g", "start"))
+            # the field points straight into the input
             o.append(path_arrow(f'M {fx + fw / 2} 188 C {fx + fw / 2} 140, '
                                 f'{sx + sw / 2} 130, {sx + sw / 2} 84'))
             o.append(txt(fx + fw + 8, 208, "{pointer,", "mg", "start"))
@@ -96,12 +128,12 @@ def strings():
 # ---------------------------------------------------------------- packed pre-sizing
 def presize():
     o = []
-    # the wire span
-    o.append(txt(60, 34, "wire", "g", "start"))
+    # the packed field in the input
+    o.append(txt(60, 34, "input", "g", "start"))
     o.append(box(60, 42, 44, 28, BASE))
     o.append(txt(82, 60, "tag", "m"))
     o.append(box(106, 42, 80, 28, BASE))
-    o.append(txt(146, 60, "len 190", "m"))
+    o.append(txt(146, 60, "length 190", "m"))
     o.append(box(188, 42, 560, 28))
     o.append(txt(468, 60, "87 varints in 190 bytes", "m"))
     # baseline: geometric growth
@@ -115,7 +147,7 @@ def presize():
         gx += w + 30
     o.append(txt(gx + 4, 145, "&#8230; allocate &#215;2, copy everything, repeat", "a", "start"))
     # step: allocate the bound once
-    o.append(txt(60, 208, "step 2: len bounds the count - allocate 190 slots once, "
+    o.append(txt(60, 208, "step 2: the length bounds the count; allocate 190 slots once, "
                           "decode into place", "a", "start"))
     ax, aw = 188, 560
     used = aw * 87 / 190
@@ -127,7 +159,7 @@ def presize():
     o.append(txt(ax + used / 2, 236, "87 decoded", "m"))
     o.append(txt(ax + used + (aw - used) / 2, 236, "unused tail", "mg"))
     o.append(txt(ax + used + (aw - used) / 2, 268,
-                 "returned to the arena: the bump cursor moves back", "g"))
+                 "returned to the arena", "g"))
     svg(880, 282, o, "diagram-presize.svg")
 
 
@@ -141,7 +173,7 @@ def swar():
     X = lambda i: bx + i * (bw + gap)
     # row 1: the loaded word
     o.append(txt(60, 30, "one 64-bit load", "g", "start"))
-    o.append(txt(60, 66, "wire bytes", "a", "start"))
+    o.append(txt(60, 66, "input bytes", "a", "start"))
     for i, (hx, cont) in enumerate(bytes_):
         x = X(i)
         o.append(box(x, 44, bw, 32))
@@ -159,18 +191,18 @@ def swar():
         x = X(i) + bw / 2 - 11
         o.append(box(x, 138, 22, 22, BASE if cont else "none"))
         o.append(txt(x + 11, 153, str(cont), "m"))
-        o.append(arrow(X(i) + bw / 2, 80, X(i) + bw / 2, 134, GRID.replace(GRID, INK2),
-                       dash="2 3"))
+        o.append(arrow(X(i) + bw / 2, 80, X(i) + bw / 2, 134, INK2, dash="2 3"))
     # row 3: compacted values
     o.append(txt(60, 222, "decoded values", "a", "start"))
-    o.append(txt(60, 236, "3 shift-and-mask rounds", "g", "start"))
+    o.append(txt(60, 236, "3 shift-and-mask", "g", "start"))
+    o.append(txt(60, 249, "rounds per value", "g", "start"))
     for start, n, val in groups:
         x0, x1 = X(start), X(start + n - 1) + bw
         o.append(box(x0, 208, x1 - x0, 30, GAIN))
         o.append(f'<text x="{(x0 + x1) / 2}" y="227" text-anchor="middle" fill="#ffffff" '
                  f'font-size="11" font-family="ui-monospace,monospace">{val}</text>')
         o.append(arrow((x0 + x1) / 2, 164, (x0 + x1) / 2, 204, dash="2 3"))
-    o.append(txt(bx, 266, "one branch per 64-bit word replaces one branch per byte",
+    o.append(txt(bx, 266, "the mask shows where each value ends, with no test per byte",
                  "a", "start"))
     svg(880, 280, o, "diagram-swar.svg")
 
@@ -196,7 +228,7 @@ def hub():
     o.append(txt(240, 234, "anything else: higher fields,", "g", "start"))
     o.append(txt(240, 268, "unknown, non-minimal", "g", "start"))
     o.append(txt(660, 62, "each tag byte jumps straight", "g", "start"))
-    o.append(txt(660, 76, "to that field&#8217;s label", "g", "start"))
+    o.append(txt(660, 76, "to that field&#8217;s code", "g", "start"))
     svg(880, 288, o, "diagram-hub.svg")
 
 
@@ -212,27 +244,27 @@ def threading():
     o.append(arrow(250, 80, 346, 80, GAIN, marker="ahb"))
     o.append(txt(298, 70, "next == 0x10?", "mg"))
     o.append(path_arrow('M 160 60 C 250 8, 620 8, 696 56', GAIN, marker="ahb"))
-    o.append(txt(430, 22, "or == 0x1a?", "mg"))
+    o.append(txt(430, 13, "or == 0x1a?", "mg"))
     o.append(arrow(530, 80, 626, 80, GAIN, marker="ahb"))
     o.append(txt(578, 70, "next == 0x1a?", "mg"))
     # repeated self-check on field 3
     o.append(path_arrow('M 810 68 C 856 44, 856 96, 814 90', GAIN, marker="ahb"))
     o.append(txt(874, 36, "another", "mg", "end"))
     o.append(txt(874, 49, "element?", "mg", "end"))
-    # dispatch fallback
+    # fallback to the hub
     o.append(box(330, 180, 220, 40, dash="4 3"))
-    o.append(txt(440, 204, "dispatch switch (step 6)", "a"))
+    o.append(txt(440, 204, "the hub (step 6)", "a"))
     for x, _ in fields:
         o.append(path_arrow(f'M {x + 90} 100 C {x + 90} 150, 440 130, 440 176',
                             dash="4 3"))
     o.append(txt(96, 160, "miss: fall back", "g", "start"))
-    o.append(txt(70, 250, "each label probes the next two expected tags; on an in-order "
-                          "wire the decoder runs down the blue chain of predictable "
-                          "branches", "a", "start"))
-    o.append(txt(70, 266, "and the switch only catches the exceptions", "a", "start"))
-    svg(880, 280, o, "diagram-threading.svg")
+    o.append(txt(70, 250, "each field&#8217;s code ends by probing for the fields that "
+                          "usually follow it; with the fields in order, the decoder runs "
+                          "down the blue chain", "a", "start"))
+    svg(880, 266, o, "diagram-threading.svg")
 
 
+wire()
 strings()
 presize()
 swar()

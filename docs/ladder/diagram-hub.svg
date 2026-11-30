@@ -22,5 +22,5 @@
 <text x="240" y="234" class="g" text-anchor="start">anything else: higher fields,</text>
 <text x="240" y="268" class="g" text-anchor="start">unknown, non-minimal</text>
 <text x="660" y="62" class="g" text-anchor="start">each tag byte jumps straight</text>
-<text x="660" y="76" class="g" text-anchor="start">to that field&#8217;s label</text>
+<text x="660" y="76" class="g" text-anchor="start">to that field&#8217;s code</text>
 </svg>
