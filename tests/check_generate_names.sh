@@ -160,19 +160,19 @@ printf 'syntax = "proto3";\nmessage C2 { int32 b = 1; }\n' >"$WORK/c2/dup.proto"
 printf 'syntax = "proto3";\nmessage U { int32 x = 1; }\n' >"$WORK/iup/u.proto"
 printf 'syntax = "proto3";\nimport "../iup/u.proto";\nmessage R { U u = 1; }\n' >"$WORK/isub/root.proto"
 
-# <label>|<expected message fragment>|<args...>
+# <label>|<expected error fragment>|<expected note fragment>|<args...>
 refusals=(
-  "two schemas, one header|both generate|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
-  "two schemas, one name|relative to the include paths|-I $WORK/c1 -I $WORK/c2 --out-dir $WORK/cwd/o2 $WORK/c1/dup.proto $WORK/c2/dup.proto"
-  "import escaping the out-dir|would land outside --out-dir|-I $WORK/isub --out-dir $WORK/cwd/o3 $WORK/isub/root.proto"
+  "two schemas, one header|both generate|note: add an -I directory|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
+  "two schemas, one name|relative to the include paths|note: pick -I directories|-I $WORK/c1 -I $WORK/c2 --out-dir $WORK/cwd/o2 $WORK/c1/dup.proto $WORK/c2/dup.proto"
+  "import escaping the out-dir|would land outside --out-dir|note: in 'root.proto', import it without '..'|-I $WORK/isub --out-dir $WORK/cwd/o3 $WORK/isub/root.proto"
 )
 for spec in "${refusals[@]}"; do
-  IFS='|' read -r label want args <<<"$spec"
+  IFS='|' read -r label want note args <<<"$spec"
   # shellcheck disable=SC2086  # args is a deliberately word-split argument list
   if "$BIN" --arena $args >"$WORK/refuse.log" 2>&1; then
     echo ">> $label: accepted, but it cannot be generated unambiguously"; fail=1
-  elif ! grep -qF "$want" "$WORK/refuse.log"; then
-    echo ">> $label: refused, but not with the expected diagnostic (wanted '$want'):"
+  elif ! grep -qF "$want" "$WORK/refuse.log" || ! grep -qF "$note" "$WORK/refuse.log"; then
+    echo ">> $label: refused, but not with the expected diagnostic (wanted '$want' and '$note'):"
     tail -3 "$WORK/refuse.log"; fail=1
   fi
 done

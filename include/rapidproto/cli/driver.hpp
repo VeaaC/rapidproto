@@ -39,8 +39,8 @@ namespace rapidproto::cli {
 // A --namespace-prefix is a dot-separated list of C++ identifiers (`[A-Za-z_][A-Za-z0-9_]*`), none
 // of which the generator would have to rename. This catches CLI typos (`rp:`) up front instead of
 // emitting uncompilable generated code, and refuses values that would quietly become something
-// else. parse_args refuses an empty prefix before this runs, like any empty flag value; it would put
-// the `arena`, `stream` and `common` roots at global scope.
+// else. parse_args refuses an empty prefix before this runs, like any empty flag value: there is no
+// "no prefix" option, and `rp` is only the default.
 //
 // Returns "" when `p` is usable, else the reason, ready to print.
 inline std::string namespace_prefix_problem(std::string_view p) {
@@ -110,7 +110,8 @@ struct Flag {
 };
 
 // Parse argv into Options, with `extra` added to the shared flags. A flag that takes a value accepts
-// `--flag <value>` and `--flag=<value>`, and `-I` also `-I<dir>`; an empty value is refused. An
+// `--flag <value>` and `--flag=<value>`, and `-I` also `-I<dir>` and, as protoc reads it,
+// `-I=<dir>`; an empty value is refused. An
 // argument starting with '-' that names no flag is refused too, so a typo can't become an entry
 // file; any other argument is an entry. --help prints `help` to stdout and --version the tool
 // version, both with exit 0. A usage error prints its message and, when the command line itself is
@@ -136,6 +137,8 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
         std::cerr << "error: " << message << '\n' << usage;
         return ParseResult{std::nullopt, 2};
     };
+    // The last flag that took its value from the following argument, and that value.
+    std::pair<std::string, std::string> last_taken;
     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): argv is C's contract
     const std::vector<std::string> args(argv + 1, argv + argc);
     for (std::size_t i = 0; i < args.size(); ++i) {
@@ -163,7 +166,7 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
                 value = arg.substr(eq + 1);
             } else if (arg.rfind("-I", 0) == 0 && arg.size() > 2) {
                 name = "-I";
-                value = arg.substr(2);
+                value = arg.substr(arg[2] == '=' ? 3 : 2);
             }
             const auto flag = std::find_if(flags.begin(), flags.end(),
                                            [&](const Flag& known) { return known.name == name; });
@@ -182,6 +185,7 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
             }
             if (!value && i + 1 < args.size()) {
                 value = args[++i];
+                last_taken = {name, *value};
             }
             if (!value || value->empty()) {
                 return usage_error("'" + name + "' needs a value");
@@ -206,7 +210,15 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
         opts.entries.push_back(ec ? arg : abs.string());
     }
     if (opts.entries.empty()) {
-        return usage_error("no .proto file given");
+        std::cerr << "error: no .proto file given\n";
+        const auto& [flag, value] = last_taken;
+        static constexpr std::string_view kProto = ".proto";
+        if (value.size() > kProto.size() &&
+            std::string_view(value).substr(value.size() - kProto.size()) == kProto) {
+            std::cerr << "note: '" << value << "' was taken as the value of '" << flag << "'\n";
+        }
+        std::cerr << usage;
+        return {std::nullopt, 2};
     }
     // One question per invocation: a combined listing would need markers to be parseable, and a
     // depfile is a generation artifact a dry run must not write.

@@ -55,7 +55,7 @@ int main(int argc, char** argv) {
         "Decode profile, arena decoder only (repeatable):\n"
         "  --field-modes <file>     read a profile from <file>; see docs/profiles.md\n"
         "  --drop <name>            drop a field, or every field of type <name>\n"
-        "  --raw <name>             keep a sub-message field, or every field of type <name>, raw\n"
+        "  --raw <name>             keep a sub-message field raw, or every field of type <name>\n"
         "  --unknown <message>      add has_unknown_fields() to <message>\n"
         "  --unknown-present        add has_unknown_fields() to every message\n"
         "\n"
@@ -65,7 +65,7 @@ int main(int argc, char** argv) {
         "  --list-inputs            list the schema files the run reads; write nothing\n"
         "\n"
         "Other:\n"
-        "  -v, --verbose            print the path of each file written\n"
+        "  -v, --verbose            print the path of each header written\n"
         "  -h, --help               print this help\n"
         "  --version                print the version\n";
     bool arena = false;
@@ -216,7 +216,8 @@ int main(int argc, char** argv) {
                       << "' would land outside --out-dir '" << opts->out_dir << "'\n";
             if (!importer.empty()) {
                 std::cerr << "note: in '" << importer
-                          << "', import the file by its path below an -I directory, without '..'\n";
+                          << "', import it without '..', by its path below an -I directory that "
+                             "holds it\n";
             }
             return 1;
         }

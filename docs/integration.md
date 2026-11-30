@@ -51,9 +51,10 @@ The two files under `rapidproto/` are the runtime. Nothing under `proto` provide
 rapidprotoc [options] <entry.proto>...
 ```
 
-Every argument without a leading `-` names an entry, a schema you want generated. In the tables,
-`<stem>` is a schema's path below its `-I` directory, minus `.proto` ([File names](#file-names) has
-the full rule). The run also writes headers for every schema the entries import.
+Every argument that isn't a flag or a flag's value names an entry, a schema you want generated. In
+the tables, `<stem>` is a schema's path below its `-I` directory, minus `.proto`
+([File names](#file-names) has the full rule). The run also writes headers for every schema the
+entries import.
 
 | Flag | Effect |
 | --- | --- |
@@ -64,7 +65,7 @@ the full rule). The run also writes headers for every schema the entries import.
 | `--dump` | write `<stem>.rp.dump.hpp`, the [debug dumper](dumper.md); implies `--arena` |
 | `--namespace-prefix=<ns>` | set the [root namespace](#the-root-namespace); default `rp` |
 | `--no-wellknown` | don't fall back on the bundled [well-known types](semantics.md#well-known-types) |
-| `-v`, `--verbose` | print `wrote <path>` for each file written |
+| `-v`, `--verbose` | print `wrote <path>` for each header written |
 | `-h`, `--help` | print the usage and the flags |
 | `--version` | print the version |
 
