@@ -664,7 +664,8 @@ and locked at their chosen values; each is a single constant with a rationale co
 - **Flatten budget = 4 decode arms** (`LayoutOptions::flatten_budget`, applied in `arenagen/layout.cpp`).
   Forcing `RP_FLATTEN` is itself an optimization over letting the compiler decide, taken because
   GCC's and Clang's
-  inliners both leave throughput on the table in a large TU. This
+  inliners both leave throughput on the table in a large TU. GCC's flatten inlines a message's whole
+  sub-message closure; Clang's stops at the calls written in the decoder itself. This
   budget is
   what keeps that choice affordable: without it, forcing flatten costs so much build time on a large
   schema that it is not a viable default at all. The planner walks the message graph, accumulates
@@ -1011,7 +1012,7 @@ apart (shuffle-relink calibration, recipe in docs/running-benchmarks.md; the ben
   others reproduced on both compilers and *were* shipped (the fused `read_tag` /
   `read_tag_or_end`, the
   peek-switch dispatch, and the
-  [packed-array bulk copy](docs/optimizations.md#pre-sizing-packed-arrays)).
+  [packed-array bulk copy](docs/optimizations.md#packed-pre-sizing)).
 - **Quiesce the box, and measure the floor rather than assuming one** - `tests/bench_box.sh setup` /
   `restore`, then compare a revision against *itself* to bound what the run can resolve.
   See [Reproducing](docs/benchmarks.md#reproducing) for the box and
@@ -1131,8 +1132,8 @@ reflected (a documented simplification; decoders accept both wire forms).
   their snapshots under `--compile` (opt-in) and gate it, so a codegen-cost regression fails an
   experiment run with that flag. It
   exists because those costs were invisible while scaling badly: `RP_FLATTEN` on every
-  `rp_decode_into` transitively inlines the sub-message closure, bounded by the flatten budget
-  above; the headline magnitudes live in
+  `rp_decode_into` inlines (with GCC, transitively) the sub-message closure, bounded by the
+  flatten budget above; the headline magnitudes live in
   [docs/benchmarks.md](docs/benchmarks.md#compile-cost). Peak RSS is measured because it is the failure that actually stops a
   build: one arena TU peaks near 1 GB on gcc.
 

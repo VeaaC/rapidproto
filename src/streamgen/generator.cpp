@@ -557,9 +557,9 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     // for the whole file -- on a large schema, repeating it costs megabytes of header.
     const std::string owner = cpp_type_name(symbols, message.fqn);
     printer.print("template <class... rp_Callbacks>\n");
-    // RP_FLATTEN: inline the wire primitives / dispatch / sub-decodes into this one function.
-    // Neither GCC's nor Clang's inliner does that on its own in a large TU, and decoding is slower
-    // for it.
+    // RP_FLATTEN: force the calls in this function inline. GCC's flatten goes on to any depth (the
+    // wire primitives, dispatch, sub-decodes); Clang's takes only the calls written here. Neither
+    // inliner does as much on its own in a large TU, and decoding is slower for it.
     printer.print(
         "RP_FLATTEN ::rapidproto::DecodeStatus $Q$::decode(rp_Callbacks&&... rp_callbacks) const "
         "{\n",
