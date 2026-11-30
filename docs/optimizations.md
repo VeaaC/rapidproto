@@ -7,16 +7,16 @@ them back one at a time and measured after each. Together they take the decoder 
 times the throughput of
 [protoc's generated code](https://protobuf.dev/reference/cpp/cpp-generated/) on `Dataset`, a
 benchmark payload of mixed records. RapidProto also generates a [streaming decoder](streaming.md),
-which calls one of your [handlers](streaming.md#handlers) for each field instead of building a
-message. It comes up once here, where forced inlining changed it most.
+which passes the fields you ask for to your [handlers](streaming.md#handlers) instead of building
+a message. It comes up once here, where forced inlining changed it most.
 
 ## How a decoder reads protobuf
 
 On the wire a message is nothing but its fields, one after another, each made of a tag and a value.
-The tag holds the number the schema gives the field and the wire type, which says how the value is
-stored. It's written as a varint, seven bits per byte with the low bits first. Every byte but the
-last has its high bit set. Since a tag's value is the field number times eight plus the wire type,
-the tags of fields 1 to 15 fit in one byte.
+The tag holds the field's number, which the schema assigns, and the wire type, which says how the
+value is stored. It's written as a varint, seven bits per byte with the low bits first. Every byte
+but the last has its high bit set. Since a tag's value is the field number times eight plus the
+wire type, the tags of fields 1 to 15 fit in one byte.
 
 Most numbers are varints too, while `double`, `fixed32` and the other fixed-width types take 4 or 8
 bytes. Strings, bytes, sub-messages and packed arrays are length-delimited, with a varint length in
@@ -84,10 +84,10 @@ checks the input as thoroughly as the shipped decoder does (see the
 
 We measured in September 2026 with clang++-20 and protoc from libprotobuf 4.25.3. Each figure is
 the arena decoder's throughput over protoc's on the same input in the same program, each
-throughput the median of five runs. Where a change needs explaining, we also give two counts from
-the CPU. Instructions per byte of input measure how much work the decoder does, and instructions
-per cycle how smoothly that work runs. [Benchmarks](benchmarks.md) has today's figures. Every chart
-shows the same benchmarks, whole messages first:
+throughput the median of five runs. Where a change needs explaining, we also give two figures from
+the CPU's counters. Instructions per byte of input measure how much work the decoder does, and
+instructions per cycle how smoothly that work runs. [Benchmarks](benchmarks.md) has today's
+figures. Every chart shows the same benchmarks, whole messages first:
 
 - [`Dataset`](benchmarks.md#c): 2,000 proto3 records that mix numbers, strings and sub-messages,
   each with a packed array of five `int32`.
@@ -110,7 +110,7 @@ Each bar is one of those figures, and the dashed line marks protoc. In the step 
 a bar that a step changed is blue for a gain, orange for a loss and grey when the change is within
 that benchmark's noise. We take the noise to be how far protoc's own throughput on the same input
 drifted across the builds, or 3% where that's less. For `scalar records` it's about 20%, which
-keeps two of its gains grey.
+keeps its gains of 18% and 16% at steps 4 and 6 grey.
 
 ## Borrowed strings
 
@@ -154,8 +154,8 @@ every record, 4%.
 
 ![Bar chart of step 2, packed pre-sizing: packed double(fixed) gains 93%, rv fx1 34%, rv mix13 20%, osm_blocks 18% and Dataset 4%.](ladder/ladder-step2.svg)
 
-While a varint array decodes, the arena holds a slot for every byte of its input, 8 bytes per
-input byte for 64-bit values. That peak counts when you
+While a varint array decodes, the arena holds a slot for every one of the array's input bytes, 8
+bytes of arena per input byte for 64-bit values. That peak counts when you
 [limit the arena's memory](arena.md#limiting-memory).
 
 ## Forced inlining
@@ -170,8 +170,9 @@ into the calls inside those, to any depth. Clang, the compiler we measured with,
 calls to its usual heuristics. A parent reaches a sub-message's decoder through a small helper, so
 with Clang that decoder is one of the deeper calls and mostly stays a call. Unbounded, GCC's flatten
 would copy every sub-message's decoder into its parent's, and the parent's into the grandparent's.
-Once a message pulls in sub-messages and its fields, together with theirs, number more than four,
-the generator keeps that message a call in its parent. RapidProto's design notes call this the
+The generator counts a message's fields together with those of the sub-messages it pulls in. A
+message that pulls in at least one and counts more than four stays a call in its parent.
+RapidProto's design notes call this the
 [flatten budget](https://github.com/VeaaC/rapidproto/blob/main/architecture.md#tuning-benchmark-driven-knobs).
 
 `rv fx1` became 3.0 times as fast with flatten, running 11.75 instructions per byte of input instead
@@ -267,8 +268,8 @@ every value one byte long, its branch had always gone the same way and been pred
 
 ![Bar chart of step 5, SWAR varint kernels: rv mix13 becomes 2.1 times as fast, rv fx1 gains 13% and osm_blocks 4%.](ladder/ladder-step5.svg)
 
-The kernels add code. Their code is compiled once per element type and kept out of line, where
-every packed field of that type shares it.
+The kernels make the decoder bigger. They're compiled once per element type and kept out of line,
+where every packed field of that type shares them.
 
 ## The one-byte peek hub
 
