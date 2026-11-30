@@ -13,11 +13,9 @@ decode model, in separate files so each reads on its own:
 Both print identical statistics (counts, tags, bbox, top tag keys) on stdout; a CTest holds
 them to a hand-derived golden on [`testdata/mini.osm.pbf`](testdata/mini.osm.pbf), which in
 turn must reproduce byte-for-byte from [`testdata/make_fixture.py`](testdata/make_fixture.py).
-Timing goes to stderr: read / inflate / decode / walk from the arena program, read / inflate /
-decode+walk from the streaming one.
 
-The manual's [OSM PBF page](../../docs/osm-pbf.md) walks through the format and what each
-program demonstrates about its model.
+The manual page [Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and
+both programs, and shows how to run them on real data.
 
 The schema ([`proto/fileformat.proto`](proto/fileformat.proto),
 [`proto/osmformat.proto`](proto/osmformat.proto)) is vendored from
@@ -35,13 +33,8 @@ cmake --preset release && cmake --build --preset release --target osmstat-arena 
 ctest --test-dir build/release -R rapidproto_osmstat    # the fixture test
 ```
 
-Real data comes from [Geofabrik](https://download.geofabrik.de/), e.g. the ~20 MB Bremen
-extract:
-
-```sh
-curl -O https://download.geofabrik.de/europe/germany/bremen-latest.osm.pbf
-./build/release/examples/osm-pbf/osmstat-arena bremen-latest.osm.pbf
-```
+To run them on a real extract, see the manual's
+[building and running](../../docs/osm-pbf.md#building-and-running).
 
 Standalone against an installed RapidProto, like the consumer example:
 

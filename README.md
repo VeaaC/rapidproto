@@ -303,7 +303,8 @@ cover Rust as well.
   tracking unknown fields. Rust sets them with
   [`Config::field_modes`](https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes).
 - [CLI & CMake](docs/integration.md): generator flags, CMake, package managers, cross-compiling
-- [OSM PBF walkthrough](docs/osm-pbf.md): one small program per decoder reading OSM planet files
+- [Reading OpenStreetMap files](docs/osm-pbf.md): one small program per decoder, each printing
+  statistics about an OpenStreetMap PBF file
 - [One optimization at a time](docs/optimizations.md): how protobuf is decoded and how the C++
   arena decoder got fast, each step measured
 - [Benchmarks](docs/benchmarks.md): the current numbers for both languages and how to reproduce
