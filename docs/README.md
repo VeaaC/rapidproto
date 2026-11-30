@@ -16,7 +16,8 @@ crates on docs.rs. The decoding rules and the benchmarks cover both languages.
 - [Decode profiles](profiles.md) covers dropping fields, keeping sub-messages as raw bytes, and
   detecting unknown fields in the arena decoder.
 - [CLI & CMake](integration.md) covers the `rapidprotoc` command line and the CMake helper.
-- [OSM PBF walkthrough](osm-pbf.md) decodes OpenStreetMap's planet format with both models.
+- [OpenStreetMap PBF example](osm-pbf.md) reads an OpenStreetMap file with each decoder in turn
+  and prints statistics about it.
 - [One optimization at a time](optimizations.md) explains how protobuf is decoded and how the C++
   arena decoder got fast, with seven optimizations put back in turn and measured.
 - [Benchmarks](benchmarks.md) has the numbers and how to reproduce them.
