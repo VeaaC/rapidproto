@@ -28,11 +28,13 @@ runtime headers.
 - `--field-modes`, `--drop`, `--raw` and `--unknown` also take their value as the next argument, as
   in `--drop shop.Order.placed_at`, like the other flags with a value. They used to need the `=`.
   An empty value, such as `--out-dir=`, is now a usage error for every flag.
-- `rapidprotoc --help` groups the flags and describes them in the manual's words. A usage error
-  prints its message and the one-line usage instead of the whole flag list, and a flag missing its
-  value or a run with no `.proto` file now says so.
-- When `rapidprotoc` can't write or read a file, the error gives the system's reason. Errors that
-  need a hint print it on a second line starting with `note:`.
+- `rapidprotoc --help` groups the flags and describes them in the manual's words. An unknown flag,
+  a flag missing its value or a run with no `.proto` file prints what's wrong and the one-line usage
+  instead of the whole flag list. The last two used to print only the list.
+- When `rapidprotoc` can't write a header or the depfile, or read a decode profile, the error gives
+  the system's reason. The refusals of two schemas that would share a name or a header, and of an
+  import that would generate outside the output directory, print their hint on a second line
+  starting with `note:`.
 
 ### Fixed
 

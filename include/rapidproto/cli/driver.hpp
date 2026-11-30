@@ -115,7 +115,7 @@ struct Flag {
 // file; any other argument is an entry. --help prints `help` to stdout and --version the tool
 // version, both with exit 0. A usage error prints its message and, when the command line itself is
 // malformed, the first line of `help` (the one-line usage), both to stderr, with exit 2.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat flag-by-flag dispatch chain
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass over argv, every flag spelling
 inline ParseResult parse_args(int argc, char** argv, std::string_view help,
                               const std::vector<Flag>& extra = {}) {
     const std::string_view usage = help.substr(0, help.find('\n') + 1);
@@ -168,6 +168,9 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
             const auto flag = std::find_if(flags.begin(), flags.end(),
                                            [&](const Flag& known) { return known.name == name; });
             if (flag == flags.end()) {
+                if (name == "--help" || name == "--version") {  // matched above when bare
+                    return usage_error("'" + name + "' takes no value");
+                }
                 return usage_error("unknown flag '" + name + "'");
             }
             if (!flag->takes_value) {

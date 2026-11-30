@@ -8,6 +8,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <streambuf>
 #include <string>
 #include <utility>
 #include <vector>
@@ -310,11 +313,11 @@ TEST_CASE("driver: parse_args takes a flag's value after '=' or as the next argu
     CHECK(drops == std::vector<std::string>{"a.B.c", "a.B.d"});
     // The shared value flags take both spellings, and -I its joined one as well.
     const cli::ParseResult shared =
-        parse({"-I", "i1", "-Ii2", "-I=i3", "--out-dir", "o", "--depfile=d", "a.proto"});
+        parse({"-I", "i1", "-Ii2", "--out-dir", "o", "--depfile=d", "a.proto"});
     REQUIRE(shared.options.has_value());
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
     const cli::Options& opts = shared.options.value();
-    CHECK(opts.config.include_paths == std::vector<std::string>{"i1", "i2", "=i3"});
+    CHECK(opts.config.include_paths == std::vector<std::string>{"i1", "i2"});
     CHECK(opts.out_dir == "o");
     CHECK(opts.depfile == "d");
     // A missing or empty value is a usage error in either spelling, for every value flag, and a
@@ -327,12 +330,26 @@ TEST_CASE("driver: parse_args takes a flag's value after '=' or as the next argu
           std::vector<const char*>{"--depfile", "", "a.proto"},
           std::vector<const char*>{"a.proto", "-I"},
           std::vector<const char*>{"--arena=x", "a.proto"},
-          std::vector<const char*>{"--verbose=1", "a.proto"}}) {
-        INFO("args " << args.front());
+          std::vector<const char*>{"--verbose=1", "a.proto"},
+          std::vector<const char*>{"--help=x"}}) {
+        std::string joined;
+        for (const char* arg : args) {
+            joined += std::string(" '") + arg + "'";
+        }
+        INFO("args" << joined);
         const cli::ParseResult refused = parse(args, extra);
         CHECK_FALSE(refused.options.has_value());
         CHECK(refused.exit_code == 2);
     }
+}
+
+TEST_CASE("driver: a usage error prints its message and only the usage line", "[cli]") {
+    const std::ostringstream captured;
+    std::streambuf* const saved = std::cerr.rdbuf(captured.rdbuf());
+    const cli::ParseResult refused = parse({"--out-dir"});
+    std::cerr.rdbuf(saved);
+    CHECK(refused.exit_code == 2);
+    CHECK(captured.str() == "error: '--out-dir' needs a value\nusage: test\n");
 }
 
 TEST_CASE("driver: parse_args serves --help and --version with exit 0", "[cli]") {

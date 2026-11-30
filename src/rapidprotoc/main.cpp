@@ -21,7 +21,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <system_error>  // std::error_code: the non-throwing is_regular_file overload
+#include <system_error>  // std::error_code: the non-throwing status overload
 #include <utility>
 #include <vector>
 
@@ -52,10 +52,10 @@ int main(int argc, char** argv) {
         "  --dump                   write <stem>.rp.dump.hpp, the debug dumper; implies --arena\n"
         "  --namespace-prefix <ns>  set the root namespace (default: rp)\n"
         "\n"
-        "Decode profile, arena decoder only; each flag can be repeated:\n"
+        "Decode profile, arena decoder only (repeatable):\n"
         "  --field-modes <file>     read a profile from <file>; see docs/profiles.md\n"
-        "  --drop <name>            drop a field, or every field of a type\n"
-        "  --raw <name>             keep a field, or every field of a type, as raw bytes\n"
+        "  --drop <name>            drop a field, or every field of type <name>\n"
+        "  --raw <name>             keep a sub-message field, or every field of type <name>, raw\n"
         "  --unknown <message>      add has_unknown_fields() to <message>\n"
         "  --unknown-present        add has_unknown_fields() to every message\n"
         "\n"
@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
          [&](std::string_view name) {
              modes_spec.unknowns.push_back({std::string(name), "--unknown"});
          }},
-        // The unknown bit on every message (folds into the profile id).
+        // has_unknown_fields() on every message (folds into the profile id).
         {"--unknown-present", false, [&](std::string_view) { modes_spec.unknown_all = true; }},
     };
     const auto parsed = rapidproto::cli::parse_args(argc, argv, help, flags);
@@ -126,11 +126,15 @@ int main(int argc, char** argv) {
         return 2;
     }
     for (const std::string& file : modes_files) {
-        // ifstream opens a directory successfully on Linux and reads nothing, so a typo'd path
-        // would silently become an empty profile.
+        // Only a regular file: ifstream opens a directory on Linux and reads nothing, so a typo'd
+        // path would silently become an empty profile, and a device such as /dev/zero never ends.
         std::error_code ec;
-        if (std::filesystem::is_directory(file, ec)) {
-            std::cerr << "error: '" << file << "' is a directory, not a decode profile\n";
+        const std::filesystem::file_status status = std::filesystem::status(file, ec);
+        if (std::filesystem::exists(status) && !std::filesystem::is_regular_file(status)) {
+            std::cerr << "error: '" << file << "' is "
+                      << (std::filesystem::is_directory(status) ? "a directory"
+                                                                : "not a regular file")
+                      << '\n';
             return 1;
         }
         errno = 0;
@@ -211,8 +215,8 @@ int main(int argc, char** argv) {
             std::cerr << "error: the headers for '" << file.filename
                       << "' would land outside --out-dir '" << opts->out_dir << "'\n";
             if (!importer.empty()) {
-                std::cerr << "note: write the import in '" << importer
-                          << "' relative to an -I directory\n";
+                std::cerr << "note: in '" << importer
+                          << "', import the file by its path below an -I directory, without '..'\n";
             }
             return 1;
         }
