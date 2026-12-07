@@ -166,7 +166,8 @@ before writing any file. Here line 3 of `lean.modes` has lost its package and re
 `drop Person.email`:
 
 ```text
-error: lean.modes:3: unknown field or type 'Person.email' (a silently ignored selection would be a footgun)
+lean.modes:3:6: error: unknown field or type 'Person.email'
+note: write names in full, starting with the package
 ```
 
 ## Several profiles in one program

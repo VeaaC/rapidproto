@@ -292,11 +292,11 @@ std::string gen_corpus_modes(std::string_view rel, const arenagen::FieldModesSpe
 constexpr std::string_view kModesGoldenStem = "proto3_modes";
 arenagen::FieldModesSpec modes_golden_spec() {
     arenagen::FieldModesSpec spec;
-    spec.entries.push_back({arenagen::FieldMode::Drop, "p3.Msg.name", "golden-modes"});
-    spec.entries.push_back({arenagen::FieldMode::Drop, "p3.Msg.flags", "golden-modes"});
-    spec.entries.push_back({arenagen::FieldMode::Drop, "p3.Msg.blobs", "golden-modes"});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "p3.Msg.self", "golden-modes"});
-    spec.unknowns.push_back({"p3.Msg", "golden-modes"});
+    spec.entries.push_back({arenagen::FieldMode::Drop, "p3.Msg.name", {}});
+    spec.entries.push_back({arenagen::FieldMode::Drop, "p3.Msg.flags", {}});
+    spec.entries.push_back({arenagen::FieldMode::Drop, "p3.Msg.blobs", {}});
+    spec.entries.push_back({arenagen::FieldMode::Raw, "p3.Msg.self", {}});
+    spec.unknowns.push_back({"p3.Msg", {}});
     return spec;
 }
 
@@ -308,11 +308,11 @@ arenagen::FieldModesSpec modes_golden_spec() {
 constexpr std::string_view kArenaModesLeanGoldenStem = "arena_modes_lean";
 arenagen::FieldModesSpec arena_modes_golden_spec() {
     arenagen::FieldModesSpec spec;
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.debug", "golden-modes"});
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.extra", "golden-modes"});
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.old_ids", "golden-modes"});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "fm.Blob", "golden-modes"});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "fm.Holder.grp", "golden-modes"});
+    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.debug", {}});
+    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.extra", {}});
+    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.old_ids", {}});
+    spec.entries.push_back({arenagen::FieldMode::Raw, "fm.Blob", {}});
+    spec.entries.push_back({arenagen::FieldMode::Raw, "fm.Holder.grp", {}});
     return spec;
 }
 
@@ -323,14 +323,14 @@ arenagen::FieldModesSpec arena_modes_golden_spec() {
 constexpr std::string_view kArenaUnknownTrackedGoldenStem = "arena_unknown_tracked";
 arenagen::FieldModesSpec arena_unknown_tracked_spec() {
     arenagen::FieldModesSpec spec;
-    spec.unknowns.push_back({"au.Holder", "golden-modes"});
-    spec.unknowns.push_back({"au.Flag", "golden-modes"});
+    spec.unknowns.push_back({"au.Holder", {}});
+    spec.unknowns.push_back({"au.Flag", {}});
     return spec;
 }
 constexpr std::string_view kMessageSetUnknownGoldenStem = "messageset_unknown";
 arenagen::FieldModesSpec messageset_unknown_spec() {
     arenagen::FieldModesSpec spec;
-    spec.unknowns.push_back({"ms.Outer.Container", "golden-modes"});
+    spec.unknowns.push_back({"ms.Outer.Container", {}});
     return spec;
 }
 
@@ -340,7 +340,7 @@ constexpr std::string_view kBenchRecordsSparseGoldenStem = "bench_records_sparse
 arenagen::FieldModesSpec bench_records_sparse_spec() {
     const std::string path = std::string(RAPIDPROTO_CORPUS_DIR) + "/../bench/records_sparse.modes";
     arenagen::FieldModesSpec spec;
-    REQUIRE(arenagen::parse_modes_file(read_file(path), "records_sparse.modes", spec).is_ok());
+    REQUIRE(arenagen::parse_modes_file(read_file(path), SourceId{}, spec).is_ok());
     return spec;
 }
 
@@ -949,10 +949,10 @@ TEST_CASE("rustgen modes: drop / raw / unknown-fields on a decodable message") {
           repeated Sub subs = 4;  // raw (repeated message -> one payload view per element)
         })";
     arenagen::FieldModesSpec spec;
-    spec.entries.push_back({arenagen::FieldMode::Drop, "p.M.gone", "test"});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "p.M.sub", "test"});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "p.M.subs", "test"});
-    spec.unknowns.push_back({"p.M", "test"});
+    spec.entries.push_back({arenagen::FieldMode::Drop, "p.M.gone", {}});
+    spec.entries.push_back({arenagen::FieldMode::Raw, "p.M.sub", {}});
+    spec.entries.push_back({arenagen::FieldMode::Raw, "p.M.subs", {}});
+    spec.unknowns.push_back({"p.M", {}});
     const std::string out = gen_arena_modes(schema, spec);
 
     // drop: no storage field, no getter, and no arm -- it falls to the loop's `_` catch-all (which
@@ -988,7 +988,7 @@ TEST_CASE("rustgen modes: an empty unknown-tracked message sets the bit uncondit
     // empty or-pattern is a Rust syntax error. (Regression guard: the per-field `matches!` routing
     // only applies when there is at least one declared number.)
     arenagen::FieldModesSpec spec;
-    spec.unknowns.push_back({"p.Empty", "test"});
+    spec.unknowns.push_back({"p.Empty", {}});
     const std::string out =
         gen_arena_modes(R"(syntax = "proto3"; package p; message Empty {})", spec);
     CHECK(has(out, "rp_unknown = true;"));
@@ -1003,7 +1003,7 @@ TEST_CASE("rustgen modes: a raw group field stores its scanned body undecoded") 
     const char* schema = R"(syntax = "proto2"; package p;
         message HasGroup { optional group G = 1 { optional int32 a = 2; } })";
     arenagen::FieldModesSpec spec;
-    spec.entries.push_back({arenagen::FieldMode::Raw, "p.HasGroup.G", "test"});
+    spec.entries.push_back({arenagen::FieldMode::Raw, "p.HasGroup.G", {}});
     const std::string out = gen_arena_modes(schema, spec);
     CHECK(has(
         out,

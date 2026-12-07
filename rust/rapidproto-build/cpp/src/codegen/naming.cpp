@@ -620,18 +620,22 @@ std::string ns_prefix_component_problem(std::string_view component, bool first) 
     // `decode`, `Value`, `Key`, `kNumber` and `kName` -- every one of which is a working namespace
     // name. A prefix is what the user asked their code to be called; refusing a name that compiles
     // is as wrong an answer as silently renaming one that does not.
+    if (component == "std") {
+        return "is the standard library's namespace";
+    }
     if (cpp_reserved().count(component) != 0) {
-        return "it is a C++ keyword or `std`";
+        return "is a C++ keyword";
     }
     // The generator's own prefix, in both spellings: `rp_` names its internals (rp_dump_detail and
     // friends) and `RP_` its macros, so a prefix starting with either can collide with a name the
     // output introduces for itself. Checked BEFORE the macro rule, which also matches every `RP_`
     // name and would otherwise answer a prefix question with a claim about macro expansion.
     if (component.rfind("rp_", 0) == 0 || component.rfind("RP_", 0) == 0) {
-        return "`rp_` and `RP_` are reserved for the generator's own names";
+        return "starts with '" + std::string(component.substr(0, 3)) +
+               "', which RapidProto keeps for its own names";
     }
     if (expands_as_macro(component)) {
-        return "it expands as a macro rather than compiling as a name";
+        return "is a macro name";
     }
     // Reserved to the implementation in every scope: `__x`, and `_X` with a capital. Some are
     // ordinary identifiers, but the predefined macros live here too (`--namespace-prefix=__LINE__`
@@ -641,22 +645,21 @@ std::string ns_prefix_component_problem(std::string_view component, bool first) 
     if (component.rfind("__", 0) == 0 ||
         (component.size() >= 2 && component[0] == '_' &&
          std::isupper(static_cast<unsigned char>(component[1])) != 0)) {
-        return "identifiers starting with `__` or `_` + a capital are reserved to the compiler";
+        return "is reserved to the C++ implementation";
     }
     // The FIRST component becomes a global-namespace name, and [lex.name] reserves EVERY
     // `_`-initial identifier there -- so `_x` is refused in that position and accepted after a dot
     // (`my._x` is fine). The rule above covers the spellings reserved in all scopes; this one is
     // the position-dependent remainder.
     if (first && !component.empty() && component[0] == '_') {
-        return "a leading `_` is reserved in the global namespace, where the first prefix "
-               "component lands";
+        return "starts with '_', which the global namespace reserves";
     }
     if (component == "rapidproto") {
         // A PACKAGE of this name is harmless under the roots (it lands at
         // `<prefix>::arena::rapidproto`), but a prefix component would put generated code inside a
         // namespace named like the runtime's own, where an unqualified `rapidproto::` in any
         // hand-written code near it resolves to the wrong one.
-        return "it is the runtime's own namespace";
+        return "is the runtime's namespace";
     }
     return {};
 }

@@ -35,6 +35,8 @@
 #include "rapidproto/codegen/runtime_embedded.hpp"
 #include "rapidproto/dumpgen/generator.hpp"
 #include "rapidproto/dumpgen/runtime_embedded.hpp"
+#include "rapidproto/source.hpp"
+#include "rapidproto/source_id.hpp"
 #include "rapidproto/streamgen/generator.hpp"
 
 int main(int argc, char** argv) {
@@ -75,6 +77,7 @@ int main(int argc, char** argv) {
     rapidproto::arenagen::FieldModesSpec
         modes_spec;  // direct --drop/--raw/--unknown + file entries
     using rapidproto::arenagen::FieldMode;
+    using rapidproto::arenagen::Origin;
     const std::vector<rapidproto::cli::Flag> flags = {
         {"--arena", false, [&](std::string_view) { arena = true; }},
         {"--stream", false, [&](std::string_view) { stream = true; }},
@@ -87,15 +90,17 @@ int main(int argc, char** argv) {
         {"--field-modes", true, [&](std::string_view file) { modes_files.emplace_back(file); }},
         {"--drop", true,
          [&](std::string_view name) {
-             modes_spec.entries.push_back({FieldMode::Drop, std::string(name), "--drop"});
+             modes_spec.entries.push_back(
+                 {FieldMode::Drop, std::string(name), Origin::from_flag("--drop")});
          }},
         {"--raw", true,
          [&](std::string_view name) {
-             modes_spec.entries.push_back({FieldMode::Raw, std::string(name), "--raw"});
+             modes_spec.entries.push_back(
+                 {FieldMode::Raw, std::string(name), Origin::from_flag("--raw")});
          }},
         {"--unknown", true,
          [&](std::string_view name) {
-             modes_spec.unknowns.push_back({std::string(name), "--unknown"});
+             modes_spec.unknowns.push_back({std::string(name), Origin::from_flag("--unknown")});
          }},
         // has_unknown_fields() on every message (folds into the profile id).
         {"--unknown-present", false, [&](std::string_view) { modes_spec.unknown_all = true; }},
@@ -114,7 +119,7 @@ int main(int argc, char** argv) {
     if (!modes_files.empty()) {
         profile_flag = "--field-modes";
     } else if (!modes_spec.entries.empty()) {
-        profile_flag = modes_spec.entries[0].origin;
+        profile_flag = modes_spec.entries[0].origin.flag;
     } else if (!modes_spec.unknowns.empty()) {
         profile_flag = "--unknown";
     } else if (modes_spec.unknown_all) {
@@ -125,6 +130,8 @@ int main(int argc, char** argv) {
                   << "note: add --arena to generate it next to the streaming decoder\n";
         return 2;
     }
+    // The profile files, so that an error about an entry can point at its line.
+    rapidproto::SourceRegistry profiles;
     for (const std::string& file : modes_files) {
         // Only a regular file: ifstream opens a directory on Linux and reads nothing, so a typo'd
         // path would silently become an empty profile, and a device such as /dev/zero never ends.
@@ -146,9 +153,10 @@ int main(int argc, char** argv) {
         }
         std::ostringstream text;
         text << in.rdbuf();
-        if (auto r = rapidproto::arenagen::parse_modes_file(text.str(), file, modes_spec);
+        const rapidproto::SourceId id = profiles.add(file, text.str());
+        if (auto r = rapidproto::arenagen::parse_modes_file(text.str(), id, modes_spec);
             r.is_err()) {
-            std::cerr << "error: " << r.error().message << '\n';
+            std::cerr << rapidproto::render_error(r.error(), profiles) << '\n';
             return 1;
         }
     }
@@ -254,7 +262,7 @@ int main(int argc, char** argv) {
         if (!profile_flag.empty()) {
             auto resolved = rapidproto::arenagen::resolve_field_modes(modes_spec, set, symbols);
             if (resolved.is_err()) {
-                std::cerr << "error: " << resolved.error().message << '\n';
+                std::cerr << rapidproto::render_error(resolved.error(), profiles) << '\n';
                 return 1;
             }
             modes = std::move(resolved).value();

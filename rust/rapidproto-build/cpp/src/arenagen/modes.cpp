@@ -19,6 +19,7 @@
 #include "rapidproto/resolve.hpp"
 #include "rapidproto/resolver.hpp"
 #include "rapidproto/result.hpp"
+#include "rapidproto/source_id.hpp"
 
 namespace rapidproto::arenagen {
 namespace {
@@ -63,6 +64,28 @@ const char* mode_word(FieldMode mode) {
             break;                    // but a total mapping must not silently mislabel it "drop"
     }
     return "materialize";
+}
+
+// What `mode` does to a field, as a diagnostic says it.
+const char* mode_done(FieldMode mode) {
+    switch (mode) {
+        case FieldMode::Raw:
+            return "kept raw";
+        case FieldMode::Drop:
+            return "dropped";
+        case FieldMode::Materialize:
+            break;
+    }
+    return "decoded";
+}
+
+Error error_at(const Origin& origin, std::string message) {
+    return Error{origin.source, origin.byte_offset, std::move(message)};
+}
+
+// The quoted name, as a diagnostic names what the user wrote.
+std::string quoted(std::string_view name) {
+    return "'" + std::string(name) + "'";
 }
 
 // A dotted name normalized to the FQN spelling the symbol table uses (leading dot). Total on any
@@ -134,32 +157,89 @@ struct Selection {
     std::map<std::string, FieldMode> type_modes;  // type FQN -> mode (ordered: iterated in pass 2)
     std::unordered_map<const FieldNode*, FieldMode> field_modes;
     std::unordered_map<const MapFieldNode*, FieldMode> map_modes;
-    std::map<std::string, std::string> origins;  // canonical line -> first origin (for conflicts)
+    std::map<std::string, Origin> origins;  // canonical line -> first origin (for conflicts)
     std::vector<std::string> normalized;
 };
 
 // The hard errors an explicit FIELD entry can hit (a type entry has its own checks above its
 // insertion; type-level fan-out silently excludes these cases instead -- see apply_to_message).
 std::optional<Error> field_entry_error(const ModeEntry& entry, const FieldHit& hit) {
-    if (hit.in_oneof) {
-        return Error{0, entry.origin + ": '" + entry.name +
-                            "' is a oneof member; field modes do not apply inside a oneof"};
+    const bool raw = entry.mode == FieldMode::Raw;
+    if (hit.in_oneof) {  // the discriminant owns a member's storage
+        return error_at(entry.origin,
+                        raw ? "cannot keep oneof member " + quoted(entry.name) + " raw"
+                            : "cannot drop oneof member " + quoted(entry.name));
     }
-    if (entry.mode == FieldMode::Drop && hit.field != nullptr &&
-        hit.field->presence == FieldPresence::Required) {
-        return Error{0, entry.origin + ": cannot drop required field '" + entry.name +
-                            "' (its presence check would be meaningless)"};
+    // Its presence check would be meaningless.
+    if (!raw && hit.field != nullptr && hit.field->presence == FieldPresence::Required) {
+        return error_at(entry.origin, "cannot drop required field " + quoted(entry.name));
     }
     // Raw stores the payload for the field type's own decode(); only message-typed fields
     // (groups included) have one. Scalars/strings/enums are cheap to materialize (or drop);
     // a map's entry type is generated internals no consumer could decode.
-    if (entry.mode == FieldMode::Raw &&
-        (hit.map_field != nullptr || (hit.field != nullptr && !hit.field->is_message_type))) {
-        return Error{0, entry.origin + ": cannot keep '" + entry.name +
-                            "' raw (raw applies to message-typed fields, whose payload the "
-                            "field type's decode() accepts; materialize or drop this field)"};
+    if (raw && hit.map_field != nullptr) {
+        return error_at(entry.origin, "cannot keep map " + quoted(entry.name) + " raw");
+    }
+    if (raw && hit.field != nullptr && !hit.field->is_message_type) {
+        return error_at(entry.origin,
+                        "cannot keep non-message field " + quoted(entry.name) + " raw");
     }
     return std::nullopt;
+}
+
+// The error for an entry `name` that matches no `what` ("field or type", "message"). When no
+// message or enum name even starts with its first component, it most likely lacks its package.
+Error unknown_name(const Origin& origin, std::string_view what, std::string_view name,
+                   const SymbolTable& symbols) {
+    const std::string fqn = normalize_name(name);
+    const std::string first = fqn.substr(0, fqn.find('.', 1));
+    const auto starts = [&](const auto& entry) {
+        const std::string& symbol = entry.first;
+        return symbol.rfind(first, 0) == 0 &&
+               (symbol.size() == first.size() || symbol[first.size()] == '.');
+    };
+    Error error = error_at(origin, "unknown " + std::string(what) + " " + quoted(name));
+    if (std::none_of(symbols.messages.begin(), symbols.messages.end(), starts) &&
+        std::none_of(symbols.enums.begin(), symbols.enums.end(), starts)) {
+        error.note = Note{{}, 0, "write names in full, starting with the package"};
+    }
+    return error;
+}
+
+// Add one well-formed profile line, `directive arg` with `arg` at `origin`, to `spec`.
+std::optional<Error> add_directive(std::string_view directive, std::string_view arg,
+                                   const Origin& origin, FieldModesSpec& spec) {
+    if (directive == "name") {
+        if (!is_identifier(arg)) {
+            return error_at(origin, "profile name " + quoted(arg) +
+                                        " must be letters, digits and '_', not starting with a "
+                                        "digit");
+        }
+        if (!spec.profile_name.empty() && spec.profile_name != arg) {
+            return error_at(origin, "profile already named " + quoted(spec.profile_name));
+        }
+        spec.profile_name = std::string(arg);
+    } else if (directive == "unknown-fields") {
+        spec.unknowns.push_back({std::string(arg), origin});
+    } else {
+        spec.entries.push_back(
+            {directive == "drop" ? FieldMode::Drop : FieldMode::Raw, std::string(arg), origin});
+    }
+    return std::nullopt;
+}
+
+// What `directive` takes, as its errors say it, or "" for a word that is no directive.
+std::string_view directive_takes(std::string_view directive) {
+    if (directive == "drop" || directive == "raw") {
+        return "a field or type";
+    }
+    if (directive == "unknown-fields") {
+        return "a message";
+    }
+    if (directive == "name") {
+        return "an identifier";
+    }
+    return {};
 }
 
 // Split an FQN into (parent message, leaf) and look the leaf up as a field of the parent -- the
@@ -177,16 +257,19 @@ FieldHit find_field_by_fqn(const SymbolTable& symbols, const std::string& fqn) {
 std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symbols,
                                  Selection& sel) {
     if (entry.name.empty()) {
-        return Error{0, entry.origin + ": empty name"};
+        return error_at(entry.origin, "empty name");
     }
     if (entry.mode == FieldMode::Materialize) {
-        return Error{0, entry.origin + ": materialize is the default, not a directive"};
+        return error_at(entry.origin, "materialize is the default, not a directive");
     }
     const std::string fqn = normalize_name(entry.name);
     const auto conflict = [&](FieldMode existing) {
-        return Error{0, entry.origin + ": '" + entry.name + "' already has mode " +
-                            mode_word(existing) + " (from " +
-                            sel.origins[std::string(mode_word(existing)) + " " + fqn] + ")"};
+        Error error =
+            error_at(entry.origin, quoted(entry.name) + " is already " + mode_done(existing));
+        const Origin& other = sel.origins[std::string(mode_word(existing)) + " " + fqn];
+        error.note = Note{other.source, other.byte_offset,
+                          other.flag.empty() ? "by this entry" : "by " + quoted(other.flag)};
+        return error;
     };
     const auto note = [&](FieldMode mode) {
         const std::string line = std::string(mode_word(mode)) + " " + fqn;
@@ -197,9 +280,7 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
     // ambiguous between a type and a field.)
     if (symbols.messages.count(fqn) != 0 || symbols.enums.count(fqn) != 0) {
         if (entry.mode == FieldMode::Raw && symbols.messages.count(fqn) == 0) {
-            return Error{0, entry.origin + ": cannot keep enum '" + entry.name +
-                                "' raw (raw stores a message field's payload for a later "
-                                "decode(); an enum has no payload -- materialize or drop it)"};
+            return error_at(entry.origin, "cannot keep enum " + quoted(entry.name) + " raw");
         }
         const auto [it, inserted] = sel.type_modes.emplace(fqn, entry.mode);
         if (!inserted && it->second != entry.mode) {
@@ -213,8 +294,7 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
     // A field: parent FQN + field name.
     const FieldHit hit = find_field_by_fqn(symbols, fqn);
     if (hit.field == nullptr && hit.map_field == nullptr) {
-        return Error{0, entry.origin + ": unknown field or type '" + entry.name +
-                            "' (a silently ignored selection would be a footgun)"};
+        return unknown_name(entry.origin, "field or type", entry.name, symbols);
     }
     if (auto err = field_entry_error(entry, hit)) {
         return err;
@@ -314,26 +394,25 @@ void apply_selection(const Selection& sel, const ResolvedFileSet& set, FieldMode
 std::optional<Error> apply_unknown_entry(const UnknownEntry& entry, const SymbolTable& symbols,
                                          FieldModes& out, std::vector<std::string>& lines) {
     if (entry.name.empty()) {
-        return Error{0, entry.origin + ": empty name"};
+        return error_at(entry.origin, "empty name");
     }
     const std::string fqn = normalize_name(entry.name);
     const auto it = symbols.messages.find(fqn);
     if (it == symbols.messages.end()) {
         if (symbols.enums.count(fqn) != 0) {
-            return Error{0, entry.origin + ": '" + entry.name +
-                                "' is an enum; unknown-fields applies to a message (it reserves "
-                                "that message's has_unknown_fields() bit)"};
+            return error_at(entry.origin, quoted(entry.name) + " is an enum, not a message");
         }
         // An existing FIELD name? Say so, rather than claiming the whole name is unknown -- the
         // fix is to name its parent message instead.
         const FieldHit hit = find_field_by_fqn(symbols, fqn);
         if (hit.field != nullptr || hit.map_field != nullptr) {
-            return Error{0, entry.origin + ": '" + entry.name +
-                                "' is a field; unknown-fields names the message whose "
-                                "has_unknown_fields() bit to reserve, not one of its fields"};
+            Error error = error_at(entry.origin, quoted(entry.name) + " is a field, not a message");
+            const std::string_view name = entry.name;
+            error.note =
+                Note{{}, 0, "name its message, " + quoted(name.substr(0, name.rfind('.')))};
+            return error;
         }
-        return Error{0, entry.origin + ": unknown message '" + entry.name +
-                            "' (unknown-fields names a message)"};
+        return unknown_name(entry.origin, "message", entry.name, symbols);
     }
     if (out.unknown_messages.insert(it->second).second) {
         lines.push_back("unknown " + fqn);
@@ -343,14 +422,16 @@ std::optional<Error> apply_unknown_entry(const UnknownEntry& entry, const Symbol
 
 }  // namespace
 
-Result<std::monostate> parse_modes_file(std::string_view text, const std::string& filename,
+Result<std::monostate> parse_modes_file(std::string_view text, SourceId source,
                                         FieldModesSpec& spec) {
-    int line_no = 0;
+    const char* const begin = text.data();
+    const auto at = [&](std::string_view part) {
+        return Origin{source, static_cast<std::size_t>(part.data() - begin), {}};
+    };
     while (!text.empty()) {
         const std::size_t nl = text.find('\n');
         std::string_view line = text.substr(0, nl);
         text.remove_prefix(nl == std::string_view::npos ? text.size() : nl + 1);
-        ++line_no;
         if (const std::size_t hash = line.find('#'); hash != std::string_view::npos) {
             line = line.substr(0, hash);
         }
@@ -358,32 +439,23 @@ Result<std::monostate> parse_modes_file(std::string_view text, const std::string
         if (line.empty()) {
             continue;
         }
-        const std::string origin = filename + ":" + std::to_string(line_no);
         std::string_view arg;
         const std::string_view directive = first_word(line, arg);
-        if (arg.empty() || arg.find_first_of(" \t") != std::string_view::npos) {
-            return Error{
-                0, origin + ": expected `name|drop|raw|unknown-fields <single-argument>`, got '" +
-                       std::string(line) + "'"};
+        const std::string_view takes = directive_takes(directive);
+        if (takes.empty()) {
+            Error error = error_at(at(directive), "unknown directive " + quoted(directive));
+            error.note = Note{{}, 0, "start the line with drop, raw, unknown-fields or name"};
+            return error;
         }
-        if (directive == "name") {
-            if (!is_identifier(arg)) {
-                return Error{0, origin + ": profile name '" + std::string(arg) +
-                                    "' must be letters, digits and '_', not starting with a digit"};
-            }
-            if (!spec.profile_name.empty() && spec.profile_name != arg) {
-                return Error{0, origin + ": profile already named '" + spec.profile_name + "'"};
-            }
-            spec.profile_name = std::string(arg);
-        } else if (directive == "drop") {
-            spec.entries.push_back({FieldMode::Drop, std::string(arg), origin});
-        } else if (directive == "raw") {
-            spec.entries.push_back({FieldMode::Raw, std::string(arg), origin});
-        } else if (directive == "unknown-fields") {
-            spec.unknowns.push_back({std::string(arg), origin});
-        } else {
-            return Error{0, origin + ": unknown directive '" + std::string(directive) +
-                                "' (expected name, drop, raw, or unknown-fields)"};
+        if (arg.empty()) {
+            return error_at(at(directive), quoted(directive) + " needs " + std::string(takes));
+        }
+        if (const std::size_t space = arg.find_first_of(" \t"); space != std::string_view::npos) {
+            return error_at(at(trim(arg.substr(space))),
+                            quoted(directive) + " takes one argument, " + std::string(takes));
+        }
+        if (auto error = add_directive(directive, arg, at(arg), spec)) {
+            return std::move(*error);
         }
     }
     return std::monostate{};

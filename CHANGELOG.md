@@ -57,6 +57,13 @@ runtime headers.
 - A `syntax` other than `"proto2"` or `"proto3"` is an error. It used to be read as proto2.
 - An import search passes over a directory with the import's name and looks in the next `-I`
   directory, as protoc does.
+- A decode profile error points at the entry in its file, as in
+  `lean.modes:3:6: error: unknown field or type 'Person.email'`; one about an entry from `--drop`,
+  `--raw` or `--unknown` has no location. Two entries that disagree on a field are reported with a
+  `note:` at the other one. A name that matches nothing and starts like nothing in the schema ends
+  with a `note:` to write it in full.
+- Decode profile and `--namespace-prefix` errors say what is wrong in one line, without the rule
+  behind it.
 
 ### Fixed
 

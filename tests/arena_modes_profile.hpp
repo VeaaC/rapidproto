@@ -26,7 +26,7 @@ inline arenagen::FieldModes arena_modes_profile(const ResolvedFileSet& set,
              {arenagen::FieldMode::Drop, "fm.Holder.old_ids"},
              {arenagen::FieldMode::Raw, "fm.Blob"},  // covers blob/blobs/req_blob; skips the map
              {arenagen::FieldMode::Raw, "fm.Holder.grp"}}) {
-        spec.entries.push_back({mode, name, "test-profile"});
+        spec.entries.push_back({mode, name, {}});
     }
     auto resolved = arenagen::resolve_field_modes(spec, set, symbols);
     REQUIRE(resolved.is_ok());
