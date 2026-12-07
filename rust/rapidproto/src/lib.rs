@@ -128,7 +128,7 @@
 //! whose `string` key isn't valid UTF-8 fails to serialize.
 //!
 //! [`rapidproto-build`]: https://docs.rs/rapidproto-build/latest/rapidproto_build/
-//! [decode profile]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes
+//! [decode profile]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes_file
 //! [`Config::stream`]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.stream
 //! [`Config::serde`]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.serde
 //! [decoding rules]: https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md

@@ -1319,10 +1319,10 @@ struct FrameOptions {
     std::string_view module_path = "crate";
     std::string_view modes;  // one profile, `p.modes`, unless empty
     bool serde = false;
-    // Flag, name. Initialized, or the aggregate inits that leave it out trip
+    // Directive, name. Initialized, or the aggregate inits that leave it out trip
     // -Wmissing-field-initializers.
     // NOLINTNEXTLINE(readability-redundant-member-init): see above
-    std::vector<std::pair<std::string_view, std::string_view>> flags = {};
+    std::vector<std::pair<std::string_view, std::string_view>> lines = {};
 };
 
 // A frame generating `body` as its one entry, `a.proto`.
@@ -1335,9 +1335,9 @@ std::string frame_for(std::string_view body, const FrameOptions& options = {}) {
     } else {
         frame.u32(1).str("p.modes").str(options.modes);
     }
-    frame.u32(static_cast<std::uint32_t>(options.flags.size()));
-    for (const auto& [flag, name] : options.flags) {
-        frame.str(flag).str(name);
+    frame.u32(static_cast<std::uint32_t>(options.lines.size()));
+    for (const auto& [directive, name] : options.lines) {
+        frame.str(directive).str(name);
     }
     frame.u8(false).u8(options.arena).u8(options.stream).u8(options.serde);
     frame.str(options.module_path);
@@ -1380,8 +1380,11 @@ TEST_CASE("rustgen frame: a malformed frame fails with its first error") {
     bad_frame("RPWF5\n", "not a RPWF6 frame");
     bad_frame(valid.substr(0, valid.size() - 1), "truncated");  // the last length prefix cut short
     bad_frame(valid + "x", "trailing bytes");
-    // A count far past the data stops at the first failed read (and reserves only what fits).
+    // A count far past the data stops at the first failed read (and reserves only what fits), for
+    // the entries and for each list of pairs after them.
     bad_frame(FrameBuilder{}.u32(0xFFFFFFFFU).bytes, "truncated");
+    bad_frame(FrameBuilder{}.u32(0).u32(0).u32(0xFFFFFFFFU).bytes, "truncated");
+    bad_frame(FrameBuilder{}.u32(0).u32(0).u32(0).u32(0xFFFFFFFFU).bytes, "truncated");
 }
 
 TEST_CASE("rustgen frame: bad options, an unresolved schema and a bad profile each have a status") {
@@ -1395,19 +1398,19 @@ TEST_CASE("rustgen frame: bad options, an unresolved schema and a bad profile ea
           "a.proto:1:27: error: cannot find 'b.proto'\n"
           "note: include the directory this import path is relative to");
 
-    // A profile's errors name it; a flag entry's have no location.
+    // A profile's errors name it; a line given on its own has no location.
     const auto profile =
         run_frame(frame_for(kFrameSchema, {true, false, "crate", "# lean\ndrop t.Nope\n"}));
     CHECK(profile.status == FrameStatus::kModesError);
     CHECK(profile.text == "p.modes:2:6: error: no field or type named 't.Nope'");
-    FrameOptions flagged;
-    flagged.flags = {{"--drop", "t.M"}, {"--raw", "t.M"}};
-    const auto clash = run_frame(frame_for(kFrameSchema, flagged));
+    FrameOptions single;
+    single.lines = {{"drop", "t.M"}, {"raw", "t.M"}};
+    const auto clash = run_frame(frame_for(kFrameSchema, single));
     CHECK(clash.status == FrameStatus::kModesError);
-    CHECK(clash.text == "error: 't.M' is already dropped\nnote: by '--drop'");
-    flagged.flags = {{"--keep", "t.M.x"}};
-    CHECK(run_frame(frame_for(kFrameSchema, flagged)).text ==
-          "error: unknown profile flag '--keep'");
+    CHECK(clash.text == "error: 't.M' is already dropped");
+    single.lines = {{"keep", "t.M.x"}};
+    CHECK(run_frame(frame_for(kFrameSchema, single)).text ==
+          "error: unknown profile directive 'keep'");
 }
 
 TEST_CASE("rustgen frame: warnings come ahead of the generated code") {

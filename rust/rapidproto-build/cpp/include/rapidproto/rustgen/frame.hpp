@@ -16,8 +16,8 @@
 //                     u32 len, body }*n_files      the resolver pulls exactly the closure it needs
 //   u32 n_profiles  { u32 len, name,              decode profiles, `.modes` texts; the name is what
 //                     u32 len, text }*n_profiles   their errors call them
-//   u32 n_flags     { u32 len, flag,              single profile entries from flags: "--drop",
-//                     u32 len, name }*n_flags      "--raw" or "--unknown", and the name
+//   u32 n_lines     { u32 len, directive,         profile lines given on their own: "drop",
+//                     u32 len, name }*n_lines      "raw" or "unknown-fields", and the name
 //   u8  unknown_all                               1 => reserve the unknown-fields bit on every message
 //   u8  arena                                     1 => emit the random-access `arena` decoder model
 //   u8  stream                                    1 => emit the `stream` visitor decoder model
@@ -41,7 +41,7 @@ enum class FrameStatus : std::uint8_t {
     kOk = 0,
     kBadFrame = 2,      // not a well-formed RPWF6 frame
     kResolveError = 3,  // an entry/import was missing or the schema failed to parse/analyze
-    kModesError = 4,    // the `.modes` profile was malformed or named something that does not exist
+    kModesError = 4,    // a decode profile was malformed or named something that does not exist
 };
 
 struct FrameResult {

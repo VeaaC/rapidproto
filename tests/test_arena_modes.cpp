@@ -250,11 +250,12 @@ TEST_CASE("modes: validation rejects unknown names, oneof members, required drop
           "error: cannot drop oneof member 'm.Msg.a'");
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.must"}}) ==
           "error: cannot drop required field 'm.Msg.must'");
+    // With no line in a file to point at, a conflict has no note.
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.one_blob"},
                   {arenagen::FieldMode::Raw, "m.Msg.one_blob"}}) ==
-          "error: 'm.Msg.one_blob' is already dropped\nnote: by '--drop'");
+          "error: 'm.Msg.one_blob' is already dropped");
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Blob"}, {arenagen::FieldMode::Raw, "m.Blob"}}) ==
-          "error: 'm.Blob' is already dropped\nnote: by '--drop'");
+          "error: 'm.Blob' is already dropped");
     // Raw applies to message-typed fields only: a payload is what the later decode() consumes.
     CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.debug"}}) ==
           "error: cannot keep non-message field 'm.Msg.debug' raw");

@@ -60,7 +60,7 @@ runtime headers.
 - A decode profile error points at the entry in its file, as in
   `lean.modes:3:6: error: no field or type named 'Person.email'`; one about an entry from `--drop`,
   `--raw` or `--unknown` has no location. Two entries that disagree on a field or type, or two
-  different `name` lines, are reported with a `note:` that names the other entry's line or flag.
+  different `name` lines, are reported with a `note:` at the other one when it is a line in a file.
 - A field, type or message name in a profile that matches nothing gets a `note:` with the name in
   full when that exists, as `example.Person.email` for `Person.email`. An unknown directive, and an
   `unknown-fields` entry that names a field, end with a `note:` that says what to write instead.

@@ -158,7 +158,7 @@ struct Request {
     std::vector<std::string> entries;
     std::unordered_map<std::string, std::string> sources;  // name -> body (the host's superset)
     std::vector<std::pair<std::string, std::string>> profiles;  // name, `.modes` text
-    std::vector<std::pair<std::string, std::string>> flags;     // flag, name
+    std::vector<std::pair<std::string, std::string>> lines;     // directive, name
     bool unknown_all = false;
     bool emit_arena = false;
     bool emit_stream = false;
@@ -190,8 +190,8 @@ std::optional<std::string> read_request(std::string_view frame, Request& request
         request.sources.emplace(std::move(name), std::move(body));
     }
 
-    // Profiles and flag entries are pairs of strings, at least two length prefixes each.
-    for (auto* pairs : {&request.profiles, &request.flags}) {
+    // Profiles and lines are pairs of strings, at least two length prefixes each.
+    for (auto* pairs : {&request.profiles, &request.lines}) {
         const std::uint32_t n_pairs = reader.u32();
         pairs->reserve(
             std::min<std::size_t>(n_pairs, reader.remaining() / (kU32Bytes + kU32Bytes)));
@@ -221,9 +221,9 @@ std::optional<std::string> check_options(const Request& request) {
     if (!request.emit_arena && !request.emit_stream) {
         return "the arena and the streaming decoders are both turned off";
     }
-    for (const auto& [flag, name] : request.flags) {
-        if (flag != "--drop" && flag != "--raw" && flag != "--unknown") {
-            return "unknown profile flag '" + flag + "'";
+    for (const auto& [directive, name] : request.lines) {
+        if (directive != "drop" && directive != "raw" && directive != "unknown-fields") {
+            return "unknown profile directive '" + directive + "'";
         }
     }
     if (!is_module_path(request.module_path)) {
@@ -234,23 +234,24 @@ std::optional<std::string> check_options(const Request& request) {
 }
 
 // The request's field modes into `modes`; the rendered error if a profile is malformed or names
-// something that does not exist. The profiles and flag entries are the C++ CLI's --field-modes and
-// --drop/--raw/--unknown, the flag entries first, as the C++ CLI applies them; the global
+// something that does not exist. The profiles and lines are the C++ CLI's --field-modes and
+// --drop/--raw/--unknown, the lines first, as the C++ CLI applies them; the global
 // --unknown-present rides as its own flag.
 std::optional<std::string> resolve_modes(const Request& request, const ResolvedFileSet& set,
                                          const SymbolTable& symbols, arenagen::FieldModes& modes) {
-    if (request.profiles.empty() && request.flags.empty() && !request.unknown_all) {
+    if (request.profiles.empty() && request.lines.empty() && !request.unknown_all) {
         return std::nullopt;
     }
     arenagen::FieldModesSpec spec;
     spec.unknown_all = request.unknown_all;
-    for (const auto& [flag, name] : request.flags) {
-        if (flag == "--unknown") {
-            spec.unknowns.push_back({name, arenagen::Origin::from_flag(flag)});
+    for (const auto& [directive, name] : request.lines) {
+        if (directive == "unknown-fields") {
+            spec.unknowns.push_back({name, {}});
         } else {
             spec.entries.push_back(
-                {flag == "--drop" ? arenagen::FieldMode::Drop : arenagen::FieldMode::Raw, name,
-                 arenagen::Origin::from_flag(flag)});
+                {directive == "drop" ? arenagen::FieldMode::Drop : arenagen::FieldMode::Raw,
+                 name,
+                 {}});
         }
     }
     SourceRegistry profiles;  // so an error about an entry can point at its line

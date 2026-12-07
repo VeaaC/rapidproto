@@ -319,10 +319,9 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
     const auto conflict = [&](FieldMode existing) {
         Error error =
             error_at(entry.origin, quoted(entry.name) + " is already " + mode_done(existing));
-        const Origin& other = sel.origins[std::string(mode_word(existing)) + " " + fqn];
-        if (!other.flag.empty()) {
-            error.note = Note{{}, 0, "by " + quoted(other.flag)};
-        } else if (other.source.valid()) {
+        // A note can only point at a line in a file; an entry given on its own needs none.
+        if (const Origin& other = sel.origins[std::string(mode_word(existing)) + " " + fqn];
+            other.source.valid()) {
             error.note = Note{other.source, other.byte_offset, "by this entry"};
         }
         return error;

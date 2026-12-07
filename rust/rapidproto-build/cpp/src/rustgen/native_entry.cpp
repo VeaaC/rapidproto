@@ -38,8 +38,9 @@ int rapidproto_rustgen_run(const char* frame, std::size_t frame_len, RapidprotoR
     try {
         const rapidproto::rustgen::FrameResult result =
             rapidproto::rustgen::run_frame(std::string_view(frame, frame_len));
-        status = static_cast<int>(result.status);
+        // The status last: building the output can throw, which must leave it at kInternalError.
         text = rapidproto::rustgen::frame_output(result);
+        status = static_cast<int>(result.status);
     } catch (const std::exception& e) {
         text = e.what();
     } catch (...) {

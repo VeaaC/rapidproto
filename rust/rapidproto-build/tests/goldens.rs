@@ -60,6 +60,7 @@ fn gen(config: Config, proto: &Path) -> String {
     config
         .generate(&[proto])
         .unwrap_or_else(|e| panic!("generate {}: {e}", proto.display()))
+        .code
 }
 
 /// A plain golden (no field modes), emitted with BOTH models (arena + stream), matching the committed
@@ -131,12 +132,12 @@ fn goldens_match(backend: Backend) {
         backend,
         &mut verified,
     );
-    // The bench schema under its drop profile, read from the file test_rustgen.cpp reads.
-    let modes = std::fs::read_to_string(root.join("tests/bench/records_sparse.modes"))
-        .expect("read records_sparse.modes");
+    // The bench schema under its drop profile, from the file test_rustgen.cpp reads.
+    let config = config_for(&bench, "bench_records_sparse", backend)
+        .field_modes_file(root.join("tests/bench/records_sparse.modes"));
     check(
         "bench_records_sparse",
-        &gen_modes(&bench, "bench_records_sparse", &modes, backend),
+        &gen(config, &bench),
         backend,
         &mut verified,
     );

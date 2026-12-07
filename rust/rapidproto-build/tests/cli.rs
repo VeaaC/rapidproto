@@ -77,24 +77,6 @@ fn a_usage_error_prints_the_usage_line() {
             ["--drop", "a.proto"].as_slice(),
             "no .proto file given\nnote: 'a.proto' was taken as the value of '--drop'",
         ),
-        (
-            ["--module-path", "crate", "--no-arena", "a.proto"].as_slice(),
-            "'--no-arena' without '--stream' leaves nothing to generate",
-        ),
-        (
-            [
-                "--module-path",
-                "crate",
-                "--stream",
-                "--no-arena",
-                "--drop",
-                "x.y",
-                "a.proto",
-            ]
-            .as_slice(),
-            "'--drop' applies only to the arena decoder\n\
-             note: leave out --no-arena to generate it next to the streaming decoder",
-        ),
         (["-", "a.proto"].as_slice(), "unknown flag '-'"),
     ] {
         let output = run_bare(args);
@@ -105,6 +87,81 @@ fn a_usage_error_prints_the_usage_line() {
             "{args:?}"
         );
     }
+}
+
+#[test]
+fn flags_that_conflict_print_no_usage_line() {
+    let arena_only = "applies only to the arena decoder\n\
+                      note: leave out --no-arena to generate it next to the streaming decoder";
+    for (args, message) in [
+        (
+            ["--module-path", "crate", "--no-arena", "a.proto"].as_slice(),
+            "'--no-arena' without '--stream' leaves nothing to generate".to_owned(),
+        ),
+        // The flag named is the one rapidprotoc names: a drop or raw entry before an unknown one.
+        (
+            [
+                "--module-path",
+                "crate",
+                "--stream",
+                "--no-arena",
+                "--unknown",
+                "x.Y",
+                "--raw",
+                "x.y",
+                "a.proto",
+            ]
+            .as_slice(),
+            format!("'--raw' {arena_only}"),
+        ),
+        (
+            [
+                "--module-path",
+                "crate",
+                "--stream",
+                "--no-arena",
+                "--unknown-present",
+                "--unknown",
+                "x.Y",
+                "a.proto",
+            ]
+            .as_slice(),
+            format!("'--unknown' {arena_only}"),
+        ),
+    ] {
+        let output = run_bare(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert_eq!(stderr(&output), format!("error: {message}\n"), "{args:?}");
+    }
+}
+
+#[test]
+fn the_output_file_takes_any_spelling() {
+    let dir = scratch("out");
+    for (index, spelling) in ["-o", "--out", "-o=", "--out="].into_iter().enumerate() {
+        let file = dir.join(format!("{index}.rs"));
+        let file = file.to_str().expect("a UTF-8 path");
+        let args = if spelling.ends_with('=') {
+            vec![
+                "--module-path".to_owned(),
+                "crate".to_owned(),
+                format!("{spelling}{file}"),
+            ]
+        } else {
+            vec![
+                "--module-path".to_owned(),
+                "crate".to_owned(),
+                spelling.to_owned(),
+                file.to_owned(),
+            ]
+        };
+        let output = run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+        assert!(output.status.success(), "{spelling}: {output:?}");
+        assert!(output.stdout.is_empty(), "{spelling}");
+        let rust = std::fs::read_to_string(file).expect("the output file");
+        assert!(rust.contains("mod demo"), "{spelling}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -147,7 +204,7 @@ fn profile_errors_name_their_file_or_flag() {
         stderr(&output),
         format!("{second}:2:6: error: no field or type named 'demo.Nope'\n")
     );
-    // A flag's entry has no place in a file: no location, and a note names the other flag.
+    // A flag's entry has no place in a file: no location, and no note.
     let output = run(&[
         "--module-path",
         "crate",
@@ -157,9 +214,22 @@ fn profile_errors_name_their_file_or_flag() {
         "demo.Point",
     ]);
     assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stderr(&output), "error: 'demo.Point' is already dropped\n");
+    // A profile that can't be read is named as given, with the reason as rapidprotoc words it.
+    let missing = dir.join("missing.modes");
+    let missing = missing.to_str().expect("a UTF-8 path");
+    let output = run(&["--module-path", "crate", "--field-modes", missing]);
+    assert_eq!(output.status.code(), Some(1));
     assert_eq!(
         stderr(&output),
-        "error: 'demo.Point' is already dropped\nnote: by '--drop'\n"
+        format!("error: cannot read '{missing}': No such file or directory\n")
+    );
+    let dir_path = dir.to_str().expect("a UTF-8 path");
+    let output = run(&["--module-path", "crate", "--field-modes", dir_path]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        stderr(&output),
+        format!("error: '{dir_path}' is a directory\n")
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

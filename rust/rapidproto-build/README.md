@@ -80,7 +80,7 @@ build.
 ## Streaming, decode profiles and serde
 
 - [`.stream(true)`][stream] generates the streaming decoders as well.
-- [`.field_modes(...)`][field-modes] applies a decode profile, which can drop fields, keep
+- [`.field_modes_file(...)`][field-modes] applies a decode profile, which can drop fields, keep
   sub-messages as raw bytes or flag messages that had unknown fields.
 - [`.serde(true)`][serde] adds `serde::Serialize` impls. They need `rapidproto`'s `serde` feature.
 
@@ -139,7 +139,7 @@ in the code generated from your schemas.
 [new]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.new
 [docs]: https://docs.rs/rapidproto-build
 [stream]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.stream
-[field-modes]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes
+[field-modes]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes_file
 [serde]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.serde
 [how]: https://docs.rs/rapidproto-build/latest/rapidproto_build/#how-the-generator-runs
 [license]: https://github.com/VeaaC/rapidproto/blob/main/rust/rapidproto-build/LICENSE

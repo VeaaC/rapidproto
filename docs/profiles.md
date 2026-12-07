@@ -155,9 +155,9 @@ field entry wins.
 Pass the file with `--field-modes=<file>`, or single entries with `--drop=<name>` and
 `--raw=<name>`. You can repeat these flags and combine them with the `--unknown` ones into one
 profile. In CMake, [`rapidproto_generate`](integration.md#cmake-integration) takes `FIELD_MODES`,
-`DROP`, `RAW`, `UNKNOWN` and `UNKNOWN_PRESENT` for the same jobs. In Rust,
-[`Config::field_modes`](https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes)
-takes the profile's contents as a string instead of a path.
+`DROP`, `RAW`, `UNKNOWN` and `UNKNOWN_PRESENT` for the same jobs. In Rust, `Config` has
+[`field_modes_file`](https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes_file)
+for the file and `drop`, `raw`, `unknown_fields` and `unknown_present` for the rest.
 
 Each name has to match a field or type somewhere in the run, in the schemas you list or in the files
 they import. To use one profile for several schemas, generate them in one run, or list them all

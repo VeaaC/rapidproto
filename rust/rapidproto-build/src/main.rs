@@ -1,7 +1,7 @@
 //! The `rapidproto-rust` command-line tool, which generates Rust decoders from `.proto` files.
 //!
-//! It runs the same generator as [`rapidproto_build::Config`] and writes the code to a file or to
-//! standard output. `rapidproto-rust --help` lists its options.
+//! It runs the same generator as [`rapidproto_build::Config`], through its public methods only, and
+//! writes the code to a file or to standard output. `rapidproto-rust --help` lists its options.
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -25,7 +25,7 @@ Generated code:
   --serde               implement serde::Serialize, which needs rapidproto's serde feature
 
 Decode profile, arena decoder only (repeatable):
-  --field-modes <file>  read a profile from <file>; see Config::field_modes
+  --field-modes <file>  read a profile from <file>; see Config::field_modes_file
   --drop <name>         drop a field, or every field of type <name>
   --raw <name>          keep a sub-message field raw, or every field of type <name>
   --unknown <message>   add has_unknown_fields() to <message>
@@ -55,7 +55,6 @@ const BOOL_FLAGS: &[&str] = &["--unknown-present", "--stream", "--no-arena", "--
 struct Args {
     entries: Vec<PathBuf>,
     config: Config,
-    profiles: Vec<String>,
     out: Option<PathBuf>,
 }
 
@@ -66,16 +65,38 @@ enum Parsed {
     Done,
 }
 
-/// A usage error: the message, and any `note:` lines.
-struct Usage(String);
+/// A usage error: the message, any `note:` lines, and whether the command line is malformed, which
+/// rapidprotoc follows with the one-line usage.
+struct Usage {
+    message: String,
+    malformed: bool,
+}
+
+impl Usage {
+    fn malformed(message: impl Into<String>) -> Self {
+        Usage {
+            message: message.into(),
+            malformed: true,
+        }
+    }
+
+    fn conflict(message: impl Into<String>) -> Self {
+        Usage {
+            message: message.into(),
+            malformed: false,
+        }
+    }
+}
 
 fn main() -> ExitCode {
     let args = match parse_args(std::env::args_os().skip(1)) {
         Ok(Parsed::Run(args)) => args,
         Ok(Parsed::Done) => return ExitCode::SUCCESS,
-        Err(Usage(message)) => {
-            let usage = HELP.lines().next().unwrap_or_default();
-            print_error(&format!("error: {message}\n{usage}"));
+        Err(usage) => {
+            print_error(&format!("error: {}", usage.message));
+            if usage.malformed {
+                print_error(HELP.lines().next().unwrap_or_default());
+            }
             return ExitCode::from(2);
         }
     };
@@ -93,39 +114,45 @@ fn print_error(text: &str) {
     let _ = writeln!(std::io::stderr(), "{text}");
 }
 
+/// `error`'s description without Rust's ` (os error N)`, as rapidprotoc words it.
+fn io_reason(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match text.rfind(" (os error ") {
+        Some(at) if text.ends_with(')') => text[..at].to_owned(),
+        _ => text,
+    }
+}
+
 /// Generates and writes the code; the diagnostic to print on failure.
 fn run(args: Args) -> Result<(), String> {
-    if let Some(reason) = rapidproto_build::NATIVE_FALLBACK {
+    if let Some(reason) = rapidproto_build::fallback_reason() {
         print_error(&format!(
             "note: rapidproto-rust uses the slower wasm generator because the native one did \
              not build: {reason}"
         ));
     }
-    let mut config = args.config;
-    for path in &args.profiles {
-        let bytes = std::fs::read(path).map_err(|e| format!("error: cannot read '{path}': {e}"))?;
-        // As rapidprotoc reads it: a name that isn't UTF-8 is reported as one that matches nothing.
-        config = config.field_modes_named(path, String::from_utf8_lossy(&bytes));
-    }
-    let generated = config
-        .generate_reporting(&args.entries)
-        .map_err(|e| e.message)?;
+    let generated = args.config.generate(&args.entries).map_err(|e| e.message)?;
     for warning in &generated.warnings {
         print_error(warning);
     }
     match &args.out {
-        Some(path) => std::fs::write(path, generated.code)
-            .map_err(|e| format!("error: cannot write '{}': {e}", path.display())),
+        Some(path) => std::fs::write(path, generated.code).map_err(|e| {
+            format!(
+                "error: cannot write '{}': {}",
+                path.display(),
+                io_reason(&e)
+            )
+        }),
         None => std::io::stdout()
             .write_all(generated.code.as_bytes())
-            .map_err(|e| format!("error: cannot write to standard output: {e}")),
+            .map_err(|e| format!("error: cannot write to standard output: {}", io_reason(&e))),
     }
 }
 
 /// `arg` as a string, or the usage error for one that isn't UTF-8.
 fn utf8(arg: OsString) -> Result<String, Usage> {
     arg.into_string()
-        .map_err(|arg| Usage(format!("'{}' is not valid UTF-8", arg.to_string_lossy())))
+        .map_err(|arg| Usage::malformed(format!("'{}' is not valid UTF-8", arg.to_string_lossy())))
 }
 
 fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
@@ -133,7 +160,7 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
     let mut module_path = None;
     let mut includes = Vec::new();
     let mut profiles = Vec::new();
-    let mut flags = Vec::new();
+    let mut lines = Vec::new(); // directive, name
     let (mut unknown_present, mut stream, mut arena, mut serde) = (false, false, true, false);
     let mut out = None;
     // The last flag that took a .proto file as its value from the following argument, and the file.
@@ -158,9 +185,10 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
             entries.push(PathBuf::from(arg));
             continue;
         }
-        // `--flag=value`, `-I<dir>` and `-I=<dir>` carry their value; protoc reads `-I=` so too.
+        // `--flag=value`, `-o=<file>`, `-I<dir>` and `-I=<dir>` carry their value; protoc reads
+        // `-I=` so too.
         let (name, inline) = match arg.split_once('=') {
-            Some((name, value)) if name.starts_with("--") => {
+            Some((name, value)) if name.starts_with("--") || name == "-o" => {
                 (name.to_owned(), Some(value.to_owned()))
             }
             _ if arg.starts_with("-I") && arg.len() > 2 => {
@@ -174,7 +202,7 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
         };
         if BOOL_FLAGS.contains(&name.as_str()) || name == "--help" || name == "--version" {
             if inline.is_some() {
-                return Err(Usage(format!("'{name}' takes no value")));
+                return Err(Usage::malformed(format!("'{name}' takes no value")));
             }
             match name.as_str() {
                 "--unknown-present" => unknown_present = true,
@@ -186,7 +214,7 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
             continue;
         }
         if !VALUE_FLAGS.contains(&name.as_str()) {
-            return Err(Usage(format!("unknown flag '{name}'")));
+            return Err(Usage::malformed(format!("unknown flag '{name}'")));
         }
         let value = match inline {
             Some(value) => value,
@@ -199,14 +227,16 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
             }
         };
         if value.is_empty() {
-            return Err(Usage(format!("'{name}' needs a value")));
+            return Err(Usage::malformed(format!("'{name}' needs a value")));
         }
         match name.as_str() {
             "--module-path" => module_path = Some(value),
             "-I" => includes.push(value),
             "-o" | "--out" => out = Some(PathBuf::from(value)),
             "--field-modes" => profiles.push(value),
-            flag => flags.push((flag.to_owned(), value)), // --drop, --raw, --unknown
+            "--drop" => lines.push(("--drop", value)),
+            "--raw" => lines.push(("--raw", value)),
+            _ => lines.push(("--unknown", value)),
         }
     }
     if entries.is_empty() {
@@ -214,23 +244,26 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
         if let Some((flag, file)) = proto_taken {
             message += &format!("\nnote: '{file}' was taken as the value of '{flag}'");
         }
-        return Err(Usage(message));
+        return Err(Usage::malformed(message));
     }
-    let module_path = module_path.ok_or_else(|| Usage("'--module-path' is required".to_owned()))?;
+    let module_path = module_path.ok_or_else(|| Usage::malformed("'--module-path' is required"))?;
     if !arena && !stream {
-        return Err(Usage(
-            "'--no-arena' without '--stream' leaves nothing to generate".to_owned(),
+        return Err(Usage::conflict(
+            "'--no-arena' without '--stream' leaves nothing to generate",
         ));
     }
+    // The flag rapidprotoc would name: a profile file, then a drop or raw entry, then the others.
     let profile_flag = if !profiles.is_empty() {
         Some("--field-modes")
-    } else if let Some((flag, _)) = flags.first() {
-        Some(flag.as_str())
+    } else if let Some((flag, _)) = lines.iter().find(|(flag, _)| *flag != "--unknown") {
+        Some(*flag)
+    } else if !lines.is_empty() {
+        Some("--unknown")
     } else {
         unknown_present.then_some("--unknown-present")
     };
     if let (false, Some(flag)) = (arena, profile_flag) {
-        return Err(Usage(format!(
+        return Err(Usage::conflict(format!(
             "'{flag}' applies only to the arena decoder\nnote: leave out --no-arena to generate it \
              next to the streaming decoder"
         )));
@@ -243,13 +276,19 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
     for dir in includes {
         config = config.include(dir);
     }
-    for (flag, name) in flags {
-        config = config.field_mode_flag(flag, name);
+    for path in profiles {
+        config = config.field_modes_file(path);
+    }
+    for (flag, name) in lines {
+        config = match flag {
+            "--drop" => config.drop(name),
+            "--raw" => config.raw(name),
+            _ => config.unknown_fields(name),
+        };
     }
     Ok(Parsed::Run(Box::new(Args {
         entries,
         config,
-        profiles,
         out,
     })))
 }

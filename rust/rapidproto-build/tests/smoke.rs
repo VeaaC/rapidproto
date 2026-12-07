@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use rapidproto_build::{
-    generate_with, GenError, Generated, Request, SourceFile, BACKENDS, NATIVE_FALLBACK,
+    fallback_reason, generate_with, GenError, Generated, Request, SourceFile, BACKENDS,
 };
 
 /// CI builds the crate once with a failing C++ compiler and sets `RAPIDPROTO_EXPECT_FALLBACK`, so the
@@ -13,7 +13,7 @@ use rapidproto_build::{
 #[test]
 fn fell_back_when_expected() {
     if std::env::var_os("RAPIDPROTO_EXPECT_FALLBACK").is_some() {
-        assert!(NATIVE_FALLBACK.is_some(), "expected the wasm fallback");
+        assert!(fallback_reason().is_some(), "expected the wasm fallback");
         assert_eq!(BACKENDS.len(), 1, "only the wasm generator: {BACKENDS:?}");
     }
 }
@@ -62,6 +62,39 @@ fn generates_rust_for_the_consumer_example() {
         let generated = result.expect("generation succeeds");
         check_consumer_output(&generated.code);
         assert!(generated.warnings.is_empty(), "{:?}", generated.warnings);
+    }
+}
+
+#[test]
+fn profile_lines_and_profiles_reach_both_backends() {
+    let request = |profile: &str, lines: &[(&str, &str)]| Request {
+        entries: vec!["message.proto".to_owned()],
+        sources: vec![proto("message.proto"), proto("types.proto")],
+        profiles: vec![SourceFile {
+            name: "p.modes".to_owned(),
+            body: profile.to_owned(),
+        }],
+        lines: lines
+            .iter()
+            .map(|(directive, name)| ((*directive).to_owned(), (*name).to_owned()))
+            .collect(),
+        ..Request::default()
+    };
+    // A line given on its own has no place for an error to point at, or a note.
+    for result in generate_each(&request(
+        "",
+        &[("drop", "demo.Point"), ("raw", "demo.Point")],
+    )) {
+        let error = result.expect_err("a conflict");
+        assert_eq!(error.message, "error: 'demo.Point' is already dropped");
+    }
+    // A profile line conflicting with an earlier one in the file points at both.
+    for result in generate_each(&request("drop demo.Point\nraw demo.Point\n", &[])) {
+        let error = result.expect_err("a conflict");
+        assert_eq!(
+            error.message,
+            "p.modes:2:5: error: 'demo.Point' is already dropped\np.modes:1:6: note: by this entry"
+        );
     }
 }
 
