@@ -3,14 +3,15 @@
 // Result<T>: a success-or-error value used as the return type of every parser
 // and pipeline pass. On failure it carries an Error: which source buffer, the
 // byte offset into that source, and a human-readable message. (render_error in
-// source.hpp turns the offset into "file:line:col: message"; both CLI entry
-// points print through it.)
+// source.hpp turns the offset into "file:line:col: error: message"; both CLI
+// entry points print through it.)
 //
 // RP_TRY(target, expr) unwraps a Result: on error it returns the error from the
 // enclosing function (which must itself return some Result<...>); on success it
 // binds `target` to a reference to the contained value.
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -21,10 +22,18 @@
 
 namespace rapidproto {
 
+// A second line under an Error: what to do about it, or where the other half of a conflict is.
+struct Note {
+    SourceId source;  // with byte_offset, where the note points; invalid() for nowhere
+    std::size_t byte_offset = 0;
+    std::string message;
+};
+
 struct Error {
     SourceId source;              // which source buffer; invalid() if not tied to one
     std::size_t byte_offset = 0;  // offset into that source's text
     std::string message;
+    std::optional<Note> note;
     // A "committed" error: combinators that normally backtrack (alt/many/opt/...)
     // propagate it instead of swallowing it. Set by the cut() combinator.
     bool fatal = false;

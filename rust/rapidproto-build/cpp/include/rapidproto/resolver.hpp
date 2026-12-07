@@ -45,8 +45,9 @@ struct ResolvedFileSet {
 };
 
 // Resolve `entry_file` (read directly from disk) and its transitive imports, registering every
-// loaded file (filename + text) in `sources` so a returned Error -- which carries a SourceId + byte
-// offset -- can be rendered as `file:line:col` (see render_error). `sources` is populated even on
+// loaded file in `sources` (an entry under the name it was given, an import under its import path)
+// so a returned Error -- which carries a SourceId + byte offset -- can be rendered as
+// `file:line:col` (see render_error). `sources` is populated even on
 // failure (the file the error points into is registered before the error is produced), so the
 // caller can render the error after a non-ok return.
 Result<ResolvedFileSet> resolve(const std::string& entry_file, const ResolverConfig& config,
@@ -70,7 +71,7 @@ std::string canonical_import_path(const std::string& import_path);
 
 // The canonical key for an ENTRY given as a disk path: its import path relative to the first
 // include path containing it (so an entry that is also imported maps to the same key), else the
-// path as given. The CLI uses it to match entries against a batch's resolved files.
+// path made absolute. The CLI uses it to match entries against a batch's resolved files.
 std::string canonical_entry_name(const std::string& entry,
                                  const std::vector<std::string>& include_paths);
 

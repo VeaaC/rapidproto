@@ -53,20 +53,20 @@ int main(int argc, char** argv) {
     rapidproto::SourceRegistry sources;
     auto resolved = rapidproto::resolve(entry, config, sources);
     if (resolved.is_err()) {
-        std::cerr << "error: " << rapidproto::render_error(resolved.error(), sources) << '\n';
+        std::cerr << rapidproto::render_error(resolved.error(), sources) << '\n';
         return 1;
     }
     rapidproto::ResolvedFileSet set = std::move(resolved).value();
 
     auto analyzed = rapidproto::analyze(set);  // features -> FQNs -> types -> options
     if (analyzed.is_err()) {
-        std::cerr << "error: " << rapidproto::render_error(analyzed.error(), sources) << '\n';
+        std::cerr << rapidproto::render_error(analyzed.error(), sources) << '\n';
         return 1;
     }
 
     // Non-fatal analysis diagnostics, same as rapidprotoc: stderr, and never a failure.
-    for (const std::string& warning : analyzed.value().warnings) {
-        std::cerr << warning << '\n';
+    for (const rapidproto::Error& warning : analyzed.value().warnings) {
+        std::cerr << rapidproto::render_warning(warning, sources) << '\n';
     }
 
     std::cout << "resolved " << set.files.size() << " file(s) in topological order; "

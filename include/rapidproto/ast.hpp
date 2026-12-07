@@ -123,6 +123,7 @@ struct EnumValueNode {
 
 struct EnumNode {
     std::string name;
+    std::size_t offset = 0;  // source byte offset (the name token), for diagnostics
     Visibility visibility = Visibility::Default;
     // normalized from syntax at parse time; refined for editions by the feature pass
     EnumOpenness openness = EnumOpenness::Open;
@@ -139,9 +140,8 @@ struct FieldNode {
     std::string type_name;  // as written: a scalar keyword or a (possibly qualified) type reference
     std::int32_t number = 0;
     // Source byte offset (the field name token) -> file:line:col via FileNode::source +
-    // render_error. Only the nodes a semantic pass errors on carry an offset today
-    // (FieldNode/MapFieldNode/ ExtendNode); add one to a message/enum/oneof node when a pass starts
-    // reporting against it.
+    // render_error. Only the nodes a diagnostic points at carry an offset; add one to a node
+    // (a oneof, say) when a pass starts reporting against it.
     std::size_t offset = 0;
 
     // Normalized, decode-relevant attributes (filled by parsing + the feature pass,
@@ -211,6 +211,7 @@ struct ExtendNode {
 
 struct MessageNode {
     std::string name;
+    std::size_t offset = 0;  // source byte offset (the name token), for diagnostics
     Visibility visibility = Visibility::Default;
     std::vector<FieldNode> fields;
     std::vector<MapFieldNode> map_fields;
@@ -227,6 +228,7 @@ struct MessageNode {
 struct ImportNode {
     std::string path;
     ImportKind kind = ImportKind::Standard;
+    std::size_t offset = 0;  // source byte offset (the path string), for diagnostics
 };
 
 struct FileNode {

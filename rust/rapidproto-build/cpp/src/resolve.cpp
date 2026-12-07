@@ -57,6 +57,11 @@ std::string parent_scope(const std::string& scope) {
     return dot == std::string::npos ? std::string{} : scope.substr(0, dot);
 }
 
+// An FQN as a diagnostic names it, in quotes and without the leading dot: ".pkg.M" -> 'pkg.M'.
+std::string quoted(const std::string& fqn) {
+    return "'" + (fqn.empty() || fqn.front() != '.' ? fqn : fqn.substr(1)) + "'";
+}
+
 class TypeResolver {
 public:
     explicit TypeResolver(ResolvedFileSet& file_set) : m_files(&file_set) {}
@@ -89,6 +94,7 @@ private:
     struct Sym {
         SymbolKind kind;
         std::size_t file_index;
+        std::size_t offset;  // the definition's name token
     };
 
     std::vector<FileNode>& files() { return m_files->files; }
@@ -98,18 +104,22 @@ private:
     // duplicate-class compile error in generated code -- so they fail with a clear schema error
     // instead, like the duplicate-extension check below.
     [[nodiscard]] std::optional<Error> record(const std::string& fqn, SymbolKind kind,
-                                              std::size_t file_index) {
-        if (!m_symbols.emplace(fqn, Sym{kind, file_index}).second) {
-            // Offset 0 (file:1:1): MessageNode/EnumNode carry no source offset yet; add one per
-            // ast.hpp's note if this diagnostic ever needs to point at the exact definition.
-            return Error{files()[file_index].source, 0, "duplicate type name '" + fqn + "'"};
+                                              std::size_t file_index, std::size_t offset) {
+        const auto [it, fresh] = m_symbols.emplace(fqn, Sym{kind, file_index, offset});
+        if (!fresh) {
+            // "The other", not "the first": symbols collect messages before enums, not in
+            // source order.
+            Error error{files()[file_index].source, offset, quoted(fqn) + " is defined twice"};
+            error.note = Note{files()[it->second.file_index].source, it->second.offset,
+                              "the other definition is here"};
+            return error;
         }
         m_table.symbols[fqn] = kind;
         return std::nullopt;
     }
 
     std::optional<Error> collect_message(MessageNode& message, std::size_t file_index) {
-        if (auto err = record(message.fqn, SymbolKind::Message, file_index)) {
+        if (auto err = record(message.fqn, SymbolKind::Message, file_index, message.offset)) {
             return err;
         }
         m_table.messages.emplace(message.fqn, &message);
@@ -119,7 +129,7 @@ private:
             }
         }
         for (auto& node : message.enums) {
-            if (auto err = record(node.fqn, SymbolKind::Enum, file_index)) {
+            if (auto err = record(node.fqn, SymbolKind::Enum, file_index, node.offset)) {
                 return err;
             }
             m_table.enums.emplace(node.fqn, &node);
@@ -135,7 +145,7 @@ private:
                 }
             }
             for (auto& node : files()[i].enums) {
-                if (auto err = record(node.fqn, SymbolKind::Enum, i)) {
+                if (auto err = record(node.fqn, SymbolKind::Enum, i, node.offset)) {
                     return err;
                 }
                 m_table.enums.emplace(node.fqn, &node);
@@ -227,11 +237,12 @@ private:
         }
         const auto fqn = resolve_name(field.type_name, scope, visible);
         if (!fqn) {
-            std::string message = "unresolved type '";
-            message += field.type_name;
-            message += "' in ";
-            message += scope;
-            return Error{m_source, field.offset, std::move(message)};
+            // Only an extension field has an FQN of its own; any other belongs to the message
+            // `scope` names.
+            return Error{m_source, field.offset,
+                         "unknown type '" + field.type_name + "' in " +
+                             (field.fqn.empty() ? "message " + quoted(scope)
+                                                : "extension " + quoted(field.fqn))};
         }
         field.resolved_type_fqn = *fqn;
         const SymbolKind kind = m_symbols.at(*fqn).kind;
@@ -251,11 +262,9 @@ private:
     std::optional<Error> resolve_map(MapFieldNode& field, const std::string& scope,
                                      const std::unordered_set<std::size_t>& visible) {
         if (!is_valid_map_key_type(field.key_type)) {
-            std::string message = "map key type '";
-            message += field.key_type;
-            message += "' is not allowed (a map key must be an integral or string scalar) in ";
-            message += scope;
-            return Error{m_source, field.offset, std::move(message)};
+            Error error{m_source, field.offset, "'" + field.key_type + "' cannot be a map key"};
+            error.note = Note{{}, 0, "change the key to an integer, bool or string type"};
+            return error;
         }
         if (is_scalar_type(field.value_type)) {
             return std::
@@ -263,11 +272,8 @@ private:
         }
         const auto fqn = resolve_name(field.value_type, scope, visible);
         if (!fqn) {
-            std::string message = "unresolved map value type '";
-            message += field.value_type;
-            message += "' in ";
-            message += scope;
-            return Error{m_source, field.offset, std::move(message)};
+            return Error{m_source, field.offset,
+                         "unknown type '" + field.value_type + "' in message " + quoted(scope)};
         }
         field.resolved_value_type_fqn = *fqn;
         const SymbolKind kind = m_symbols.at(*fqn).kind;
@@ -280,16 +286,11 @@ private:
                                         const std::unordered_set<std::size_t>& visible) {
         const auto extendee = resolve_name(extend.extendee_type_name, scope, visible);
         if (!extendee) {
-            std::string message = "unresolved extendee '";
-            message += extend.extendee_type_name;
-            message += "'";
-            return Error{m_source, extend.offset, std::move(message)};
+            return Error{m_source, extend.offset,
+                         "unknown type '" + extend.extendee_type_name + "'"};
         }
         if (m_symbols.at(*extendee).kind != SymbolKind::Message) {
-            std::string message = "extendee '";
-            message += extend.extendee_type_name;
-            message += "' is not a message";
-            return Error{m_source, extend.offset, std::move(message)};
+            return Error{m_source, extend.offset, "cannot extend enum " + quoted(*extendee)};
         }
         for (auto& field : extend.fields) {
             if (auto err = resolve_field(field, scope, visible)) {
@@ -297,13 +298,12 @@ private:
             }
             // An extension number must be unique per extendee; protoc rejects a collision and it is
             // cheap to detect, so reject it here too rather than silently last-winning.
-            if (m_table.extensions.count({*extendee, field.number}) != 0) {
-                std::string message = "duplicate extension number ";
-                message += std::to_string(field.number);
-                message += " extending '";
-                message += *extendee;
-                message += "'";
-                return Error{m_source, field.offset, std::move(message)};
+            if (const auto other = m_table.extensions.find({*extendee, field.number});
+                other != m_table.extensions.end()) {
+                return Error{m_source, field.offset,
+                             "extension number " + std::to_string(field.number) + " of " +
+                                 quoted(*extendee) + " is already used by " +
+                                 quoted(other->second->fqn)};
             }
             m_table.extensions[{*extendee, field.number}] = &field;
         }

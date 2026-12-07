@@ -1,5 +1,6 @@
 #include <catch_amalgamated.hpp>
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -228,33 +229,38 @@ TEST_CASE("empty and whitespace-only input yields no tokens") {
     CHECK(lex_ok("   \n\t  ").tokens.empty());
 }
 
-TEST_CASE("lexer errors carry a position") {
-    // `cut` reports a committed failure where the missing delimiter was expected:
-    // the unterminated string `"abc` wants its close quote at end-of-input (offset 4).
-    auto unterminated_string = lex(R"("abc)");
-    REQUIRE(unterminated_string.is_err());
-    CHECK(unterminated_string.error().byte_offset == 4);
-
-    auto newline_in_string = lex("\"ab\ncd\"");
-    CHECK(newline_in_string.is_err());
-
-    // The unterminated block comment wants its "*/" at end-of-input (offset 19).
-    auto unterminated_comment = lex("message /* unclosed");
-    REQUIRE(unterminated_comment.is_err());
-    CHECK(unterminated_comment.error().byte_offset == 19);
-
-    CHECK(lex("\"\\q\"").is_err());    // invalid escape
-    CHECK(lex("\"\\x\"").is_err());    // \x with no digits
-    CHECK(lex("\"\\u12\"").is_err());  // incomplete unicode
-    CHECK(lex("@").is_err());          // unexpected character
-    CHECK(lex("0x").is_err());         // hex literal with no digits
-    CHECK(lex("1e").is_err());         // exponent with no digits
-}
-
-TEST_CASE("error offsets point at the offending position") {
-    CHECK(lex("\"\\q\"").error().byte_offset == 1);    // the backslash
-    CHECK(lex("\"ab\\x\"").error().byte_offset == 3);  // the backslash
-    CHECK(lex("foo @").error().byte_offset == 4);      // the '@'
+TEST_CASE("lexer errors say what is wrong, and where") {
+    struct Case {
+        std::string source;
+        std::string message;
+        std::size_t offset;
+    };
+    const std::vector<Case> cases = {
+        // An unterminated string or comment is reported where it opens.
+        {R"(x "abc)", "unterminated string", 2},
+        {"x \"ab\ncd\"", "unterminated string", 2},
+        {"x 'ab", "unterminated string", 2},
+        {"x \"ab\\", "unterminated string", 2},
+        {"x \"ab\\\ncd\"", "unterminated string", 2},
+        {"message /* unclosed", "unterminated comment", 8},
+        // A bad escape is reported at its backslash.
+        {R"(x "a\qb")", R"(invalid escape '\q')", 4},
+        {R"(x "\xg")", R"('\x' needs a hex digit)", 3},
+        {R"(x "\X")", R"('\X' needs a hex digit)", 3},
+        {R"(x "\u12")", R"('\u' needs 4 hex digits)", 3},
+        {R"(x "\U0001F60")", R"('\U' needs 8 hex digits)", 3},
+        {std::string("x \"a\0b\"", 7), "null character in string", 4},
+        {"foo @", "unexpected character '@'", 4},
+        {"0x", "invalid numeric literal '0x'", 0},
+        {"1e", "invalid numeric literal '1e'", 0},
+    };
+    for (const Case& c : cases) {
+        INFO("source: " << c.source);
+        auto lexed = lex(c.source);
+        REQUIRE(lexed.is_err());
+        CHECK(lexed.error().message == c.message);
+        CHECK(lexed.error().byte_offset == c.offset);
+    }
 }
 
 TEST_CASE("token text views survive moves, even for SSO-length sources") {

@@ -80,7 +80,7 @@ int depth_error_line(const TempDir& dir, const std::string& text) {
     REQUIRE(result.is_err());
     const std::string rendered = render_error(result.error(), sources);
     INFO(rendered);
-    CHECK(rendered.find("maximum nesting depth exceeded") != std::string::npos);
+    CHECK(rendered.find(": error: nesting depth exceeds the limit of 50") != std::string::npos);
     const std::vector<std::string> lines = split_lines(text);
     const int line = rendered_line(rendered, "deep.proto");
     REQUIRE(line >= 1);
@@ -148,13 +148,14 @@ TEST_CASE("resolver: an import cycle is detected") {
 
     ResolverConfig config;
     config.include_paths = {dir.root()};
-    auto result = resolve(dir.path("a.proto"), config);
+    SourceRegistry sources;
+    auto result = resolve(dir.path("a.proto"), config, sources);
 
     REQUIRE(result.is_err());
-    CHECK(result.error().message.find("cycle") != std::string::npos);
-    // The entry is keyed by its include-relative name, so the cycle goes through it and
-    // the diagnostic renders the path.
-    CHECK(result.error().message.find("a.proto -> b.proto -> a.proto") != std::string::npos);
+    // At the import that closes the cycle. The entry is keyed by its include-relative name, so
+    // the cycle goes through it and the diagnostic renders the path.
+    CHECK(render_error(result.error(), sources) ==
+          "b.proto:1:27: error: import cycle: a.proto -> b.proto -> a.proto");
 }
 
 TEST_CASE("resolver: an import chain over the depth cap is rejected, not crashed") {
@@ -173,10 +174,12 @@ TEST_CASE("resolver: an import chain over the depth cap is rejected, not crashed
 
     ResolverConfig config;
     config.include_paths = {dir.root()};
-    auto result = resolve(dir.path("f0.proto"), config);
+    SourceRegistry sources;
+    auto result = resolve(dir.path("f0.proto"), config, sources);
 
     REQUIRE(result.is_err());
-    CHECK(result.error().message.find("import chain") != std::string::npos);
+    CHECK(render_error(result.error(), sources) ==
+          "f99.proto:1:27: error: the import chain is longer than 100 files");
 }
 
 TEST_CASE("resolver: the first include path holding the import wins") {
@@ -211,41 +214,85 @@ TEST_CASE("resolver: different spellings of the same import map to one file") {
     CHECK(result.value().file_index.count("lib.proto") == 1);
 }
 
-TEST_CASE("resolver: a missing import is reported") {
+TEST_CASE("resolver: a missing import is reported at the import") {
     const TempDir dir("missing");
-    dir.write("a.proto", R"(syntax = "proto3"; import "nope.proto"; message A {})");
-
-    ResolverConfig config;
-    config.include_paths = {dir.root()};
-    auto result = resolve(dir.path("a.proto"), config);
-
-    REQUIRE(result.is_err());
-    CHECK(result.error().message.find("import not found") != std::string::npos);
-}
-
-TEST_CASE("resolver: a missing entry file is reported") {
-    const TempDir dir("noentry");
-    ResolverConfig config;
-    config.include_paths = {dir.root()};
-    auto result = resolve(dir.path("does_not_exist.proto"), config);
-
-    REQUIRE(result.is_err());
-    CHECK(result.error().message.find("entry file not found") != std::string::npos);
-}
-
-TEST_CASE("resolver: a propagated parse error renders with file:line:col") {
-    const TempDir dir("parseerr");
-    dir.write("a.proto", R"(syntax = "proto3"; message A { int32 x = ; })");
+    dir.write("sub/a.proto", R"(syntax = "proto3"; import "nope.proto"; message A {})");
 
     ResolverConfig config;
     config.include_paths = {dir.root()};
     SourceRegistry sources;
-    auto result = resolve(dir.path("a.proto"), config, sources);
+    auto result = resolve(dir.path("sub/a.proto"), config, sources);
 
     REQUIRE(result.is_err());
-    const std::string rendered = render_error(result.error(), sources);
-    INFO(rendered);
-    CHECK(rendered.find("a.proto:1:") != std::string::npos);  // file:line: attribution, not bare
+    // The entry is named as it was given, not by its name under the include path.
+    CHECK(render_error(result.error(), sources) ==
+          dir.path("sub/a.proto") +
+              ":1:27: error: cannot find 'nope.proto'\nnote: add an -I directory that holds it");
+}
+
+TEST_CASE("resolver: an entry that can't be read says why") {
+    const TempDir dir("noentry");
+    dir.write("sub/x.proto", "");
+    ResolverConfig config;
+    config.include_paths = {dir.root()};
+    SourceRegistry sources;
+
+    auto missing = resolve(dir.path("does_not_exist.proto"), config, sources);
+    REQUIRE(missing.is_err());
+    CHECK(render_error(missing.error(), sources) == "error: cannot read '" +
+                                                        dir.path("does_not_exist.proto") +
+                                                        "': No such file or directory");
+
+    // A directory used to open as an empty file and generate an empty schema.
+    auto directory = resolve(dir.path("sub"), config, sources);
+    REQUIRE(directory.is_err());
+    CHECK(render_error(directory.error(), sources) ==
+          "error: '" + dir.path("sub") + "' is a directory");
+}
+
+TEST_CASE("resolver: an import that can't be read is reported at the import") {
+    const TempDir dir("badimport");
+    dir.write("a.proto", R"(syntax = "proto3"; import "sub"; message A {})");
+    dir.write("sub/x.proto", "");
+    ResolverConfig config;
+    config.include_paths = {dir.root()};
+    SourceRegistry sources;
+
+    auto result = resolve(dir.path("a.proto"), config, sources);
+    REQUIRE(result.is_err());
+    CHECK(render_error(result.error(), sources) ==
+          dir.path("a.proto") + ":1:27: error: '" + dir.path("sub") + "' is a directory");
+}
+
+TEST_CASE("resolver: a parse error names the token it stopped at") {
+    const TempDir dir("parseerr");
+    ResolverConfig config;
+    config.include_paths = {dir.root()};
+    struct Case {
+        std::string source;
+        std::string at;  // the text the error points at
+        std::string message;
+    };
+    const std::vector<Case> cases = {
+        {R"(syntax = "proto3"; message A { int32 x = ; })", "; }", "unexpected ';'"},
+        {R"(syntax = "proto3"; message A { int32 x = 1; )", "", "unexpected end of file"},
+        {R"(syntax = "proto3"; message A { "x" })", "\"x\"", "unexpected string"},
+        // What no file element accepts is left over, and reported as such.
+        {R"(syntax = "proto3"; message A {} foo)", "foo", "unexpected 'foo'"},
+        {R"(syntax = "proto5"; message A {})", "\"proto5\"", "unknown syntax 'proto5'"},
+    };
+    for (const Case& c : cases) {
+        INFO(c.source);
+        dir.write("a.proto", c.source);
+        SourceRegistry sources;
+        auto result = resolve(dir.path("a.proto"), config, sources);
+        REQUIRE(result.is_err());
+        const std::size_t at = c.at.empty() ? c.source.size() : c.source.find(c.at);
+        CHECK(render_error(result.error(), sources)
+                  .rfind(dir.path("a.proto") + ":1:" + std::to_string(at + 1) +
+                             ": error: " + c.message,
+                         0) == 0);
+    }
 }
 
 TEST_CASE("resolver: a depth-cap error lands on the offending token, not a byte offset") {
@@ -276,7 +323,7 @@ TEST_CASE("resolver: a depth-cap error inside an option value lands on the right
     REQUIRE(result.is_err());
     const std::string rendered = render_error(result.error(), sources);
     INFO(rendered);
-    CHECK(rendered.find("maximum nesting depth exceeded") != std::string::npos);
+    CHECK(rendered.find(": error: nesting depth exceeds the limit of 50") != std::string::npos);
     // "option x = " is 11 characters, so the k-th '[' sits at column 11 + k. The cap is 50, so the
     // 51st bracket is the first one over it: column 62.
     CHECK(rendered.find("d.proto:2:62:") != std::string::npos);
@@ -317,8 +364,7 @@ TEST_CASE("resolver: a semantic error renders with file:line:col at the node") {
     const std::string rendered = render_error(analyzed.error(), sources);
     INFO(rendered);
     // Exact line:col -- the caret lands on the field name token `x` (line 2, column 21).
-    CHECK(rendered.find("a.proto:2:21:") != std::string::npos);
-    CHECK(rendered.find("unresolved type") != std::string::npos);  // the analyze error message
+    CHECK(rendered == dir.path("a.proto") + ":2:21: error: unknown type 'Missing' in message 'A'");
 }
 
 TEST_CASE("resolver: well-known imports resolve from the embedded copy") {
@@ -373,7 +419,7 @@ TEST_CASE("resolver: use_wellknown=false disables the embedded fallback") {
     auto result = resolve(dir.path("a.proto"), config);
 
     REQUIRE(result.is_err());
-    CHECK(result.error().message.find("import not found") != std::string::npos);
+    CHECK(result.error().message == "cannot find 'google/protobuf/timestamp.proto'");
 }
 
 TEST_CASE("resolver: a batch resolves shared imports once, in one topological order") {

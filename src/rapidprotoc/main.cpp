@@ -163,20 +163,14 @@ int main(int argc, char** argv) {
     const rapidproto::ResolvedFileSet& set = analyzed->first;
     const rapidproto::SymbolTable& symbols = analyzed->second;
 
-    // Non-fatal analysis diagnostics. Generation continues -- these say the OUTPUT is narrower than
-    // the schema, not that the schema is bad -- so they go to stderr and never change the exit code.
-    for (const std::string& warning : symbols.warnings) {
-        std::cerr << warning << '\n';
-    }
-
     // Three things are refused before ANY file is written, so a refused run leaves nothing behind.
     // Each is a way two schemas silently lose work rather than a malformed input.
     //
     // Two distinct schemas must not resolve to one canonical name. They are deduplicated by that
     // name -- the mechanism that makes a shared import parse once -- so when two different files
     // collide the second is silently DROPPED, and the user gets a decoder for one of the two
-    // schemas they asked for. Entries are absolute here, so weakly_canonical separates "the same
-    // file twice" (fine, and deduplicated on purpose) from "two files, one name".
+    // schemas they asked for. weakly_canonical separates "the same file twice" (fine, and
+    // deduplicated on purpose) from "two files, one name".
     std::map<std::string, std::string> by_canonical_name;
     for (const std::string& entry : opts->entries) {
         const std::string name =
@@ -193,8 +187,8 @@ int main(int argc, char** argv) {
     }
 
     for (const rapidproto::FileNode& file : set.files) {
-        // Only an IMPORT can still land outside the out-dir: entries are absolute by now, so their
-        // fallback name is one header_path reduces to a basename. An import's name is the import
+        // Only an IMPORT can still land outside the out-dir: an entry's fallback name is absolute,
+        // which header_path reduces to a basename. An import's name is the import
         // string itself -- canonical_import_path normalizes it but never rebases it on an include
         // dir -- so a `..` there escapes, and no -I can move it.
         if (rapidproto::cli::header_escapes_out_dir(file)) {

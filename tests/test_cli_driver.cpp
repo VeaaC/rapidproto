@@ -117,8 +117,8 @@ TEST_CASE("driver: write_file reports an unwritable path instead of crashing", "
 
 TEST_CASE("driver: a header path that would leave the out-dir is detected", "[cli]") {
     FileNode file;
-    // Names reach here from two places. An ENTRY's is absolute (the CLI absolutises before
-    // resolving), so header_path reduces it to a basename and it cannot escape. An IMPORT's is the
+    // Names reach here from two places. An ENTRY's is absolute under no -I (canonical_entry_name),
+    // so header_path reduces it to a basename and it cannot escape. An IMPORT's is the
     // import string itself -- canonical_import_path normalizes it but never rebases it on an
     // include dir -- so `import "../up/u.proto"` still names a path outside the out-dir, which the
     // CLI refuses (as protoc does).
@@ -129,8 +129,8 @@ TEST_CASE("driver: a header path that would leave the out-dir is detected", "[cl
 
     // Everything that stays inside is accepted, and header_path is unchanged for all of it: an
     // import-relative subpath (what the CMake helper declares as its custom command's OUTPUT), a
-    // `.` component, and an absolute name reduced to its basename -- which is what every entry is
-    // by the time it gets here, and the rule the CMake helper documents.
+    // `.` component, and an absolute name reduced to its basename -- which is what an entry under
+    // no -I is by the time it gets here, and the rule the CMake helper documents.
     file.filename = "sub/deep.proto";
     CHECK_FALSE(cli::header_escapes_out_dir(file));
     CHECK(cli::header_path("gen", file, ".rp.hpp") == std::filesystem::path("gen/sub/deep.rp.hpp"));
@@ -143,9 +143,9 @@ TEST_CASE("driver: a header path that would leave the out-dir is detected", "[cl
     file.filename = "a/b/../../d/e/f.proto";
     CHECK_FALSE(cli::header_escapes_out_dir(file));
     CHECK(cli::header_path("gen", file, ".rp.hpp") == std::filesystem::path("gen/d/e/f.rp.hpp"));
-    // An absolute name (every entry is absolute by the time it reaches here) reduces to its
-    // basename. Derived from temp_directory_path so it is genuinely absolute on every platform --
-    // a bare "/abs/dir/x.proto" is root-relative, not absolute, on Windows.
+    // An absolute name (an entry under no -I) reduces to its basename. Derived from
+    // temp_directory_path so it is genuinely absolute on every platform -- a bare
+    // "/abs/dir/x.proto" is root-relative, not absolute, on Windows.
     file.filename = (std::filesystem::temp_directory_path() / "abs" / "dir" / "x.proto").string();
     CHECK_FALSE(cli::header_escapes_out_dir(file));
     CHECK(cli::header_path("gen", file, ".rp.hpp") == std::filesystem::path("gen/x.rp.hpp"));
@@ -297,7 +297,7 @@ TEST_CASE("driver: the list dry-runs parse alone and refuse to combine", "[cli]"
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of CHECKs
 TEST_CASE("driver: parse_args rejects an unknown flag instead of treating it as a file", "[cli]") {
     // A typo'd flag used to fall through to the entry list and fail later with a baffling
-    // "entry file not found: --outdir=x".
+    // "cannot read '--outdir=x'".
     const cli::ParseResult typo = parse({"--outdir=x", "a.proto"});
     CHECK_FALSE(typo.options.has_value());
     CHECK(typo.exit_code == 2);
@@ -308,15 +308,18 @@ TEST_CASE("driver: parse_args rejects an unknown flag instead of treating it as 
               {{"--model-flag", false, [&](std::string_view) { model_flag = true; }}});
     REQUIRE(hooked.options.has_value());
     CHECK(model_flag);
-    // Entries are stored ABSOLUTE. That is what decides where the header lands: an entry resolving
-    // under no -I keeps the name it was given, so a relative one became the header's path (and a
-    // `../` one put it outside --out-dir). Absolute, the fallback is a name header_path reduces to
-    // a basename -- the rule the CMake helper follows, which absolutises for the same reason.
+    // Entries are stored as given, which is how diagnostics name them.
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
     const std::vector<std::string>& entries = hooked.options.value().entries;
     REQUIRE(entries.size() == 1);
-    CHECK(std::filesystem::path(entries.front()).is_absolute());
-    CHECK(std::filesystem::path(entries.front()).filename() == "a.proto");
+    CHECK(entries.front() == "a.proto");
+    // Their canonical name under no -I is ABSOLUTE, and that is what decides where the header
+    // lands: a relative one became the header's path (and a `../` one put it outside --out-dir).
+    // Absolute, it is a name header_path reduces to a basename -- the rule the CMake helper
+    // follows, which absolutises for the same reason.
+    const std::filesystem::path name = canonical_entry_name("../a.proto", {});
+    CHECK(name.is_absolute());
+    CHECK(name.filename() == "a.proto");
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of spellings

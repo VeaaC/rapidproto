@@ -7,7 +7,9 @@
 #include "rapidproto/source_id.hpp"
 
 using rapidproto::Error;
+using rapidproto::Note;
 using rapidproto::render_error;
+using rapidproto::render_warning;
 using rapidproto::SourceId;
 using rapidproto::SourceRegistry;
 
@@ -60,20 +62,29 @@ TEST_CASE("source: a second source gets a distinct SourceId", "[source]") {
     CHECK(reg.line_col(b, 2).line == 2);  // 'z' is on line 2 of b
 }
 
-TEST_CASE("source: render_error formats file:line:col: message", "[source]") {
+TEST_CASE("source: render_error puts the location first", "[source]") {
     SourceRegistry reg;
     const SourceId id = reg.add("a/b.proto", "syntax = \"proto3\";\nmessage M {");
-    const Error err{id, 19, "expected '}'"};  // offset 19 = first column of line 2
-    CHECK(render_error(err, reg) == "a/b.proto:2:1: expected '}'");
+    Error err{id, 19, "unexpected end of file"};  // offset 19 = first column of line 2
+    CHECK(render_error(err, reg) == "a/b.proto:2:1: error: unexpected end of file");
+    CHECK(render_warning(err, reg) == "a/b.proto:2:1: warning: unexpected end of file");
+
+    // A note follows on its own line, with its own location or none.
+    err.note = Note{{}, 0, "close the message"};
+    CHECK(render_error(err, reg) ==
+          "a/b.proto:2:1: error: unexpected end of file\nnote: close the message");
+    err.note = Note{id, 9, "here"};
+    CHECK(render_error(err, reg) ==
+          "a/b.proto:2:1: error: unexpected end of file\na/b.proto:1:10: note: here");
 }
 
-TEST_CASE("source: render_error returns the bare message when untied to a source", "[source]") {
+TEST_CASE("source: render_error has no location when untied to a source", "[source]") {
     SourceRegistry reg;
     reg.add("a.proto", "x");
     const Error untied{5, "no source"};  // SourceId default-constructed == invalid()
-    CHECK(render_error(untied, reg) == "no source");
+    CHECK(render_error(untied, reg) == "error: no source");
 
-    // An out-of-range SourceId is treated as unknown (no crash, bare message).
+    // An out-of-range SourceId is treated as unknown (no crash, no location).
     const Error stray{SourceId{99}, 0, "stray"};
-    CHECK(render_error(stray, reg) == "stray");
+    CHECK(render_error(stray, reg) == "error: stray");
 }

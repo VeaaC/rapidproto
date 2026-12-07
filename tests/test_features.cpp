@@ -248,9 +248,12 @@ TEST_CASE("features: an edition with unknown defaults is rejected, not assumed")
                                    R"("; message M { int32 a = 1; })");
         auto resolved = resolve_features(f);
         REQUIRE(resolved.is_err());
-        CHECK(resolved.error().message.find("unknown edition") != std::string::npos);
-        // The message names the editions that ARE known, so the reader learns what to do next.
-        CHECK(resolved.error().message.find("2023") != std::string::npos);
+        CHECK(resolved.error().message == "unknown edition '" + std::string(edition) + "'");
+        // The note names the editions that ARE known, so the reader learns what to do next.
+        REQUIRE(resolved.error().note.has_value());
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+        CHECK(resolved.error().note->message ==
+              "this version of RapidProto reads editions 2023 and 2024");
         // Anchored where FileNode recorded the edition string (the two reads of one value can
         // only diverge if resolve_features stops reading file.edition_offset).
         CHECK(resolved.error().byte_offset == f.edition_offset);

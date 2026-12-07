@@ -120,7 +120,10 @@ TEST_CASE("types: a message-typed map key is rejected") {
     )");
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
-    CHECK(table.error().message.find("map key") != std::string::npos);
+    CHECK(table.error().message == "'V' cannot be a map key");
+    REQUIRE(table.error().note.has_value());
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(table.error().note->message == "change the key to an integer, bool or string type");
 }
 
 TEST_CASE("types: a float map key is rejected (only integral/string keys are valid)") {
@@ -128,14 +131,14 @@ TEST_CASE("types: a float map key is rejected (only integral/string keys are val
         one(R"(syntax = "proto3"; package pkg; message M { map<float, string> m = 1; })");
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
-    CHECK(table.error().message.find("map key") != std::string::npos);
+    CHECK(table.error().message == "'float' cannot be a map key");
 }
 
 TEST_CASE("types: an unknown type name fails") {
     ResolvedFileSet set = one(R"(syntax = "proto3"; package pkg; message M { Nope x = 1; })");
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
-    CHECK(table.error().message.find("unresolved type") != std::string::npos);
+    CHECK(table.error().message == "unknown type 'Nope' in message 'pkg.M'");
 }
 
 TEST_CASE("types: an unresolved map value type fails") {
@@ -143,7 +146,7 @@ TEST_CASE("types: an unresolved map value type fails") {
         one(R"(syntax = "proto3"; package pkg; message M { map<string, Nope> m = 1; })");
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
-    CHECK(table.error().message.find("map value") != std::string::npos);
+    CHECK(table.error().message == "unknown type 'Nope' in message 'pkg.M'");
 }
 
 TEST_CASE("types: an unresolved extendee fails") {
@@ -151,7 +154,17 @@ TEST_CASE("types: an unresolved extendee fails") {
         one(R"(syntax = "proto2"; package pkg; extend Nope { optional int32 x = 100; })");
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
-    CHECK(table.error().message.find("unresolved extendee") != std::string::npos);
+    CHECK(table.error().message == "unknown type 'Nope'");
+
+    // An extension field's own type is named by the extension, which has no message to be in.
+    ResolvedFileSet field = one(R"(
+        syntax = "proto2"; package pkg;
+        message T { extensions 100 to max; }
+        extend T { optional Nope x = 100; }
+    )");
+    auto field_table = resolve_types(field);
+    REQUIRE(field_table.is_err());
+    CHECK(field_table.error().message == "unknown type 'Nope' in extension 'pkg.x'");
 }
 
 // --- imports / visibility ---------------------------------------------------
@@ -173,7 +186,7 @@ TEST_CASE("types: a reference into a non-imported file fails") {
     });
     auto table = resolve_types(set);
     REQUIRE(table.is_err());  // B exists but is not visible to a.proto
-    CHECK(table.error().message.find("unresolved type") != std::string::npos);
+    CHECK(table.error().message == "unknown type 'b.B' in message 'a.A'");
 }
 
 TEST_CASE("types: a transitively public-imported type is visible") {
@@ -337,7 +350,7 @@ TEST_CASE("types: extending a non-message fails") {
     )");
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
-    CHECK(table.error().message.find("not a message") != std::string::npos);
+    CHECK(table.error().message == "cannot extend enum 'pkg.E'");
 }
 
 TEST_CASE("types: a cross-file extension with a message-typed extension field") {
@@ -382,21 +395,31 @@ TEST_CASE("types: a duplicate extension number is rejected") {
     )");
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
-    CHECK(table.error().message.find("duplicate extension") != std::string::npos);
+    CHECK(table.error().message ==
+          "extension number 100 of 'pkg.Target' is already used by 'pkg.a'");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of CHECKs
 TEST_CASE("types: a duplicate type FQN is rejected") {
     // Two definitions of one FQN (invalid input protoc rejects) would otherwise split the truth
     // between the last-wins symbol map and the first-wins node index, surfacing later as a baffling
     // duplicate-class error in generated code -- so analysis fails with a clear schema error.
-    ResolvedFileSet set = one(R"(
+    const std::string src = R"(
         syntax = "proto3"; package pkg;
         message M { int32 a = 1; }
         message M { int32 b = 1; }
-    )");
+    )";
+    ResolvedFileSet set = one(src);
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
-    CHECK(table.error().message.find("duplicate type name") != std::string::npos);
+    CHECK(table.error().message == "'pkg.M' is defined twice");
+    // At the second definition's name, with a note at the first.
+    CHECK(table.error().byte_offset == src.rfind("M {"));
+    REQUIRE(table.error().note.has_value());
+    // NOLINTBEGIN(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(table.error().note->byte_offset == src.find("M {"));
+    CHECK(table.error().note->message == "the other definition is here");
+    // NOLINTEND(bugprone-unchecked-optional-access)
 
     // Cross-file duplicates (same package, two files) are caught by the same check.
     ResolvedFileSet two_files = make_set({
@@ -405,5 +428,5 @@ TEST_CASE("types: a duplicate type FQN is rejected") {
     });
     auto table2 = resolve_types(two_files);
     REQUIRE(table2.is_err());
-    CHECK(table2.error().message.find("duplicate type name") != std::string::npos);
+    CHECK(table2.error().message == "'pkg.Dup' is defined twice");
 }

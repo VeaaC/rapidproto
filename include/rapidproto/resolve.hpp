@@ -42,10 +42,10 @@ struct SymbolTable {
     // (extendee FQN, field number) -> the extension FieldNode (parsers need this). The pointers
     // reference the FieldNodes inside `file_set`, which must outlive the table.
     std::map<std::pair<std::string, std::int32_t>, const FieldNode*> extensions;
-    // Non-fatal diagnostics from the passes, each already prefixed with "warning: ". `rapidprotoc`
-    // prints them to stderr; a library consumer may ignore them. They never mean analysis failed --
-    // a failure is an Error, and this table only exists on success.
-    std::vector<std::string> warnings;
+    // Non-fatal diagnostics from the passes, rendered with render_warning. `rapidprotoc` prints
+    // them to stderr; a library consumer may ignore them. They never mean analysis failed -- a
+    // failure is a Result's Error, and this table only exists on success.
+    std::vector<Error> warnings;
 };
 
 // Resolve all type references in `file_set` in place (writing resolved_type_fqn/is_message_type/

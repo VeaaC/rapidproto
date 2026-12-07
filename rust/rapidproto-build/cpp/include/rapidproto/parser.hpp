@@ -54,4 +54,8 @@ Result<Parsed<MessageNode, Token>> parse_message(Range<Token> in, const ParseCon
 // `service` blocks are parsed past and dropped (gRPC out of scope).
 Result<Parsed<FileNode, Token>> parse_file(Range<Token> in);
 
+// The message for the token at the front of `in` when the grammar has no use for it:
+// "unexpected '<token>'", or "unexpected end of file" when `in` is empty.
+std::string unexpected_token(Range<Token> in);
+
 }  // namespace rapidproto

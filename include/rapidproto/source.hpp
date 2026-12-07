@@ -1,9 +1,9 @@
 #pragma once
 
-// Source registry + error renderer. The lexer/parser/resolver record errors as a (SourceId,
+// Source registry + diagnostic renderer. The lexer/parser/resolver record errors as a (SourceId,
 // byte_offset, message) -- see Error in result.hpp. To turn that into a human-readable
-// `file:line:col: message`, something must remember each SourceId's filename and text: that is the
-// SourceRegistry, populated as files are loaded. `render_error` resolves an Error against it.
+// `file:line:col: error: message`, something must remember each SourceId's filename and text: that
+// is the SourceRegistry, populated as files are loaded. `render_error` resolves an Error against it.
 
 #include <cstddef>
 #include <string>
@@ -18,7 +18,8 @@ namespace rapidproto {
 // can be rendered as a 1-based line:col. SourceIds are dense and assigned in registration order.
 class SourceRegistry {
 public:
-    // Register a source (its filename and full text); returns the SourceId that indexes it.
+    // Register a source (the name diagnostics print for it, and its full text); returns the
+    // SourceId that indexes it.
     SourceId add(std::string filename, std::string text);
 
     // The registered filename for `id`, or "" if `id` is invalid / not registered.
@@ -41,9 +42,13 @@ private:
     std::vector<Source> m_sources;  // indexed by SourceId::index()
 };
 
-// Render `error` as "file:line:col: message" using `registry` to resolve its SourceId. When the
-// error is not tied to a known source, the bare message is returned (offset alone is not useful to
-// a human without the text).
+// Render `error` as "file:line:col: error: message" using `registry` to resolve its SourceId, or
+// as "error: message" when it is not tied to a known source (an offset alone is no use to a human
+// without the text). A note follows on its own line, "file:line:col: note: message" or
+// "note: message" alike. No trailing newline.
 std::string render_error(const Error& error, const SourceRegistry& registry);
+
+// The same for a non-fatal diagnostic: "file:line:col: warning: message".
+std::string render_warning(const Error& warning, const SourceRegistry& registry);
 
 }  // namespace rapidproto

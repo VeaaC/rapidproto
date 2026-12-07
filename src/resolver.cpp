@@ -1,6 +1,7 @@
 #include "rapidproto/resolver.hpp"
 
 #include <algorithm>
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -33,10 +34,25 @@ namespace {
 // import chains are double-digit at most.
 constexpr std::size_t kMaxImportDepth = 100;
 
-std::optional<std::string> read_file_contents(const std::filesystem::path& path) {
+// A file's text, or why it can't be read. Only a regular file is read: ifstream opens a directory
+// on Linux and reads nothing, which made a directory an empty schema, and a device such as
+// /dev/zero never ends.
+Result<std::string> read_file_contents(const std::filesystem::path& path) {
+    std::error_code ec;
+    const std::filesystem::file_status status = std::filesystem::status(path, ec);
+    if (std::filesystem::exists(status) && !std::filesystem::is_regular_file(status)) {
+        return Error{
+            0, "'" + path.string() + "' is " +
+                   (std::filesystem::is_directory(status) ? "a directory" : "not a regular file")};
+    }
+    errno = 0;
     const std::ifstream file(path, std::ios::binary);
     if (!file) {
-        return std::nullopt;
+        std::string message = "cannot read '" + path.string() + "'";
+        if (errno != 0) {  // the streams don't promise errno, but set it where we build
+            message += ": " + std::generic_category().message(errno);
+        }
+        return Error{0, std::move(message)};
     }
     std::ostringstream contents;
     contents << file.rdbuf();
@@ -68,11 +84,8 @@ Result<FileNode> parse_source(const std::string& filename, std::string source, S
         error.source = id;
         return error;
     }
-    if (!parsed.value().remaining.empty()) {
-        const std::size_t consumed = lexed.tokens.size() - parsed.value().remaining.size();
-        const std::size_t byte_offset =
-            consumed < lexed.tokens.size() ? lexed.tokens[consumed].byte_offset : 0;
-        return Error{id, byte_offset, "unexpected trailing input"};
+    if (const Range<Token> rest = parsed.value().remaining; !rest.empty()) {
+        return Error{id, rest.front().byte_offset, unexpected_token(rest)};
     }
 
     FileNode file = std::move(parsed.value().value);
@@ -86,25 +99,25 @@ enum class Color : std::uint8_t { Gray, Black };
 // include paths) or the in-memory provider (the request-frame front-end) -- so the resolver body has
 // a single uniform path with no per-call "do we have a provider?" branch.
 struct SourceAccess {
-    // Resolve the entry ARGUMENT to {canonical name, text}, or nullopt if it cannot be read. The
+    // Resolve the entry ARGUMENT to {canonical name, text}, or the reason it cannot be read. The
     // name is the identity key the file registers under (so an entry that is also imported dedupes);
     // it is derived differently from how the file is read, which is why this returns both.
-    std::function<std::optional<std::pair<std::string, std::string>>(const std::string&)>
-        fetch_entry;
-    // Resolve an import by its canonical path to its text, or nullopt if neither this source nor the
-    // embedded well-known types have it. The WKT fallback lives INSIDE each source (not in the
-    // resolver body) so a source that OWNS a path -- a first include-path match, even an unreadable
-    // one -- is never silently shadowed by a stock WKT.
-    std::function<std::optional<std::string>(const std::string&)> fetch_import;
-    // Appended to an "import not found" error: the actionable hint differs by source.
-    std::string import_not_found_hint;
+    std::function<Result<std::pair<std::string, std::string>>(const std::string&)> fetch_entry;
+    // Resolve an import by its canonical path to its text: nullopt if neither this source nor the
+    // embedded well-known types have it, an error if this source has it but can't read it. The WKT
+    // fallback lives INSIDE each source (not in the resolver body) so a source that OWNS a path -- a
+    // first include-path match, even an unreadable one -- is never silently shadowed by a stock WKT.
+    std::function<std::optional<Result<std::string>>(const std::string&)> fetch_import;
+    // The note under a "cannot find" error for an import: what to do differs by source.
+    std::string import_not_found_note;
 };
 
 // The embedded well-known types, the shared last resort when a source does not own an import path.
-std::optional<std::string> wellknown_fallback(const std::string& import_path, bool use_wellknown) {
+std::optional<Result<std::string>> wellknown_fallback(const std::string& import_path,
+                                                      bool use_wellknown) {
     if (use_wellknown) {
         if (auto embedded = wellknown_source(import_path)) {
-            return std::string(*embedded);
+            return Result<std::string>(std::string(*embedded));
         }
     }
     return std::nullopt;
@@ -117,20 +130,21 @@ std::optional<std::string> wellknown_fallback(const std::string& import_path, bo
 SourceAccess make_provider_access(const ResolverConfig::SourceProvider& provider,
                                   bool use_wellknown) {
     return SourceAccess{
-        [provider](const std::string& entry) -> std::optional<std::pair<std::string, std::string>> {
+        [provider](const std::string& entry) -> Result<std::pair<std::string, std::string>> {
             if (auto text = provider(entry)) {
                 return std::make_pair(entry, std::move(*text));
             }
-            return std::nullopt;
+            return Error{0, "cannot find '" + entry + "'"};
         },
-        [provider, use_wellknown](const std::string& import_path) {
+        [provider,
+         use_wellknown](const std::string& import_path) -> std::optional<Result<std::string>> {
             // The provider owns the file if it has it; otherwise the embedded WKTs.
             if (auto provided = provider(import_path)) {
-                return provided;
+                return Result<std::string>(std::move(*provided));
             }
             return wellknown_fallback(import_path, use_wellknown);
         },
-        "; it was not in the source set provided",
+        "add an include directory that holds it",
     };
 }
 
@@ -139,36 +153,35 @@ SourceAccess make_provider_access(const ResolverConfig::SourceProvider& provider
 // include paths, the first match owning the file.
 SourceAccess make_filesystem_access(const std::vector<std::string>& include_paths,
                                     bool use_wellknown) {
-    std::string hint = include_paths.empty()
-                           ? "; no include paths were given -- add -I <dir>"
-                           : "; searched " + std::to_string(include_paths.size()) +
-                                 " include path(s) -- add the right -I <dir>";
     return SourceAccess{
-        [include_paths](
-            const std::string& entry) -> std::optional<std::pair<std::string, std::string>> {
-            if (auto text = read_file_contents(entry)) {
-                return std::make_pair(canonical_entry_name(entry, include_paths), std::move(*text));
+        [include_paths](const std::string& entry) -> Result<std::pair<std::string, std::string>> {
+            auto text = read_file_contents(entry);
+            if (!text) {
+                return std::move(text).error();
             }
-            return std::nullopt;
+            return std::make_pair(canonical_entry_name(entry, include_paths),
+                                  std::move(text).value());
         },
         [include_paths,
-         use_wellknown](const std::string& import_path) -> std::optional<std::string> {
+         use_wellknown](const std::string& import_path) -> std::optional<Result<std::string>> {
             for (const auto& include : include_paths) {
                 if (include.empty()) {
                     continue;  // an empty include entry would silently mean "search CWD"
                 }
                 const std::filesystem::path full = std::filesystem::path(include) / import_path;
-                if (std::filesystem::exists(full)) {
+                std::error_code
+                    error;  // an unstattable path (e.g. EACCES) is "not found", not a throw
+                if (std::filesystem::exists(full, error)) {
                     // The first include path that has the file owns it: do not fall through to a
                     // shadowed copy (or the embedded WKT) if it happens to be unreadable -- return
-                    // read_file_contents directly, nullopt and all.
+                    // read_file_contents directly, error and all.
                     return read_file_contents(full);
                 }
             }
             return wellknown_fallback(import_path,
                                       use_wellknown);  // no owner: WKTs are last resort
         },
-        std::move(hint),
+        "add an -I directory that holds it",
     };
 }
 
@@ -194,9 +207,9 @@ public:
         for (const std::string& entry_file : entry_files) {
             auto resolved = m_access.fetch_entry(entry_file);
             if (!resolved) {
-                return Error{0, "entry file not found: " + entry_file};
+                return std::move(resolved).error();
             }
-            auto& [entry_name, text] = *resolved;
+            auto& [entry_name, text] = resolved.value();
             if (m_parsed.count(entry_name) != 0) {
                 // Already resolved via an earlier entry (as it, or as its import). We read it to
                 // learn its name; the re-read of an already-resolved file is negligible and keeps
@@ -207,7 +220,8 @@ public:
                 // the better behavior, and no successful run's output changes.
                 continue;
             }
-            if (auto error = visit(entry_name, std::move(text))) {
+            // Diagnostics name an entry as it was given, the way a compiler names its input.
+            if (auto error = visit(entry_name, entry_file, std::move(text))) {
                 return *error;
             }
         }
@@ -233,20 +247,17 @@ private:
         return message;
     }
 
+    // Resolve the file `name` (its identity) and its imports; diagnostics call it `display`.
     // Returns an Error on failure, nullopt on success.
-    std::optional<Error> visit(const std::string& name, std::string source) {
-        if (m_stack.size() >= kMaxImportDepth) {  // m_stack.size() == current import-chain depth
-            std::string message = "import chain exceeds maximum depth (";
-            message += std::to_string(kMaxImportDepth);
-            message += ")";
-            return Error{0, std::move(message)};
-        }
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): identity vs display, distinct roles
+    std::optional<Error> visit(const std::string& name, const std::string& display,
+                               std::string source) {
         m_color[name] = Color::Gray;
         m_stack.push_back(name);
 
         // Register the source (copies the text) so a parse error -- or a later semantic error that
         // points into this file -- can be rendered as file:line:col.
-        const SourceId id = m_sources.add(name, source);
+        const SourceId id = m_sources.add(display, source);
         auto file_result = parse_source(name, std::move(source), id);
         if (!file_result) {
             return std::move(file_result).error();
@@ -254,33 +265,37 @@ private:
         FileNode file = std::move(file_result).value();
         file.source = id;  // so a semantic error pointing at one of this file's nodes can render
 
-        std::vector<std::string> imports;
-        imports.reserve(file.imports.size());
-        for (const auto& import : file.imports) {
-            imports.push_back(import.path);
-        }
+        const std::vector<ImportNode> imports = file.imports;
         m_parsed.emplace(name, std::move(file));
 
-        for (const auto& raw_import : imports) {
+        for (const ImportNode& import : imports) {
             // Canonicalize so different spellings of the same path map to one entry.
-            const std::string import_path = canonical_import_path(raw_import);
+            const std::string import_path = canonical_import_path(import.path);
             if (const auto found = m_color.find(import_path); found != m_color.end()) {
                 if (found->second == Color::Gray) {
-                    return Error{0, render_cycle(import_path)};
+                    return Error{id, import.offset, render_cycle(import_path)};
                 }
                 continue;  // Black: already fully resolved (diamond dependency)
             }
+            if (m_stack.size() >=
+                kMaxImportDepth) {  // m_stack.size() == current import-chain depth
+                return Error{id, import.offset,
+                             "the import chain is longer than " + std::to_string(kMaxImportDepth) +
+                                 " files"};
+            }
             auto import_source = m_access.fetch_import(import_path);
             if (!import_source) {
-                std::string message = "import not found: ";
-                message += import_path;
-                message += " (imported by ";
-                message += name;
-                message += ")";
-                message += m_access.import_not_found_hint;
-                return Error{0, std::move(message)};
+                Error error{id, import.offset, "cannot find '" + import_path + "'"};
+                error.note = Note{{}, 0, m_access.import_not_found_note};
+                return error;
             }
-            if (auto error = visit(import_path, std::move(*import_source))) {
+            if (!*import_source) {  // found, but unreadable
+                Error error = std::move(*import_source).error();
+                error.source = id;
+                error.byte_offset = import.offset;
+                return error;
+            }
+            if (auto error = visit(import_path, import_path, std::move(*import_source).value())) {
                 return error;
             }
         }
@@ -308,10 +323,20 @@ std::string canonical_import_path(const std::string& import_path) {
 
 std::string canonical_entry_name(const std::string& entry,
                                  const std::vector<std::string>& include_paths) {
+    // Under no include path, the name is the entry made absolute, which is what decides where its
+    // header lands: header_path reduces an absolute name to its basename, the rule the CMake helper
+    // documents. The spelling as given would become the header's PATH, and a `../` one would put it
+    // outside --out-dir. absolute() only prepends the cwd; it does NOT collapse `..`, and must not:
+    // that is a textual rewrite, so `lnk/../x.proto` with `lnk` a symlink would name a file the OS
+    // never would.
     std::error_code ec;
+    std::filesystem::path fallback = std::filesystem::absolute(entry, ec);
+    if (ec) {
+        fallback = entry;
+    }
     const std::filesystem::path abs_entry = std::filesystem::weakly_canonical(entry, ec);
     if (ec) {
-        return entry;
+        return fallback.string();
     }
     for (const auto& include : include_paths) {
         const std::filesystem::path abs_include = std::filesystem::weakly_canonical(include, ec);
@@ -328,7 +353,7 @@ std::string canonical_entry_name(const std::string& entry,
             return name;
         }
     }
-    return entry;
+    return fallback.string();
 }
 
 Result<ResolvedFileSet> resolve(const std::string& entry_file, const ResolverConfig& config,
