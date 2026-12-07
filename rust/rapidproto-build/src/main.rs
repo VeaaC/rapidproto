@@ -3,6 +3,7 @@
 //! It runs the same generator as [`rapidproto_build::Config`] and writes the code to a file or to
 //! standard output. `rapidproto-rust --help` lists its options.
 
+use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -15,16 +16,16 @@ usage: rapidproto-rust --module-path <path> [options] <entry.proto>...
 
 Input and output:
   --module-path <path>  name the module that includes the output, such as crate::schema
-  -I <dir>              look for imported schemas in <dir> (repeatable)
-  -o, --out <file>      write the generated Rust to <file> (default: standard output)
+  -I <dir>              look for imported schemas in <dir> (repeatable; default: .)
+  -o, --out <file>      write the generated Rust to <file> instead of standard output
 
 Generated code:
   --stream              also generate streaming decoders
   --no-arena            don't generate arena decoders
-  --serde               implement serde::Serialize for rapidproto's serde feature
+  --serde               implement serde::Serialize, which needs rapidproto's serde feature
 
 Decode profile, arena decoder only (repeatable):
-  --field-modes <file>  read a profile from <file>; see docs/profiles.md
+  --field-modes <file>  read a profile from <file>; see Config::field_modes
   --drop <name>         drop a field, or every field of type <name>
   --raw <name>          keep a sub-message field raw, or every field of type <name>
   --unknown <message>   add has_unknown_fields() to <message>
@@ -69,45 +70,48 @@ enum Parsed {
 struct Usage(String);
 
 fn main() -> ExitCode {
-    let args = match parse_args(std::env::args().skip(1)) {
+    let args = match parse_args(std::env::args_os().skip(1)) {
         Ok(Parsed::Run(args)) => args,
         Ok(Parsed::Done) => return ExitCode::SUCCESS,
         Err(Usage(message)) => {
             let usage = HELP.lines().next().unwrap_or_default();
-            eprintln!("error: {message}\n{usage}");
+            print_error(&format!("error: {message}\n{usage}"));
             return ExitCode::from(2);
         }
     };
     match run(*args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(diagnostic) => {
-            eprintln!("{diagnostic}");
+            print_error(&diagnostic);
             ExitCode::FAILURE
         }
     }
 }
 
+/// Prints `text` on standard error. Nothing else can be told when that fails, so it doesn't panic.
+fn print_error(text: &str) {
+    let _ = writeln!(std::io::stderr(), "{text}");
+}
+
 /// Generates and writes the code; the diagnostic to print on failure.
 fn run(args: Args) -> Result<(), String> {
     if let Some(reason) = rapidproto_build::NATIVE_FALLBACK {
-        eprintln!(
+        print_error(&format!(
             "note: rapidproto-rust uses the slower wasm generator because the native one did \
              not build: {reason}"
-        );
+        ));
     }
     let mut config = args.config;
     for path in &args.profiles {
-        let text = std::fs::read_to_string(path)
-            .map_err(|e| format!("error: cannot read '{path}': {e}"))?;
-        // A byte order mark, which the generator skips only at the start of a profile it reads.
-        let text = text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned();
-        config = config.field_modes_named(path, text);
+        let bytes = std::fs::read(path).map_err(|e| format!("error: cannot read '{path}': {e}"))?;
+        // As rapidprotoc reads it: a name that isn't UTF-8 is reported as one that matches nothing.
+        config = config.field_modes_named(path, String::from_utf8_lossy(&bytes));
     }
     let generated = config
         .generate_reporting(&args.entries)
         .map_err(|e| e.message)?;
     for warning in &generated.warnings {
-        eprintln!("{warning}");
+        print_error(warning);
     }
     match &args.out {
         Some(path) => std::fs::write(path, generated.code)
@@ -118,7 +122,13 @@ fn run(args: Args) -> Result<(), String> {
     }
 }
 
-fn parse_args(argv: impl Iterator<Item = String>) -> Result<Parsed, Usage> {
+/// `arg` as a string, or the usage error for one that isn't UTF-8.
+fn utf8(arg: OsString) -> Result<String, Usage> {
+    arg.into_string()
+        .map_err(|arg| Usage(format!("'{}' is not valid UTF-8", arg.to_string_lossy())))
+}
+
+fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
     let mut entries = Vec::new();
     let mut module_path = None;
     let mut includes = Vec::new();
@@ -128,17 +138,23 @@ fn parse_args(argv: impl Iterator<Item = String>) -> Result<Parsed, Usage> {
     let mut out = None;
     // The last flag that took a .proto file as its value from the following argument, and the file.
     let mut proto_taken: Option<(String, String)> = None;
-    let mut argv = argv.peekable();
+    let mut argv = argv;
     while let Some(arg) = argv.next() {
+        let arg = utf8(arg)?;
+        // Like the error lines, these don't panic on a closed or full stdout.
         if arg == "-h" || arg == "--help" {
-            print!("{HELP}");
+            let _ = std::io::stdout().write_all(HELP.as_bytes());
             return Ok(Parsed::Done);
         }
         if arg == "--version" {
-            println!("rapidproto-rust {}", env!("CARGO_PKG_VERSION"));
+            let _ = writeln!(
+                std::io::stdout(),
+                "rapidproto-rust {}",
+                env!("CARGO_PKG_VERSION")
+            );
             return Ok(Parsed::Done);
         }
-        if !arg.starts_with('-') || arg == "-" {
+        if !arg.starts_with('-') {
             entries.push(PathBuf::from(arg));
             continue;
         }
@@ -175,7 +191,7 @@ fn parse_args(argv: impl Iterator<Item = String>) -> Result<Parsed, Usage> {
         let value = match inline {
             Some(value) => value,
             None => {
-                let value = argv.next().unwrap_or_default();
+                let value = utf8(argv.next().unwrap_or_default())?;
                 if value.len() > ".proto".len() && value.ends_with(".proto") {
                     proto_taken = Some((name.clone(), value.clone()));
                 }
@@ -205,6 +221,19 @@ fn parse_args(argv: impl Iterator<Item = String>) -> Result<Parsed, Usage> {
         return Err(Usage(
             "'--no-arena' without '--stream' leaves nothing to generate".to_owned(),
         ));
+    }
+    let profile_flag = if !profiles.is_empty() {
+        Some("--field-modes")
+    } else if let Some((flag, _)) = flags.first() {
+        Some(flag.as_str())
+    } else {
+        unknown_present.then_some("--unknown-present")
+    };
+    if let (false, Some(flag)) = (arena, profile_flag) {
+        return Err(Usage(format!(
+            "'{flag}' applies only to the arena decoder\nnote: leave out --no-arena to generate it \
+             next to the streaming decoder"
+        )));
     }
     let mut config = Config::new(module_path)
         .unknown_present(unknown_present)

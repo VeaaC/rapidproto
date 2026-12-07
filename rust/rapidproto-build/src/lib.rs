@@ -150,6 +150,7 @@ const NATIVE_FALLBACK_FIX: Option<&str> = option_env!("RAPIDPROTO_BUILD_FALLBACK
 /// One in-memory file: a `.proto` source, named as an `import` spells it (e.g. `"types.proto"`), or
 /// a decode profile, named as its errors call it.
 #[doc(hidden)]
+#[derive(Clone, Debug)]
 pub struct SourceFile {
     /// The file's name.
     pub name: String,
@@ -234,18 +235,30 @@ impl GenError {
 /// `diagnostic` with the `<severity>: ` after its location removed, or at its start when it has no
 /// location: `a.proto:1:2: error: x` becomes `a.proto:1:2: x`.
 fn without_severity(diagnostic: &str, severity: &str) -> String {
-    let marker = format!("{severity}: ");
-    if let Some(rest) = diagnostic.strip_prefix(&marker) {
-        return rest.to_owned();
-    }
+    let marker = format!(": {severity}: ");
     let first_line = diagnostic.lines().next().unwrap_or_default();
-    match first_line.find(&format!(": {marker}")) {
+    // A location ends in `:<line>:<col>`, which keeps a path that itself holds the marker intact.
+    let is_number = |part: Option<&str>| {
+        part.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    };
+    let located = first_line
+        .match_indices(&marker)
+        .map(|(at, _)| at)
+        .find(|&at| {
+            let mut parts = first_line[..at].rsplitn(3, ':');
+            let (column, line) = (parts.next(), parts.next());
+            is_number(column) && is_number(line) && parts.next().is_some()
+        });
+    match located {
         Some(at) => format!(
-            "{}{}",
-            &diagnostic[..at + 2],
-            &diagnostic[at + 2 + marker.len()..]
+            "{}: {}",
+            &diagnostic[..at],
+            &diagnostic[at + marker.len()..]
         ),
-        None => diagnostic.to_owned(),
+        None => diagnostic
+            .strip_prefix(&marker[2..])
+            .unwrap_or(diagnostic)
+            .to_owned(),
     }
 }
 
@@ -369,8 +382,9 @@ pub fn generate_with(backend: Backend, request: &Request) -> Result<Generated, G
     }
     // A little-endian u32 length and that many bytes of warnings, then the code.
     let split = text.get(..4).and_then(|len| {
-        let len = u32::from_le_bytes(len.try_into().ok()?) as usize;
-        Some((text.get(4..4 + len)?, text.get(4 + len..)?))
+        let len = usize::try_from(u32::from_le_bytes(len.try_into().ok()?)).ok()?;
+        let end = len.checked_add(4)?;
+        Some((text.get(4..end)?, text.get(end..)?))
     });
     let (warnings, code) = split.ok_or_else(|| internal("the generator's output is cut short"))?;
     Ok(Generated {
@@ -405,7 +419,7 @@ mod native {
     // resolver's depth-capped recursion on a deep schema, whatever thread the caller is on.
     const STACK_BYTES: usize = 8 << 20;
 
-    /// The generator's status and its output (the generated Rust, or the error message).
+    /// The generator's status and its output (the warnings and the code, or the error message).
     pub(super) fn run(frame: &[u8]) -> Result<(i32, Vec<u8>), GenError> {
         std::thread::scope(|scope| {
             std::thread::Builder::new()
@@ -464,7 +478,7 @@ mod wasm {
     /// in sync with the generator source.
     const RUSTGEN_WASM: &[u8] = include_bytes!("../wasm/rustgen.wasm");
 
-    /// The generator's status and its output (the generated Rust, or the error message).
+    /// The generator's status and its output (the warnings and the code, or the error message).
     pub(super) fn run(frame: Vec<u8>) -> Result<(i32, Vec<u8>), GenError> {
         // Validating the embedded generator is the one expensive step, and it never changes, so
         // compile it once and reuse it: a caller that generates many files pays that cost once, not
@@ -541,7 +555,7 @@ fn internal(error: impl std::fmt::Display) -> GenError {
 pub struct Config {
     module_path: String,
     includes: Vec<PathBuf>,
-    profiles: Vec<(String, String)>,
+    profiles: Vec<SourceFile>,
     flags: Vec<(String, String)>,
     unknown_present: bool,
     arena: bool,
@@ -653,12 +667,15 @@ impl Config {
     ///     .expect("generate decoders");
     /// ```
     ///
-    /// Errors in the profile name it `<field-modes>`, as in `<field-modes>:2:6: no field or type
-    /// named 'shop.Order.note'`.
+    /// An error in the profile names it `<field-modes>`. Had `shop.Order` no field `notes`, the
+    /// example would fail with `<field-modes>:1:6: no field or type named 'shop.Order.notes'`.
     ///
     /// [`ProtoBytes`]: https://docs.rs/rapidproto/latest/rapidproto/struct.ProtoBytes.html
     pub fn field_modes(mut self, modes: impl Into<String>) -> Self {
-        self.profiles = vec![("<field-modes>".to_owned(), modes.into())];
+        self.profiles = vec![SourceFile {
+            name: "<field-modes>".to_owned(),
+            body: modes.into(),
+        }];
         self
     }
 
@@ -666,7 +683,10 @@ impl Config {
     /// path. For the `rapidproto-rust` command.
     #[doc(hidden)]
     pub fn field_modes_named(mut self, name: impl Into<String>, modes: impl Into<String>) -> Self {
-        self.profiles.push((name.into(), modes.into()));
+        self.profiles.push(SourceFile {
+            name: name.into(),
+            body: modes.into(),
+        });
         self
     }
 
@@ -766,50 +786,41 @@ impl Config {
         // paths in the same absolute/normalized/symlink-resolved terms. Without this a `./`-prefixed
         // or relative-vs-absolute entry path would key differently from how an import names the same
         // file, splitting the closure into two entries.
-        let includes: Vec<PathBuf> = self
-            .include_dirs()
+        // Errors name a directory or an entry as it was given.
+        let cannot_read_dir = |dir: &Path, e: std::io::Error| {
+            internal(format!(
+                "cannot read include directory '{}': {e}",
+                dir.display()
+            ))
+        };
+        let given = self.include_dirs();
+        let includes: Vec<PathBuf> = given
             .iter()
-            .map(|dir| {
-                dir.canonicalize().map_err(|e| {
-                    internal(format!(
-                        "cannot read include directory '{}': {e}",
-                        dir.display()
-                    ))
-                })
-            })
+            .map(|dir| dir.canonicalize().map_err(|e| cannot_read_dir(dir, e)))
             .collect::<Result<_, _>>()?;
 
         let mut sources: BTreeMap<String, String> = BTreeMap::new();
-        for include in &includes {
-            collect_protos(include, include, &mut sources).map_err(internal)?;
+        for (include, dir) in includes.iter().zip(&given) {
+            collect_protos(include, include, &mut sources).map_err(|e| cannot_read_dir(dir, e))?;
         }
         let mut entry_names = Vec::with_capacity(entries.len());
         for entry in entries {
             let entry = entry.as_ref();
-            let canonical = entry
-                .canonicalize()
-                .map_err(|e| internal(format!("cannot read '{}': {e}", entry.display())))?;
+            let cannot_read =
+                |e: std::io::Error| internal(format!("cannot read '{}': {e}", entry.display()));
+            let canonical = entry.canonicalize().map_err(cannot_read)?;
             let name = import_relative_name(&canonical, &includes);
-            let body = read(&canonical).map_err(internal)?;
+            let body = std::fs::read_to_string(&canonical).map_err(cannot_read)?;
             sources.insert(name.clone(), body);
             entry_names.push(name);
         }
-        let to_files = |pairs: &[(String, String)]| {
-            pairs
-                .iter()
-                .map(|(name, body)| SourceFile {
-                    name: name.clone(),
-                    body: body.clone(),
-                })
-                .collect()
-        };
         let request = Request {
             entries: entry_names,
             sources: sources
                 .into_iter()
                 .map(|(name, body)| SourceFile { name, body })
                 .collect(),
-            profiles: to_files(&self.profiles),
+            profiles: self.profiles.clone(),
             flags: self.flags.clone(),
             unknown_present: self.unknown_present,
             arena: self.arena,
@@ -837,7 +848,8 @@ impl Config {
     pub fn compile(&self, entries: &[impl AsRef<Path>]) -> Result<PathBuf, GenError> {
         // Warned from here, the consumer's own build script, because cargo hides the warnings of a
         // dependency's build script.
-        if let Some(reason) = NATIVE_FALLBACK {
+        // The build script sets the reason and the fix together.
+        if let (Some(reason), Some(fix)) = (NATIVE_FALLBACK, NATIVE_FALLBACK_FIX) {
             static WARNED: std::sync::Once = std::sync::Once::new();
             WARNED.call_once(|| {
                 println!(
@@ -845,14 +857,16 @@ impl Config {
                      the native one did not build: {reason}"
                 );
                 println!(
-                    "cargo:warning={}, or depend on rapidproto-build with `default-features = \
-                     false, features = [\"wasm\"]` to use the wasm one without this warning",
-                    NATIVE_FALLBACK_FIX.unwrap_or("build the native one")
+                    "cargo:warning={fix}, or depend on rapidproto-build with `default-features = \
+                     false, features = [\"wasm\"]` to use the wasm one without this warning"
                 );
             });
         }
         let out_dir = env::var_os("OUT_DIR").ok_or_else(|| {
-            GenError::new(-1, "OUT_DIR is unset; call compile() from a build script")
+            GenError::new(
+                -1,
+                "OUT_DIR is unset\nnote: call compile() from a build script, or use generate()",
+            )
         })?;
         // One file covers the whole closure; name it after the first entry's stem, so several
         // compile() calls in one build script land in distinct files.
@@ -951,10 +965,8 @@ fn collect_protos(
     root: &Path,
     dir: &Path,
     out: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    let entries = std::fs::read_dir(dir)
-        .map_err(|e| format!("cannot read include directory '{}': {e}", dir.display()))?;
-    for entry in entries.flatten() {
+) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)?.flatten() {
         let path = entry.path();
         let Ok(file_type) = entry.file_type() else {
             continue;
@@ -975,10 +987,6 @@ fn collect_protos(
     Ok(())
 }
 
-fn read(path: &Path) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|e| format!("cannot read '{}': {e}", path.display()))
-}
-
 /// Forward-slash rendering of a relative path (import keys are `/`-separated regardless of OS).
 fn to_slash(path: &Path) -> String {
     path.components()
@@ -988,4 +996,31 @@ fn to_slash(path: &Path) -> String {
         })
         .collect::<Vec<_>>()
         .join("/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_severity;
+
+    #[test]
+    fn the_severity_marker_comes_out_after_the_location() {
+        assert_eq!(
+            without_severity("a.proto:1:2: error: x", "error"),
+            "a.proto:1:2: x"
+        );
+        assert_eq!(
+            without_severity("a.proto:1:2: warning: x", "warning"),
+            "a.proto:1:2: x"
+        );
+        assert_eq!(without_severity("error: x\nnote: y", "error"), "x\nnote: y");
+        // A path that holds the marker keeps it.
+        assert_eq!(
+            without_severity("d: error: e/u.proto:3:17: error: x", "error"),
+            "d: error: e/u.proto:3:17: x"
+        );
+        assert_eq!(
+            without_severity("error: u.proto:3:17: error: x", "error"),
+            "error: u.proto:3:17: x"
+        );
+    }
 }

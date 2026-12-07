@@ -2,8 +2,9 @@
 // Copyright 2026 Christian Vetter
 //
 // rapidproto's Rust generator as a standalone wasm32-wasi command module: the request frame
-// (rapidproto/rustgen/frame.hpp) on stdin, the generated Rust on stdout. On an error: the message on
-// stderr, the frame status as the exit code, stdout empty.
+// (rapidproto/rustgen/frame.hpp) on stdin, its output (frame_output: the warnings, then the
+// generated Rust) on stdout. On an error: the message on stderr, the frame status as the exit code,
+// stdout empty.
 //
 // The blob runs the same code as native rustgen -- the frame decode and rustgen::generate_rust, the
 // tail the `[rustgen-golden]` test pins -- so its output is byte-identical to native for the same

@@ -81,6 +81,21 @@ fn a_usage_error_prints_the_usage_line() {
             ["--module-path", "crate", "--no-arena", "a.proto"].as_slice(),
             "'--no-arena' without '--stream' leaves nothing to generate",
         ),
+        (
+            [
+                "--module-path",
+                "crate",
+                "--stream",
+                "--no-arena",
+                "--drop",
+                "x.y",
+                "a.proto",
+            ]
+            .as_slice(),
+            "'--drop' applies only to the arena decoder\n\
+             note: leave out --no-arena to generate it next to the streaming decoder",
+        ),
+        (["-", "a.proto"].as_slice(), "unknown flag '-'"),
     ] {
         let output = run_bare(args);
         assert_eq!(output.status.code(), Some(2), "{args:?}");
@@ -209,20 +224,38 @@ fn stream_and_arena_flags_select_the_models() {
 }
 
 #[test]
-fn a_profile_after_another_may_start_with_a_byte_order_mark() {
-    // The CLI joins every profile input into one text; a BOM in the middle would be a directive.
-    let profile = std::env::temp_dir().join(format!("rp-cli-bom-{}.modes", std::process::id()));
-    std::fs::write(&profile, "\u{feff}raw demo.Shape.origin\n").expect("write the profile");
+fn a_profile_may_start_with_a_byte_order_mark() {
+    let dir = scratch("bom");
+    let (good, bad) = (dir.join("good.modes"), dir.join("bad.modes"));
+    std::fs::write(&good, "\u{feff}raw demo.Shape.origin\n").expect("write a profile");
+    std::fs::write(&bad, "\u{feff}drop demo.Nope\n").expect("write a profile");
+    let (good, bad) = (
+        good.to_str().expect("a UTF-8 path"),
+        bad.to_str().expect("a UTF-8 path"),
+    );
     let output = run(&[
         "--module-path",
         "crate",
         "--drop",
         "demo.Shape.sides",
         "--field-modes",
-        profile.to_str().expect("a UTF-8 temp path"),
+        good,
     ]);
-    let _ = std::fs::remove_file(&profile);
     assert!(output.status.success(), "{output:?}");
+    // Its columns count the mark's bytes, as rapidprotoc's and the schema lexer's do.
+    let output = run(&[
+        "--module-path",
+        "crate",
+        "--field-modes",
+        good,
+        "--field-modes",
+        bad,
+    ]);
+    assert_eq!(
+        stderr(&output),
+        format!("{bad}:1:9: error: no field or type named 'demo.Nope'\n")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

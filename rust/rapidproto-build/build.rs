@@ -31,8 +31,9 @@ fn main() {
             );
         }
         Err(reason) => panic!(
-            "rapidproto-build: the native generator did not build: {}",
-            reason.detail
+            "rapidproto-build: the native generator did not build: {}\n{}, or turn on the `wasm` \
+             feature to use the wasm one",
+            reason.detail, reason.fix
         ),
     }
 }
@@ -74,7 +75,7 @@ mod native {
             .warnings(false);
         let compiler = build.try_get_compiler().map_err(|e| Failure {
             summary: "the C++ compiler could not be set up".into(),
-            fix: "set CXX to a C++17 compiler, then run `cargo clean -p rapidproto-build`".into(),
+            fix: "set CXX to a C++17 compiler".into(),
             detail: e.to_string(),
         })?;
         // The flags the project's own MSVC build uses: standard conformance, exception handling
@@ -87,7 +88,9 @@ mod native {
             .try_compile("rapidproto_rustgen")
             .map_err(|e| Failure {
                 summary: "no C++17 compiler could build it".into(),
-                fix: "install a C++17 compiler, then run `cargo clean -p rapidproto-build`".into(),
+                fix: "install a C++17 compiler or point CXX at one, then run `cargo clean -p \
+                      rapidproto-build`"
+                    .into(),
                 detail: format!("compiling it failed: {e}"),
             })
     }
