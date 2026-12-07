@@ -42,23 +42,28 @@ runtime headers.
   that would share a name or a header, of an import that would generate outside the output
   directory, and of a decode profile flag in a run without the arena decoder.
 - Schema errors and warnings put the location first, as compilers do:
-  `shop.proto:3:5: error: unknown type 'Money' in message 'shop.Order'`. An entry file is named as
+  `shop.proto:3:5: error: unknown type 'Money' in message 'shop.Order'`. They name an entry file as
   it was given, not by its absolute path. Type names lose their leading dot.
-- A missing import, an import cycle and the MessageSet warning point at their line in the schema.
-  A missing import ends with a `note:` line, and so do an unknown edition and a bad map key type.
+- A missing import, an import cycle, an import chain over the depth limit and the MessageSet warning
+  point at their line in the schema. A missing import ends with a `note:` line, and so do an
+  unknown edition and a bad map key type.
+- A type defined in a file that isn't imported is reported as such, not as unknown.
 - A parse error names the token it stopped at, as in `unexpected ';'`, where it used to say
-  `unexpected input`.
+  `unexpected input`. An unterminated string or block comment is reported where it starts, not at
+  the end of the line or file.
 - A `syntax` other than `"proto2"` or `"proto3"` is an error. It used to be read as proto2.
+- An import search passes over a directory with the import's name and looks in the next `-I`
+  directory, as protoc does.
 
 ### Fixed
 
-- `rapidprotoc` refuses a schema path, given or imported, that names a directory or another file
-  that isn't a regular file. A directory used to read as an empty schema.
+- `rapidprotoc` refuses an entry file that is a directory or something else that isn't a regular
+  file. A directory used to read as an empty schema, and so did an import that found one.
+- An `-I` directory that can't be searched is an error that says why. `rapidprotoc` used to abort.
 - An invalid escape in a string, such as `"\q"`, is reported as one. It used to be reported as
   `expected """`.
-- A type defined twice is reported at the second definition, with a `note:` at the other. It used
+- A type defined twice is reported at the second definition, with a `note:` at the first. It used
   to be reported at the start of the file.
-
 - With Makefiles before CMake 3.20, or Xcode and Visual Studio before 3.21, an edit to an imported
   `.proto` doesn't regenerate the headers. `rapidproto_generate()`'s warning about this now says to
   touch a `.proto` listed in `PROTOS` or do a clean build. It used to suggest rerunning CMake, which

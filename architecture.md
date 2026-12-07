@@ -209,7 +209,8 @@ return `Result<T>` and stop at the first error.
   not from
   an owning rvalue (a deleted overload prevents dangling).
 - **`result.hpp` (`Result<T>`, `Error`, `RP_TRY`).** The success-or-error return type of every front-end
-  step. `Error` carries `{ SourceId source, byte_offset, message, fatal }`; `fatal` marks a
+  step. `Error` carries `{ SourceId source, byte_offset, message, note, fatal }`; `note` is an
+  optional second line, with its own location or none; `fatal` marks a
   committed
   error that backtracking combinators propagate instead of swallowing (set by `cut`).
   `RP_TRY(target,

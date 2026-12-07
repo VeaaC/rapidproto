@@ -76,9 +76,9 @@ cases=(
   "nested/a.proto.proto|nested"                # ".proto" mid-name: only the trailing one is stripped
   # RELATIVE spellings. Every case above passes an absolute path, because that is what CMake does --
   # so none of them can see what the CLI does with a relative one, which is the half of the rule
-  # that has no other guard. The CLI absolutises its entries so that an entry under no -I falls back
-  # to a basename (what the helper predicts for the same file) rather than to the given path, which
-  # became the header's location and could point outside the out-dir entirely.
+  # that has no other guard. The CLI names an entry under no -I by its absolute path, so that it
+  # falls back to a basename (what the helper predicts for the same file) rather than to the given
+  # path, which became the header's location and could point outside the out-dir entirely.
   "real/aaa.proto|nested|relative"              # under no -I: basename, NOT `real/aaa.rp.hpp`
   "nested/sub/deep.proto|nested|relative"       # under an -I: keeps its import-relative subpath
 )

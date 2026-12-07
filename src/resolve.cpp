@@ -107,11 +107,16 @@ private:
                                               std::size_t file_index, std::size_t offset) {
         const auto [it, fresh] = m_symbols.emplace(fqn, Sym{kind, file_index, offset});
         if (!fresh) {
-            // "The other", not "the first": symbols collect messages before enums, not in
-            // source order.
-            Error error{files()[file_index].source, offset, quoted(fqn) + " is defined twice"};
-            error.note = Note{files()[it->second.file_index].source, it->second.offset,
-                              "the other definition is here"};
+            // Reported at the later of the two. Files collect in resolution order, but within a
+            // file messages collect before enums, so the one recorded first may come later.
+            std::size_t first = it->second.offset;
+            std::size_t second = offset;
+            if (it->second.file_index == file_index && second < first) {
+                std::swap(first, second);
+            }
+            Error error{files()[file_index].source, second, quoted(fqn) + " is defined twice"};
+            error.note =
+                Note{files()[it->second.file_index].source, first, "the first definition is here"};
             return error;
         }
         m_table.symbols[fqn] = kind;
@@ -200,12 +205,15 @@ private:
         return visible;
     }
 
+    // The FQN `name` refers to from `scope`, among the symbols of the `visible` files, or of every
+    // file when `visible` is null.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): name vs scope, distinct roles
     std::optional<std::string> resolve_name(const std::string& name, const std::string& scope,
-                                            const std::unordered_set<std::size_t>& visible) const {
+                                            const std::unordered_set<std::size_t>* visible) const {
         const auto is_visible = [&](const std::string& fqn) {
             const auto it = m_symbols.find(fqn);
-            return it != m_symbols.end() && visible.count(it->second.file_index) != 0;
+            return it != m_symbols.end() &&
+                   (visible == nullptr || visible->count(it->second.file_index) != 0);
         };
         if (!name.empty() && name.front() == '.') {  // already absolute
             return is_visible(name) ? std::optional<std::string>(name) : std::nullopt;
@@ -230,19 +238,32 @@ private:
         return std::nullopt;
     }
 
+    // The error for a type `name` that doesn't resolve from `scope`, at `offset`: unknown, or
+    // defined in a file this one doesn't import. `where` ends the "unknown" form.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): name vs scope, distinct roles
+    Error unresolved(const std::string& name, const std::string& scope, std::size_t offset,
+                     const std::string& where) {
+        if (const auto fqn = resolve_name(name, scope, nullptr)) {
+            return Error{m_source, offset,
+                         quoted(*fqn) + " is defined in '" +
+                             files()[m_symbols.at(*fqn).file_index].filename +
+                             "', which this file doesn't import"};
+        }
+        return Error{m_source, offset, "unknown type '" + name + "'" + where};
+    }
+
     std::optional<Error> resolve_field(FieldNode& field, const std::string& scope,
                                        const std::unordered_set<std::size_t>& visible) {
         if (is_scalar_type(field.type_name)) {
             return std::nullopt;  // scalar: nothing to resolve
         }
-        const auto fqn = resolve_name(field.type_name, scope, visible);
+        const auto fqn = resolve_name(field.type_name, scope, &visible);
         if (!fqn) {
             // Only an extension field has an FQN of its own; any other belongs to the message
             // `scope` names.
-            return Error{m_source, field.offset,
-                         "unknown type '" + field.type_name + "' in " +
-                             (field.fqn.empty() ? "message " + quoted(scope)
-                                                : "extension " + quoted(field.fqn))};
+            return unresolved(field.type_name, scope, field.offset,
+                              field.fqn.empty() ? " in message " + quoted(scope)
+                                                : " in extension " + quoted(field.fqn));
         }
         field.resolved_type_fqn = *fqn;
         const SymbolKind kind = m_symbols.at(*fqn).kind;
@@ -270,10 +291,10 @@ private:
             return std::
                 nullopt;  // the key is a validated scalar; a scalar value needs no resolution
         }
-        const auto fqn = resolve_name(field.value_type, scope, visible);
+        const auto fqn = resolve_name(field.value_type, scope, &visible);
         if (!fqn) {
-            return Error{m_source, field.offset,
-                         "unknown type '" + field.value_type + "' in message " + quoted(scope)};
+            return unresolved(field.value_type, scope, field.offset,
+                              " in message " + quoted(scope));
         }
         field.resolved_value_type_fqn = *fqn;
         const SymbolKind kind = m_symbols.at(*fqn).kind;
@@ -284,10 +305,9 @@ private:
 
     std::optional<Error> resolve_extend(ExtendNode& extend, const std::string& scope,
                                         const std::unordered_set<std::size_t>& visible) {
-        const auto extendee = resolve_name(extend.extendee_type_name, scope, visible);
+        const auto extendee = resolve_name(extend.extendee_type_name, scope, &visible);
         if (!extendee) {
-            return Error{m_source, extend.offset,
-                         "unknown type '" + extend.extendee_type_name + "'"};
+            return unresolved(extend.extendee_type_name, scope, extend.offset, "");
         }
         if (m_symbols.at(*extendee).kind != SymbolKind::Message) {
             return Error{m_source, extend.offset, "cannot extend enum " + quoted(*extendee)};

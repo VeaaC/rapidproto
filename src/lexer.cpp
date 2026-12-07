@@ -255,7 +255,8 @@ auto string_body_char(char quote) {
 Error string_stop(Range<char> rest, std::size_t at) {
     Error error;
     const char next = rest.size() > 1 ? rest[1] : '\n';
-    if (rest.empty() || rest.front() == '\n' || (rest.front() == '\\' && next == '\n')) {
+    if (rest.empty() || rest.front() == '\n' ||
+        (rest.front() == '\\' && (next == '\n' || next == '\r'))) {
         error = Error{0, "unterminated string"};
     } else if (rest.front() == '\0') {
         error = Error{at, "null character in string"};
@@ -265,8 +266,10 @@ Error string_stop(Range<char> rest, std::size_t at) {
         error = Error{at, "'\\U' needs 8 hex digits"};
     } else if (is_x_marker(next)) {
         error = Error{at, "'\\" + quote_byte(next) + "' needs a hex digit"};
-    } else {
+    } else if (quote_byte(next).size() == 1) {
         error = Error{at, "invalid escape '\\" + quote_byte(next) + "'"};
+    } else {  // quoting a control or non-ASCII byte as `\xHH` would read as an escape itself
+        error = Error{at, "invalid escape"};
     }
     error.fatal = true;
     return error;

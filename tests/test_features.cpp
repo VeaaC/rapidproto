@@ -252,8 +252,7 @@ TEST_CASE("features: an edition with unknown defaults is rejected, not assumed")
         // The note names the editions that ARE known, so the reader learns what to do next.
         REQUIRE(resolved.error().note.has_value());
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
-        CHECK(resolved.error().note->message ==
-              "this version of RapidProto reads editions 2023 and 2024");
+        CHECK(resolved.error().note->message == "use edition 2023 or 2024");
         // Anchored where FileNode recorded the edition string (the two reads of one value can
         // only diverge if resolve_features stops reading file.edition_offset).
         CHECK(resolved.error().byte_offset == f.edition_offset);

@@ -7,7 +7,7 @@
 // import resolver assigns a SourceId per loaded file and registers it (filename + text) in a
 // SourceRegistry (see source.hpp); an Error carries that SourceId + a byte offset, which
 // render_error turns into `file:line:col`. A default-constructed SourceId is Invalid (an error not
-// tied to a source — e.g. "entry file not found" — renders as its bare message).
+// tied to a source — e.g. an entry that can't be read — renders with no location).
 
 #include <cstdint>
 

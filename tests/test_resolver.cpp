@@ -227,7 +227,8 @@ TEST_CASE("resolver: a missing import is reported at the import") {
     // The entry is named as it was given, not by its name under the include path.
     CHECK(render_error(result.error(), sources) ==
           dir.path("sub/a.proto") +
-              ":1:27: error: cannot find 'nope.proto'\nnote: add an -I directory that holds it");
+              ":1:27: error: cannot find 'nope.proto'\n"
+              "note: point -I at the directory this import path is relative to");
 }
 
 TEST_CASE("resolver: an entry that can't be read says why") {
@@ -237,11 +238,11 @@ TEST_CASE("resolver: an entry that can't be read says why") {
     config.include_paths = {dir.root()};
     SourceRegistry sources;
 
+    // The system's reason follows; its wording differs between platforms.
     auto missing = resolve(dir.path("does_not_exist.proto"), config, sources);
     REQUIRE(missing.is_err());
-    CHECK(render_error(missing.error(), sources) == "error: cannot read '" +
-                                                        dir.path("does_not_exist.proto") +
-                                                        "': No such file or directory");
+    CHECK(render_error(missing.error(), sources)
+              .rfind("error: cannot read '" + dir.path("does_not_exist.proto") + "': ", 0) == 0);
 
     // A directory used to open as an empty file and generate an empty schema.
     auto directory = resolve(dir.path("sub"), config, sources);
@@ -250,21 +251,26 @@ TEST_CASE("resolver: an entry that can't be read says why") {
           "error: '" + dir.path("sub") + "' is a directory");
 }
 
-TEST_CASE("resolver: an import that can't be read is reported at the import") {
-    const TempDir dir("badimport");
-    dir.write("a.proto", R"(syntax = "proto3"; import "sub"; message A {})");
-    dir.write("sub/x.proto", "");
+TEST_CASE("resolver: an import search passes over a directory of that name, as protoc's does") {
+    const TempDir dir("dirimport");
+    dir.write("a.proto", R"(syntax = "proto3"; import "b.proto"; message A { B b = 1; })");
+    dir.write("first/b.proto/x.proto", "");
+    dir.write("second/b.proto", R"(syntax = "proto3"; message B {})");
     ResolverConfig config;
-    config.include_paths = {dir.root()};
+    config.include_paths = {dir.path("first"), dir.path("second")};
     SourceRegistry sources;
+    CHECK(resolve(dir.path("a.proto"), config, sources).is_ok());
 
+    config.include_paths = {dir.path("first")};
     auto result = resolve(dir.path("a.proto"), config, sources);
     REQUIRE(result.is_err());
     CHECK(render_error(result.error(), sources) ==
-          dir.path("a.proto") + ":1:27: error: '" + dir.path("sub") + "' is a directory");
+          dir.path("a.proto") +
+              ":1:27: error: cannot find 'b.proto'\n"
+              "note: point -I at the directory this import path is relative to");
 }
 
-TEST_CASE("resolver: a parse error names the token it stopped at") {
+TEST_CASE("resolver: a parse error says what it stopped at") {
     const TempDir dir("parseerr");
     ResolverConfig config;
     config.include_paths = {dir.root()};
@@ -279,6 +285,11 @@ TEST_CASE("resolver: a parse error names the token it stopped at") {
         {R"(syntax = "proto3"; message A { "x" })", "\"x\"", "unexpected string"},
         // What no file element accepts is left over, and reported as such.
         {R"(syntax = "proto3"; message A {} foo)", "foo", "unexpected 'foo'"},
+        // Past a "to", ":", "(" or "." the parser doesn't back up to name a token that is fine.
+        {R"(syntax = "proto2"; message A { extensions 1 to ; })", "; }", "unexpected ';'"},
+        {R"(syntax = "proto3"; option (x) = { a: };)", "};", "unexpected '}'"},
+        {R"(syntax = "proto3"; option (x) = { a: 1, b: , c: 2 };)", ", c", "unexpected ','"},
+        {R"(syntax = "proto3"; message A { int32 f = 1 [(x.) = 1]; })", ") =", "unexpected ')'"},
         {R"(syntax = "proto5"; message A {})", "\"proto5\"", "unknown syntax 'proto5'"},
     };
     for (const Case& c : cases) {

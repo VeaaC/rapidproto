@@ -144,7 +144,7 @@ SourceAccess make_provider_access(const ResolverConfig::SourceProvider& provider
             }
             return wellknown_fallback(import_path, use_wellknown);
         },
-        "add an include directory that holds it",
+        "include the directory this import path is relative to",
     };
 }
 
@@ -169,9 +169,16 @@ SourceAccess make_filesystem_access(const std::vector<std::string>& include_path
                     continue;  // an empty include entry would silently mean "search CWD"
                 }
                 const std::filesystem::path full = std::filesystem::path(include) / import_path;
-                std::error_code
-                    error;  // an unstattable path (e.g. EACCES) is "not found", not a throw
-                if (std::filesystem::exists(full, error)) {
+                std::error_code error;
+                const std::filesystem::file_status status = std::filesystem::status(full, error);
+                if (status.type() == std::filesystem::file_type::none) {
+                    // Neither there nor missing: the lookup itself failed, e.g. an -I directory
+                    // that can't be searched. Looking further could pick up a shadowed copy.
+                    return Result<std::string>(
+                        Error{0, "cannot read '" + full.string() + "': " + error.message()});
+                }
+                // A directory doesn't hold the file, so the search goes on, as protoc's does.
+                if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
                     // The first include path that has the file owns it: do not fall through to a
                     // shadowed copy (or the embedded WKT) if it happens to be unreadable -- return
                     // read_file_contents directly, error and all.
@@ -181,7 +188,7 @@ SourceAccess make_filesystem_access(const std::vector<std::string>& include_path
             return wellknown_fallback(import_path,
                                       use_wellknown);  // no owner: WKTs are last resort
         },
-        "add an -I directory that holds it",
+        "point -I at the directory this import path is relative to",
     };
 }
 
@@ -277,12 +284,6 @@ private:
                 }
                 continue;  // Black: already fully resolved (diamond dependency)
             }
-            if (m_stack.size() >=
-                kMaxImportDepth) {  // m_stack.size() == current import-chain depth
-                return Error{id, import.offset,
-                             "the import chain is longer than " + std::to_string(kMaxImportDepth) +
-                                 " files"};
-            }
             auto import_source = m_access.fetch_import(import_path);
             if (!import_source) {
                 Error error{id, import.offset, "cannot find '" + import_path + "'"};
@@ -294,6 +295,12 @@ private:
                 error.source = id;
                 error.byte_offset = import.offset;
                 return error;
+            }
+            // m_stack.size() is the current import-chain depth.
+            if (m_stack.size() >= kMaxImportDepth) {
+                return Error{id, import.offset,
+                             "the import chain is longer than " + std::to_string(kMaxImportDepth) +
+                                 " files"};
             }
             if (auto error = visit(import_path, import_path, std::move(*import_source).value())) {
                 return error;

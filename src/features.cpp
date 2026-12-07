@@ -188,14 +188,14 @@ Result<std::monostate> resolve_features(FileNode& file) {
         std::string known;
         for (const std::string_view name : kKnownEditions) {
             if (!known.empty()) {
-                known += name == kKnownEditions.back() ? " and " : ", ";
+                known += name == kKnownEditions.back() ? " or " : ", ";
             }
             known += name;
         }
         // Cross-file form: an unknown edition can arrive in an IMPORT, so the diagnostic has to name
         // which file it came from, not only the offset.
         Error error{file.source, file.edition_offset, "unknown edition '" + file.edition + "'"};
-        error.note = Note{{}, 0, "this version of RapidProto reads editions " + known};
+        error.note = Note{{}, 0, "use edition " + known};
         return error;
     }
     ResolvedFeatures scope = edition_defaults(file.edition);

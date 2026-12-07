@@ -297,7 +297,7 @@ TEST_CASE("driver: the list dry-runs parse alone and refuse to combine", "[cli]"
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of CHECKs
 TEST_CASE("driver: parse_args rejects an unknown flag instead of treating it as a file", "[cli]") {
     // A typo'd flag used to fall through to the entry list and fail later with a baffling
-    // "cannot read '--outdir=x'".
+    // "entry file not found: --outdir=x".
     const cli::ParseResult typo = parse({"--outdir=x", "a.proto"});
     CHECK_FALSE(typo.options.has_value());
     CHECK(typo.exit_code == 2);
@@ -308,16 +308,21 @@ TEST_CASE("driver: parse_args rejects an unknown flag instead of treating it as 
               {{"--model-flag", false, [&](std::string_view) { model_flag = true; }}});
     REQUIRE(hooked.options.has_value());
     CHECK(model_flag);
+}
+
+TEST_CASE("driver: an entry keeps its spelling, and its name under no -I is absolute", "[cli]") {
     // Entries are stored as given, which is how diagnostics name them.
+    const cli::ParseResult parsed = parse({"../a.proto"});
+    REQUIRE(parsed.options.has_value());
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
-    const std::vector<std::string>& entries = hooked.options.value().entries;
+    const std::vector<std::string>& entries = parsed.options.value().entries;
     REQUIRE(entries.size() == 1);
-    CHECK(entries.front() == "a.proto");
+    CHECK(entries.front() == "../a.proto");
     // Their canonical name under no -I is ABSOLUTE, and that is what decides where the header
     // lands: a relative one became the header's path (and a `../` one put it outside --out-dir).
     // Absolute, it is a name header_path reduces to a basename -- the rule the CMake helper
     // follows, which absolutises for the same reason.
-    const std::filesystem::path name = canonical_entry_name("../a.proto", {});
+    const std::filesystem::path name = canonical_entry_name(entries.front(), {});
     CHECK(name.is_absolute());
     CHECK(name.filename() == "a.proto");
 }

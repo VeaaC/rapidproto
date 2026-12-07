@@ -149,7 +149,7 @@ TEST_CASE("types: an unresolved map value type fails") {
     CHECK(table.error().message == "unknown type 'Nope' in message 'pkg.M'");
 }
 
-TEST_CASE("types: an unresolved extendee fails") {
+TEST_CASE("types: an unknown extendee, or extension field type, fails") {
     ResolvedFileSet set =
         one(R"(syntax = "proto2"; package pkg; extend Nope { optional int32 x = 100; })");
     auto table = resolve_types(set);
@@ -186,7 +186,7 @@ TEST_CASE("types: a reference into a non-imported file fails") {
     });
     auto table = resolve_types(set);
     REQUIRE(table.is_err());  // B exists but is not visible to a.proto
-    CHECK(table.error().message == "unknown type 'b.B' in message 'a.A'");
+    CHECK(table.error().message == "'b.B' is defined in 'b.proto', which this file doesn't import");
 }
 
 TEST_CASE("types: a transitively public-imported type is visible") {
@@ -418,8 +418,22 @@ TEST_CASE("types: a duplicate type FQN is rejected") {
     REQUIRE(table.error().note.has_value());
     // NOLINTBEGIN(bugprone-unchecked-optional-access): guarded by the REQUIRE above
     CHECK(table.error().note->byte_offset == src.find("M {"));
-    CHECK(table.error().note->message == "the other definition is here");
+    CHECK(table.error().note->message == "the first definition is here");
     // NOLINTEND(bugprone-unchecked-optional-access)
+
+    // The same in source order when the enum comes first: messages are collected before enums.
+    const std::string enum_first = R"(
+        syntax = "proto3"; package pkg;
+        enum E { Z = 0; }
+        message E {}
+    )";
+    ResolvedFileSet enum_set = one(enum_first);
+    auto enum_table = resolve_types(enum_set);
+    REQUIRE(enum_table.is_err());
+    CHECK(enum_table.error().byte_offset == enum_first.find("E {}"));
+    REQUIRE(enum_table.error().note.has_value());
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(enum_table.error().note->byte_offset == enum_first.find("E {"));
 
     // Cross-file duplicates (same package, two files) are caught by the same check.
     ResolvedFileSet two_files = make_set({

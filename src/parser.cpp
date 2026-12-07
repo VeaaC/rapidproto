@@ -229,9 +229,11 @@ Result<Parsed<std::vector<OptionNameComponent>, Token>> parse_option_name(Range<
 
 // --- combinator helpers (non-recursive grammar fragments) ------------------
 
-// QualifiedIdent = name { "." name }  ->  dotted string
+// QualifiedIdent = name { "." name }  ->  dotted string. Committed after a ".", as after the `to`
+// of a range, the ":" of a message literal field and the "(" of an option name: a backtrack there
+// leaves the error at an earlier token that is fine.
 auto qualified_ident() {
-    return map(seq(name_token(), many(preceded(kind(TokenKind::Dot), name_token()))),
+    return map(seq(name_token(), many(preceded(kind(TokenKind::Dot), cut(name_token())))),
                [](auto parts) {
                    std::string out(std::get<0>(parts).text);
                    for (const Token& t : std::get<1>(parts)) {
@@ -273,8 +275,8 @@ auto field_name() {
 auto option_name_component() {
     return alt(map(name_token(),
                    [](const Token& t) { return OptionNameComponent{std::string(t.text), false}; }),
-               map(seq(kind(TokenKind::LParen), opt(kind(TokenKind::Dot)), qualified_ident(),
-                       kind(TokenKind::RParen)),
+               map(seq(kind(TokenKind::LParen), opt(kind(TokenKind::Dot)), cut(qualified_ident()),
+                       cut(kind(TokenKind::RParen))),
                    [](auto parts) {
                        std::string name;
                        if (std::get<1>(parts).has_value()) {
@@ -340,7 +342,7 @@ Result<Parsed<std::vector<OptionNameComponent>, Token>> parse_option_name(Range<
 // MsgField value: ":" Value | MessageLiteral | ListOfMessages (colon optional for the latter two)
 Result<Parsed<OptionValue, Token>> parse_field_value(Range<Token> in) {
     return alt(
-        preceded(kind(TokenKind::Colon), parse_value),
+        preceded(kind(TokenKind::Colon), cut(parse_value)),
         map(parse_message_literal, [](MessageLiteral m) { return OptionValue{std::move(m)}; }),
         map(parse_list_literal, [](ListLiteral l) { return OptionValue{std::move(l)}; }))(in);
 }
@@ -425,7 +427,7 @@ Result<Parsed<NumberRange, Token>> reserved_range(Range<Token> in, std::int32_t 
     auto bound =
         alt(map(kind(TokenKind::KwMax), [max_sentinel](const Token&) { return max_sentinel; }),
             signed_int());
-    return map(seq(signed_int(), opt(preceded(kind(TokenKind::KwTo), bound))), [](auto parts) {
+    return map(seq(signed_int(), opt(preceded(kind(TokenKind::KwTo), cut(bound)))), [](auto parts) {
         NumberRange range;
         range.start = std::get<0>(parts);
         range.end = std::get<1>(parts).has_value() ? *std::get<1>(parts) : range.start;
@@ -766,8 +768,8 @@ Result<Parsed<OneofElement, Token>> oneof_element(Range<Token> in, const ParseCo
          in.front().kind == TokenKind::KwRepeated)) {
         // Offset 0 = "at the first token of `in`", the library's relative convention: `many` and
         // `seq` lift it by their own base as it propagates (see combinators.hpp). Fatal so the
-        // enclosing `many` propagates it instead of quietly ending the body, which would report a
-        // bare "unexpected input" at the same token and throw the diagnostic away.
+        // enclosing `many` propagates it instead of quietly ending the body, which would report
+        // `unexpected 'optional'` at the same token and throw the diagnostic away.
         Error error{0, "a oneof member must not have a label (required/optional/repeated)"};
         error.fatal = true;
         return error;

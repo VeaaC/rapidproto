@@ -242,9 +242,11 @@ TEST_CASE("lexer errors say what is wrong, and where") {
         {"x 'ab", "unterminated string", 2},
         {"x \"ab\\", "unterminated string", 2},
         {"x \"ab\\\ncd\"", "unterminated string", 2},
+        {"x \"ab\\\r\ncd\"", "unterminated string", 2},
         {"message /* unclosed", "unterminated comment", 8},
         // A bad escape is reported at its backslash.
         {R"(x "a\qb")", R"(invalid escape '\q')", 4},
+        {"x \"a\\\tb\"", "invalid escape", 4},  // a byte quoted as `\x09` would read as an escape
         {R"(x "\xg")", R"('\x' needs a hex digit)", 3},
         {R"(x "\X")", R"('\X' needs a hex digit)", 3},
         {R"(x "\u12")", R"('\u' needs 4 hex digits)", 3},
