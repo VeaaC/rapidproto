@@ -190,7 +190,9 @@ Result<std::monostate> resolve_features(FileNode& file) {
             if (!known.empty()) {
                 known += name == kKnownEditions.back() ? " or " : ", ";
             }
+            known += "'";
             known += name;
+            known += "'";
         }
         // Cross-file form: an unknown edition can arrive in an IMPORT, so the diagnostic has to name
         // which file it came from, not only the offset.

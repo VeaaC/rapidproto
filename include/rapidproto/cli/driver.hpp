@@ -476,7 +476,10 @@ inline std::vector<std::filesystem::path> disk_proto_paths(const std::vector<std
         for (const std::string& include : config.include_paths) {
             const std::filesystem::path full = std::filesystem::path(include) / file.filename;
             std::error_code error;  // an unstattable path (e.g. EACCES) is "not found", not a throw
-            if (std::filesystem::exists(full, error)) {
+            const std::filesystem::file_status status = std::filesystem::status(full, error);
+            // The resolver's rule: the first -I where the path is something other than a
+            // directory holds the file.
+            if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
                 paths.push_back(full);
                 break;
             }

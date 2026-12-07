@@ -46,11 +46,14 @@ runtime headers.
   it was given, not by its absolute path. Type names lose their leading dot.
 - A missing import, an import cycle, an import chain over the depth limit and the MessageSet warning
   point at their line in the schema. A missing import ends with a `note:` line, and so do an
-  unknown edition and a bad map key type.
-- A type defined in a file that isn't imported is reported as such, not as unknown.
-- A parse error names the token it stopped at, as in `unexpected ';'`, where it used to say
-  `unexpected input`. An unterminated string or block comment is reported where it starts, not at
-  the end of the line or file.
+  unknown edition, an unknown `syntax` and a bad map key type.
+- A type defined in a file that isn't imported is reported as such, not as unknown, with a `note:`
+  at its definition.
+- A parse error names the farthest token the parser reached, as in `unexpected '='` for
+  `int32 = 1;`, where it used to say `unexpected input`. An unterminated string or block comment is
+  reported where it starts, not at the end of the line or file.
+- An entry or import that can't be read gives the system's reason, as in
+  `cannot read 'proto/b.proto': Permission denied`. It used to be reported as not found.
 - A `syntax` other than `"proto2"` or `"proto3"` is an error. It used to be read as proto2.
 - An import search passes over a directory with the import's name and looks in the next `-I`
   directory, as protoc does.

@@ -1,5 +1,6 @@
 #include "rapidproto/resolve.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -73,6 +74,7 @@ public:
         for (std::size_t i = 0; i < files().size(); ++i) {
             const std::unordered_set<std::size_t> visible = visible_files(i);
             FileNode& file = files()[i];
+            m_file = i;
             m_source = file.source;  // errors below point into this file (node.offset)
             for (auto& message : file.messages) {
                 if (auto err = resolve_message(message, visible)) {
@@ -243,13 +245,25 @@ private:
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): name vs scope, distinct roles
     Error unresolved(const std::string& name, const std::string& scope, std::size_t offset,
                      const std::string& where) {
-        if (const auto fqn = resolve_name(name, scope, nullptr)) {
-            return Error{m_source, offset,
-                         quoted(*fqn) + " is defined in '" +
-                             files()[m_symbols.at(*fqn).file_index].filename +
-                             "', which this file doesn't import"};
+        const auto fqn = resolve_name(name, scope, nullptr);
+        if (!fqn) {
+            return Error{m_source, offset, "unknown type '" + name + "'" + where};
         }
-        return Error{m_source, offset, "unknown type '" + name + "'" + where};
+        // The note points at the definition, so the file is named the way diagnostics name it.
+        const Sym& definition = m_symbols.at(*fqn);
+        const bool option_import = std::any_of(
+            files()[m_file].imports.begin(), files()[m_file].imports.end(),
+            [&](const ImportNode& import) {
+                return import.kind == ImportKind::Option &&
+                       import_index(canonical_import_path(import.path)) == definition.file_index;
+            });
+        Error error{m_source, offset,
+                    quoted(*fqn) + (option_import ? " is in a file imported with 'import option'"
+                                                  : " is in a file that isn't imported here")};
+        error.note = Note{files()[definition.file_index].source, definition.offset,
+                          option_import ? "import this file without 'option' to use it"
+                                        : "import this file to use it"};
+        return error;
     }
 
     std::optional<Error> resolve_field(FieldNode& field, const std::string& scope,
@@ -305,6 +319,10 @@ private:
 
     std::optional<Error> resolve_extend(ExtendNode& extend, const std::string& scope,
                                         const std::unordered_set<std::size_t>& visible) {
+        if (is_scalar_type(extend.extendee_type_name)) {
+            return Error{m_source, extend.offset,
+                         "cannot extend '" + extend.extendee_type_name + "'"};
+        }
         const auto extendee = resolve_name(extend.extendee_type_name, scope, &visible);
         if (!extendee) {
             return unresolved(extend.extendee_type_name, scope, extend.offset, "");
@@ -368,7 +386,8 @@ private:
     ResolvedFileSet* m_files;
     std::unordered_map<std::string, Sym> m_symbols;
     SymbolTable m_table;
-    SourceId m_source;  // the file currently being resolved (for error attribution)
+    std::size_t m_file = 0;  // the file currently being resolved, its index in files()
+    SourceId m_source;       // and its source (for error attribution)
 };
 
 }  // namespace

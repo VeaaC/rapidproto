@@ -84,9 +84,6 @@ Result<FileNode> parse_source(const std::string& filename, std::string source, S
         error.source = id;
         return error;
     }
-    if (const Range<Token> rest = parsed.value().remaining; !rest.empty()) {
-        return Error{id, rest.front().byte_offset, unexpected_token(rest)};
-    }
 
     FileNode file = std::move(parsed.value().value);
     file.filename = filename;
@@ -171,13 +168,14 @@ SourceAccess make_filesystem_access(const std::vector<std::string>& include_path
                 const std::filesystem::path full = std::filesystem::path(include) / import_path;
                 std::error_code error;
                 const std::filesystem::file_status status = std::filesystem::status(full, error);
-                if (status.type() == std::filesystem::file_type::none) {
-                    // Neither there nor missing: the lookup itself failed, e.g. an -I directory
-                    // that can't be searched. Looking further could pick up a shadowed copy.
+                if (error == std::errc::permission_denied) {
+                    // An -I directory that can't be searched may hold the file, so looking further
+                    // could pick up a shadowed copy. protoc stops here too.
                     return Result<std::string>(
                         Error{0, "cannot read '" + full.string() + "': " + error.message()});
                 }
                 // A directory doesn't hold the file, so the search goes on, as protoc's does.
+                // disk_proto_paths (cli/driver.hpp) follows the same rule.
                 if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
                     // The first include path that has the file owns it: do not fall through to a
                     // shadowed copy (or the embedded WKT) if it happens to be unreadable -- return
@@ -332,8 +330,8 @@ std::string canonical_entry_name(const std::string& entry,
                                  const std::vector<std::string>& include_paths) {
     // Under no include path, the name is the entry made absolute, which is what decides where its
     // header lands: header_path reduces an absolute name to its basename, the rule the CMake helper
-    // documents. The spelling as given would become the header's PATH, and a `../` one would put it
-    // outside --out-dir. absolute() only prepends the cwd; it does NOT collapse `..`, and must not:
+    // documents. The spelling as given would become the header's path, and a `../` one would put it
+    // outside --out-dir. absolute() only prepends the cwd; it doesn't collapse `..`, and must not:
     // that is a textual rewrite, so `lnk/../x.proto` with `lnk` a symlink would name a file the OS
     // never would.
     std::error_code ec;

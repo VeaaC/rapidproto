@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <locale>
 #include <optional>
@@ -96,6 +97,27 @@ bool is_name_token(const Token& t) {
     return t.kind == TokenKind::Identifier || is_keyword(t.kind);
 }
 
+// The error for the token at the front of `in` when the grammar has no use for it. A string is
+// named by its kind: its text can span lines, since adjacent literals merge.
+std::string unexpected_token(Range<Token> in) {
+    if (in.empty()) {
+        return "unexpected end of file";
+    }
+    if (in.front().kind == TokenKind::StringLiteral) {
+        return "unexpected string";
+    }
+    return "unexpected '" + std::string(in.front().text) + "'";
+}
+
+// The farthest position any token match failed at in the active parse_file, thread_local like
+// parse_depth. When the parse fails, a construct the combinators backed out of often got farther
+// than the token the error is finally raised at: `int32 = 1;` stops at '=', but the message body
+// then fails at 'int32', a token that is fine. parse_file reports the farthest position instead.
+const Token*& farthest_failure() {
+    thread_local const Token* at = nullptr;
+    return at;
+}
+
 // Match one token satisfying `pred`; produces the Token. one() for tokens, with an error that
 // names what was found.
 template <typename Pred>
@@ -103,6 +125,9 @@ auto token(Pred pred) {
     return [pred](Range<Token> in) -> Result<Parsed<Token, Token>> {
         if (!in.empty() && pred(in.front())) {
             return Parsed<Token, Token>{in.subspan(1), in.front()};
+        }
+        if (std::less<const Token*>{}(farthest_failure(), in.data())) {
+            farthest_failure() = in.data();
         }
         return Error{0, unexpected_token(in)};
     };
@@ -229,11 +254,9 @@ Result<Parsed<std::vector<OptionNameComponent>, Token>> parse_option_name(Range<
 
 // --- combinator helpers (non-recursive grammar fragments) ------------------
 
-// QualifiedIdent = name { "." name }  ->  dotted string. Committed after a ".", as after the `to`
-// of a range, the ":" of a message literal field and the "(" of an option name: a backtrack there
-// leaves the error at an earlier token that is fine.
+// QualifiedIdent = name { "." name }  ->  dotted string
 auto qualified_ident() {
-    return map(seq(name_token(), many(preceded(kind(TokenKind::Dot), cut(name_token())))),
+    return map(seq(name_token(), many(preceded(kind(TokenKind::Dot), name_token()))),
                [](auto parts) {
                    std::string out(std::get<0>(parts).text);
                    for (const Token& t : std::get<1>(parts)) {
@@ -275,8 +298,8 @@ auto field_name() {
 auto option_name_component() {
     return alt(map(name_token(),
                    [](const Token& t) { return OptionNameComponent{std::string(t.text), false}; }),
-               map(seq(kind(TokenKind::LParen), opt(kind(TokenKind::Dot)), cut(qualified_ident()),
-                       cut(kind(TokenKind::RParen))),
+               map(seq(kind(TokenKind::LParen), opt(kind(TokenKind::Dot)), qualified_ident(),
+                       kind(TokenKind::RParen)),
                    [](auto parts) {
                        std::string name;
                        if (std::get<1>(parts).has_value()) {
@@ -342,7 +365,7 @@ Result<Parsed<std::vector<OptionNameComponent>, Token>> parse_option_name(Range<
 // MsgField value: ":" Value | MessageLiteral | ListOfMessages (colon optional for the latter two)
 Result<Parsed<OptionValue, Token>> parse_field_value(Range<Token> in) {
     return alt(
-        preceded(kind(TokenKind::Colon), cut(parse_value)),
+        preceded(kind(TokenKind::Colon), parse_value),
         map(parse_message_literal, [](MessageLiteral m) { return OptionValue{std::move(m)}; }),
         map(parse_list_literal, [](ListLiteral l) { return OptionValue{std::move(l)}; }))(in);
 }
@@ -427,7 +450,7 @@ Result<Parsed<NumberRange, Token>> reserved_range(Range<Token> in, std::int32_t 
     auto bound =
         alt(map(kind(TokenKind::KwMax), [max_sentinel](const Token&) { return max_sentinel; }),
             signed_int());
-    return map(seq(signed_int(), opt(preceded(kind(TokenKind::KwTo), cut(bound)))), [](auto parts) {
+    return map(seq(signed_int(), opt(preceded(kind(TokenKind::KwTo), bound))), [](auto parts) {
         NumberRange range;
         range.start = std::get<0>(parts);
         range.end = std::get<1>(parts).has_value() ? *std::get<1>(parts) : range.start;
@@ -1137,8 +1160,10 @@ Result<Parsed<MessageNode, Token>> parse_message(Range<Token> in, const ParseCon
                })(in);
 }
 
-// File = [ SyntaxDecl ] { FileElement }
-Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
+namespace {
+
+// File = [ SyntaxDecl ] { FileElement }, leaving what no file element accepts.
+Result<Parsed<FileNode, Token>> parse_file_elements(Range<Token> in) {
     ParseContext ctx;  // absent syntax/edition decl => proto2
     std::string edition;
     std::size_t edition_offset = 0;
@@ -1150,7 +1175,7 @@ Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
             // At the string: `syntax = "x" ;` puts it two tokens before the declaration's end.
             const auto end = static_cast<std::size_t>(syntax.value().remaining.data() - in.data());
             Error error{end - 2, "unknown syntax '" + *unknown + "'"};
-            error.note = Note{{}, 0, "use 'proto2' or 'proto3'"};
+            error.note = Note{{}, 0, "change it to 'proto2' or 'proto3'"};
             return error;
         }
         ctx.syntax_level = syntax.value().value.level;
@@ -1178,15 +1203,26 @@ Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
     return Parsed<FileNode, Token>{body.value().remaining, std::move(file)};
 }
 
-// A string is named by its kind: its text can span lines, since adjacent literals merge.
-std::string unexpected_token(Range<Token> in) {
-    if (in.empty()) {
-        return "unexpected end of file";
+}  // namespace
+
+Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
+    farthest_failure() = in.data();
+    auto parsed = parse_file_elements(in);
+    std::optional<Error> error;
+    if (!parsed) {
+        error = std::move(parsed).error();
+    } else if (const Range<Token> rest = parsed.value().remaining; !rest.empty()) {
+        error = Error{static_cast<std::size_t>(rest.data() - in.data()), unexpected_token(rest)};
+    } else {
+        return parsed;
     }
-    if (in.front().kind == TokenKind::StringLiteral) {
-        return "unexpected string";
+    // A token match that failed farther in names the token that is really wrong; a diagnostic
+    // raised at the farthest point keeps its own words.
+    if (const auto far = static_cast<std::size_t>(farthest_failure() - in.data());
+        far > error->byte_offset && far <= in.size()) {
+        return Error{far, unexpected_token(in.subspan(far))};
     }
-    return "unexpected '" + std::string(in.front().text) + "'";
+    return std::move(*error);
 }
 
 }  // namespace rapidproto

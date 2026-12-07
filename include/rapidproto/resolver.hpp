@@ -47,9 +47,9 @@ struct ResolvedFileSet {
 // Resolve `entry_file` (read directly from disk) and its transitive imports, registering every
 // loaded file in `sources` (an entry under the name it was given, an import under its import path)
 // so a returned Error -- which carries a SourceId + byte offset -- can be rendered as
-// `file:line:col` (see render_error). `sources` is populated even on
-// failure (the file the error points into is registered before the error is produced), so the
-// caller can render the error after a non-ok return.
+// `file:line:col` (see render_error). `sources` is populated even on failure (the file the error
+// points into is registered before the error is produced), so the caller can render the error
+// after a non-ok return.
 Result<ResolvedFileSet> resolve(const std::string& entry_file, const ResolverConfig& config,
                                 SourceRegistry& sources);
 

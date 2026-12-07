@@ -285,7 +285,9 @@ Result<Parsed<Range<char>, char>> quoted_string(Range<char> in, char quote) {
     }
     auto body = many(string_body_char(quote))(in.subspan(1));
     if (!body) {
-        return std::move(body.error());
+        Error error = std::move(body.error());
+        error.byte_offset += 1;  // relative to the body, which starts after the quote
+        return error;
     }
     const Range<char> rest = body.value().remaining;
     const auto at = static_cast<std::size_t>(rest.data() - in.data());
@@ -660,11 +662,11 @@ Result<LexResult> lex(std::string source) {
 
     auto stream = token_stream()(input);
     if (!stream) {
-        // A committed (cut) failure: a missing close quote / bad escape / missing "*/".
+        // A committed (fatal) failure: a missing close quote / bad escape / missing "*/".
         // This is at a later source position than everything already tokenized, so when
         // an input has multiple errors (e.g. an invalid numeric *then* an unterminated
         // string) the reported one may not be the source-leftmost. Files normally carry
-        // one error at a time, so we accept this for the precision cut buys us.
+        // one error at a time, so we accept this for the precision committing buys us.
         Error e = std::move(stream.error());
         e.byte_offset += start;
         return e;

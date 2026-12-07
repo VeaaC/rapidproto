@@ -26,11 +26,11 @@ function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs
   # the CLI writes, and CMake would error with "output not produced by COMMAND".
   #
   # The FALLBACK below deliberately does NOT use the resolved path: when the entry resolves under no
-  # import dir, canonical_entry_name returns the spelling it was GIVEN made absolute (links not
-  # followed), and the CLI names the header from that. Taking REALPATH's basename here instead made the two disagree for a symlinked entry
-  # whose link name differs from its target -- `protolink/alias.proto -> ../real/aaa.proto` had
-  # CMake declare aaa.rp.hpp while the CLI wrote alias.rp.hpp, so the declared output never appeared
-  # and the target regenerated on every build.
+  # import dir, canonical_entry_name returns the spelling it was given made absolute (links not
+  # followed), and the CLI names the header from that. Taking REALPATH's basename here instead made
+  # the two disagree for a symlinked entry whose link name differs from its target --
+  # `protolink/alias.proto -> ../real/aaa.proto` had CMake declare aaa.rp.hpp while the CLI wrote
+  # alias.rp.hpp, so the declared output never appeared and the target regenerated on every build.
   # Mirror weakly_canonical: resolve the longest EXISTING prefix, then re-attach what is missing.
   # REALPATH leaves the WHOLE path unresolved as soon as its last component is absent -- not just
   # that component -- and an entry another rule generates does not exist when this runs, possibly

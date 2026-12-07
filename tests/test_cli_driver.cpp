@@ -74,6 +74,22 @@ TEST_CASE("driver: disk_proto_paths excludes embedded well-known types", "[cli]"
     CHECK_FALSE(mentions(deps, "google/protobuf"));
 }
 
+TEST_CASE("driver: disk_proto_paths lists the file the resolver read", "[cli]") {
+    // The import search passes over a directory with the import's name, so the dependency is the
+    // file found in the next -I, not the directory.
+    const test::TempDir tmp("cli_deps_dir");
+    tmp.write("a.proto", R"(syntax = "proto3"; import "b.proto"; message A { B b = 1; })");
+    tmp.write("first/b.proto/x.proto", "");
+    tmp.write("second/b.proto", R"(syntax = "proto3"; message B {})");
+    ResolverConfig config;
+    config.include_paths = {tmp.path("first"), tmp.path("second")};
+    auto resolved = resolve(tmp.path("a.proto"), config);
+    REQUIRE(resolved.is_ok());
+    const auto deps = cli::disk_proto_paths({tmp.path("a.proto")}, resolved.value(), config);
+    REQUIRE(deps.size() == 2);
+    CHECK(deps[1] == std::filesystem::path(tmp.path("second/b.proto")));
+}
+
 TEST_CASE("driver: write_depfile emits `outputs : prereqs`", "[cli]") {
     const std::filesystem::path tmp = std::filesystem::temp_directory_path() / "rp_cli_driver_test";
     std::filesystem::create_directories(tmp);

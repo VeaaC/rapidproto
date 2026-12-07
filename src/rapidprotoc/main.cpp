@@ -188,9 +188,9 @@ int main(int argc, char** argv) {
 
     for (const rapidproto::FileNode& file : set.files) {
         // Only an IMPORT can still land outside the out-dir: an entry's fallback name is absolute,
-        // which header_path reduces to a basename. An import's name is the import
-        // string itself -- canonical_import_path normalizes it but never rebases it on an include
-        // dir -- so a `..` there escapes, and no -I can move it.
+        // which header_path reduces to a basename. An import's name is the import string itself
+        // -- canonical_import_path normalizes it but never rebases it on an include dir -- so a
+        // `..` there escapes, and no -I can move it.
         if (rapidproto::cli::header_escapes_out_dir(file)) {
             // Name the file that has to be edited, not just the one that cannot be placed: the
             // offending path is an import STATEMENT, which lives in whoever imports it.

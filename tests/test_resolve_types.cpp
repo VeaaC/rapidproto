@@ -186,7 +186,27 @@ TEST_CASE("types: a reference into a non-imported file fails") {
     });
     auto table = resolve_types(set);
     REQUIRE(table.is_err());  // B exists but is not visible to a.proto
-    CHECK(table.error().message == "'b.B' is defined in 'b.proto', which this file doesn't import");
+    CHECK(table.error().message == "'b.B' is in a file that isn't imported here");
+    // The note points at the definition, so it names the file the way diagnostics do.
+    REQUIRE(table.error().note.has_value());
+    // NOLINTBEGIN(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(table.error().note->byte_offset ==
+          std::string(R"(syntax = "proto3"; package b; message B {})").find("B {}"));
+    CHECK(table.error().note->message == "import this file to use it");
+    // NOLINTEND(bugprone-unchecked-optional-access)
+
+    // An `import option` file supplies options only, and the message says so.
+    ResolvedFileSet option_set = make_set({
+        {"a.proto",
+         R"(edition = "2024"; package a; import option "b.proto"; message A { b.B f = 1; })"},
+        {"b.proto", R"(edition = "2024"; package b; message B {})"},
+    });
+    auto option_table = resolve_types(option_set);
+    REQUIRE(option_table.is_err());
+    CHECK(option_table.error().message == "'b.B' is in a file imported with 'import option'");
+    REQUIRE(option_table.error().note.has_value());
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(option_table.error().note->message == "import this file without 'option' to use it");
 }
 
 TEST_CASE("types: a transitively public-imported type is visible") {
@@ -351,6 +371,11 @@ TEST_CASE("types: extending a non-message fails") {
     auto table = resolve_types(set);
     REQUIRE(table.is_err());
     CHECK(table.error().message == "cannot extend enum 'pkg.E'");
+
+    ResolvedFileSet scalar = one(R"(syntax = "proto2"; extend int32 { optional int32 x = 1; })");
+    auto scalar_table = resolve_types(scalar);
+    REQUIRE(scalar_table.is_err());
+    CHECK(scalar_table.error().message == "cannot extend 'int32'");
 }
 
 TEST_CASE("types: a cross-file extension with a message-typed extension field") {

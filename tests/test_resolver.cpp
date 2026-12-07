@@ -2,9 +2,15 @@
 
 #include <cctype>
 #include <cstddef>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
+
+#ifndef _WIN32
+#include <sys/stat.h>  // mkfifo
+#include <unistd.h>    // geteuid
+#endif
 
 #include "rapidproto/ast.hpp"
 #include "rapidproto/resolve.hpp"
@@ -270,6 +276,46 @@ TEST_CASE("resolver: an import search passes over a directory of that name, as p
               "note: point -I at the directory this import path is relative to");
 }
 
+#ifndef _WIN32
+TEST_CASE("resolver: an import found but not readable is reported at the import") {
+    const TempDir dir("fifoimport");
+    dir.write("a.proto", R"(syntax = "proto3"; import "b.proto"; message A {})");
+    REQUIRE(mkfifo(dir.path("b.proto").c_str(), S_IRUSR | S_IWUSR) == 0);
+    ResolverConfig config;
+    config.include_paths = {dir.root()};
+    SourceRegistry sources;
+
+    auto result = resolve(dir.path("a.proto"), config, sources);
+    REQUIRE(result.is_err());
+    CHECK(render_error(result.error(), sources) == dir.path("a.proto") + ":1:27: error: '" +
+                                                       dir.path("b.proto") +
+                                                       "' is not a regular file");
+}
+
+TEST_CASE("resolver: an -I directory that can't be searched stops the search") {
+    if (geteuid() == 0) {
+        SKIP("root can search any directory");
+    }
+    // It may hold the file, so going on to the next -I could pick up a shadowed copy.
+    const TempDir dir("noaccess");
+    dir.write("a.proto", R"(syntax = "proto3"; import "b.proto"; message A {})");
+    dir.write("locked/b.proto", R"(syntax = "proto3"; message B {})");
+    dir.write("open/b.proto", R"(syntax = "proto3"; message B {})");
+    ResolverConfig config;
+    config.include_paths = {dir.path("locked"), dir.path("open")};
+    SourceRegistry sources;
+
+    std::filesystem::permissions(dir.path("locked"), std::filesystem::perms::none);
+    auto result = resolve(dir.path("a.proto"), config, sources);
+    std::filesystem::permissions(dir.path("locked"), std::filesystem::perms::owner_all);
+    REQUIRE(result.is_err());
+    CHECK(render_error(result.error(), sources)
+              .rfind(dir.path("a.proto") + ":1:27: error: cannot read '" +
+                         dir.path("locked/b.proto") + "': ",
+                     0) == 0);
+}
+#endif
+
 TEST_CASE("resolver: a parse error says what it stopped at") {
     const TempDir dir("parseerr");
     ResolverConfig config;
@@ -285,11 +331,21 @@ TEST_CASE("resolver: a parse error says what it stopped at") {
         {R"(syntax = "proto3"; message A { "x" })", "\"x\"", "unexpected string"},
         // What no file element accepts is left over, and reported as such.
         {R"(syntax = "proto3"; message A {} foo)", "foo", "unexpected 'foo'"},
-        // Past a "to", ":", "(" or "." the parser doesn't back up to name a token that is fine.
+        // A construct the parser backs out of names the farthest token it reached, not its own
+        // first token, which is fine.
+        {R"(syntax = "proto3"; message A { int32 = 1; })", "= 1", "unexpected '='"},
+        {R"(syntax = "proto3"; message A { int32[] xs = 1; })", "[]", "unexpected '['"},
+        {R"(syntax = "proto3"; message A { oneof o { int32 = 1; } })", "= 1", "unexpected '='"},
+        {R"(syntax = "proto3"; message A { reserved 1, ; })", "; }", "unexpected ';'"},
         {R"(syntax = "proto2"; message A { extensions 1 to ; })", "; }", "unexpected ';'"},
         {R"(syntax = "proto3"; option (x) = { a: };)", "};", "unexpected '}'"},
         {R"(syntax = "proto3"; option (x) = { a: 1, b: , c: 2 };)", ", c", "unexpected ','"},
         {R"(syntax = "proto3"; message A { int32 f = 1 [(x.) = 1]; })", ") =", "unexpected ')'"},
+        {R"(syntax = "proto3"; message A { int32 f = 1 [( = 1]; })", "= 1]", "unexpected '='"},
+        {R"(syntax = "proto3"; message A { foo. ; })", "; }", "unexpected ';'"},
+        // A diagnostic raised at the farthest point keeps its own words.
+        {R"(syntax = "proto3"; message A { oneof o { optional int32 x = 1; } })", "optional",
+         "a oneof member must not have a label (required/optional/repeated)"},
         {R"(syntax = "proto5"; message A {})", "\"proto5\"", "unknown syntax 'proto5'"},
     };
     for (const Case& c : cases) {
