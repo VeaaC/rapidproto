@@ -1381,8 +1381,9 @@ TEST_CASE("rustgen frame: a malformed frame fails with its first error") {
     bad_frame(valid.substr(0, valid.size() - 1), "truncated");  // the last length prefix cut short
     bad_frame(valid + "x", "trailing bytes");
     // A count far past the data stops at the first failed read (and reserves only what fits), for
-    // the entries and for each list of pairs after them.
+    // the entries, the sources, the profiles and the lines.
     bad_frame(FrameBuilder{}.u32(0xFFFFFFFFU).bytes, "truncated");
+    bad_frame(FrameBuilder{}.u32(0).u32(0xFFFFFFFFU).bytes, "truncated");
     bad_frame(FrameBuilder{}.u32(0).u32(0).u32(0xFFFFFFFFU).bytes, "truncated");
     bad_frame(FrameBuilder{}.u32(0).u32(0).u32(0).u32(0xFFFFFFFFU).bytes, "truncated");
 }

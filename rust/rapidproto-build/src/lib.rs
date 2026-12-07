@@ -145,7 +145,7 @@ use std::sync::{Mutex, PoisonError};
 /// built, or when the `native` feature is off.
 ///
 /// [`Config::compile`] prints it in a cargo warning. A program that calls [`Config::generate`]
-/// can show it the same way.
+/// can print it itself.
 pub fn fallback_reason() -> Option<&'static str> {
     NATIVE_FALLBACK
 }
@@ -300,7 +300,7 @@ mod frame {
         let len = u32::try_from(n).map_err(|_| {
             GenError::new(
                 -1,
-                format!("a schema or profile of {n} bytes is over the 4 GiB limit"),
+                "the schemas and profiles are over the generator's 4 GiB limit",
             )
         })?;
         buf.extend_from_slice(&len.to_le_bytes());
@@ -324,7 +324,12 @@ mod frame {
             put_len(&mut buf, files.len())?;
             for file in files {
                 put_bytes(&mut buf, file.name.as_bytes())?;
-                put_bytes(&mut buf, file.body.as_bytes())?;
+                put_bytes(&mut buf, file.body.as_bytes()).map_err(|_| {
+                    GenError::new(
+                        -1,
+                        format!("'{}' is over the generator's 4 GiB limit", file.name),
+                    )
+                })?;
             }
         }
         put_len(&mut buf, request.lines.len())?;
@@ -368,8 +373,8 @@ pub struct Generated {
     pub code: String,
     /// Each warning as `rapidproto-rust` prints it, such as
     /// `shop.proto:3:9: warning: 'shop.Box' uses the MessageSet wire format, so all of it decodes
-    /// as unknown fields`. A warning says the generated code is narrower than the schema; the code
-    /// is still complete.
+    /// as unknown fields`. A warning names a part of the schema that the code decodes differently
+    /// than the schema says. The code compiles either way.
     pub warnings: Vec<String>,
 }
 
@@ -562,7 +567,8 @@ fn internal(error: impl std::fmt::Display) -> GenError {
 enum Profile {
     /// From [`Config::field_modes_file`]: read when generating, its errors naming the path.
     File(PathBuf),
-    /// From [`Config::field_modes`]: its errors call it `<field-modes>`.
+    /// From [`Config::field_modes`]: its errors call it `<field-modes>`, or `<field-modes N>` for
+    /// the Nth.
     Text(String),
 }
 
@@ -701,7 +707,8 @@ impl Config {
     /// [`field_modes_file`](Config::field_modes_file).
     ///
     /// Its errors name it `<field-modes>`, as in
-    /// `<field-modes>:1:6: no field or type named 'shop.Order.notes'`.
+    /// `<field-modes>:1:6: no field or type named 'shop.Order.notes'`. A second one is
+    /// `<field-modes 2>`, and so on.
     ///
     /// ```no_run
     /// // build.rs
@@ -715,22 +722,23 @@ impl Config {
         self
     }
 
-    /// Adds a decode profile entry that drops `name`, a field or a type, as a `drop` line in a
-    /// [profile](Config::field_modes_file) does.
+    /// Drops the field `name` from the arena decoders, or every field of the type `name`.
+    ///
+    /// It adds to the decode profile like a `drop` line, under the rules
+    /// [`field_modes_file`](Config::field_modes_file) lists.
     pub fn drop(mut self, name: impl Into<String>) -> Self {
         self.lines.push(("drop".to_owned(), name.into()));
         self
     }
 
-    /// Adds a decode profile entry that keeps `name`, a message or group field or a message type,
-    /// raw, as a `raw` line in a [profile](Config::field_modes_file) does.
+    /// Keeps the message or group field `name` encoded, for a later `decode`, or every such field
+    /// of the message type `name`.
     pub fn raw(mut self, name: impl Into<String>) -> Self {
         self.lines.push(("raw".to_owned(), name.into()));
         self
     }
 
-    /// Adds `has_unknown_fields()` to the arena message `message`, as an `unknown-fields` line in a
-    /// [profile](Config::field_modes_file) does.
+    /// Adds `has_unknown_fields()` to the arena message `message`.
     pub fn unknown_fields(mut self, message: impl Into<String>) -> Self {
         self.lines
             .push(("unknown-fields".to_owned(), message.into()));
@@ -812,6 +820,29 @@ impl Config {
     /// its path relative to the first include directory that holds it, or by its file name if none
     /// does. [`Config::compile`] also writes the file and tells cargo when to re-run the build script.
     pub fn generate(&self, entries: &[impl AsRef<Path>]) -> Result<Generated, GenError> {
+        // The profiles first, as rapidprotoc reads them.
+        let mut profiles = Vec::with_capacity(self.profiles.len());
+        let mut texts = 0;
+        for profile in &self.profiles {
+            profiles.push(match profile {
+                Profile::File(path) => SourceFile {
+                    name: path.display().to_string(),
+                    body: read_profile(path)?,
+                },
+                Profile::Text(text) => {
+                    texts += 1;
+                    SourceFile {
+                        name: if texts == 1 {
+                            "<field-modes>".to_owned()
+                        } else {
+                            format!("<field-modes {texts}>")
+                        },
+                        body: text.clone(),
+                    }
+                }
+            });
+        }
+
         // Canonicalize the include dirs once, so the source walk and the entry-key derivation compare
         // paths in the same absolute/normalized/symlink-resolved terms. Without this a `./`-prefixed
         // or relative-vs-absolute entry path would key differently from how an import names the same
@@ -842,19 +873,6 @@ impl Config {
             let body = std::fs::read_to_string(&canonical).map_err(|e| cannot_read(entry, &e))?;
             sources.insert(name.clone(), body);
             entry_names.push(name);
-        }
-        let mut profiles = Vec::with_capacity(self.profiles.len());
-        for profile in &self.profiles {
-            profiles.push(match profile {
-                Profile::File(path) => SourceFile {
-                    name: path.display().to_string(),
-                    body: read_profile(path)?,
-                },
-                Profile::Text(text) => SourceFile {
-                    name: "<field-modes>".to_owned(),
-                    body: text.clone(),
-                },
-            });
         }
         let request = Request {
             entries: entry_names,

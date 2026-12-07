@@ -309,11 +309,13 @@ Error unknown_name(const Origin& origin, std::string_view name, const SymbolTabl
 // Resolve one entry into `sel`; nullopt on success.
 std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symbols,
                                  Selection& sel) {
-    if (entry.name.empty()) {
-        return error_at(entry.origin, "empty name");
-    }
     if (entry.mode == FieldMode::Materialize) {
         return error_at(entry.origin, "an entry drops or keeps raw; decoding is the default");
+    }
+    if (entry.name.empty()) {
+        const std::string_view word = mode_word(entry.mode);
+        return error_at(entry.origin,
+                        quoted(word) + " needs " + std::string(directive_takes(word)));
     }
     const std::string fqn = normalize_name(entry.name);
     const auto conflict = [&](FieldMode existing) {
@@ -449,7 +451,8 @@ void apply_selection(const Selection& sel, const ResolvedFileSet& set, FieldMode
 std::optional<Error> apply_unknown_entry(const UnknownEntry& entry, const SymbolTable& symbols,
                                          FieldModes& out, std::vector<std::string>& lines) {
     if (entry.name.empty()) {
-        return error_at(entry.origin, "empty name");
+        return error_at(entry.origin,
+                        "'unknown-fields' needs " + std::string(directive_takes("unknown-fields")));
     }
     const std::string fqn = normalize_name(entry.name);
     const auto it = symbols.messages.find(fqn);

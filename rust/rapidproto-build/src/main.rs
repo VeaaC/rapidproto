@@ -160,7 +160,7 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
     let mut module_path = None;
     let mut includes = Vec::new();
     let mut profiles = Vec::new();
-    let mut lines = Vec::new(); // directive, name
+    let mut lines = Vec::new(); // flag, name
     let (mut unknown_present, mut stream, mut arena, mut serde) = (false, false, true, false);
     let mut out = None;
     // The last flag that took a .proto file as its value from the following argument, and the file.

@@ -181,7 +181,7 @@ fn an_include_directory_takes_any_spelling() {
 }
 
 #[test]
-fn profile_errors_name_their_file_or_flag() {
+fn profile_errors_name_their_file() {
     let dir = scratch("profiles");
     let first = dir.join("first.modes");
     let second = dir.join("second.modes");
