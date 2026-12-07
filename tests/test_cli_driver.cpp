@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <streambuf>
 #include <string>
@@ -20,6 +21,8 @@
 #include "rapidproto/cli/driver.hpp"
 #include "rapidproto/codegen/naming.hpp"
 #include "rapidproto/resolver.hpp"
+#include "rapidproto/result.hpp"
+#include "rapidproto/source.hpp"
 #include "rapidproto/version.hpp"
 #include "temp_dir.hpp"
 
@@ -483,7 +486,7 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
         CHECK(defaulted.options->namespace_prefix ==
               std::string(rapidproto::codegen::kDefaultNsPrefix));
     }
-    CHECK_FALSE(cli::namespace_prefix_problem("").empty());
+    CHECK(cli::namespace_prefix_problem("").has_value());
     // A prefix that would not COMPILE as written is refused rather than silently altered --
     // `--namespace-prefix=std` used to hand back `std_`, a namespace nobody asked for -- as is one
     // that reaches into the generator's own names. `rapidproto` is refused in any position: as a
@@ -495,7 +498,7 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
          {"std", "class", "int", "EOF", "rp_x", "RP_FOO", "rapidproto", "my.rapidproto", "__x",
           "_Xy", "my.__x", "__LINE__", "linux", "unix", "_x", "_"}) {
         INFO("prefix " << bad);
-        CHECK_FALSE(cli::namespace_prefix_problem(bad).empty());
+        CHECK(cli::namespace_prefix_problem(bad).has_value());
         CHECK(parse({"--namespace-prefix", bad, "a.proto"}).exit_code == 2);
     }
     // Reserved for a proto NAME is not reserved for a namespace. These clash only with a generated
@@ -503,7 +506,7 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
     // silent-rename bug above, and just as wrong an answer.
     for (const char* fine : {"decode", "Value", "Key", "kNumber", "kName", "arena", "override"}) {
         INFO("prefix " << fine);
-        CHECK(cli::namespace_prefix_problem(fine).empty());
+        CHECK_FALSE(cli::namespace_prefix_problem(fine).has_value());
         CHECK(parse({"--namespace-prefix", fine, "a.proto"}).exit_code == 0);
     }
     // ...and what validation accepts is emitted VERBATIM: an accepted member-reserved word must
@@ -514,7 +517,33 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
     // CLI's validation.
     CHECK(rapidproto::codegen::effective_ns_prefix("class") == "class_");
     // An ordinary name, a dotted one, and `_x` AFTER a dot (global-scope-reserved only) pass.
-    CHECK(cli::namespace_prefix_problem("myco").empty());
-    CHECK(cli::namespace_prefix_problem("my.decoders").empty());
-    CHECK(cli::namespace_prefix_problem("my._x").empty());
+    CHECK_FALSE(cli::namespace_prefix_problem("myco").has_value());
+    CHECK_FALSE(cli::namespace_prefix_problem("my.decoders").has_value());
+    CHECK_FALSE(cli::namespace_prefix_problem("my._x").has_value());
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of CHECKs
+TEST_CASE("driver: a refused --namespace-prefix says what is wrong with it", "[cli]") {
+    const auto text = [](std::string_view prefix) {
+        const std::optional<Error> problem = cli::namespace_prefix_problem(prefix);
+        REQUIRE(problem.has_value());
+        return render_error(*problem, SourceRegistry{});
+    };
+    // Said as "root namespace", the manual's word, which reads right for the CMake helper's
+    // NAMESPACE_PREFIX too.
+    CHECK(text("rp:") ==
+          "error: root namespace 'rp:' is not valid\n"
+          "note: use C++ identifiers joined by dots, such as 'acme.rp'");
+    CHECK(text("class") == "error: root namespace 'class' is a C++ keyword");
+    // A component of a dotted prefix is named on its own.
+    CHECK(text("acme.class") == "error: 'class' in root namespace 'acme.class' is a C++ keyword");
+    CHECK(text("my.std") ==
+          "error: 'std' in root namespace 'my.std' is the standard library's name");
+    CHECK(text("rp_x") == "error: root namespace 'rp_x' uses RapidProto's own 'rp_' prefix");
+    CHECK(text("EOF") == "error: root namespace 'EOF' is a macro name");
+    CHECK(text("acme.__x") ==
+          "error: '__x' in root namespace 'acme.__x' is reserved to the C++ implementation");
+    CHECK(text("_x") ==
+          "error: root namespace '_x' starts with '_', which only a later component may");
+    CHECK(text("rapidproto") == "error: root namespace 'rapidproto' names the RapidProto runtime");
 }

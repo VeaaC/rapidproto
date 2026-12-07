@@ -24,6 +24,7 @@
 #include "rapidproto/rustgen/names.hpp"      // is_raw_ineligible
 #include "rapidproto/rustgen/pipeline.hpp"
 #include "rapidproto/source.hpp"
+#include "rapidproto/source_id.hpp"
 
 namespace rapidproto::rustgen {
 namespace {
@@ -221,14 +222,16 @@ std::optional<std::string> resolve_modes(const Request& request, const ResolvedF
     }
     arenagen::FieldModesSpec spec;
     spec.unknown_all = request.unknown_all;
+    SourceRegistry profile;  // so an error about an entry can point at its line
     if (!request.modes_text.empty()) {
-        if (auto r = arenagen::parse_modes_file(request.modes_text, "<field-modes>", spec); !r) {
-            return r.error().message;
+        const SourceId id = profile.add("<field-modes>", request.modes_text);
+        if (auto r = arenagen::parse_modes_file(request.modes_text, id, spec); !r) {
+            return render_error(r.error(), profile);
         }
     }
     auto resolved = arenagen::resolve_field_modes(spec, set, symbols);
     if (!resolved) {
-        return resolved.error().message;
+        return render_error(resolved.error(), profile);
     }
     modes = std::move(resolved).value();
     return std::nullopt;

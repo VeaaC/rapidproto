@@ -123,7 +123,7 @@ nests the root as `acme::rp::arena::shop`.
 
 The value has to be C++ identifiers separated by dots. Keywords, `std`, `rapidproto`, names starting
 with `rp_` or `RP_`, identifiers C++ reserves and common macro names such as `NULL` or `linux` are
-refused as components, with an error that names the rule.
+refused as components, with an error that says which.
 
 ### Depfiles and dry runs
 

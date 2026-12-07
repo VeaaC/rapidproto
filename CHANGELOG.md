@@ -57,6 +57,16 @@ runtime headers.
 - A `syntax` other than `"proto2"` or `"proto3"` is an error. It used to be read as proto2.
 - An import search passes over a directory with the import's name and looks in the next `-I`
   directory, as protoc does.
+- A decode profile error points at the entry in its file, as in
+  `lean.modes:3:6: error: no field or type named 'Person.email'`; one about an entry from `--drop`,
+  `--raw` or `--unknown` has no location. Two entries that disagree on a field or type, or two
+  different `name` lines, are reported with a `note:` that names the other entry's line or flag.
+- A field, type or message name in a profile that matches nothing gets a `note:` with the name in
+  full when that exists, as `example.Person.email` for `Person.email`. An unknown directive, and an
+  `unknown-fields` entry that names a field, end with a `note:` that says what to write instead.
+- Decode profile and `--namespace-prefix` errors say what is wrong in one line, without the rule
+  behind it. A prefix that isn't identifiers joined by dots ends with a `note:` showing one that
+  is.
 
 ### Fixed
 
@@ -65,6 +75,8 @@ runtime headers.
 - `rapidprotoc` used to abort when an import search hit an `-I` directory it can't search, a
   symlink loop or an over-long path. The first is now an error that says why; at the others the
   search goes on to the next `-I` directory, as protoc's does.
+- A decode profile that starts with a UTF-8 byte order mark is read like one without. Its first
+  line used to fail as an unknown directive.
 - An invalid escape in a string, such as `"\q"`, is reported as one. It used to be reported as
   `expected """`.
 - A type defined twice is reported at the second definition, with a `note:` at the first. It used

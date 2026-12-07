@@ -159,8 +159,9 @@ printf 'syntax = "proto3";\nmessage C1 { int32 a = 1; }\n' >"$WORK/c1/dup.proto"
 printf 'syntax = "proto3";\nmessage C2 { int32 b = 1; }\n' >"$WORK/c2/dup.proto"
 printf 'syntax = "proto3";\nmessage U { int32 x = 1; }\n' >"$WORK/iup/u.proto"
 printf 'syntax = "proto3";\nimport "../iup/u.proto";\nmessage R { U u = 1; }\n' >"$WORK/isub/root.proto"
+printf '# lean\ndrop C1.nope\n' >"$WORK/c1/bad.modes"
 
-# The last two are refusals of another kind that only a run of the CLI reaches.
+# The last three are refusals of another kind that only a run of the CLI reaches.
 # <label>|<expected error fragment>|<expected note fragment, or empty>|<args...>
 refusals=(
   "two schemas, one header|both generate|note: add an -I directory|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
@@ -168,6 +169,7 @@ refusals=(
   "import escaping the out-dir|would land outside --out-dir|note: pass an -I directory above it|-I $WORK/isub --out-dir $WORK/cwd/o3 $WORK/isub/root.proto"
   "profile flag without the arena decoder|applies only to the arena decoder|note: add --arena|--stream --drop C1.a --out-dir $WORK/cwd/o4 $WORK/c1/dup.proto"
   "directory as a decode profile|is a directory||--field-modes $WORK/c1 --out-dir $WORK/cwd/o5 $WORK/c1/dup.proto"
+  "decode profile entry naming nothing|bad.modes:2:6: error: no field or type named 'C1.nope'||--field-modes $WORK/c1/bad.modes --out-dir $WORK/cwd/o6 $WORK/c1/dup.proto"
 )
 for spec in "${refusals[@]}"; do
   IFS='|' read -r label want note args <<<"$spec"

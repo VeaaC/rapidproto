@@ -42,31 +42,40 @@ namespace rapidproto::cli {
 // else. parse_args refuses an empty prefix before this runs, like any empty flag value: there is no
 // "no prefix" option, and `rp` is only the default.
 //
-// Returns "" when `p` is usable, else the reason, ready to print.
-inline std::string namespace_prefix_problem(std::string_view p) {
+// Returns nullopt when `p` is usable, else the error to print.
+inline std::optional<Error> namespace_prefix_problem(std::string_view p) {
+    const std::string quoted = "'" + std::string(p) + "'";
     std::size_t start = 0;
     while (true) {
         const std::size_t dot = p.find('.', start);
         const std::string_view comp =
             p.substr(start, dot == std::string_view::npos ? std::string_view::npos : dot - start);
-        if (comp.empty() ||
-            (std::isalpha(static_cast<unsigned char>(comp[0])) == 0 && comp[0] != '_')) {
-            return "it must be dot-separated C++ identifiers";
-        }
-        for (const char ch : comp) {
-            if (std::isalnum(static_cast<unsigned char>(ch)) == 0 && ch != '_') {
-                return "it must be dot-separated C++ identifiers";
-            }
+        const bool identifier =
+            !comp.empty() &&
+            (std::isalpha(static_cast<unsigned char>(comp[0])) != 0 || comp[0] == '_') &&
+            std::all_of(comp.begin(), comp.end(), [](char ch) {
+                return std::isalnum(static_cast<unsigned char>(ch)) != 0 || ch == '_';
+            });
+        if (!identifier) {
+            Error error{0, "root namespace " + quoted + " is not valid"};
+            error.note = Note{{}, 0, "use C++ identifiers joined by dots, such as 'acme.rp'"};
+            return error;
         }
         // A component that cannot compile as written is refused, not renamed: the prefix is what
         // the user asked to be called, so handing back a different namespace is a wrong answer.
         // Everything accepted here is emitted VERBATIM (codegen::effective_ns_prefix).
-        const std::string problem = codegen::ns_prefix_component_problem(comp, start == 0);
-        if (!problem.empty()) {
-            return "`" + std::string(comp) + "` cannot be a prefix component: " + problem;
+        if (const std::string problem = codegen::ns_prefix_component_problem(comp, start == 0);
+            !problem.empty()) {
+            // A component of a dotted prefix is named on its own.
+            std::string message = comp == p ? std::string() : "'" + std::string(comp) + "' in ";
+            message += "root namespace ";
+            message += quoted;
+            message += ' ';
+            message += problem;
+            return Error{0, std::move(message)};
         }
         if (dot == std::string_view::npos) {
-            return {};
+            return std::nullopt;
         }
         start = dot + 1;
     }
@@ -222,10 +231,8 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
             return {std::nullopt, 2};
         }
     }
-    if (const std::string problem = namespace_prefix_problem(opts.namespace_prefix);
-        !problem.empty()) {
-        std::cerr << "error: --namespace-prefix '" << opts.namespace_prefix << "': " << problem
-                  << "\n";
+    if (const std::optional<Error> problem = namespace_prefix_problem(opts.namespace_prefix)) {
+        std::cerr << render_error(*problem, SourceRegistry{}) << '\n';
         return {std::nullopt, 2};
     }
     return {std::move(opts), 0};

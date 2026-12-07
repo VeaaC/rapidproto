@@ -103,9 +103,10 @@ std::string relative_type_name(const CppNameTable& names, std::string_view fqn);
 // proto package "a.b.c" -> C++ namespace "a::b::c" (empty package -> ""), each component sanitized.
 std::string namespace_of(std::string_view package);
 
-// Why `component` cannot serve as one dot-separated piece of a --namespace-prefix, or "" if it
-// can. `first` marks the leading component, which lands in the GLOBAL namespace -- where every
-// `_`-initial identifier is reserved, so `_x` is refused there and accepted after a dot.
+// Why `component` cannot serve as one dot-separated piece of a --namespace-prefix, as a predicate
+// about it ("is a C++ keyword"), or "" if it can. `first` marks the leading component, which lands
+// in the GLOBAL namespace -- where every `_`-initial identifier is reserved, so `_x` is refused
+// there and accepted after a dot.
 //
 // A prefix is an INSTRUCTION; a package is DATA. A package is escaped through sanitize() -- the
 // schema's author cannot be asked to avoid C++ keywords -- but a prefix the user typed is either
@@ -139,9 +140,10 @@ inline constexpr std::string_view kDefaultNsPrefix = "rp";
 // VERBATIM unless it is a keyword, `std`, a macro name, or `rp_`-prefixed (the narrow library
 // safety net -- naming.cpp's sanitize_prefix_component), or the default when the caller gave
 // nothing. The two entry points answer an empty prefix differently on purpose: the CLI REFUSES it
-// (cli::namespace_prefix_problem), because someone typing it means something by it and the tool can
-// say so; the library SUBSTITUTES the default, because an embedder who simply left the argument off
-// would otherwise put the three root segments at global scope -- silently, and only in their build.
+// (cli::parse_args, like any empty flag value), because someone typing it means something by it
+// and the tool can say so; the library SUBSTITUTES the default, because an embedder who simply left
+// the argument off would otherwise put the three root segments at global scope -- silently, and
+// only in their build.
 std::string effective_ns_prefix(std::string_view prefix);
 
 // The C++ namespace a generated DECODER opens for its message types:

@@ -20,16 +20,19 @@
 // generator bakes into an inline namespace, so mixing profiles across TUs is a link error
 // instead of a silent ODR violation.
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "rapidproto/ast.hpp"
 #include "rapidproto/result.hpp"
+#include "rapidproto/source_id.hpp"
 
 namespace rapidproto {
 struct ResolvedFileSet;  // rapidproto/resolver.hpp
@@ -40,28 +43,42 @@ namespace rapidproto::arenagen {
 
 enum class FieldMode : std::uint8_t { Materialize, Raw, Drop };
 
+// Where an entry came from, which its errors point at. For a profile line it is the name's place
+// in the file, which the caller registered in a SourceRegistry (render_error then prints
+// `file:line:col: error: ...`); for a flag it is the flag's name.
+struct Origin {
+    SourceId source;              // valid for a profile line
+    std::size_t byte_offset = 0;  // the entry's name in that source
+    std::string flag;             // "--drop", "--raw", "--unknown" for a flag
+
+    [[nodiscard]] static Origin from_flag(std::string name) {
+        Origin origin;
+        origin.flag = std::move(name);
+        return origin;
+    }
+};
+
 // One requested selection, before resolution. `name` is a dotted FQN as the user wrote it (a
 // field `pkg.Msg.field` or a type `pkg.Type`; field-vs-type is auto-detected -- the two share one
-// namespace per message scope, so a name is never ambiguous). `origin` labels errors
-// ("modes.txt:7", "--drop").
+// namespace per message scope, so a name is never ambiguous).
 struct ModeEntry {
     FieldMode mode = FieldMode::Materialize;
     std::string name;
-    std::string origin;
+    Origin origin;
 };
 
 // One requested unknown-fields selection: a message whose "unknown fields present" bit + accessor
 // to reserve. `name` is a dotted FQN as the user wrote it (a message type only; unknown-field
-// detection is a message-level property, so an enum or a field name is an error). `origin` labels
-// errors like ModeEntry.
+// detection is a message-level property, so an enum or a field name is an error).
 struct UnknownEntry {
     std::string name;
-    std::string origin;
+    Origin origin;
 };
 
 // The parsed, unresolved selection: every entry from every file and direct flag, in order.
 struct FieldModesSpec {
-    std::string profile_name;  // optional `name` directive (else the profile id is a hash)
+    std::string profile_name;    // optional `name` directive (else the profile id is a hash)
+    Origin profile_name_origin;  // the `name` line, for a conflicting second one
     std::vector<ModeEntry> entries;
     std::vector<UnknownEntry> unknowns;  // `unknown-fields <msg>` / `--unknown=<msg>` selections
     bool unknown_all = false;  // `--unknown-present`: the unknown bit on EVERY message (folds into
@@ -70,9 +87,9 @@ struct FieldModesSpec {
 
 // Parse one profile file's text into `spec` (appending): `#` comments, blank lines, and one
 // directive per line -- `name <identifier>`, `drop <dotted-name>`, `raw <dotted-name>`,
-// `unknown-fields <dotted-message>`. `filename` labels errors and entry origins.
-[[nodiscard]] Result<std::monostate> parse_modes_file(std::string_view text,
-                                                      const std::string& filename,
+// `unknown-fields <dotted-message>`. `source` is the text's id in the caller's SourceRegistry;
+// errors and entry origins point into it.
+[[nodiscard]] Result<std::monostate> parse_modes_file(std::string_view text, SourceId source,
                                                       FieldModesSpec& spec);
 
 // The resolved, validated selection the layout planner and generator consume.
@@ -102,8 +119,8 @@ struct FieldModes {
     }
 };
 
-// Resolve and validate `spec` against an analyzed file set. Errors (each naming the entry's
-// origin): an unknown name; conflicting modes for one field or one type (a field-level entry
+// Resolve and validate `spec` against an analyzed file set. Errors (each at the entry's origin):
+// an unknown name; conflicting modes for one field or one type (a field-level entry
 // OVERRIDES a type-level one, that is precedence, not a conflict); `drop` of a proto2 `required`
 // field (its presence check would be meaningless); any mode on a oneof member (the discriminant
 // owns that storage); `raw` on anything that is not a message-typed field (no payload for a

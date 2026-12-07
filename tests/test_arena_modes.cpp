@@ -15,6 +15,7 @@
 #include "rapidproto/resolver.hpp"
 #include "rapidproto/result.hpp"
 #include "rapidproto/source.hpp"
+#include "rapidproto/source_id.hpp"
 #include "temp_dir.hpp"
 
 using namespace rapidproto;  // NOLINT(google-build-using-namespace): test convenience
@@ -51,9 +52,9 @@ struct Analyzed {
     SymbolTable symbols;
 };
 
-Analyzed analyze_schema() {
+Analyzed analyze_schema(const char* source = kSchema) {
     Analyzed out;
-    FileNode file = test::parse_file_ok(kSchema);
+    FileNode file = test::parse_file_ok(source);
     file.filename = "modes.proto";
     out.set.file_index["modes.proto"] = 0;
     out.set.files.push_back(std::move(file));
@@ -63,12 +64,22 @@ Analyzed analyze_schema() {
     return out;
 }
 
+// Entries as the --drop and --raw flags give them.
 arenagen::FieldModesSpec spec_of(std::vector<std::pair<arenagen::FieldMode, std::string>> entries) {
     arenagen::FieldModesSpec spec;
     for (auto& [mode, name] : entries) {
-        spec.entries.push_back({mode, std::move(name), "test"});
+        spec.entries.push_back(
+            {mode, std::move(name),
+             arenagen::Origin::from_flag(mode == arenagen::FieldMode::Drop ? "--drop" : "--raw")});
     }
     return spec;
+}
+
+// Parse `text` as the profile file `p.modes` into `spec`; the rendered error, or "" on success.
+std::string parse_profile(const std::string& text, arenagen::FieldModesSpec& spec) {
+    SourceRegistry registry;
+    auto parsed = arenagen::parse_modes_file(text, registry.add("p.modes", text), spec);
+    return parsed.is_ok() ? std::string() : render_error(parsed.error(), registry);
 }
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): message FQN vs field name, distinct roles
@@ -85,30 +96,52 @@ const FieldNode* field_named(const Analyzed& a, const std::string& msg_fqn,
 
 }  // namespace
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
 TEST_CASE("modes: file parser accepts directives, comments, and rejects malformed lines") {
-    arenagen::FieldModesSpec spec;
-    const auto ok = arenagen::parse_modes_file(R"(
+    const std::string text = R"(
         # a decode profile
         name lean          # trailing comment
         drop m.Msg.debug
         raw  m.Blob
-    )",
-                                               "p.txt", spec);
-    REQUIRE(ok.is_ok());
+    )";
+    SourceRegistry registry;
+    const SourceId id = registry.add("p.modes", text);
+    arenagen::FieldModesSpec spec;
+    REQUIRE(arenagen::parse_modes_file(text, id, spec).is_ok());
     CHECK(spec.profile_name == "lean");
     REQUIRE(spec.entries.size() == 2);
     CHECK(spec.entries[0].mode == arenagen::FieldMode::Drop);
     CHECK(spec.entries[0].name == "m.Msg.debug");
-    CHECK(spec.entries[0].origin == "p.txt:4");
+    // The origin is the name's place in the file, so an error about it points there.
+    CHECK(spec.entries[0].origin.source == id);
+    CHECK(spec.entries[0].origin.byte_offset == text.find("m.Msg.debug"));
     CHECK(spec.entries[1].mode == arenagen::FieldMode::Raw);
 
     arenagen::FieldModesSpec bad;
-    CHECK(arenagen::parse_modes_file("shred m.Msg.debug\n", "p.txt", bad).is_err());
-    CHECK(arenagen::parse_modes_file("drop\n", "p.txt", bad).is_err());
-    CHECK(arenagen::parse_modes_file("drop a b\n", "p.txt", bad).is_err());
+    CHECK(parse_profile("shred m.Msg.debug\n", bad) ==
+          "p.modes:1:1: error: unknown directive 'shred'\n"
+          "note: start the line with 'drop', 'raw', 'unknown-fields' or 'name'");
+    CHECK(parse_profile("drop\n", bad) == "p.modes:1:1: error: 'drop' needs a field or type");
+    CHECK(parse_profile("unknown-fields\n", bad) ==
+          "p.modes:1:1: error: 'unknown-fields' needs a message");
+    CHECK(parse_profile("drop a b\n", bad) ==
+          "p.modes:1:8: error: 'drop' takes one argument, a field or type");
     arenagen::FieldModesSpec renamed;
-    renamed.profile_name = "x";
-    CHECK(arenagen::parse_modes_file("name y\n", "p.txt", renamed).is_err());
+    CHECK(parse_profile("name x\nname y\n", renamed) ==
+          "p.modes:2:6: error: profile already named 'x'\np.modes:1:6: note: named here");
+
+    // A UTF-8 BOM is skipped, as in a schema.
+    arenagen::FieldModesSpec bom;
+    CHECK(parse_profile("\xEF\xBB\xBF"
+                        "drop m.Msg.debug\n",
+                        bom)
+              .empty());
+    REQUIRE(bom.entries.size() == 1);
+    CHECK(bom.entries[0].mode == arenagen::FieldMode::Drop);
+    // Columns still count from the file's first byte, as the schema lexer's do.
+    CHECK(parse_profile("\xEF\xBB\xBF"
+                        "drop\n",
+                        bom) == "p.modes:1:4: error: 'drop' needs a field or type");
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
@@ -168,26 +201,77 @@ TEST_CASE("modes: explicit map drops, enum type drops, and raw-required resolve"
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
 TEST_CASE("modes: validation rejects unknown names, oneof members, required drops, conflicts") {
     const Analyzed a = analyze_schema();
+    // Flag entries have no place in a file, so the error has no location.
     const auto err_of = [&](std::vector<std::pair<arenagen::FieldMode, std::string>> entries) {
         auto r = arenagen::resolve_field_modes(spec_of(std::move(entries)), a.set, a.symbols);
         REQUIRE(r.is_err());
-        return r.error().message;
+        return render_error(r.error(), SourceRegistry{});
     };
-    CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.nope"}}).find("unknown") != std::string::npos);
-    CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.a"}}).find("oneof") != std::string::npos);
-    CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.must"}}).find("required") !=
-          std::string::npos);
+    CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.nope"}}) ==
+          "error: no field or type named 'm.Msg.nope'");
+    // A name whose first part is a later part of a type's name most likely lacks what goes in
+    // front, and the note spells it out.
+    CHECK(err_of({{arenagen::FieldMode::Drop, "Msg.debug"}}) ==
+          "error: no field or type named 'Msg.debug'\n"
+          "note: write the name in full, as in 'm.Msg.debug'");
+    CHECK(err_of({{arenagen::FieldMode::Drop, "Nested.inner"}}) ==
+          "error: no field or type named 'Nested.inner'\n"
+          "note: write the name in full, as in 'm.Msg.Nested.inner'");
+    // A name already in full, from a schema the run doesn't read, gets no such note.
+    CHECK(err_of({{arenagen::FieldMode::Drop, "acme.people.Person.email"}}) ==
+          "error: no field or type named 'acme.people.Person.email'");
+    // The note offers only a spelling that names something, and of two the one with the least in
+    // front: `s.Person.address` rather than `s.Other.Person.address`, though it sorts after it.
+    // With neither there is no note. Every place a type's name holds the first component counts:
+    // `Deep.x` is in the inner `Deep`.
+    const Analyzed twins = analyze_schema(R"(
+        syntax = "proto3";
+        package s;
+        message Other { message Person { string address = 1; } }
+        message Person { string address = 1; }
+        message Deep { message Deep { int32 x = 1; } }
+    )");
+    const auto twin_err = [&](const char* name) {
+        auto r = arenagen::resolve_field_modes(spec_of({{arenagen::FieldMode::Drop, name}}),
+                                               twins.set, twins.symbols);
+        REQUIRE(r.is_err());
+        return render_error(r.error(), SourceRegistry{});
+    };
+    CHECK(twin_err("Person.address") ==
+          "error: no field or type named 'Person.address'\n"
+          "note: write the name in full, as in 's.Person.address'");
+    CHECK(twin_err("Person.nope") == "error: no field or type named 'Person.nope'");
+    CHECK(twin_err("Deep.x") ==
+          "error: no field or type named 'Deep.x'\n"
+          "note: write the name in full, as in 's.Deep.Deep.x'");
+    CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.a"}}) ==
+          "error: cannot keep oneof member 'm.Msg.a' raw");
+    CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.a"}}) ==
+          "error: cannot drop oneof member 'm.Msg.a'");
+    CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.must"}}) ==
+          "error: cannot drop required field 'm.Msg.must'");
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.one_blob"},
-                  {arenagen::FieldMode::Raw, "m.Msg.one_blob"}})
-              .find("already has mode") != std::string::npos);
-    CHECK(err_of({{arenagen::FieldMode::Drop, "m.Blob"}, {arenagen::FieldMode::Raw, "m.Blob"}})
-              .find("already has mode") != std::string::npos);
+                  {arenagen::FieldMode::Raw, "m.Msg.one_blob"}}) ==
+          "error: 'm.Msg.one_blob' is already dropped\nnote: by '--drop'");
+    CHECK(err_of({{arenagen::FieldMode::Drop, "m.Blob"}, {arenagen::FieldMode::Raw, "m.Blob"}}) ==
+          "error: 'm.Blob' is already dropped\nnote: by '--drop'");
     // Raw applies to message-typed fields only: a payload is what the later decode() consumes.
-    CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.debug"}}).find("message-typed") !=
-          std::string::npos);
-    CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.by_name"}}).find("message-typed") !=
-          std::string::npos);
-    CHECK(err_of({{arenagen::FieldMode::Raw, "m.Hue"}}).find("enum") != std::string::npos);
+    CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.debug"}}) ==
+          "error: cannot keep non-message field 'm.Msg.debug' raw");
+    CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.by_name"}}) ==
+          "error: cannot keep map 'm.Msg.by_name' raw");
+    CHECK(err_of({{arenagen::FieldMode::Raw, "m.Hue"}}) == "error: cannot keep enum 'm.Hue' raw");
+
+    // From a profile file, the error points at the entry and the conflict's note at the other.
+    arenagen::FieldModesSpec spec;
+    SourceRegistry registry;
+    const std::string text = "drop m.Msg.one_blob\nraw m.Msg.one_blob\n";
+    REQUIRE(arenagen::parse_modes_file(text, registry.add("p.modes", text), spec).is_ok());
+    auto clash = arenagen::resolve_field_modes(spec, a.set, a.symbols);
+    REQUIRE(clash.is_err());
+    CHECK(render_error(clash.error(), registry) ==
+          "p.modes:2:5: error: 'm.Msg.one_blob' is already dropped\n"
+          "p.modes:1:6: note: by this entry");
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
@@ -236,7 +320,7 @@ TEST_CASE("modes: unknown-fields selects per message, folds into the id, and val
 
     // The file parser accepts the directive into spec.unknowns.
     arenagen::FieldModesSpec parsed;
-    REQUIRE(arenagen::parse_modes_file("unknown-fields m.Msg\n", "p.txt", parsed).is_ok());
+    REQUIRE(parse_profile("unknown-fields m.Msg\n", parsed).empty());
     REQUIRE(parsed.unknowns.size() == 1);
     CHECK(parsed.unknowns[0].name == "m.Msg");
 
@@ -261,7 +345,7 @@ TEST_CASE("modes: unknown-fields selects per message, folds into the id, and val
     // the single stable `unknown *` line, so the flag's identity is one value regardless of extras.
     arenagen::FieldModesSpec all_plus;
     all_plus.unknown_all = true;
-    all_plus.unknowns.push_back({"m.Blob", "test"});
+    all_plus.unknowns.push_back({"m.Blob", arenagen::Origin::from_flag("--unknown")});
     const auto plus = arenagen::resolve_field_modes(all_plus, a.set, a.symbols);
     REQUIRE(plus.is_ok());
     CHECK(plus.value().profile_id == all.value().profile_id);
@@ -271,26 +355,33 @@ TEST_CASE("modes: unknown-fields selects per message, folds into the id, and val
     // Validation: unknown-fields names a message -- an enum, a field, or a typo is a hard error.
     const auto err_of = [&](const char* name) {
         arenagen::FieldModesSpec spec;
-        spec.unknowns.push_back({name, "test"});
+        spec.unknowns.push_back({name, arenagen::Origin::from_flag("--unknown")});
         auto r = arenagen::resolve_field_modes(spec, a.set, a.symbols);
         REQUIRE(r.is_err());
-        return r.error().message;
+        return render_error(r.error(), SourceRegistry{});
     };
-    CHECK(err_of("m.Hue").find("enum") != std::string::npos);
-    CHECK(err_of("m.Msg.debug").find("is a field") !=
-          std::string::npos);  // a real field, not a typo
-    CHECK(err_of("m.Nope").find("unknown message") != std::string::npos);
+    CHECK(err_of("m.Hue") == "error: 'm.Hue' is an enum, not a message");
+    // A real field, not a typo: the note names its message.
+    CHECK(err_of("m.Msg.debug") ==
+          "error: 'm.Msg.debug' is a field, not a message\nnote: name its message, 'm.Msg'");
+    CHECK(err_of("m.Nope") == "error: no message named 'm.Nope'");
+    // The note's spelling has to be a message here, not just anything.
+    CHECK(err_of("Nested") ==
+          "error: no message named 'Nested'\nnote: write the name in full, as in 'm.Msg.Nested'");
+    CHECK(err_of("Msg.debug") == "error: no message named 'Msg.debug'");
 }
 
 TEST_CASE("modes: parser handles CRLF and a missing trailing newline; identifiers enforced") {
     arenagen::FieldModesSpec spec;
-    REQUIRE(arenagen::parse_modes_file("drop m.Msg.debug\r\nraw m.Blob", "p.txt", spec).is_ok());
+    REQUIRE(parse_profile("drop m.Msg.debug\r\nraw m.Blob", spec).empty());
     REQUIRE(spec.entries.size() == 2);
     CHECK(spec.entries[0].name == "m.Msg.debug");  // \r trimmed
     CHECK(spec.entries[1].name == "m.Blob");       // last line without newline still parses
     arenagen::FieldModesSpec bad;
-    CHECK(arenagen::parse_modes_file("name le-an\n", "p.txt", bad).is_err());
-    CHECK(arenagen::parse_modes_file("name 9x\n", "p.txt", bad).is_err());
+    CHECK(parse_profile("name le-an\n", bad) ==
+          "p.modes:1:6: error: profile name 'le-an' must be letters, digits and '_', not starting "
+          "with a digit");
+    CHECK_FALSE(parse_profile("name 9x\n", bad).empty());
 }
 
 TEST_CASE("modes: one profile resolves across a batch of unrelated entry files") {
