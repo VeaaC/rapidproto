@@ -62,7 +62,9 @@ runtime headers.
 
 - `rapidprotoc` refuses an entry file that is a directory or something else that isn't a regular
   file. A directory used to read as an empty schema, and so did an import that found one.
-- An `-I` directory that can't be searched is an error that says why. `rapidprotoc` used to abort.
+- `rapidprotoc` used to abort when an import search hit an `-I` directory it can't search, a
+  symlink loop or an over-long path. The first is now an error that says why; at the others the
+  search goes on to the next `-I` directory, as protoc's does.
 - An invalid escape in a string, such as `"\q"`, is reported as one. It used to be reported as
   `expected """`.
 - A type defined twice is reported at the second definition, with a `note:` at the first. It used

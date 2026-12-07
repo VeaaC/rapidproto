@@ -206,7 +206,7 @@ TEST_CASE("types: a reference into a non-imported file fails") {
     CHECK(option_table.error().message == "'b.B' is in a file imported with 'import option'");
     REQUIRE(option_table.error().note.has_value());
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
-    CHECK(option_table.error().note->message == "import this file without 'option' to use it");
+    CHECK(option_table.error().note->message == "remove 'option' from the import of this file");
 }
 
 TEST_CASE("types: a transitively public-imported type is visible") {

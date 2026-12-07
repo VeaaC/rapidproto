@@ -1208,6 +1208,8 @@ Result<Parsed<FileNode, Token>> parse_file_elements(Range<Token> in) {
 Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
     farthest_failure() = in.data();
     auto parsed = parse_file_elements(in);
+    // Reset, so nothing points into `in` once this returns.
+    const Token* const farthest = std::exchange(farthest_failure(), nullptr);
     std::optional<Error> error;
     if (!parsed) {
         error = std::move(parsed).error();
@@ -1218,7 +1220,7 @@ Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
     }
     // A token match that failed farther in names the token that is really wrong; a diagnostic
     // raised at the farthest point keeps its own words.
-    if (const auto far = static_cast<std::size_t>(farthest_failure() - in.data());
+    if (const auto far = static_cast<std::size_t>(farthest - in.data());
         far > error->byte_offset && far <= in.size()) {
         return Error{far, unexpected_token(in.subspan(far))};
     }

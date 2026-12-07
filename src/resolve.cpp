@@ -261,7 +261,7 @@ private:
                     quoted(*fqn) + (option_import ? " is in a file imported with 'import option'"
                                                   : " is in a file that isn't imported here")};
         error.note = Note{files()[definition.file_index].source, definition.offset,
-                          option_import ? "import this file without 'option' to use it"
+                          option_import ? "remove 'option' from the import of this file"
                                         : "import this file to use it"};
         return error;
     }

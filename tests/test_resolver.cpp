@@ -314,6 +314,17 @@ TEST_CASE("resolver: an -I directory that can't be searched stops the search") {
                          dir.path("locked/b.proto") + "': ",
                      0) == 0);
 }
+
+TEST_CASE("resolver: any other failed lookup goes on to the next -I, as protoc's does") {
+    const TempDir dir("looplookup");
+    dir.write("a.proto", R"(syntax = "proto3"; import "b.proto"; message A { B b = 1; })");
+    dir.write("ok/b.proto", R"(syntax = "proto3"; message B {})");
+    std::filesystem::create_directories(dir.path("loop"));
+    std::filesystem::create_symlink("b.proto", dir.path("loop/b.proto"));  // ELOOP
+    ResolverConfig config;
+    config.include_paths = {dir.path("loop"), dir.path("ok")};
+    CHECK(resolve(dir.path("a.proto"), config).is_ok());
+}
 #endif
 
 TEST_CASE("resolver: a parse error says what it stopped at") {
@@ -325,6 +336,13 @@ TEST_CASE("resolver: a parse error says what it stopped at") {
         std::string at;  // the text the error points at
         std::string message;
     };
+    // 51 nested colon-less literals, one over the depth cap of 50. The cap is raised at the 51st
+    // `{`, which is also as far as a token match got: the `:` it tried in front of it.
+    std::string nested;
+    for (int i = 0; i < 50; ++i) {
+        nested += "{ a ";
+    }
+    nested += "{ b " + std::string(51, '}');
     const std::vector<Case> cases = {
         {R"(syntax = "proto3"; message A { int32 x = ; })", "; }", "unexpected ';'"},
         {R"(syntax = "proto3"; message A { int32 x = 1; )", "", "unexpected end of file"},
@@ -343,7 +361,9 @@ TEST_CASE("resolver: a parse error says what it stopped at") {
         {R"(syntax = "proto3"; message A { int32 f = 1 [(x.) = 1]; })", ") =", "unexpected ')'"},
         {R"(syntax = "proto3"; message A { int32 f = 1 [( = 1]; })", "= 1]", "unexpected '='"},
         {R"(syntax = "proto3"; message A { foo. ; })", "; }", "unexpected ';'"},
-        // A diagnostic raised at the farthest point keeps its own words.
+        // A diagnostic raised at the farthest point, or past it, keeps its own words.
+        {R"(syntax = "proto3"; option (x) = )" + nested + ";", "{ b",
+         "nesting depth exceeds the limit of 50"},
         {R"(syntax = "proto3"; message A { oneof o { optional int32 x = 1; } })", "optional",
          "a oneof member must not have a label (required/optional/repeated)"},
         {R"(syntax = "proto5"; message A {})", "\"proto5\"", "unknown syntax 'proto5'"},
