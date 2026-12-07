@@ -527,24 +527,23 @@ TEST_CASE("driver: a refused --namespace-prefix says what is wrong with it", "[c
     const auto text = [](std::string_view prefix) {
         const std::optional<Error> problem = cli::namespace_prefix_problem(prefix);
         REQUIRE(problem.has_value());
-        return render_error(*problem,
-                            SourceRegistry{});  // NOLINT(bugprone-unchecked-optional-access)
+        return render_error(*problem, SourceRegistry{});
     };
+    // Said as "namespace prefix", which reads right for the CMake helper's NAMESPACE_PREFIX too.
     CHECK(text("rp:") ==
-          "error: --namespace-prefix 'rp:' is not valid\n"
+          "error: namespace prefix 'rp:' is not valid\n"
           "note: use C++ identifiers joined by dots, such as 'acme.rp'");
-    CHECK(text("class") == "error: --namespace-prefix 'class' is a C++ keyword");
+    CHECK(text("class") == "error: namespace prefix 'class' is a C++ keyword");
     // A component of a dotted prefix is named on its own.
-    CHECK(text("acme.class") ==
-          "error: 'class' in --namespace-prefix 'acme.class' is a C++ keyword");
+    CHECK(text("acme.class") == "error: 'class' in namespace prefix 'acme.class' is a C++ keyword");
     CHECK(text("my.std") ==
-          "error: 'std' in --namespace-prefix 'my.std' is the standard library's name");
-    CHECK(text("rp_x") == "error: --namespace-prefix 'rp_x' uses RapidProto's own 'rp_' prefix");
-    CHECK(text("EOF") == "error: --namespace-prefix 'EOF' is a macro name");
+          "error: 'std' in namespace prefix 'my.std' is the standard library's name");
+    CHECK(text("rp_x") == "error: namespace prefix 'rp_x' uses RapidProto's own 'rp_' prefix");
+    CHECK(text("EOF") == "error: namespace prefix 'EOF' is a macro name");
     CHECK(text("acme.__x") ==
-          "error: '__x' in --namespace-prefix 'acme.__x' is reserved to the C++ implementation");
+          "error: '__x' in namespace prefix 'acme.__x' is reserved to the C++ implementation");
     CHECK(text("_x") ==
-          "error: --namespace-prefix '_x' starts with '_', which only a later component may");
+          "error: namespace prefix '_x' starts with '_', which only a later component may");
     CHECK(text("rapidproto") ==
-          "error: --namespace-prefix 'rapidproto' names the RapidProto runtime");
+          "error: namespace prefix 'rapidproto' names the RapidProto runtime");
 }

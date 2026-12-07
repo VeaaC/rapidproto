@@ -52,9 +52,9 @@ struct Analyzed {
     SymbolTable symbols;
 };
 
-Analyzed analyze_schema() {
+Analyzed analyze_schema(const char* source = kSchema) {
     Analyzed out;
-    FileNode file = test::parse_file_ok(kSchema);
+    FileNode file = test::parse_file_ok(source);
     file.filename = "modes.proto";
     out.set.file_index["modes.proto"] = 0;
     out.set.files.push_back(std::move(file));
@@ -138,6 +138,10 @@ TEST_CASE("modes: file parser accepts directives, comments, and rejects malforme
               .empty());
     REQUIRE(bom.entries.size() == 1);
     CHECK(bom.entries[0].mode == arenagen::FieldMode::Drop);
+    // Columns still count from the file's first byte, as the schema lexer's do.
+    CHECK(parse_profile("\xEF\xBB\xBF"
+                        "drop\n",
+                        bom) == "p.modes:1:4: error: 'drop' needs a field or type");
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
@@ -216,6 +220,24 @@ TEST_CASE("modes: validation rejects unknown names, oneof members, required drop
     // A name already in full, from a schema the run doesn't read, gets no such note.
     CHECK(err_of({{arenagen::FieldMode::Drop, "acme.people.Person.email"}}) ==
           "error: no field or type named 'acme.people.Person.email'");
+    // The note offers only a spelling that names something: of two types called `Person`, the one
+    // with the field, and with neither none at all.
+    const Analyzed twins = analyze_schema(R"(
+        syntax = "proto3";
+        package s;
+        message Other { message Person {} }
+        message Person { string address = 1; }
+    )");
+    const auto twin_err = [&](const char* name) {
+        auto r = arenagen::resolve_field_modes(spec_of({{arenagen::FieldMode::Drop, name}}),
+                                               twins.set, twins.symbols);
+        REQUIRE(r.is_err());
+        return render_error(r.error(), SourceRegistry{});
+    };
+    CHECK(twin_err("Person.address") ==
+          "error: no field or type named 'Person.address'\n"
+          "note: write the name in full, as in 's.Person.address'");
+    CHECK(twin_err("Person.nope") == "error: no field or type named 'Person.nope'");
     CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.a"}}) ==
           "error: cannot keep oneof member 'm.Msg.a' raw");
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.a"}}) ==
@@ -337,6 +359,10 @@ TEST_CASE("modes: unknown-fields selects per message, folds into the id, and val
     CHECK(err_of("m.Msg.debug") ==
           "error: 'm.Msg.debug' is a field, not a message\nnote: name its message, 'm.Msg'");
     CHECK(err_of("m.Nope") == "error: no message named 'm.Nope'");
+    // The note's spelling has to be a message here, not just anything.
+    CHECK(err_of("Nested") ==
+          "error: no message named 'Nested'\nnote: write the name in full, as in 'm.Msg.Nested'");
+    CHECK(err_of("Msg.debug") == "error: no message named 'Msg.debug'");
 }
 
 TEST_CASE("modes: parser handles CRLF and a missing trailing newline; identifiers enforced") {

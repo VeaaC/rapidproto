@@ -142,7 +142,13 @@ fn parse_args() -> Result<Option<Args>, String> {
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    // The profiles join into one text, and the generator skips a byte order mark only at its start.
+    Ok(match text.strip_prefix('\u{feff}') {
+        Some(rest) => rest.to_owned(),
+        None => text,
+    })
 }
 
 fn push_mode(modes: &mut String, directive: &str, name: &str) {

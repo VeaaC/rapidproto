@@ -187,46 +187,6 @@ std::optional<Error> field_entry_error(const ModeEntry& entry, const FieldHit& h
     return std::nullopt;
 }
 
-// The error for an entry `name` that matches no `what` ("field or type", "message"). When its
-// first component is a later component of some type's name (`Person.email` and `.shop.Person`),
-// the name most likely lacks what goes in front, and the note spells it out from that type -- the
-// first in name order, so the text is the same on every run.
-Error unknown_name(const Origin& origin, std::string_view what, std::string_view name,
-                   const SymbolTable& symbols) {
-    Error error = error_at(origin, "no " + std::string(what) + " named " + quoted(name));
-    if (name.empty() || name.front() == '.') {
-        return error;
-    }
-    const std::size_t dot = name.find('.');
-    const std::string_view first = name.substr(0, dot);
-    const std::string_view rest = dot == std::string_view::npos ? "" : name.substr(dot);
-    std::string full;
-    const auto consider = [&](const std::string& symbol) {
-        for (std::size_t at = symbol.find('.', 1); at != std::string::npos;
-             at = symbol.find('.', at + 1)) {
-            const std::size_t end = at + 1 + first.size();
-            if (symbol.compare(at + 1, first.size(), first) == 0 &&
-                (end == symbol.size() || symbol[end] == '.')) {
-                std::string candidate = symbol.substr(1, end - 1) + std::string(rest);
-                if (full.empty() || candidate < full) {
-                    full = std::move(candidate);
-                }
-                return;
-            }
-        }
-    };
-    for (const auto& entry : symbols.messages) {
-        consider(entry.first);
-    }
-    for (const auto& entry : symbols.enums) {
-        consider(entry.first);
-    }
-    if (!full.empty()) {
-        error.note = Note{{}, 0, "write the name in full, as in " + quoted(full)};
-    }
-    return error;
-}
-
 // Add one well-formed profile line, `directive arg` with `arg` at `origin`, to `spec`.
 std::optional<Error> add_directive(std::string_view directive, std::string_view arg,
                                    const Origin& origin, FieldModesSpec& spec) {
@@ -280,6 +240,57 @@ FieldHit find_field_by_fqn(const SymbolTable& symbols, const std::string& fqn) {
                : FieldHit{};
 }
 
+// The error for an entry `name` that matches no `what`: "field or type", or "message" when
+// `message_only`. The name may lack the package or outer types in front (`Person.email` for
+// `example.Person.email`). When its first component is a later component of some type's name and
+// that spelling names something the entry can take, the note gives it. Of several, it gives the
+// first in name order, so the text is the same on every run.
+Error unknown_name(const Origin& origin, std::string_view what, std::string_view name,
+                   const SymbolTable& symbols, bool message_only) {
+    Error error = error_at(origin, "no " + std::string(what) + " named " + quoted(name));
+    if (name.empty() || name.front() == '.') {
+        return error;
+    }
+    const auto exists = [&](const std::string& fqn) {
+        if (symbols.messages.count(fqn) != 0) {
+            return true;
+        }
+        if (message_only) {
+            return false;
+        }
+        const FieldHit hit = find_field_by_fqn(symbols, fqn);
+        return symbols.enums.count(fqn) != 0 || hit.field != nullptr || hit.map_field != nullptr;
+    };
+    const std::size_t dot = name.find('.');
+    const std::string_view first = name.substr(0, dot);
+    const std::string_view rest = dot == std::string_view::npos ? "" : name.substr(dot);
+    std::string full;  // with its leading dot
+    const auto consider = [&](const std::string& symbol) {
+        for (std::size_t at = symbol.find('.', 1); at != std::string::npos;
+             at = symbol.find('.', at + 1)) {
+            const std::size_t end = at + 1 + first.size();
+            if (symbol.compare(at + 1, first.size(), first) != 0 ||
+                (end != symbol.size() && symbol[end] != '.')) {
+                continue;
+            }
+            std::string candidate = symbol.substr(0, end) + std::string(rest);
+            if ((full.empty() || candidate < full) && exists(candidate)) {
+                full = std::move(candidate);
+            }
+        }
+    };
+    for (const auto& entry : symbols.messages) {
+        consider(entry.first);
+    }
+    for (const auto& entry : symbols.enums) {
+        consider(entry.first);
+    }
+    if (!full.empty()) {
+        error.note = Note{{}, 0, "write the name in full, as in " + quoted(full.substr(1))};
+    }
+    return error;
+}
+
 // Resolve one entry into `sel`; nullopt on success.
 std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symbols,
                                  Selection& sel) {
@@ -324,7 +335,7 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
     // A field: parent FQN + field name.
     const FieldHit hit = find_field_by_fqn(symbols, fqn);
     if (hit.field == nullptr && hit.map_field == nullptr) {
-        return unknown_name(entry.origin, "field or type", entry.name, symbols);
+        return unknown_name(entry.origin, "field or type", entry.name, symbols, false);
     }
     if (auto err = field_entry_error(entry, hit)) {
         return err;
@@ -442,7 +453,7 @@ std::optional<Error> apply_unknown_entry(const UnknownEntry& entry, const Symbol
                 Note{{}, 0, "name its message, " + quoted(name.substr(0, name.rfind('.')))};
             return error;
         }
-        return unknown_name(entry.origin, "message", entry.name, symbols);
+        return unknown_name(entry.origin, "message", entry.name, symbols, true);
     }
     if (out.unknown_messages.insert(it->second).second) {
         lines.push_back("unknown " + fqn);
