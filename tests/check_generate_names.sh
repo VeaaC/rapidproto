@@ -76,9 +76,9 @@ cases=(
   "nested/a.proto.proto|nested"                # ".proto" mid-name: only the trailing one is stripped
   # RELATIVE spellings. Every case above passes an absolute path, because that is what CMake does --
   # so none of them can see what the CLI does with a relative one, which is the half of the rule
-  # that has no other guard. The CLI absolutises its entries so that an entry under no -I falls back
-  # to a basename (what the helper predicts for the same file) rather than to the given path, which
-  # became the header's location and could point outside the out-dir entirely.
+  # that has no other guard. The CLI names an entry under no -I by its absolute path, so that it
+  # falls back to a basename (what the helper predicts for the same file) rather than to the given
+  # path, which became the header's location and could point outside the out-dir entirely.
   "real/aaa.proto|nested|relative"              # under no -I: basename, NOT `real/aaa.rp.hpp`
   "nested/sub/deep.proto|nested|relative"       # under an -I: keeps its import-relative subpath
 )
@@ -129,7 +129,7 @@ CMAKE
   else
     cli_log=$("$BIN" --arena "${cli_includes[@]}" --out-dir "$out" "$proto" 2>&1)
   fi
-  if [[ -n "$cli_log" ]] && grep -q "^error:" <<<"$cli_log"; then
+  if [[ -n "$cli_log" ]] && grep -qE "(^|: )error: " <<<"$cli_log"; then
     echo ">> the CLI failed on $rel_proto:"; tail -3 <<<"$cli_log"; fail=1; continue
   fi
   # The decoder header, relative to the out-dir. The CLI writes one per file in the closure, so
@@ -343,7 +343,7 @@ mkdir -p "$badschema_dir/proto"
 printf 'syntax = "proto3";\nmessage B { unknown.Type t = 1; }\n' >"$badschema_dir/proto/bad.proto"
 write_fixture "$badschema_dir" imported \
   'rapidproto_generate(schema PROTOS proto/bad.proto IMPORT_DIRS proto)'
-expect_configure_failure "$badschema_dir" "unresolved type" "query mode, broken schema"
+expect_configure_failure "$badschema_dir" "error: unknown type" "query mode, broken schema"
 
 # Two targets sharing one OUT_DIR -- refused LOUDLY at configure, never resolved by whichever
 # target happens to build last. DISJOINT schemas on purpose: their only overlap is the runtime

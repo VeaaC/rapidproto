@@ -20,9 +20,9 @@
 // the protobuf.com lexical grammar (the EBNF is quoted above each one), so the
 // recognition layer can be read and validated line-by-line against the spec.
 //
-// `cut` is used once a construct is unambiguously entered (after an opening quote /
-// "/*"), so a later failure (missing close quote, bad escape, missing "*/") becomes
-// a precise, propagating error instead of a silent backtrack.
+// A string or block comment is committed once its opening quote or "/*" matches, so a
+// later failure (missing close quote, bad escape, missing "*/") becomes a precise,
+// propagating error (fatal, as cut makes one) instead of a silent backtrack.
 //
 // Everything that is not grammar -- filtering whitespace/comments, classifying an
 // identifier as a keyword, classifying a numeric token as int vs float, decoding
@@ -248,33 +248,83 @@ auto string_body_char(char quote) {
                    [quote](char c) { return c != quote && c != '\n' && c != '\0' && c != '\\'; })),
                rune_escape_seq());
 }
-// double_quoted_string_literal = `"` { body } `"`  -- commit after the opening quote
-auto double_quoted_string() {
-    return recognize(seq(tag("\""), cut(seq(many(string_body_char('"')), tag("\"")))));
+
+// Why a string body stopped at `rest`, short of its closing quote: `rest` starts with a newline,
+// a NUL or a backslash that begins no escape, or is empty. `at` is rest's offset from the opening
+// quote, where an unterminated string is reported.
+Error string_stop(Range<char> rest, std::size_t at) {
+    Error error;
+    const char next = rest.size() > 1 ? rest[1] : '\n';
+    if (rest.empty() || rest.front() == '\n' ||
+        (rest.front() == '\\' && (next == '\n' || next == '\r'))) {
+        error = Error{0, "unterminated string"};
+    } else if (rest.front() == '\0') {
+        error = Error{at, "null character in string"};
+    } else if (next == 'u') {
+        error = Error{at, "'\\u' needs 4 hex digits"};
+    } else if (next == 'U') {
+        error = Error{at, "'\\U' needs 8 hex digits"};
+    } else if (is_x_marker(next)) {
+        error = Error{at, "'\\" + quote_byte(next) + "' needs a hex digit"};
+    } else if (quote_byte(next).size() == 1) {
+        error = Error{at, "invalid escape '\\" + quote_byte(next) + "'"};
+    } else {  // quoting a control or non-ASCII byte as `\xHH` would read as an escape itself
+        error = Error{at, "invalid escape"};
+    }
+    error.fatal = true;
+    return error;
 }
-auto single_quoted_string() {
-    return recognize(seq(tag("'"), cut(seq(many(string_body_char('\'')), tag("'")))));
+
+// double_quoted_string_literal = `"` { body } `"`, and single_quoted_string_literal the same with
+// `'`. Committed after the opening quote: what stops the body short of the closing quote is
+// reported, not backtracked over.
+Result<Parsed<Range<char>, char>> quoted_string(Range<char> in, char quote) {
+    using Ok = Parsed<Range<char>, char>;
+    if (in.empty() || in.front() != quote) {
+        return Error{0, "expected a string"};
+    }
+    auto body = many(string_body_char(quote))(in.subspan(1));
+    if (!body) {
+        Error error = std::move(body.error());
+        error.byte_offset += 1;  // relative to the body, which starts after the quote
+        return error;
+    }
+    const Range<char> rest = body.value().remaining;
+    const auto at = static_cast<std::size_t>(rest.data() - in.data());
+    if (rest.empty() || rest.front() != quote) {
+        return string_stop(rest, at);
+    }
+    return Ok{rest.subspan(1), in.subspan(0, at + 1)};
 }
 // string_literal = single_quoted_string_literal | double_quoted_string_literal
 // A plain function, not an `auto` combinator: token_stream()'s alt is the lexer's composition
 // hub, and a combinator-typed branch re-spells its whole escape-sequence chain into every
 // enclosing instantiation name (gigabytes of .debug_str; see the matching parser.cpp hubs).
 Result<Parsed<Range<char>, char>> string_literal(Range<char> in) {
-    return alt(double_quoted_string(), single_quoted_string())(in);
+    if (!in.empty() && in.front() == '\'') {
+        return quoted_string(in, '\'');
+    }
+    return quoted_string(in, '"');
 }
 
 // line_comment = "//" { !("\n" | "\x00") }
 auto line_comment() {
     return recognize(seq(tag("//"), take_till(is_eol_or_nul)));
 }
-// block_comment = "/*" ... "*/"  (non-nesting) -- commit after "/*" so a missing
-// "*/" is a precise, propagating error rather than a stray '/' token
-auto block_comment() {
-    return recognize(seq(tag("/*"), cut(seq(take_until("*/"), tag("*/")))));
+// block_comment = "/*" ... "*/"  (non-nesting). Committed after "/*": a missing "*/" is reported
+// at the "/*" instead of lexing it as a stray '/'.
+Result<Parsed<Range<char>, char>> block_comment(Range<char> in) {
+    auto comment = recognize(seq(tag("/*"), take_until("*/"), tag("*/")))(in);
+    if (!comment && tag("/*")(in)) {
+        Error error{0, "unterminated comment"};
+        error.fatal = true;
+        return error;
+    }
+    return comment;
 }
 // Function boundary, like string_literal.
 Result<Parsed<Range<char>, char>> comment(Range<char> in) {
-    return alt(line_comment(), block_comment())(in);
+    return alt(line_comment(), block_comment)(in);
 }
 
 // --- numeric classification (post-pass, via the int/float grammars) ---------
@@ -612,11 +662,11 @@ Result<LexResult> lex(std::string source) {
 
     auto stream = token_stream()(input);
     if (!stream) {
-        // A committed (cut) failure: a missing close quote / bad escape / missing "*/".
+        // A committed (fatal) failure: a missing close quote / bad escape / missing "*/".
         // This is at a later source position than everything already tokenized, so when
         // an input has multiple errors (e.g. an invalid numeric *then* an unterminated
         // string) the reported one may not be the source-leftmost. Files normally carry
-        // one error at a time, so we accept this for the precision cut buys us.
+        // one error at a time, so we accept this for the precision committing buys us.
         Error e = std::move(stream.error());
         e.byte_offset += start;
         return e;

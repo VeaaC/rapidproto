@@ -131,16 +131,19 @@ TEST_CASE("interpret: custom and unknown options pass through raw, unmodified") 
 // unreadable either way -- but the encoding is well-formed and skips cleanly as unknown fields.
 // Rejecting the option would fail the whole FILE, taking every unrelated message with it.
 TEST_CASE("interpret: message_set_wire_format = true warns, and does not reject") {
-    FileNode f = parse_only(R"(
+    const std::string src = R"(
         syntax = "proto2";
+        package pk;
         message M { option message_set_wire_format = true; extensions 1 to max; }
-    )");
+    )";
+    FileNode f = parse_only(src);
     compute_fqns(f);
-    std::vector<std::string> warnings;
+    std::vector<Error> warnings;
     REQUIRE(interpret_options(f, &warnings).is_ok());
     REQUIRE(warnings.size() == 1);
-    CHECK(warnings[0].find("MessageSet wire format") != std::string::npos);
-    CHECK(warnings[0].find(".M") != std::string::npos);  // names the message, by FQN
+    CHECK(warnings[0].message ==
+          "'pk.M' uses the MessageSet wire format, so all of it decodes as unknown fields");
+    CHECK(warnings[0].byte_offset == src.find("M {"));  // at the message's name
 }
 
 TEST_CASE("interpret: message_set_wire_format in a nested message warns") {
@@ -149,10 +152,10 @@ TEST_CASE("interpret: message_set_wire_format in a nested message warns") {
         message Outer { message Inner { option message_set_wire_format = true; } }
     )");
     compute_fqns(f);
-    std::vector<std::string> warnings;
+    std::vector<Error> warnings;
     REQUIRE(interpret_options(f, &warnings).is_ok());
     REQUIRE(warnings.size() == 1);
-    CHECK(warnings[0].find(".Outer.Inner") != std::string::npos);
+    CHECK(warnings[0].message.rfind("'Outer.Inner' uses", 0) == 0);
 }
 
 TEST_CASE("interpret: the warnings sink is optional") {
@@ -168,7 +171,7 @@ TEST_CASE("interpret: message_set_wire_format = false is allowed and silent") {
     FileNode f =
         parse_only(R"(syntax = "proto2"; message M { option message_set_wire_format = false; })");
     compute_fqns(f);
-    std::vector<std::string> warnings;
+    std::vector<Error> warnings;
     CHECK(interpret_options(f, &warnings).is_ok());
     CHECK(warnings.empty());
 }

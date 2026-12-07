@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -119,9 +120,10 @@ def check(tool: Path, root: Path, path: Path, timeout: float) -> str | None:
     if proc.returncode == 0:
         return None
     lines = (proc.stderr or proc.stdout).strip().splitlines()
-    # Skip non-fatal `warning:` lines: they precede the real diagnostic, and taking one as the
-    # failure reason would diff against corpus_expected_failures.txt as a spurious reason change.
-    message = [ln for ln in lines if not ln.lstrip().startswith("warning:")]
+    # Skip non-fatal warnings (`file:line:col: warning: ...`): they precede the real diagnostic,
+    # and taking one as the failure reason would diff against corpus_expected_failures.txt as a
+    # spurious reason change.
+    message = [ln for ln in lines if not re.match(r"(?:.*: )?warning: ", ln.lstrip())]
     return message[0] if message else f"exit {proc.returncode} with no diagnostic"
 
 

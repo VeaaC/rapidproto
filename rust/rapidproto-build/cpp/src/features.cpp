@@ -183,18 +183,22 @@ Result<std::monostate> resolve_features(FileNode& file) {
         return std::monostate{};  // proto2/proto3 presence/openness/encoding fixed at parse time
     }
     if (!is_known_edition(file.edition)) {
+        // A later edition may change a feature default, so decoding it by known defaults could be
+        // silently wrong.
         std::string known;
         for (const std::string_view name : kKnownEditions) {
-            known += known.empty() ? "" : ", ";
+            if (!known.empty()) {
+                known += name == kKnownEditions.back() ? " or " : ", ";
+            }
+            known += "'";
             known += name;
+            known += "'";
         }
         // Cross-file form: an unknown edition can arrive in an IMPORT, so the diagnostic has to name
         // which file it came from, not only the offset.
-        return Error{file.source, file.edition_offset,
-                     "unknown edition \"" + file.edition +
-                         "\"; this decoder knows the feature defaults for " + known +
-                         " only, and a later edition may change one -- decoding it by those rules "
-                         "could be silently wrong"};
+        Error error{file.source, file.edition_offset, "unknown edition '" + file.edition + "'"};
+        error.note = Note{{}, 0, "use edition " + known};
+        return error;
     }
     ResolvedFeatures scope = edition_defaults(file.edition);
     apply_features(file.options, scope);

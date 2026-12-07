@@ -11,6 +11,7 @@
 #include "rapidproto/resolver.hpp"
 #include "rapidproto/result.hpp"
 #include "rapidproto/scalar.hpp"
+#include "rapidproto/source_id.hpp"
 
 namespace rapidproto {
 namespace {
@@ -65,12 +66,14 @@ bool declares_message_set(const MessageNode& message) {
     return value != nullptr && value->name == "true";
 }
 
-std::optional<Error> interpret_message(MessageNode& message, std::vector<std::string>* warnings) {
+std::optional<Error> interpret_message(MessageNode& message, SourceId source,
+                                       std::vector<Error>* warnings) {
     if (declares_message_set(message) && warnings != nullptr) {
-        warnings->push_back(
-            "warning: " + message.fqn +
-            " uses the MessageSet wire format; it holds only extensions, which this decoder does"
-            " not materialize, so the message will decode as unknown fields");
+        const std::string name = message.fqn.empty() ? message.name : message.fqn.substr(1);
+        warnings->emplace_back(
+            source, message.offset,
+            "'" + name +
+                "' uses the MessageSet wire format, so all of it decodes as unknown fields");
     }
     for (auto& field : message.fields) {
         interpret_field(field);
@@ -86,7 +89,7 @@ std::optional<Error> interpret_message(MessageNode& message, std::vector<std::st
         }
     }
     for (auto& nested : message.nested_messages) {
-        if (auto error = interpret_message(nested, warnings)) {
+        if (auto error = interpret_message(nested, source, warnings)) {
             return error;
         }
     }
@@ -95,9 +98,9 @@ std::optional<Error> interpret_message(MessageNode& message, std::vector<std::st
 
 }  // namespace
 
-Result<std::monostate> interpret_options(FileNode& file, std::vector<std::string>* warnings) {
+Result<std::monostate> interpret_options(FileNode& file, std::vector<Error>* warnings) {
     for (auto& message : file.messages) {
-        if (auto error = interpret_message(message, warnings)) {
+        if (auto error = interpret_message(message, file.source, warnings)) {
             return *error;
         }
     }
@@ -109,8 +112,7 @@ Result<std::monostate> interpret_options(FileNode& file, std::vector<std::string
     return std::monostate{};
 }
 
-Result<std::monostate> interpret_options(ResolvedFileSet& file_set,
-                                         std::vector<std::string>* warnings) {
+Result<std::monostate> interpret_options(ResolvedFileSet& file_set, std::vector<Error>* warnings) {
     for (auto& file : file_set.files) {
         if (auto result = interpret_options(file, warnings); result.is_err()) {
             return std::move(result).error();

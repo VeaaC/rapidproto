@@ -209,7 +209,8 @@ return `Result<T>` and stop at the first error.
   not from
   an owning rvalue (a deleted overload prevents dangling).
 - **`result.hpp` (`Result<T>`, `Error`, `RP_TRY`).** The success-or-error return type of every front-end
-  step. `Error` carries `{ SourceId source, byte_offset, message, fatal }`; `fatal` marks a
+  step. `Error` carries `{ SourceId source, byte_offset, message, note, fatal }`; `note` is an
+  optional second line, with its own location or none; `fatal` marks a
   committed
   error that backtracking combinators propagate instead of swallowing (set by `cut`).
   `RP_TRY(target,
@@ -296,6 +297,12 @@ message-literal/list ↔ field, nested message/group/extend bodies). `parse_file
 - **Maps** become first-class `MapFieldNode`s (codegen synthesizes the entry message later).
 - **`service`/`rpc`** are consumed via balanced-brace skipping and dropped.
 - Error offsets are token indices; the resolver maps them back to source byte offsets.
+- **An error names the farthest token the parse reached.** When a construct fails before its first
+  `cut`, the combinators back out of it and the error is raised at its first token, which is fine:
+  `int32 = 1;` would report `int32`. `token()` records the farthest position any token match
+  failed at, and `parse_file` reports `unexpected '<token>'` there instead, unless the error it
+  got is at least as far (then its own words stand, e.g. the depth cap). Tokens no file element
+  accepts are `parse_file`'s error too.
 
 ### Import resolver (`resolver.hpp`, `src/resolver.cpp`)
 

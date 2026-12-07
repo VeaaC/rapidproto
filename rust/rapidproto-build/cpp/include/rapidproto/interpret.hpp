@@ -30,10 +30,9 @@ namespace rapidproto {
 
 struct ResolvedFileSet;  // defined in rapidproto/resolver.hpp
 
-// `warnings` (optional) collects non-fatal diagnostics, already prefixed with "warning: ".
-Result<std::monostate> interpret_options(FileNode& file,
-                                         std::vector<std::string>* warnings = nullptr);
+// `warnings` (optional) collects non-fatal diagnostics; render_warning prints one.
+Result<std::monostate> interpret_options(FileNode& file, std::vector<Error>* warnings = nullptr);
 Result<std::monostate> interpret_options(ResolvedFileSet& file_set,
-                                         std::vector<std::string>* warnings = nullptr);
+                                         std::vector<Error>* warnings = nullptr);
 
 }  // namespace rapidproto

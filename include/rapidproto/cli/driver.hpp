@@ -197,21 +197,7 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
             flag->apply(*value);
             continue;
         }
-        // Absolutised here, which decides where the header lands. canonical_entry_name rebases
-        // an entry onto the first -I that contains it and otherwise returns the spelling it was
-        // given -- so a relative spelling became the header's PATH, and one with `../` put the
-        // header outside --out-dir entirely. Absolute, the fallback is a path header_path
-        // reduces to its basename, which is the rule the CMake helper documents and follows
-        // (it absolutises too, which is why generated builds never saw this). An entry that
-        // does resolve under an -I is unaffected: canonical_entry_name absolutises internally
-        // before relativizing, so it rebases exactly as before.
-        // absolute() only prepends the cwd; it does NOT collapse `..`, and must not -- that
-        // is a textual rewrite, so `lnk/../x.proto` with `lnk` a symlink would name a file the
-        // OS never would (measured: it generated from a different schema, exit 0). Resolution
-        // stays with canonical_entry_name's weakly_canonical, which follows links.
-        std::error_code ec;
-        const std::filesystem::path abs = std::filesystem::absolute(arg, ec);
-        opts.entries.push_back(ec ? arg : abs.string());
+        opts.entries.push_back(arg);  // as given, which is how diagnostics name it
     }
     if (opts.entries.empty()) {
         std::cerr << "error: no .proto file given\n";
@@ -246,22 +232,27 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
 }
 
 // Resolve `entries` (one union batch) and their imports, then run the semantic pipeline. On error
-// prints to stderr and returns nullopt; on success returns the analyzed file set and its symbol
-// table. (Moving the set is safe for the table: its node pointers reference the set's vector
-// storage, which survives the move.)
+// prints to stderr and returns nullopt; on success prints any warnings to stderr and returns the
+// analyzed file set and its symbol table. (Moving the set is safe for the table: its node pointers
+// reference the set's vector storage, which survives the move.)
 inline std::optional<std::pair<ResolvedFileSet, SymbolTable>> resolve_and_analyze(
     const std::vector<std::string>& entries, const ResolverConfig& config) {
     SourceRegistry sources;
     auto resolved = resolve(entries, config, sources);
     if (resolved.is_err()) {
-        std::cerr << "error: " << render_error(resolved.error(), sources) << '\n';
+        std::cerr << render_error(resolved.error(), sources) << '\n';
         return std::nullopt;
     }
     ResolvedFileSet set = std::move(resolved).value();
     auto analyzed = analyze(set);
     if (analyzed.is_err()) {
-        std::cerr << "error: " << render_error(analyzed.error(), sources) << '\n';
+        std::cerr << render_error(analyzed.error(), sources) << '\n';
         return std::nullopt;
+    }
+    // Generation continues: a warning says the output is narrower than the schema, not that the
+    // schema is bad, so it never changes the exit code.
+    for (const Error& warning : analyzed.value().warnings) {
+        std::cerr << render_warning(warning, sources) << '\n';
     }
     return std::make_pair(std::move(set), std::move(analyzed).value());
 }
@@ -353,7 +344,7 @@ inline std::filesystem::path header_path(const std::string& out_dir, const FileN
 // True when `file`'s generated header would land OUTSIDE the out-dir.
 //
 // Only an IMPORT can reach this: an entry's canonical name is either rebased onto an include dir or
-// is the absolute path the CLI stored, and header_path reduces the latter to a basename. An import's
+// is its absolute path, and header_path reduces the latter to a basename. An import's
 // name is the import string itself -- canonical_import_path normalizes it but never rebases it --
 // so `import "../up/u.proto"` names a header outside the out-dir, and no -I can move it. Normalized
 // first, so `a/../../b` counts and not just a leading `../`.
@@ -484,8 +475,12 @@ inline std::vector<std::filesystem::path> disk_proto_paths(const std::vector<std
         }
         for (const std::string& include : config.include_paths) {
             const std::filesystem::path full = std::filesystem::path(include) / file.filename;
-            std::error_code error;  // an unstattable path (e.g. EACCES) is "not found", not a throw
-            if (std::filesystem::exists(full, error)) {
+            // The resolver's rule: the first -I where the path is something other than a
+            // directory holds the file. A failed lookup means "not here"; an -I the resolver
+            // couldn't search would have stopped the run before this.
+            std::error_code error;
+            const std::filesystem::file_status status = std::filesystem::status(full, error);
+            if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
                 paths.push_back(full);
                 break;
             }

@@ -51,7 +51,9 @@ Result<Parsed<MessageNode, Token>> parse_message(Range<Token> in, const ParseCon
 
 // File = [ SyntaxDecl ] { FileElement }. The top-level entry point: determines the syntax level
 // from an optional syntax/edition declaration (absent => proto2), then parses file elements.
-// `service` blocks are parsed past and dropped (gRPC out of scope).
+// `service` blocks are parsed past and dropped (gRPC out of scope). A token no file element
+// accepts is an error, so on success nothing remains. An error names the farthest token the parse
+// reached, `unexpected '<token>'`, unless one raised there says more.
 Result<Parsed<FileNode, Token>> parse_file(Range<Token> in);
 
 }  // namespace rapidproto

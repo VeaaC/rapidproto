@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <locale>
 #include <optional>
@@ -79,7 +80,7 @@ private:
 // a byte offset here put a byte count where the resolver reads a token index, which landed the
 // diagnostic in the wrong column and, on a large file, past EOF.
 Error too_deep() {
-    Error error{0, "maximum nesting depth exceeded"};
+    Error error{0, "nesting depth exceeds the limit of " + std::to_string(kMaxParseDepth)};
     error.fatal = true;
     return error;
 }
@@ -96,22 +97,58 @@ bool is_name_token(const Token& t) {
     return t.kind == TokenKind::Identifier || is_keyword(t.kind);
 }
 
+// The error for the token at the front of `in` when the grammar has no use for it. A string is
+// named by its kind: its text can span lines, since adjacent literals merge.
+std::string unexpected_token(Range<Token> in) {
+    if (in.empty()) {
+        return "unexpected end of file";
+    }
+    if (in.front().kind == TokenKind::StringLiteral) {
+        return "unexpected string";
+    }
+    return "unexpected '" + std::string(in.front().text) + "'";
+}
+
+// The farthest position any token match failed at in the active parse_file, thread_local like
+// parse_depth. When the parse fails, a construct the combinators backed out of often got farther
+// than the token the error is finally raised at: `int32 = 1;` stops at '=', but the message body
+// then fails at 'int32', a token that is fine. parse_file reports the farthest position instead.
+const Token*& farthest_failure() {
+    thread_local const Token* at = nullptr;
+    return at;
+}
+
+// Match one token satisfying `pred`; produces the Token. one() for tokens, with an error that
+// names what was found.
+template <typename Pred>
+auto token(Pred pred) {
+    return [pred](Range<Token> in) -> Result<Parsed<Token, Token>> {
+        if (!in.empty() && pred(in.front())) {
+            return Parsed<Token, Token>{in.subspan(1), in.front()};
+        }
+        if (std::less<const Token*>{}(farthest_failure(), in.data())) {
+            farthest_failure() = in.data();
+        }
+        return Error{0, unexpected_token(in)};
+    };
+}
+
 // Match one token of the given kind; produces the Token.
 auto kind(TokenKind k) {
-    return one([k](const Token& t) { return t.kind == k; });
+    return token([k](const Token& t) { return t.kind == k; });
 }
 
 auto name_token() {
-    return one([](const Token& t) { return is_name_token(t); });
+    return token([](const Token& t) { return is_name_token(t); });
 }
 
 auto sign_token() {
-    return one(
+    return token(
         [](const Token& t) { return t.kind == TokenKind::Minus || t.kind == TokenKind::Plus; });
 }
 
 auto number_token() {
-    return one([](const Token& t) {
+    return token([](const Token& t) {
         return t.kind == TokenKind::IntLiteral || t.kind == TokenKind::FloatLiteral ||
                t.kind == TokenKind::KwInf || t.kind == TokenKind::KwNan;
     });
@@ -754,8 +791,8 @@ Result<Parsed<OneofElement, Token>> oneof_element(Range<Token> in, const ParseCo
          in.front().kind == TokenKind::KwRepeated)) {
         // Offset 0 = "at the first token of `in`", the library's relative convention: `many` and
         // `seq` lift it by their own base as it propagates (see combinators.hpp). Fatal so the
-        // enclosing `many` propagates it instead of quietly ending the body, which would report a
-        // bare "unexpected input" at the same token and throw the diagnostic away.
+        // enclosing `many` propagates it instead of quietly ending the body, which would report
+        // `unexpected 'optional'` at the same token and throw the diagnostic away.
         Error error{0, "a oneof member must not have a label (required/optional/repeated)"};
         error.fatal = true;
         return error;
@@ -830,6 +867,7 @@ Result<Parsed<GroupDecl, Token>> parse_group(Range<Token> in, const ParseContext
         [syntax](auto parts) {
             const std::string group_name(std::get<1>(parts).text);
             MessageNode message = assemble_message(group_name, std::get<4>(parts));
+            message.offset = std::get<1>(parts).byte_offset;
             FieldNode field =
                 build_field(std::get<0>(parts), group_name, to_lower(group_name),
                             std::get<2>(parts), std::move(std::get<3>(parts)), syntax);
@@ -893,6 +931,7 @@ struct SyntaxInfo {
     SyntaxLevel level = SyntaxLevel::Proto2;
     std::string edition;
     std::size_t edition_offset = 0;  // the edition string token, for the unknown-edition diagnostic
+    std::optional<std::string> unknown_syntax;  // set when not "proto2" or "proto3"
 };
 
 // Consume a balanced { ... } block (tracking nesting); produce nothing. Used to skip `service`.
@@ -920,6 +959,7 @@ auto import_decl() {
                [](auto parts) {
                    ImportNode node;
                    node.path = std::get<1>(parts).str_value;
+                   node.offset = std::get<1>(parts).byte_offset;
                    if (std::get<0>(parts).has_value()) {
                        switch (std::get<0>(parts)->kind) {
                            case TokenKind::KwWeak:
@@ -958,8 +998,11 @@ auto syntax_decl() {
                        cut(kind(TokenKind::StringLiteral)), cut(kind(TokenKind::Semicolon))),
                    [](auto parts) {
                        SyntaxInfo info;
-                       info.level = std::get<1>(parts).str_value == "proto3" ? SyntaxLevel::Proto3
-                                                                             : SyntaxLevel::Proto2;
+                       const std::string& syntax = std::get<1>(parts).str_value;
+                       info.level = syntax == "proto3" ? SyntaxLevel::Proto3 : SyntaxLevel::Proto2;
+                       if (syntax != "proto2" && syntax != "proto3") {
+                           info.unknown_syntax = syntax;
+                       }
                        return info;
                    }),
                map(seq(preceded(kind(TokenKind::KwEdition), cut(kind(TokenKind::Equals))),
@@ -1045,6 +1088,7 @@ Result<Parsed<EnumNode, Token>> parse_enum(Range<Token> in, const ParseContext& 
                [syntax](auto parts) {
                    EnumNode node =
                        assemble_enum(std::get<2>(parts).text, std::get<4>(parts), syntax);
+                   node.offset = std::get<2>(parts).byte_offset;
                    if (std::get<0>(parts).has_value()) {
                        node.visibility = *std::get<0>(parts);
                    }
@@ -1108,6 +1152,7 @@ Result<Parsed<MessageNode, Token>> parse_message(Range<Token> in, const ParseCon
                        cut(kind(TokenKind::RBrace)))),
                [](auto parts) {
                    MessageNode node = assemble_message(std::get<2>(parts).text, std::get<3>(parts));
+                   node.offset = std::get<2>(parts).byte_offset;
                    if (std::get<0>(parts).has_value()) {
                        node.visibility = *std::get<0>(parts);
                    }
@@ -1115,8 +1160,10 @@ Result<Parsed<MessageNode, Token>> parse_message(Range<Token> in, const ParseCon
                })(in);
 }
 
-// File = [ SyntaxDecl ] { FileElement }
-Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
+namespace {
+
+// File = [ SyntaxDecl ] { FileElement }, leaving what no file element accepts.
+Result<Parsed<FileNode, Token>> parse_file_elements(Range<Token> in) {
     ParseContext ctx;  // absent syntax/edition decl => proto2
     std::string edition;
     std::size_t edition_offset = 0;
@@ -1124,6 +1171,13 @@ Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
 
     auto syntax = syntax_decl()(in);
     if (syntax.is_ok()) {
+        if (const std::optional<std::string>& unknown = syntax.value().value.unknown_syntax) {
+            // At the string: `syntax = "x" ;` puts it two tokens before the declaration's end.
+            const auto end = static_cast<std::size_t>(syntax.value().remaining.data() - in.data());
+            Error error{end - 2, "unknown syntax '" + *unknown + "'"};
+            error.note = Note{{}, 0, "change it to 'proto2' or 'proto3'"};
+            return error;
+        }
         ctx.syntax_level = syntax.value().value.level;
         edition = std::move(syntax.value().value.edition);
         edition_offset = syntax.value().value.edition_offset;
@@ -1147,6 +1201,30 @@ Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
         apply_file_element(file, element);
     }
     return Parsed<FileNode, Token>{body.value().remaining, std::move(file)};
+}
+
+}  // namespace
+
+Result<Parsed<FileNode, Token>> parse_file(Range<Token> in) {
+    farthest_failure() = in.data();
+    auto parsed = parse_file_elements(in);
+    // Reset, so nothing points into `in` once this returns.
+    const Token* const farthest = std::exchange(farthest_failure(), nullptr);
+    std::optional<Error> error;
+    if (!parsed) {
+        error = std::move(parsed).error();
+    } else if (const Range<Token> rest = parsed.value().remaining; !rest.empty()) {
+        error = Error{static_cast<std::size_t>(rest.data() - in.data()), unexpected_token(rest)};
+    } else {
+        return parsed;
+    }
+    // A token match that failed farther in names the token that is really wrong; a diagnostic
+    // raised at the farthest point keeps its own words.
+    if (const auto far = static_cast<std::size_t>(farthest - in.data());
+        far > error->byte_offset && far <= in.size()) {
+        return Error{far, unexpected_token(in.subspan(far))};
+    }
+    return std::move(*error);
 }
 
 }  // namespace rapidproto

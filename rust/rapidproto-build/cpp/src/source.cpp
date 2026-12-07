@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "rapidproto/result.hpp"
@@ -43,14 +44,41 @@ SourceRegistry::LineCol SourceRegistry::line_col(SourceId id, std::size_t byte_o
     return pos;
 }
 
-std::string render_error(const Error& error, const SourceRegistry& registry) {
-    const std::string& name = registry.filename(error.source);
-    if (name.empty()) {
-        return error.message;
+namespace {
+
+// "file:line:col: <severity>: message", or "<severity>: message" without a known source.
+std::string render_line(SourceId source, std::size_t byte_offset, std::string_view severity,
+                        const std::string& message, const SourceRegistry& registry) {
+    std::string line;
+    if (const std::string& name = registry.filename(source); !name.empty()) {
+        const SourceRegistry::LineCol pos = registry.line_col(source, byte_offset);
+        line = name + ":" + std::to_string(pos.line) + ":" + std::to_string(pos.column) + ": ";
     }
-    const SourceRegistry::LineCol pos = registry.line_col(error.source, error.byte_offset);
-    return name + ":" + std::to_string(pos.line) + ":" + std::to_string(pos.column) + ": " +
-           error.message;
+    line += severity;
+    line += ": ";
+    line += message;
+    return line;
+}
+
+std::string render(const Error& error, std::string_view severity, const SourceRegistry& registry) {
+    std::string text =
+        render_line(error.source, error.byte_offset, severity, error.message, registry);
+    if (error.note) {
+        text += '\n';
+        text += render_line(error.note->source, error.note->byte_offset, "note",
+                            error.note->message, registry);
+    }
+    return text;
+}
+
+}  // namespace
+
+std::string render_error(const Error& error, const SourceRegistry& registry) {
+    return render(error, "error", registry);
+}
+
+std::string render_warning(const Error& warning, const SourceRegistry& registry) {
+    return render(warning, "warning", registry);
 }
 
 }  // namespace rapidproto

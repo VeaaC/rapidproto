@@ -1,5 +1,6 @@
 #include "rapidproto/resolve.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -57,6 +58,11 @@ std::string parent_scope(const std::string& scope) {
     return dot == std::string::npos ? std::string{} : scope.substr(0, dot);
 }
 
+// An FQN as a diagnostic names it, in quotes and without the leading dot: ".pkg.M" -> 'pkg.M'.
+std::string quoted(const std::string& fqn) {
+    return "'" + (fqn.empty() || fqn.front() != '.' ? fqn : fqn.substr(1)) + "'";
+}
+
 class TypeResolver {
 public:
     explicit TypeResolver(ResolvedFileSet& file_set) : m_files(&file_set) {}
@@ -68,6 +74,7 @@ public:
         for (std::size_t i = 0; i < files().size(); ++i) {
             const std::unordered_set<std::size_t> visible = visible_files(i);
             FileNode& file = files()[i];
+            m_file = i;
             m_source = file.source;  // errors below point into this file (node.offset)
             for (auto& message : file.messages) {
                 if (auto err = resolve_message(message, visible)) {
@@ -89,6 +96,7 @@ private:
     struct Sym {
         SymbolKind kind;
         std::size_t file_index;
+        std::size_t offset;  // the definition's name token
     };
 
     std::vector<FileNode>& files() { return m_files->files; }
@@ -98,18 +106,27 @@ private:
     // duplicate-class compile error in generated code -- so they fail with a clear schema error
     // instead, like the duplicate-extension check below.
     [[nodiscard]] std::optional<Error> record(const std::string& fqn, SymbolKind kind,
-                                              std::size_t file_index) {
-        if (!m_symbols.emplace(fqn, Sym{kind, file_index}).second) {
-            // Offset 0 (file:1:1): MessageNode/EnumNode carry no source offset yet; add one per
-            // ast.hpp's note if this diagnostic ever needs to point at the exact definition.
-            return Error{files()[file_index].source, 0, "duplicate type name '" + fqn + "'"};
+                                              std::size_t file_index, std::size_t offset) {
+        const auto [it, fresh] = m_symbols.emplace(fqn, Sym{kind, file_index, offset});
+        if (!fresh) {
+            // Reported at the later of the two. Files collect in resolution order, but within a
+            // file messages collect before enums, so the one recorded first may come later.
+            std::size_t first = it->second.offset;
+            std::size_t second = offset;
+            if (it->second.file_index == file_index && second < first) {
+                std::swap(first, second);
+            }
+            Error error{files()[file_index].source, second, quoted(fqn) + " is defined twice"};
+            error.note =
+                Note{files()[it->second.file_index].source, first, "the first definition is here"};
+            return error;
         }
         m_table.symbols[fqn] = kind;
         return std::nullopt;
     }
 
     std::optional<Error> collect_message(MessageNode& message, std::size_t file_index) {
-        if (auto err = record(message.fqn, SymbolKind::Message, file_index)) {
+        if (auto err = record(message.fqn, SymbolKind::Message, file_index, message.offset)) {
             return err;
         }
         m_table.messages.emplace(message.fqn, &message);
@@ -119,7 +136,7 @@ private:
             }
         }
         for (auto& node : message.enums) {
-            if (auto err = record(node.fqn, SymbolKind::Enum, file_index)) {
+            if (auto err = record(node.fqn, SymbolKind::Enum, file_index, node.offset)) {
                 return err;
             }
             m_table.enums.emplace(node.fqn, &node);
@@ -135,7 +152,7 @@ private:
                 }
             }
             for (auto& node : files()[i].enums) {
-                if (auto err = record(node.fqn, SymbolKind::Enum, i)) {
+                if (auto err = record(node.fqn, SymbolKind::Enum, i, node.offset)) {
                     return err;
                 }
                 m_table.enums.emplace(node.fqn, &node);
@@ -190,12 +207,15 @@ private:
         return visible;
     }
 
+    // The FQN `name` refers to from `scope`, among the symbols of the `visible` files, or of every
+    // file when `visible` is null.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): name vs scope, distinct roles
     std::optional<std::string> resolve_name(const std::string& name, const std::string& scope,
-                                            const std::unordered_set<std::size_t>& visible) const {
+                                            const std::unordered_set<std::size_t>* visible) const {
         const auto is_visible = [&](const std::string& fqn) {
             const auto it = m_symbols.find(fqn);
-            return it != m_symbols.end() && visible.count(it->second.file_index) != 0;
+            return it != m_symbols.end() &&
+                   (visible == nullptr || visible->count(it->second.file_index) != 0);
         };
         if (!name.empty() && name.front() == '.') {  // already absolute
             return is_visible(name) ? std::optional<std::string>(name) : std::nullopt;
@@ -220,18 +240,44 @@ private:
         return std::nullopt;
     }
 
+    // The error for a type `name` that doesn't resolve from `scope`, at `offset`: unknown, or
+    // defined in a file this one doesn't import. `where` ends the "unknown" form.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): name vs scope, distinct roles
+    Error unresolved(const std::string& name, const std::string& scope, std::size_t offset,
+                     const std::string& where) {
+        const auto fqn = resolve_name(name, scope, nullptr);
+        if (!fqn) {
+            return Error{m_source, offset, "unknown type '" + name + "'" + where};
+        }
+        // The note points at the definition, so the file is named the way diagnostics name it.
+        const Sym& definition = m_symbols.at(*fqn);
+        const bool option_import = std::any_of(
+            files()[m_file].imports.begin(), files()[m_file].imports.end(),
+            [&](const ImportNode& import) {
+                return import.kind == ImportKind::Option &&
+                       import_index(canonical_import_path(import.path)) == definition.file_index;
+            });
+        Error error{m_source, offset,
+                    quoted(*fqn) + (option_import ? " is in a file imported with 'import option'"
+                                                  : " is in a file that isn't imported here")};
+        error.note = Note{files()[definition.file_index].source, definition.offset,
+                          option_import ? "remove 'option' from the import of this file"
+                                        : "import this file to use it"};
+        return error;
+    }
+
     std::optional<Error> resolve_field(FieldNode& field, const std::string& scope,
                                        const std::unordered_set<std::size_t>& visible) {
         if (is_scalar_type(field.type_name)) {
             return std::nullopt;  // scalar: nothing to resolve
         }
-        const auto fqn = resolve_name(field.type_name, scope, visible);
+        const auto fqn = resolve_name(field.type_name, scope, &visible);
         if (!fqn) {
-            std::string message = "unresolved type '";
-            message += field.type_name;
-            message += "' in ";
-            message += scope;
-            return Error{m_source, field.offset, std::move(message)};
+            // Only an extension field has an FQN of its own; any other belongs to the message
+            // `scope` names.
+            return unresolved(field.type_name, scope, field.offset,
+                              field.fqn.empty() ? " in message " + quoted(scope)
+                                                : " in extension " + quoted(field.fqn));
         }
         field.resolved_type_fqn = *fqn;
         const SymbolKind kind = m_symbols.at(*fqn).kind;
@@ -251,23 +297,18 @@ private:
     std::optional<Error> resolve_map(MapFieldNode& field, const std::string& scope,
                                      const std::unordered_set<std::size_t>& visible) {
         if (!is_valid_map_key_type(field.key_type)) {
-            std::string message = "map key type '";
-            message += field.key_type;
-            message += "' is not allowed (a map key must be an integral or string scalar) in ";
-            message += scope;
-            return Error{m_source, field.offset, std::move(message)};
+            Error error{m_source, field.offset, "'" + field.key_type + "' cannot be a map key"};
+            error.note = Note{{}, 0, "change the key to an integer, bool or string type"};
+            return error;
         }
         if (is_scalar_type(field.value_type)) {
             return std::
                 nullopt;  // the key is a validated scalar; a scalar value needs no resolution
         }
-        const auto fqn = resolve_name(field.value_type, scope, visible);
+        const auto fqn = resolve_name(field.value_type, scope, &visible);
         if (!fqn) {
-            std::string message = "unresolved map value type '";
-            message += field.value_type;
-            message += "' in ";
-            message += scope;
-            return Error{m_source, field.offset, std::move(message)};
+            return unresolved(field.value_type, scope, field.offset,
+                              " in message " + quoted(scope));
         }
         field.resolved_value_type_fqn = *fqn;
         const SymbolKind kind = m_symbols.at(*fqn).kind;
@@ -278,18 +319,16 @@ private:
 
     std::optional<Error> resolve_extend(ExtendNode& extend, const std::string& scope,
                                         const std::unordered_set<std::size_t>& visible) {
-        const auto extendee = resolve_name(extend.extendee_type_name, scope, visible);
+        if (is_scalar_type(extend.extendee_type_name)) {
+            return Error{m_source, extend.offset,
+                         "cannot extend '" + extend.extendee_type_name + "'"};
+        }
+        const auto extendee = resolve_name(extend.extendee_type_name, scope, &visible);
         if (!extendee) {
-            std::string message = "unresolved extendee '";
-            message += extend.extendee_type_name;
-            message += "'";
-            return Error{m_source, extend.offset, std::move(message)};
+            return unresolved(extend.extendee_type_name, scope, extend.offset, "");
         }
         if (m_symbols.at(*extendee).kind != SymbolKind::Message) {
-            std::string message = "extendee '";
-            message += extend.extendee_type_name;
-            message += "' is not a message";
-            return Error{m_source, extend.offset, std::move(message)};
+            return Error{m_source, extend.offset, "cannot extend enum " + quoted(*extendee)};
         }
         for (auto& field : extend.fields) {
             if (auto err = resolve_field(field, scope, visible)) {
@@ -297,13 +336,12 @@ private:
             }
             // An extension number must be unique per extendee; protoc rejects a collision and it is
             // cheap to detect, so reject it here too rather than silently last-winning.
-            if (m_table.extensions.count({*extendee, field.number}) != 0) {
-                std::string message = "duplicate extension number ";
-                message += std::to_string(field.number);
-                message += " extending '";
-                message += *extendee;
-                message += "'";
-                return Error{m_source, field.offset, std::move(message)};
+            if (const auto other = m_table.extensions.find({*extendee, field.number});
+                other != m_table.extensions.end()) {
+                return Error{m_source, field.offset,
+                             "extension number " + std::to_string(field.number) + " of " +
+                                 quoted(*extendee) + " is already used by " +
+                                 quoted(other->second->fqn)};
             }
             m_table.extensions[{*extendee, field.number}] = &field;
         }
@@ -348,7 +386,8 @@ private:
     ResolvedFileSet* m_files;
     std::unordered_map<std::string, Sym> m_symbols;
     SymbolTable m_table;
-    SourceId m_source;  // the file currently being resolved (for error attribution)
+    std::size_t m_file = 0;  // the file currently being resolved, its index in files()
+    SourceId m_source;       // and its source (for error attribution)
 };
 
 }  // namespace

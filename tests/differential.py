@@ -55,6 +55,7 @@ import concurrent.futures
 import json
 import math
 import random
+import re
 import shutil
 import struct
 import os
@@ -147,10 +148,13 @@ def first_error(stderr: str) -> str:
 
     protoc prefixes its warnings with `[libprotobuf WARNING ...]` and prints them BEFORE the error,
     so taking line one verbatim would report a stale-syntax warning as the reason a schema was
-    skipped -- naming something that is not why it failed."""
+    skipped -- naming something that is not why it failed. rapidprotoc's (`file:line:col: warning:
+    ...`) come first too."""
     for line in stderr.strip().splitlines():
-        if not line.lstrip().startswith("[libprotobuf WARNING"):
-            return line.strip()
+        line = line.strip()
+        protoc_warning = line.startswith("[libprotobuf WARNING")
+        if not protoc_warning and not re.match(r"(?:.*: )?warning: ", line):
+            return line
     return stderr.strip().splitlines()[0].strip() if stderr.strip() else "(no diagnostic)"
 
 
