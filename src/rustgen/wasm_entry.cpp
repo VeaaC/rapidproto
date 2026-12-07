@@ -40,11 +40,12 @@ std::string read_all_stdin() {
 int main() {
     const rapidproto::rustgen::FrameResult result =
         rapidproto::rustgen::run_frame(read_all_stdin());
+    const std::string output = rapidproto::rustgen::frame_output(result);
     if (result.status != rapidproto::rustgen::FrameStatus::kOk) {
-        std::fwrite(result.text.data(), 1, result.text.size(), stderr);
+        std::fwrite(output.data(), 1, output.size(), stderr);
         std::fputc('\n', stderr);
         return static_cast<int>(result.status);
     }
-    std::fwrite(result.text.data(), 1, result.text.size(), stdout);
+    std::fwrite(output.data(), 1, output.size(), stdout);
     return 0;
 }

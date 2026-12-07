@@ -10,7 +10,6 @@
 #include <exception>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "rapidproto/rustgen/frame.hpp"
 
@@ -37,10 +36,10 @@ int rapidproto_rustgen_run(const char* frame, std::size_t frame_len, RapidprotoR
     int status = kInternalError;
     std::string text;
     try {
-        rapidproto::rustgen::FrameResult result =
+        const rapidproto::rustgen::FrameResult result =
             rapidproto::rustgen::run_frame(std::string_view(frame, frame_len));
         status = static_cast<int>(result.status);
-        text = std::move(result.text);
+        text = rapidproto::rustgen::frame_output(result);
     } catch (const std::exception& e) {
         text = e.what();
     } catch (...) {

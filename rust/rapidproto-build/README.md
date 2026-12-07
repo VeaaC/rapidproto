@@ -91,8 +91,8 @@ compiler, a step that takes ten seconds or more on a clean build. If there's no 
 build fails, the build script falls back to the [wasm generator][how], a prebuilt WebAssembly copy
 that runs in the wasmi interpreter. Either way, the generated code is identical.
 
-A fallback shows up as a warning, `rapidproto-build uses the slower wasm generator`, followed by
-the reason the C++ build failed.
+A fallback shows up as a warning, `rapidproto-build fell back to the slower wasm generator`,
+followed by the reason the C++ build failed and a second warning that says what to do.
 
 With a working compiler you can drop the fallback. Setting
 `default-features = false, features = ["native"]` leaves out the wasm generator's roughly 60

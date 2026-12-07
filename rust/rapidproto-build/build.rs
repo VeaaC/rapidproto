@@ -20,6 +20,10 @@ fn main() {
                 "cargo::rustc-env=RAPIDPROTO_BUILD_FALLBACK={}",
                 reason.summary
             );
+            println!(
+                "cargo::rustc-env=RAPIDPROTO_BUILD_FALLBACK_FIX={}",
+                reason.fix
+            );
             // Shown only when this crate is built from a path (in this repository, say).
             println!(
                 "cargo::warning=the native generator did not build, using the wasm one: {}",
@@ -38,10 +42,11 @@ mod native {
     use std::env;
     use std::path::{Path, PathBuf};
 
-    /// Why the native generator did not build: `summary` for the consumer's warning, with what
-    /// would fix it; `detail` for this crate's own build output.
+    /// Why the native generator did not build: `summary` and `fix` for the consumer's warning, the
+    /// reason and what to do in their build; `detail` for this crate's own build output.
     pub struct Failure {
         pub summary: String,
+        pub fix: String,
         pub detail: String,
     }
 
@@ -51,6 +56,7 @@ mod native {
         let mut files = Vec::new();
         translation_units(&cpp.join("src"), &mut files).map_err(|e| Failure {
             summary: "its C++ sources are missing from this copy of rapidproto-build".into(),
+            fix: "use a copy of rapidproto-build with its cpp directory".into(),
             detail: format!("cannot read {}: {e}", cpp.display()),
         })?;
         files.sort();
@@ -68,6 +74,7 @@ mod native {
             .warnings(false);
         let compiler = build.try_get_compiler().map_err(|e| Failure {
             summary: "the C++ compiler could not be set up".into(),
+            fix: "set CXX to a C++17 compiler, then run `cargo clean -p rapidproto-build`".into(),
             detail: e.to_string(),
         })?;
         // The flags the project's own MSVC build uses: standard conformance, exception handling
@@ -78,11 +85,10 @@ mod native {
         // A missing compiler fails here too: cc only guesses at one it cannot find.
         build
             .try_compile("rapidproto_rustgen")
-            .map_err(|_| Failure {
-                summary: "no C++17 compiler could build it: install one, then run `cargo clean -p \
-                      rapidproto-build`"
-                    .into(),
-                detail: "compiling it failed (the compiler's output is above)".into(),
+            .map_err(|e| Failure {
+                summary: "no C++17 compiler could build it".into(),
+                fix: "install a C++17 compiler, then run `cargo clean -p rapidproto-build`".into(),
+                detail: format!("compiling it failed: {e}"),
             })
     }
 

@@ -3,130 +3,210 @@
 //! It runs the same generator as [`rapidproto_build::Config`] and writes the code to a file or to
 //! standard output. `rapidproto-rust --help` lists its options.
 
-use std::path::{Path, PathBuf};
+use std::io::Write;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use rapidproto_build::Config;
 
+/// The help; its first line is the usage a usage error prints.
+const HELP: &str = "\
+usage: rapidproto-rust --module-path <path> [options] <entry.proto>...
+
+Input and output:
+  --module-path <path>  name the module that includes the output, such as crate::schema
+  -I <dir>              look for imported schemas in <dir> (repeatable)
+  -o, --out <file>      write the generated Rust to <file> (default: standard output)
+
+Generated code:
+  --stream              also generate streaming decoders
+  --no-arena            don't generate arena decoders
+  --serde               implement serde::Serialize for rapidproto's serde feature
+
+Decode profile, arena decoder only (repeatable):
+  --field-modes <file>  read a profile from <file>; see docs/profiles.md
+  --drop <name>         drop a field, or every field of type <name>
+  --raw <name>          keep a sub-message field raw, or every field of type <name>
+  --unknown <message>   add has_unknown_fields() to <message>
+  --unknown-present     add has_unknown_fields() to every message
+
+Other:
+  -h, --help            print this help
+  --version             print the version
+";
+
+/// The flags that take a value.
+const VALUE_FLAGS: &[&str] = &[
+    "--module-path",
+    "-I",
+    "-o",
+    "--out",
+    "--field-modes",
+    "--drop",
+    "--raw",
+    "--unknown",
+];
+
+/// The flags that take none.
+const BOOL_FLAGS: &[&str] = &["--unknown-present", "--stream", "--no-arena", "--serde"];
+
+/// A parsed command line.
 struct Args {
     entries: Vec<PathBuf>,
     config: Config,
+    profiles: Vec<String>,
     out: Option<PathBuf>,
 }
 
-const USAGE: &str = "\
-usage: rapidproto-rust --module-path <path> [options] <entry.proto>...
-  --module-path <path>  where the output is included: crate, or a path from it like crate::schema
-  -I <dir>              add an import search path (repeatable; default: the current directory)
-  -o, --out <file>      write the generated Rust here (default: stdout)
-  --field-modes <file>  apply a decode profile of drop, raw and unknown-fields lines (repeatable)
-  --drop <name>         remove a field and its accessor, or every field of type <name> (repeatable)
-  --raw <name>          keep a message field encoded, or every field of type <name> (repeatable)
-  --unknown <message>   add has_unknown_fields() to one message (repeatable)
-  --unknown-present     add has_unknown_fields() to every message
-  --stream              also generate streaming decoders
-  --no-arena            do not generate arena decoders (use with --stream)
-  --serde               implement serde::Serialize (needs rapidproto's serde feature)
-  -h, --help            show this help";
+/// What the command line asks for.
+enum Parsed {
+    Run(Box<Args>),
+    /// --help or --version, already answered.
+    Done,
+}
+
+/// A usage error: the message, and any `note:` lines.
+struct Usage(String);
 
 fn main() -> ExitCode {
-    let args = match parse_args() {
-        Ok(Some(args)) => args,
-        Ok(None) => return ExitCode::SUCCESS, // --help
-        Err(message) => {
-            eprintln!("error: {message}");
+    let args = match parse_args(std::env::args().skip(1)) {
+        Ok(Parsed::Run(args)) => args,
+        Ok(Parsed::Done) => return ExitCode::SUCCESS,
+        Err(Usage(message)) => {
+            let usage = HELP.lines().next().unwrap_or_default();
+            eprintln!("error: {message}\n{usage}");
             return ExitCode::from(2);
         }
     };
-    match run(&args) {
+    match run(*args) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("error: {message}");
+        Err(diagnostic) => {
+            eprintln!("{diagnostic}");
             ExitCode::FAILURE
         }
     }
 }
 
-fn run(args: &Args) -> Result<(), String> {
-    if args.entries.is_empty() {
-        return Err("no entry .proto given".to_owned());
-    }
+/// Generates and writes the code; the diagnostic to print on failure.
+fn run(args: Args) -> Result<(), String> {
     if let Some(reason) = rapidproto_build::NATIVE_FALLBACK {
         eprintln!(
-            "note: this rapidproto-rust uses the slower wasm generator: the native one did not build, \
-             {reason}"
+            "note: rapidproto-rust uses the slower wasm generator because the native one did \
+             not build: {reason}"
         );
     }
-    let rust = args
-        .config
-        .generate(&args.entries)
-        .map_err(|e| e.to_string())?;
+    let mut config = args.config;
+    for path in &args.profiles {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("error: cannot read '{path}': {e}"))?;
+        // A byte order mark, which the generator skips only at the start of a profile it reads.
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned();
+        config = config.field_modes_named(path, text);
+    }
+    let generated = config
+        .generate_reporting(&args.entries)
+        .map_err(|e| e.message)?;
+    for warning in &generated.warnings {
+        eprintln!("{warning}");
+    }
     match &args.out {
-        Some(path) => {
-            std::fs::write(path, rust).map_err(|e| format!("cannot write {}: {e}", path.display()))
-        }
-        None => {
-            use std::io::Write;
-            std::io::stdout()
-                .write_all(rust.as_bytes())
-                .map_err(|e| e.to_string())
-        }
+        Some(path) => std::fs::write(path, generated.code)
+            .map_err(|e| format!("error: cannot write '{}': {e}", path.display())),
+        None => std::io::stdout()
+            .write_all(generated.code.as_bytes())
+            .map_err(|e| format!("error: cannot write to standard output: {e}")),
     }
 }
 
-fn parse_args() -> Result<Option<Args>, String> {
+fn parse_args(argv: impl Iterator<Item = String>) -> Result<Parsed, Usage> {
     let mut entries = Vec::new();
     let mut module_path = None;
     let mut includes = Vec::new();
-    let mut modes = String::new();
+    let mut profiles = Vec::new();
+    let mut flags = Vec::new();
     let (mut unknown_present, mut stream, mut arena, mut serde) = (false, false, true, false);
     let mut out = None;
-    let mut argv = std::env::args().skip(1);
+    // The last flag that took a .proto file as its value from the following argument, and the file.
+    let mut proto_taken: Option<(String, String)> = None;
+    let mut argv = argv.peekable();
     while let Some(arg) = argv.next() {
-        let mut take = |inline: Option<&str>, flag: &str| -> Result<String, String> {
-            match inline {
-                Some(v) => Ok(v.to_owned()),
-                None => argv.next().ok_or_else(|| format!("{flag} needs a value")),
+        if arg == "-h" || arg == "--help" {
+            print!("{HELP}");
+            return Ok(Parsed::Done);
+        }
+        if arg == "--version" {
+            println!("rapidproto-rust {}", env!("CARGO_PKG_VERSION"));
+            return Ok(Parsed::Done);
+        }
+        if !arg.starts_with('-') || arg == "-" {
+            entries.push(PathBuf::from(arg));
+            continue;
+        }
+        // `--flag=value`, `-I<dir>` and `-I=<dir>` carry their value; protoc reads `-I=` so too.
+        let (name, inline) = match arg.split_once('=') {
+            Some((name, value)) if name.starts_with("--") => {
+                (name.to_owned(), Some(value.to_owned()))
             }
-        };
-        let (key, inline) = match arg.split_once('=') {
-            Some((k, v)) => (k.to_owned(), Some(v.to_owned())),
-            None => (arg.clone(), None),
-        };
-        match key.as_str() {
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return Ok(None);
+            _ if arg.starts_with("-I") && arg.len() > 2 => {
+                let value = &arg[2..];
+                (
+                    "-I".to_owned(),
+                    Some(value.strip_prefix('=').unwrap_or(value).to_owned()),
+                )
             }
-            "--module-path" => module_path = Some(take(inline.as_deref(), "--module-path")?),
-            "-I" => includes.push(take(inline.as_deref(), "-I")?),
-            "-o" | "--out" => out = Some(PathBuf::from(take(inline.as_deref(), "--out")?)),
-            "--field-modes" => {
-                let path = take(inline.as_deref(), "--field-modes")?;
-                modes.push_str(&read_text(Path::new(&path))?);
-                if !modes.ends_with('\n') {
-                    modes.push('\n');
+            _ => (arg.clone(), None),
+        };
+        if BOOL_FLAGS.contains(&name.as_str()) || name == "--help" || name == "--version" {
+            if inline.is_some() {
+                return Err(Usage(format!("'{name}' takes no value")));
+            }
+            match name.as_str() {
+                "--unknown-present" => unknown_present = true,
+                "--stream" => stream = true,
+                "--no-arena" => arena = false,
+                "--serde" => serde = true,
+                _ => unreachable!("--help and --version without a value are answered above"),
+            }
+            continue;
+        }
+        if !VALUE_FLAGS.contains(&name.as_str()) {
+            return Err(Usage(format!("unknown flag '{name}'")));
+        }
+        let value = match inline {
+            Some(value) => value,
+            None => {
+                let value = argv.next().unwrap_or_default();
+                if value.len() > ".proto".len() && value.ends_with(".proto") {
+                    proto_taken = Some((name.clone(), value.clone()));
                 }
+                value
             }
-            "--drop" => push_mode(&mut modes, "drop", &take(inline.as_deref(), "--drop")?),
-            "--raw" => push_mode(&mut modes, "raw", &take(inline.as_deref(), "--raw")?),
-            "--unknown" => push_mode(
-                &mut modes,
-                "unknown-fields",
-                &take(inline.as_deref(), "--unknown")?,
-            ),
-            "--unknown-present" => unknown_present = true,
-            "--stream" => stream = true,
-            "--no-arena" => arena = false,
-            "--serde" => serde = true,
-            other if other.starts_with('-') && other != "-" => {
-                return Err(format!("unknown option '{other}'"));
-            }
-            _ => entries.push(PathBuf::from(arg)),
+        };
+        if value.is_empty() {
+            return Err(Usage(format!("'{name}' needs a value")));
+        }
+        match name.as_str() {
+            "--module-path" => module_path = Some(value),
+            "-I" => includes.push(value),
+            "-o" | "--out" => out = Some(PathBuf::from(value)),
+            "--field-modes" => profiles.push(value),
+            flag => flags.push((flag.to_owned(), value)), // --drop, --raw, --unknown
         }
     }
-    let mut config = Config::new(module_path.ok_or("no --module-path given")?)
-        .field_modes(modes)
+    if entries.is_empty() {
+        let mut message = "no .proto file given".to_owned();
+        if let Some((flag, file)) = proto_taken {
+            message += &format!("\nnote: '{file}' was taken as the value of '{flag}'");
+        }
+        return Err(Usage(message));
+    }
+    let module_path = module_path.ok_or_else(|| Usage("'--module-path' is required".to_owned()))?;
+    if !arena && !stream {
+        return Err(Usage(
+            "'--no-arena' without '--stream' leaves nothing to generate".to_owned(),
+        ));
+    }
+    let mut config = Config::new(module_path)
         .unknown_present(unknown_present)
         .stream(stream)
         .arena(arena)
@@ -134,26 +214,13 @@ fn parse_args() -> Result<Option<Args>, String> {
     for dir in includes {
         config = config.include(dir);
     }
-    Ok(Some(Args {
+    for (flag, name) in flags {
+        config = config.field_mode_flag(flag, name);
+    }
+    Ok(Parsed::Run(Box::new(Args {
         entries,
         config,
+        profiles,
         out,
-    }))
-}
-
-fn read_text(path: &Path) -> Result<String, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    // The profiles join into one text, and the generator skips a byte order mark only at its start.
-    Ok(match text.strip_prefix('\u{feff}') {
-        Some(rest) => rest.to_owned(),
-        None => text,
-    })
-}
-
-fn push_mode(modes: &mut String, directive: &str, name: &str) {
-    modes.push_str(directive);
-    modes.push(' ');
-    modes.push_str(name);
-    modes.push('\n');
+    })))
 }
