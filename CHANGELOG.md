@@ -61,9 +61,9 @@ runtime headers.
   `lean.modes:3:6: error: no field or type named 'Person.email'`; one about an entry from `--drop`,
   `--raw` or `--unknown` has no location. Two entries that disagree on a field or type, or two
   different `name` lines, are reported with a `note:` that names the other entry's line or flag.
-- A profile name that matches nothing gets a `note:` with the name in full when that exists, as
-  `example.Person.email` for `Person.email`. An unknown directive, and an `unknown-fields` entry
-  that names a field, end with a `note:` that says what to write instead.
+- A field, type or message name in a profile that matches nothing gets a `note:` with the name in
+  full when that exists, as `example.Person.email` for `Person.email`. An unknown directive, and an
+  `unknown-fields` entry that names a field, end with a `note:` that says what to write instead.
 - Decode profile and `--namespace-prefix` errors say what is wrong in one line, without the rule
   behind it. A prefix that isn't identifiers joined by dots ends with a `note:` showing one that
   is.

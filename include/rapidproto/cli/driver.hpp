@@ -57,7 +57,7 @@ inline std::optional<Error> namespace_prefix_problem(std::string_view p) {
                 return std::isalnum(static_cast<unsigned char>(ch)) != 0 || ch == '_';
             });
         if (!identifier) {
-            Error error{0, "namespace prefix " + quoted + " is not valid"};
+            Error error{0, "root namespace " + quoted + " is not valid"};
             error.note = Note{{}, 0, "use C++ identifiers joined by dots, such as 'acme.rp'"};
             return error;
         }
@@ -68,7 +68,7 @@ inline std::optional<Error> namespace_prefix_problem(std::string_view p) {
             !problem.empty()) {
             // A component of a dotted prefix is named on its own.
             std::string message = comp == p ? std::string() : "'" + std::string(comp) + "' in ";
-            message += "namespace prefix ";
+            message += "root namespace ";
             message += quoted;
             message += ' ';
             message += problem;

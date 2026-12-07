@@ -220,13 +220,16 @@ TEST_CASE("modes: validation rejects unknown names, oneof members, required drop
     // A name already in full, from a schema the run doesn't read, gets no such note.
     CHECK(err_of({{arenagen::FieldMode::Drop, "acme.people.Person.email"}}) ==
           "error: no field or type named 'acme.people.Person.email'");
-    // The note offers only a spelling that names something: of two types called `Person`, the one
-    // with the field, and with neither none at all.
+    // The note offers only a spelling that names something, and of two the one with the least in
+    // front: `s.Person.address` rather than `s.Other.Person.address`, though it sorts after it.
+    // With neither there is no note. Every place a type's name holds the first component counts:
+    // `Deep.x` is in the inner `Deep`.
     const Analyzed twins = analyze_schema(R"(
         syntax = "proto3";
         package s;
-        message Other { message Person {} }
+        message Other { message Person { string address = 1; } }
         message Person { string address = 1; }
+        message Deep { message Deep { int32 x = 1; } }
     )");
     const auto twin_err = [&](const char* name) {
         auto r = arenagen::resolve_field_modes(spec_of({{arenagen::FieldMode::Drop, name}}),
@@ -238,6 +241,9 @@ TEST_CASE("modes: validation rejects unknown names, oneof members, required drop
           "error: no field or type named 'Person.address'\n"
           "note: write the name in full, as in 's.Person.address'");
     CHECK(twin_err("Person.nope") == "error: no field or type named 'Person.nope'");
+    CHECK(twin_err("Deep.x") ==
+          "error: no field or type named 'Deep.x'\n"
+          "note: write the name in full, as in 's.Deep.Deep.x'");
     CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.a"}}) ==
           "error: cannot keep oneof member 'm.Msg.a' raw");
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.a"}}) ==

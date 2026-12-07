@@ -240,27 +240,41 @@ FieldHit find_field_by_fqn(const SymbolTable& symbols, const std::string& fqn) {
                : FieldHit{};
 }
 
-// The error for an entry `name` that matches no `what`: "field or type", or "message" when
-// `message_only`. The name may lack the package or outer types in front (`Person.email` for
+// Whether `fqn` names a message, or when not `message_only` also an enum, field or map.
+bool names_something(const SymbolTable& symbols, const std::string& fqn, bool message_only) {
+    if (symbols.messages.count(fqn) != 0) {
+        return true;
+    }
+    if (message_only) {
+        return false;
+    }
+    const FieldHit hit = find_field_by_fqn(symbols, fqn);
+    return symbols.enums.count(fqn) != 0 || hit.field != nullptr || hit.map_field != nullptr;
+}
+
+// Whether `candidate` is a better spelling to suggest than `best` ("" for none yet): fewer
+// components, so the least added in front, then first in name order.
+bool better_spelling(const std::string& candidate, const std::string& best) {
+    if (best.empty()) {
+        return true;
+    }
+    const auto candidate_dots = std::count(candidate.begin(), candidate.end(), '.');
+    const auto best_dots = std::count(best.begin(), best.end(), '.');
+    return candidate_dots != best_dots ? candidate_dots < best_dots : candidate < best;
+}
+
+// The error for an entry `name` that names no field or type, or no message when `message_only`.
+// The name may lack the package or outer types in front (`Person.email` for
 // `example.Person.email`). When its first component is a later component of some type's name and
-// that spelling names something the entry can take, the note gives it. Of several, it gives the
-// first in name order, so the text is the same on every run.
-Error unknown_name(const Origin& origin, std::string_view what, std::string_view name,
-                   const SymbolTable& symbols, bool message_only) {
-    Error error = error_at(origin, "no " + std::string(what) + " named " + quoted(name));
+// that spelling names something (names_something), the note gives it. Of several, it gives the
+// better_spelling, so the text is the same on every run.
+Error unknown_name(const Origin& origin, std::string_view name, const SymbolTable& symbols,
+                   bool message_only) {
+    Error error = error_at(origin, std::string(message_only ? "no message" : "no field or type") +
+                                       " named " + quoted(name));
     if (name.empty() || name.front() == '.') {
         return error;
     }
-    const auto exists = [&](const std::string& fqn) {
-        if (symbols.messages.count(fqn) != 0) {
-            return true;
-        }
-        if (message_only) {
-            return false;
-        }
-        const FieldHit hit = find_field_by_fqn(symbols, fqn);
-        return symbols.enums.count(fqn) != 0 || hit.field != nullptr || hit.map_field != nullptr;
-    };
     const std::size_t dot = name.find('.');
     const std::string_view first = name.substr(0, dot);
     const std::string_view rest = dot == std::string_view::npos ? "" : name.substr(dot);
@@ -274,7 +288,8 @@ Error unknown_name(const Origin& origin, std::string_view what, std::string_view
                 continue;
             }
             std::string candidate = symbol.substr(0, end) + std::string(rest);
-            if ((full.empty() || candidate < full) && exists(candidate)) {
+            if (better_spelling(candidate, full) &&
+                names_something(symbols, candidate, message_only)) {
                 full = std::move(candidate);
             }
         }
@@ -335,7 +350,7 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
     // A field: parent FQN + field name.
     const FieldHit hit = find_field_by_fqn(symbols, fqn);
     if (hit.field == nullptr && hit.map_field == nullptr) {
-        return unknown_name(entry.origin, "field or type", entry.name, symbols, false);
+        return unknown_name(entry.origin, entry.name, symbols, false);
     }
     if (auto err = field_entry_error(entry, hit)) {
         return err;
@@ -453,7 +468,7 @@ std::optional<Error> apply_unknown_entry(const UnknownEntry& entry, const Symbol
                 Note{{}, 0, "name its message, " + quoted(name.substr(0, name.rfind('.')))};
             return error;
         }
-        return unknown_name(entry.origin, "message", entry.name, symbols, true);
+        return unknown_name(entry.origin, entry.name, symbols, true);
     }
     if (out.unknown_messages.insert(it->second).second) {
         lines.push_back("unknown " + fqn);
