@@ -153,9 +153,9 @@ int main(int argc, char** argv) {
         }
         std::ostringstream text;
         text << in.rdbuf();
-        const rapidproto::SourceId id = profiles.add(file, text.str());
-        if (auto r = rapidproto::arenagen::parse_modes_file(text.str(), id, modes_spec);
-            r.is_err()) {
+        const std::string contents = text.str();
+        const rapidproto::SourceId id = profiles.add(file, contents);
+        if (auto r = rapidproto::arenagen::parse_modes_file(contents, id, modes_spec); r.is_err()) {
             std::cerr << rapidproto::render_error(r.error(), profiles) << '\n';
             return 1;
         }

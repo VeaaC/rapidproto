@@ -120,15 +120,24 @@ TEST_CASE("modes: file parser accepts directives, comments, and rejects malforme
     arenagen::FieldModesSpec bad;
     CHECK(parse_profile("shred m.Msg.debug\n", bad) ==
           "p.modes:1:1: error: unknown directive 'shred'\n"
-          "note: start the line with drop, raw, unknown-fields or name");
+          "note: start the line with 'drop', 'raw', 'unknown-fields' or 'name'");
     CHECK(parse_profile("drop\n", bad) == "p.modes:1:1: error: 'drop' needs a field or type");
     CHECK(parse_profile("unknown-fields\n", bad) ==
           "p.modes:1:1: error: 'unknown-fields' needs a message");
     CHECK(parse_profile("drop a b\n", bad) ==
           "p.modes:1:8: error: 'drop' takes one argument, a field or type");
     arenagen::FieldModesSpec renamed;
-    renamed.profile_name = "x";
-    CHECK(parse_profile("name y\n", renamed) == "p.modes:1:6: error: profile already named 'x'");
+    CHECK(parse_profile("name x\nname y\n", renamed) ==
+          "p.modes:2:6: error: profile already named 'x'\np.modes:1:6: note: named here");
+
+    // A UTF-8 BOM is skipped, as in a schema.
+    arenagen::FieldModesSpec bom;
+    CHECK(parse_profile("\xEF\xBB\xBF"
+                        "drop m.Msg.debug\n",
+                        bom)
+              .empty());
+    REQUIRE(bom.entries.size() == 1);
+    CHECK(bom.entries[0].mode == arenagen::FieldMode::Drop);
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
@@ -195,11 +204,18 @@ TEST_CASE("modes: validation rejects unknown names, oneof members, required drop
         return render_error(r.error(), SourceRegistry{});
     };
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.nope"}}) ==
-          "error: unknown field or type 'm.Msg.nope'");
-    // A name that starts like nothing in the schema most likely lacks its package.
+          "error: no field or type named 'm.Msg.nope'");
+    // A name whose first part is a later part of a type's name most likely lacks what goes in
+    // front, and the note spells it out.
     CHECK(err_of({{arenagen::FieldMode::Drop, "Msg.debug"}}) ==
-          "error: unknown field or type 'Msg.debug'\n"
-          "note: write names in full, starting with the package");
+          "error: no field or type named 'Msg.debug'\n"
+          "note: write the name in full, as in 'm.Msg.debug'");
+    CHECK(err_of({{arenagen::FieldMode::Drop, "Nested.inner"}}) ==
+          "error: no field or type named 'Nested.inner'\n"
+          "note: write the name in full, as in 'm.Msg.Nested.inner'");
+    // A name already in full, from a schema the run doesn't read, gets no such note.
+    CHECK(err_of({{arenagen::FieldMode::Drop, "acme.people.Person.email"}}) ==
+          "error: no field or type named 'acme.people.Person.email'");
     CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.a"}}) ==
           "error: cannot keep oneof member 'm.Msg.a' raw");
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.a"}}) ==
@@ -320,7 +336,7 @@ TEST_CASE("modes: unknown-fields selects per message, folds into the id, and val
     // A real field, not a typo: the note names its message.
     CHECK(err_of("m.Msg.debug") ==
           "error: 'm.Msg.debug' is a field, not a message\nnote: name its message, 'm.Msg'");
-    CHECK(err_of("m.Nope") == "error: unknown message 'm.Nope'");
+    CHECK(err_of("m.Nope") == "error: no message named 'm.Nope'");
 }
 
 TEST_CASE("modes: parser handles CRLF and a missing trailing newline; identifiers enforced") {

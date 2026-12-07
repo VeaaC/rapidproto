@@ -43,9 +43,9 @@ namespace rapidproto::arenagen {
 
 enum class FieldMode : std::uint8_t { Materialize, Raw, Drop };
 
-// Where an entry came from, so its errors can say: the name's place in a profile file the caller
-// registered in a SourceRegistry (render_error then prints `file:line:col: error: ...`), or the
-// flag that gave it.
+// Where an entry came from, which its errors point at. For a profile line it is the name's place
+// in the file, which the caller registered in a SourceRegistry (render_error then prints
+// `file:line:col: error: ...`); for a flag it is the flag's name.
 struct Origin {
     SourceId source;              // valid for a profile line
     std::size_t byte_offset = 0;  // the entry's name in that source
@@ -77,7 +77,8 @@ struct UnknownEntry {
 
 // The parsed, unresolved selection: every entry from every file and direct flag, in order.
 struct FieldModesSpec {
-    std::string profile_name;  // optional `name` directive (else the profile id is a hash)
+    std::string profile_name;    // optional `name` directive (else the profile id is a hash)
+    Origin profile_name_origin;  // the `name` line, for a conflicting second one
     std::vector<ModeEntry> entries;
     std::vector<UnknownEntry> unknowns;  // `unknown-fields <msg>` / `--unknown=<msg>` selections
     bool unknown_all = false;  // `--unknown-present`: the unknown bit on EVERY message (folds into

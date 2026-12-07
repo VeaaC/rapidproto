@@ -531,19 +531,20 @@ TEST_CASE("driver: a refused --namespace-prefix says what is wrong with it", "[c
                             SourceRegistry{});  // NOLINT(bugprone-unchecked-optional-access)
     };
     CHECK(text("rp:") ==
-          "error: 'rp:' is not a valid namespace prefix\n"
+          "error: --namespace-prefix 'rp:' is not valid\n"
           "note: use C++ identifiers joined by dots, such as 'acme.rp'");
     CHECK(text("class") == "error: --namespace-prefix 'class' is a C++ keyword");
     // A component of a dotted prefix is named on its own.
-    CHECK(text("acme.class") == "error: 'class' in 'acme.class' is a C++ keyword");
-    CHECK(text("std") == "error: --namespace-prefix 'std' is the standard library's namespace");
-    CHECK(text("rp_x") ==
-          "error: --namespace-prefix 'rp_x' starts with 'rp_', which RapidProto keeps for its own "
-          "names");
+    CHECK(text("acme.class") ==
+          "error: 'class' in --namespace-prefix 'acme.class' is a C++ keyword");
+    CHECK(text("my.std") ==
+          "error: 'std' in --namespace-prefix 'my.std' is the standard library's name");
+    CHECK(text("rp_x") == "error: --namespace-prefix 'rp_x' uses RapidProto's own 'rp_' prefix");
     CHECK(text("EOF") == "error: --namespace-prefix 'EOF' is a macro name");
-    CHECK(text("acme.__x") == "error: '__x' in 'acme.__x' is reserved to the C++ implementation");
+    CHECK(text("acme.__x") ==
+          "error: '__x' in --namespace-prefix 'acme.__x' is reserved to the C++ implementation");
     CHECK(text("_x") ==
-          "error: --namespace-prefix '_x' starts with '_', which the global namespace reserves");
+          "error: --namespace-prefix '_x' starts with '_', which only a later component may");
     CHECK(text("rapidproto") ==
-          "error: --namespace-prefix 'rapidproto' is the runtime's namespace");
+          "error: --namespace-prefix 'rapidproto' names the RapidProto runtime");
 }

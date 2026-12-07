@@ -621,7 +621,7 @@ std::string ns_prefix_component_problem(std::string_view component, bool first) 
     // name. A prefix is what the user asked their code to be called; refusing a name that compiles
     // is as wrong an answer as silently renaming one that does not.
     if (component == "std") {
-        return "is the standard library's namespace";
+        return "is the standard library's name";
     }
     if (cpp_reserved().count(component) != 0) {
         return "is a C++ keyword";
@@ -631,8 +631,7 @@ std::string ns_prefix_component_problem(std::string_view component, bool first) 
     // output introduces for itself. Checked BEFORE the macro rule, which also matches every `RP_`
     // name and would otherwise answer a prefix question with a claim about macro expansion.
     if (component.rfind("rp_", 0) == 0 || component.rfind("RP_", 0) == 0) {
-        return "starts with '" + std::string(component.substr(0, 3)) +
-               "', which RapidProto keeps for its own names";
+        return "uses RapidProto's own '" + std::string(component.substr(0, 3)) + "' prefix";
     }
     if (expands_as_macro(component)) {
         return "is a macro name";
@@ -652,14 +651,14 @@ std::string ns_prefix_component_problem(std::string_view component, bool first) 
     // (`my._x` is fine). The rule above covers the spellings reserved in all scopes; this one is
     // the position-dependent remainder.
     if (first && !component.empty() && component[0] == '_') {
-        return "starts with '_', which the global namespace reserves";
+        return "starts with '_', which only a later component may";
     }
     if (component == "rapidproto") {
         // A PACKAGE of this name is harmless under the roots (it lands at
         // `<prefix>::arena::rapidproto`), but a prefix component would put generated code inside a
         // namespace named like the runtime's own, where an unqualified `rapidproto::` in any
         // hand-written code near it resolves to the wrong one.
-        return "is the runtime's namespace";
+        return "names the RapidProto runtime";
     }
     return {};
 }

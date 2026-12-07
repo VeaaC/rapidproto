@@ -170,7 +170,7 @@ std::optional<Error> field_entry_error(const ModeEntry& entry, const FieldHit& h
                         raw ? "cannot keep oneof member " + quoted(entry.name) + " raw"
                             : "cannot drop oneof member " + quoted(entry.name));
     }
-    // Its presence check would be meaningless.
+    // A dropped required field's presence check would be meaningless.
     if (!raw && hit.field != nullptr && hit.field->presence == FieldPresence::Required) {
         return error_at(entry.origin, "cannot drop required field " + quoted(entry.name));
     }
@@ -187,21 +187,42 @@ std::optional<Error> field_entry_error(const ModeEntry& entry, const FieldHit& h
     return std::nullopt;
 }
 
-// The error for an entry `name` that matches no `what` ("field or type", "message"). When no
-// message or enum name even starts with its first component, it most likely lacks its package.
+// The error for an entry `name` that matches no `what` ("field or type", "message"). When its
+// first component is a later component of some type's name (`Person.email` and `.shop.Person`),
+// the name most likely lacks what goes in front, and the note spells it out from that type -- the
+// first in name order, so the text is the same on every run.
 Error unknown_name(const Origin& origin, std::string_view what, std::string_view name,
                    const SymbolTable& symbols) {
-    const std::string fqn = normalize_name(name);
-    const std::string first = fqn.substr(0, fqn.find('.', 1));
-    const auto starts = [&](const auto& entry) {
-        const std::string& symbol = entry.first;
-        return symbol.rfind(first, 0) == 0 &&
-               (symbol.size() == first.size() || symbol[first.size()] == '.');
+    Error error = error_at(origin, "no " + std::string(what) + " named " + quoted(name));
+    if (name.empty() || name.front() == '.') {
+        return error;
+    }
+    const std::size_t dot = name.find('.');
+    const std::string_view first = name.substr(0, dot);
+    const std::string_view rest = dot == std::string_view::npos ? "" : name.substr(dot);
+    std::string full;
+    const auto consider = [&](const std::string& symbol) {
+        for (std::size_t at = symbol.find('.', 1); at != std::string::npos;
+             at = symbol.find('.', at + 1)) {
+            const std::size_t end = at + 1 + first.size();
+            if (symbol.compare(at + 1, first.size(), first) == 0 &&
+                (end == symbol.size() || symbol[end] == '.')) {
+                std::string candidate = symbol.substr(1, end - 1) + std::string(rest);
+                if (full.empty() || candidate < full) {
+                    full = std::move(candidate);
+                }
+                return;
+            }
+        }
     };
-    Error error = error_at(origin, "unknown " + std::string(what) + " " + quoted(name));
-    if (std::none_of(symbols.messages.begin(), symbols.messages.end(), starts) &&
-        std::none_of(symbols.enums.begin(), symbols.enums.end(), starts)) {
-        error.note = Note{{}, 0, "write names in full, starting with the package"};
+    for (const auto& entry : symbols.messages) {
+        consider(entry.first);
+    }
+    for (const auto& entry : symbols.enums) {
+        consider(entry.first);
+    }
+    if (!full.empty()) {
+        error.note = Note{{}, 0, "write the name in full, as in " + quoted(full)};
     }
     return error;
 }
@@ -216,9 +237,15 @@ std::optional<Error> add_directive(std::string_view directive, std::string_view 
                                         "digit");
         }
         if (!spec.profile_name.empty() && spec.profile_name != arg) {
-            return error_at(origin, "profile already named " + quoted(spec.profile_name));
+            Error error = error_at(origin, "profile already named " + quoted(spec.profile_name));
+            if (spec.profile_name_origin.source.valid()) {
+                error.note = Note{spec.profile_name_origin.source,
+                                  spec.profile_name_origin.byte_offset, "named here"};
+            }
+            return error;
         }
         spec.profile_name = std::string(arg);
+        spec.profile_name_origin = origin;
     } else if (directive == "unknown-fields") {
         spec.unknowns.push_back({std::string(arg), origin});
     } else {
@@ -260,15 +287,18 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
         return error_at(entry.origin, "empty name");
     }
     if (entry.mode == FieldMode::Materialize) {
-        return error_at(entry.origin, "materialize is the default, not a directive");
+        return error_at(entry.origin, "an entry drops or keeps raw; decoding is the default");
     }
     const std::string fqn = normalize_name(entry.name);
     const auto conflict = [&](FieldMode existing) {
         Error error =
             error_at(entry.origin, quoted(entry.name) + " is already " + mode_done(existing));
         const Origin& other = sel.origins[std::string(mode_word(existing)) + " " + fqn];
-        error.note = Note{other.source, other.byte_offset,
-                          other.flag.empty() ? "by this entry" : "by " + quoted(other.flag)};
+        if (!other.flag.empty()) {
+            error.note = Note{{}, 0, "by " + quoted(other.flag)};
+        } else if (other.source.valid()) {
+            error.note = Note{other.source, other.byte_offset, "by this entry"};
+        }
         return error;
     };
     const auto note = [&](FieldMode mode) {
@@ -428,6 +458,9 @@ Result<std::monostate> parse_modes_file(std::string_view text, SourceId source,
     const auto at = [&](std::string_view part) {
         return Origin{source, static_cast<std::size_t>(part.data() - begin), {}};
     };
+    if (text.substr(0, 3) == "\xEF\xBB\xBF") {
+        text.remove_prefix(3);  // a UTF-8 BOM, which the schema lexer skips too
+    }
     while (!text.empty()) {
         const std::size_t nl = text.find('\n');
         std::string_view line = text.substr(0, nl);
@@ -444,7 +477,8 @@ Result<std::monostate> parse_modes_file(std::string_view text, SourceId source,
         const std::string_view takes = directive_takes(directive);
         if (takes.empty()) {
             Error error = error_at(at(directive), "unknown directive " + quoted(directive));
-            error.note = Note{{}, 0, "start the line with drop, raw, unknown-fields or name"};
+            error.note =
+                Note{{}, 0, "start the line with 'drop', 'raw', 'unknown-fields' or 'name'"};
             return error;
         }
         if (arg.empty()) {

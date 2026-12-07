@@ -57,7 +57,7 @@ inline std::optional<Error> namespace_prefix_problem(std::string_view p) {
                 return std::isalnum(static_cast<unsigned char>(ch)) != 0 || ch == '_';
             });
         if (!identifier) {
-            Error error{0, quoted + " is not a valid namespace prefix"};
+            Error error{0, "--namespace-prefix " + quoted + " is not valid"};
             error.note = Note{{}, 0, "use C++ identifiers joined by dots, such as 'acme.rp'"};
             return error;
         }
@@ -66,12 +66,10 @@ inline std::optional<Error> namespace_prefix_problem(std::string_view p) {
         // Everything accepted here is emitted VERBATIM (codegen::effective_ns_prefix).
         if (const std::string problem = codegen::ns_prefix_component_problem(comp, start == 0);
             !problem.empty()) {
-            std::string message = "--namespace-prefix " + quoted;
-            if (comp != p) {  // a component of a dotted prefix is named on its own
-                message = "'";
-                message += comp;
-                message += "' in " + quoted;
-            }
+            // A component of a dotted prefix is named on its own.
+            std::string message = comp == p ? std::string() : "'" + std::string(comp) + "' in ";
+            message += "--namespace-prefix ";
+            message += quoted;
             message += ' ';
             message += problem;
             return Error{0, std::move(message)};
