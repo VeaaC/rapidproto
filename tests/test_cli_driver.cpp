@@ -8,6 +8,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <streambuf>
 #include <string>
 #include <utility>
 #include <vector>
@@ -190,12 +193,29 @@ TEST_CASE("driver: write_depfile reports an unwritable path", "[cli]") {
 
 namespace {
 
-// Run parse_args over a fake argv (argv[0] included here) with a fixed usage string.
-cli::ParseResult parse(std::vector<const char*> args) {
+// Captures what std::cerr prints while it is alive.
+class CerrCapture {
+public:
+    CerrCapture() : m_saved(std::cerr.rdbuf(m_text.rdbuf())) {}
+    ~CerrCapture() { std::cerr.rdbuf(m_saved); }
+    CerrCapture(const CerrCapture&) = delete;
+    CerrCapture& operator=(const CerrCapture&) = delete;
+    CerrCapture(CerrCapture&&) = delete;
+    CerrCapture& operator=(CerrCapture&&) = delete;
+    [[nodiscard]] std::string text() const { return m_text.str(); }
+
+private:
+    mutable std::ostringstream m_text;  // written through std::cerr, also on a const capture
+    std::streambuf* m_saved;
+};
+
+// Run parse_args over a fake argv (argv[0] included here) with a fixed help text, whose first line
+// is the usage.
+cli::ParseResult parse(std::vector<const char*> args, const std::vector<cli::Flag>& extra = {}) {
     args.insert(args.begin(), "rapidprotoc");
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): main-style argv for the test
     return cli::parse_args(static_cast<int>(args.size()), const_cast<char**>(args.data()),
-                           "usage: test\n");
+                           "usage: test\nflags\n", extra);
 }
 
 }  // namespace
@@ -274,20 +294,20 @@ TEST_CASE("driver: the list dry-runs parse alone and refuse to combine", "[cli]"
     CHECK(parse({"--list-inputs", "--depfile=x.d", "a.proto"}).exit_code == 2);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of CHECKs
 TEST_CASE("driver: parse_args rejects an unknown flag instead of treating it as a file", "[cli]") {
     // A typo'd flag used to fall through to the entry list and fail later with a baffling
     // "entry file not found: --outdir=x".
     const cli::ParseResult typo = parse({"--outdir=x", "a.proto"});
     CHECK_FALSE(typo.options.has_value());
     CHECK(typo.exit_code == 2);
-    // A '-'-prefixed arg the model-specific hook consumes is still fine (not an unknown flag).
-    std::vector<const char*> args = {"rapidprotoc", "--model-flag", "a.proto"};
-    const cli::ParseResult hooked = cli::parse_args(
-        static_cast<int>(args.size()),
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): main-style argv for the test
-        const_cast<char**>(args.data()), "usage: test\n",
-        [](std::string_view arg) { return arg == "--model-flag"; });
+    // A '-'-prefixed arg that names a generator's own flag is still fine (not an unknown flag).
+    bool model_flag = false;
+    const cli::ParseResult hooked =
+        parse({"--model-flag", "a.proto"},
+              {{"--model-flag", false, [&](std::string_view) { model_flag = true; }}});
     REQUIRE(hooked.options.has_value());
+    CHECK(model_flag);
     // Entries are stored ABSOLUTE. That is what decides where the header lands: an entry resolving
     // under no -I keeps the name it was given, so a relative one became the header's path (and a
     // `../` one put it outside --out-dir). Absolute, the fallback is a name header_path reduces to
@@ -297,6 +317,93 @@ TEST_CASE("driver: parse_args rejects an unknown flag instead of treating it as 
     REQUIRE(entries.size() == 1);
     CHECK(std::filesystem::path(entries.front()).is_absolute());
     CHECK(std::filesystem::path(entries.front()).filename() == "a.proto");
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of spellings
+TEST_CASE("driver: parse_args takes a flag's value after '=' or as the next argument", "[cli]") {
+    std::vector<std::string> drops;
+    const std::vector<cli::Flag> extra = {
+        {"--drop", true, [&](std::string_view name) { drops.emplace_back(name); }},
+        {"--arena", false, [](std::string_view) {}}};
+    const cli::ParseResult both = parse({"--drop", "a.B.c", "--drop=a.B.d", "a.proto"}, extra);
+    REQUIRE(both.options.has_value());
+    CHECK(drops == std::vector<std::string>{"a.B.c", "a.B.d"});
+    // The shared value flags take both spellings, and -I its joined one as well.
+    // `-I=i3` is i3, as protoc reads it.
+    const cli::ParseResult shared =
+        parse({"-I", "i1", "-Ii2", "-I=i3", "--out-dir", "o", "--depfile=d", "a.proto"});
+    REQUIRE(shared.options.has_value());
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    const cli::Options& opts = shared.options.value();
+    CHECK(opts.config.include_paths == std::vector<std::string>{"i1", "i2", "i3"});
+    CHECK(opts.out_dir == "o");
+    CHECK(opts.depfile == "d");
+    // A missing or empty value is a usage error in either spelling, for every value flag, and a
+    // flag without a value refuses one.
+    for (const std::vector<const char*>& args :
+         {std::vector<const char*>{"a.proto", "--drop"},
+          std::vector<const char*>{"--drop=", "a.proto"},
+          std::vector<const char*>{"--drop", "", "a.proto"},
+          std::vector<const char*>{"--out-dir=", "a.proto"},
+          std::vector<const char*>{"--depfile", "", "a.proto"},
+          std::vector<const char*>{"a.proto", "-I"},
+          std::vector<const char*>{"--arena=x", "a.proto"},
+          std::vector<const char*>{"--verbose=1", "a.proto"},
+          std::vector<const char*>{"--help=x"}}) {
+        std::string joined;
+        for (const char* arg : args) {
+            joined += std::string(" '") + arg + "'";
+        }
+        INFO("args" << joined);
+        const cli::ParseResult refused = parse(args, extra);
+        CHECK_FALSE(refused.options.has_value());
+        CHECK(refused.exit_code == 2);
+    }
+}
+
+TEST_CASE("driver: a usage error prints its message and at most the usage line", "[cli]") {
+    const std::vector<cli::Flag> extra = {{"--arena", false, [](std::string_view) {}},
+                                          {"--drop", true, [](std::string_view) {}}};
+    const std::vector<std::pair<std::vector<const char*>, std::string>> cases = {
+        {{"--out-dir"}, "error: '--out-dir' needs a value\nusage: test\n"},
+        {{"--bogus=1", "a.proto"}, "error: unknown flag '--bogus'\nusage: test\n"},
+        {{"--arena=x", "a.proto"}, "error: '--arena' takes no value\nusage: test\n"},
+        {{"--help=x"}, "error: '--help' takes no value\nusage: test\n"},
+        {{}, "error: no .proto file given\nusage: test\n"},
+        // A flag that took the only .proto as its value says so.
+        {{"--drop", "a.proto", "--out-dir", "o"},
+         "error: no .proto file given\nnote: 'a.proto' was taken as the value of '--drop'\n"
+         "usage: test\n"},
+        // A conflict between valid flags prints no usage line.
+        {{"--list-outputs", "--list-inputs", "a.proto"},
+         "error: '--list-outputs' and '--list-inputs' cannot be combined\n"},
+    };
+    for (const auto& [args, want] : cases) {
+        INFO("expecting " << want);
+        const CerrCapture captured;
+        const cli::ParseResult refused = parse(args, extra);
+        CHECK(refused.exit_code == 2);
+        CHECK(captured.text() == want);
+    }
+}
+
+TEST_CASE("driver: a failed write gives the system's reason", "[cli]") {
+    const test::TempDir tmp("cli_write_reason");
+    const std::string dir = tmp.path("adir");
+    std::filesystem::create_directories(dir);
+    const std::string prefix = "error: cannot write '" + dir + "': ";
+    {
+        const CerrCapture captured;
+        CHECK_FALSE(cli::write_file(dir, "content").has_value());
+        CHECK(captured.text().rfind(prefix, 0) == 0);
+        CHECK(captured.text().size() > prefix.size() + 1);
+    }
+    {
+        const CerrCapture captured;
+        CHECK_FALSE(cli::write_depfile(dir, {tmp.path("a.hpp")}, {tmp.path("a.proto")}));
+        CHECK(captured.text().rfind(prefix, 0) == 0);
+        CHECK(captured.text().size() > prefix.size() + 1);
+    }
 }
 
 TEST_CASE("driver: parse_args serves --help and --version with exit 0", "[cli]") {
@@ -336,9 +443,8 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
     const cli::ParseResult bad_prefix = parse({"--namespace-prefix", "not:valid", "a.proto"});
     CHECK_FALSE(bad_prefix.options.has_value());
     CHECK(bad_prefix.exit_code == 2);
-    // Empty is refused too, and by its own branch: it is not a typo but what someone tries to get
-    // the pre-roots layout back, and it would put `arena`/`stream`/`common` at global scope. Both
-    // spellings, because the split-argument form takes a different path than `--flag=value`.
+    // Empty is refused too, like any empty flag value: there is no "no prefix" option. Both
+    // spellings.
     for (const std::vector<const char*>& form :
          {std::vector<const char*>{"--namespace-prefix", "", "a.proto"},
           std::vector<const char*>{"--namespace-prefix=", "a.proto"}}) {

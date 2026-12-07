@@ -154,10 +154,8 @@ field entry wins.
 
 Pass the file with `--field-modes=<file>`, or single entries with `--drop=<name>` and
 `--raw=<name>`. You can repeat these flags and combine them with the `--unknown` ones into one
-profile. Those that take a value need the `=`. Written with a space, `--field-modes lean.modes`
-stops `rapidprotoc` with `error: unknown flag '--field-modes'`. In CMake,
-[`rapidproto_generate`](integration.md#cmake-integration) takes `FIELD_MODES`, `DROP`, `RAW`,
-`UNKNOWN` and `UNKNOWN_PRESENT` for the same jobs. In Rust,
+profile. In CMake, [`rapidproto_generate`](integration.md#cmake-integration) takes `FIELD_MODES`,
+`DROP`, `RAW`, `UNKNOWN` and `UNKNOWN_PRESENT` for the same jobs. In Rust,
 [`Config::field_modes`](https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes)
 takes the profile's contents as a string instead of a path.
 

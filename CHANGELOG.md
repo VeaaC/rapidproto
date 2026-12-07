@@ -25,6 +25,22 @@ runtime headers.
 
 - `rapidprotoc` reports an entry file it cannot read, even when an earlier entry already resolved a
   file of that name. It used to skip that entry.
+- Every `rapidprotoc` flag that takes a value accepts it as the next argument, as in
+  `--drop shop.Order.placed_at`. `--field-modes`, `--drop`, `--raw` and `--unknown` used to need the
+  `=`. `-I=<dir>` now means `<dir>`, as it does for protoc; it used to add a directory named
+  `=<dir>`.
+- An empty flag value is now a usage error. `--out-dir=` used to write to the current directory,
+  `--depfile=` used to write no depfile, and `-I ''` was accepted.
+- `rapidprotoc --help` groups the flags. Its usage line names `rapidprotoc` rather than the path it
+  was run by.
+- An unknown flag, a flag missing its value or a run with no `.proto` file prints the error and the
+  one-line usage instead of the whole flag list. The last two used to print only the list. When a
+  flag took the only `.proto` file as its value, a `note:` line says so.
+- When `rapidprotoc` can't write a header or the depfile, or read a decode profile, the error gives
+  the system's reason.
+- Some refusals end with a `note:` line that says what to do. These are the refusals of two schemas
+  that would share a name or a header, of an import that would generate outside the output
+  directory, and of a decode profile flag in a run without the arena decoder.
 
 ### Fixed
 
