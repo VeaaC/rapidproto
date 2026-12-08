@@ -67,10 +67,14 @@ runtime headers.
 - Decode profile and `--namespace-prefix` errors say what is wrong in one line, without the rule
   behind it. A prefix that isn't identifiers joined by dots ends with a `note:` showing one that
   is.
-- All `rapidproto_generate()` errors name their target. Two targets whose `OUT_DIR`s overlap are
-  told apart by name, with what to do, and a target name used twice is reported as such. An empty
-  `GENERATOR`, `OUT_DIR` or `NAMESPACE_PREFIX` is reported as needing a value. When `rapidprotoc`
-  fails at configure time, its error output appears as it printed it; CMake used to rewrap it.
+- All `rapidproto_generate()` errors name their target. The error for two targets whose
+  `OUT_DIR`s overlap names the other target and says what to do, and a target name used twice is
+  reported as such. An empty `GENERATOR`, `OUT_DIR` or `NAMESPACE_PREFIX` is reported as needing a
+  value. When `rapidprotoc` fails at configure time, its error output appears as it printed it;
+  CMake used to rewrap it.
+- A project with many `rapidproto_generate()` targets configures faster. The check that no two
+  targets write the same file took time that grew with the square of the number of files: 30
+  targets of 300 schemas each took over four minutes, and now take a few seconds.
 
 ### Fixed
 

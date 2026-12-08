@@ -190,8 +190,8 @@ fi
 
 # Write a fixture project into <dir>: the generator target in one of its two real shapes --
 # `imported` (find_package consumers: the query path) or `alias` (in-tree/FetchContent: the
-# fallback path) -- or an explicit IMPORTED_LOCATION for broken-install shapes; then the include
-# and the caller's lines. ONE authority for this boilerplate: it drifted once (an unnamespaced
+# fallback path) -- an explicit IMPORTED_LOCATION for broken-install shapes, or `none` for no
+# generator target; then the include and the caller's lines. ONE authority for this boilerplate: it drifted once (an unnamespaced
 # target name in a single fixture), invisible until the helper started introspecting the target.
 write_fixture() {
   local dir="$1" shape="$2"
@@ -376,6 +376,18 @@ write_fixture "$clash_dir" imported \
   "rapidproto_generate(t2 PROTOS proto/b.proto IMPORT_DIRS proto OUT_DIR \"$clash_dir/gen\")"
 expect_configure_failure "$clash_dir" "rapidproto_generate(t1) writes" "shared OUT_DIR (query mode)"
 
+# One entry in a directory with an unbalanced `[` configures in query mode. CMake merges a list's
+# elements after such a bracket, so the query's arguments must not pass through one list. (The
+# build dir stays outside it: CMake's own output lists break there.)
+bracket_dir="$WORK/src[1"
+mkdir -p "$bracket_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$bracket_dir/proto/k.proto"
+write_fixture "$bracket_dir" imported \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+if ! out=$(cmake -S "$bracket_dir" -B "$WORK/bracket-build" 2>&1); then
+  echo ">> query mode under a '[' directory: configure failed"; tail -3 <<<"$out"; fail=1
+fi
+
 # A broken INSTALL -- an imported generator whose binary is missing -- must be a configure error,
 # never a silent degrade to the smaller fallback declaration set.
 broken_dir="$WORK/broken"
@@ -422,8 +434,8 @@ write_fixture "$cross_dir" alias 'set(CMAKE_CROSSCOMPILING TRUE)' \
   'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
 expect_configure_failure "$cross_dir" "so it can't run in this cross build" "cross build, fetched"
 
-# A cross build with no generator target at all gets the missing-target error alone, not CMake's
-# own error for reading a property of a target that doesn't exist.
+# A cross build with no generator target at all gets the missing-target error and nothing else.
+# CMake's own error for reading a property of a target that doesn't exist used to come first.
 crossnone_dir="$WORK/crossnone"
 mkdir -p "$crossnone_dir/proto"
 printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$crossnone_dir/proto/k.proto"

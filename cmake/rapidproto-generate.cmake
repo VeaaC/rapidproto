@@ -136,7 +136,7 @@ endfunction()
 # Stops the configure if a configure-time run of the generator `bin` failed, showing what it printed
 # on stderr. `rc` and `err` are that execute_process's RESULT_VARIABLE and ERROR_VARIABLE. (The run
 # itself stays at the call site: an argument list passed through here would merge its elements
-# after a path with an unbalanced `[`.)
+# after a path with an unbalanced `[` or `]`.)
 function(_rapidproto_check_run target bin rc err)
   if(rc EQUAL 0)
     return()
