@@ -67,12 +67,10 @@ runtime headers.
 - Decode profile and `--namespace-prefix` errors say what is wrong in one line, without the rule
   behind it. A prefix that isn't identifiers joined by dots ends with a `note:` showing one that
   is.
-- All `rapidproto_generate()` errors name their target. The errors for a missing
-  `rapidproto::rapidprotoc` target, a fetched generator in a cross build and two targets whose
-  `OUT_DIR`s overlap say what to do, and the last one names the other target. A target name used
-  twice is reported as such. An empty `GENERATOR`, `OUT_DIR` or `NAMESPACE_PREFIX` is reported as
-  needing a value. When `rapidprotoc` fails at configure time, what it printed shows unchanged;
-  CMake used to rewrap it.
+- All `rapidproto_generate()` errors name their target. Two targets whose `OUT_DIR`s overlap are
+  told apart by name, with what to do, and a target name used twice is reported as such. An empty
+  `GENERATOR`, `OUT_DIR` or `NAMESPACE_PREFIX` is reported as needing a value. When `rapidprotoc`
+  fails at configure time, its error output appears as it printed it; CMake used to rewrap it.
 
 ### Fixed
 

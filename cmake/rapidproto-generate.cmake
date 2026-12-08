@@ -113,8 +113,8 @@ function(_rapidproto_tool_location out_var tool target)
   endforeach()
   if(NOT _locations)
     message(FATAL_ERROR
-      "rapidproto_generate(${target}): the RapidProto install is broken or was moved; ${tool} "
-      "has no IMPORTED_LOCATION")
+      "rapidproto_generate(${target}): the RapidProto install is broken; ${tool} has no "
+      "IMPORTED_LOCATION")
   endif()
   list(REMOVE_DUPLICATES _locations)
   string(REPLACE ";" "\n" _missing "${_locations}")
@@ -133,24 +133,23 @@ function(_rapidproto_indent out_var text)
   set(${out_var} "  ${text}" PARENT_SCOPE)
 endfunction()
 
-# Runs the generator `bin` at configure time with ARGN and sets `out_var` to the lines it prints.
-# A failure stops the configure with what the generator printed on stderr.
-function(_rapidproto_query out_var target bin)
-  execute_process(COMMAND "${bin}" ${ARGN}
-    OUTPUT_VARIABLE _out ERROR_VARIABLE _err RESULT_VARIABLE _rc)
-  if(NOT _rc EQUAL 0)
-    string(STRIP "${_err}" _err)
-    if(NOT _rc MATCHES "^[0-9]+$")
-      # A child that couldn't launch, or that crashed, has a reason instead of an exit status.
-      set(_err "${bin}: ${_rc}\n${_err}")
-    elseif(_err STREQUAL "")
-      set(_err "${bin} exited with status ${_rc}")
-    endif()
-    _rapidproto_indent(_err "${_err}")
-    message(FATAL_ERROR "rapidproto_generate(${target}): rapidprotoc failed\n${_err}")
+# Stops the configure if a configure-time run of the generator `bin` failed, showing what it printed
+# on stderr. `rc` and `err` are that execute_process's RESULT_VARIABLE and ERROR_VARIABLE. (The run
+# itself stays at the call site: an argument list passed through here would merge its elements
+# after a path with an unbalanced `[`.)
+function(_rapidproto_check_run target bin rc err)
+  if(rc EQUAL 0)
+    return()
   endif()
-  string(REPLACE "\n" ";" _out "${_out}")
-  set(${out_var} "${_out}" PARENT_SCOPE)
+  string(STRIP "${err}" err)
+  if(NOT rc MATCHES "^[0-9]+$")
+    # A child that couldn't launch, or that crashed, has a reason instead of an exit status.
+    set(err "${bin}: ${rc}\n${err}")
+  elseif(err STREQUAL "")
+    set(err "${bin} exited with status ${rc}")
+  endif()
+  _rapidproto_indent(err "${err}")
+  message(FATAL_ERROR "rapidproto_generate(${target}): rapidprotoc failed\n${err}")
 endfunction()
 
 # Error unless `tool` is an imported target (came from find_package) -- under cross-compilation that is a
@@ -269,7 +268,7 @@ function(rapidproto_generate target)
   if(NOT _rpg_depfile AND NOT DEFINED _RAPIDPROTO_DEPFILE_WARNED)
     message(WARNING
       "rapidproto_generate(): with ${CMAKE_GENERATOR}, CMake ${CMAKE_VERSION} doesn't regenerate "
-      "the headers when an imported .proto changes; touch a .proto listed in PROTOS after editing "
+      "the headers when an imported schema changes; touch a .proto listed in PROTOS after editing "
       "one, or use CMake ${_rpg_depfile_cmake} or later")
     set(_RAPIDPROTO_DEPFILE_WARNED TRUE CACHE INTERNAL "rapidproto depfile-unsupported warning shown")
   endif()
@@ -331,8 +330,8 @@ function(rapidproto_generate target)
 
   set(_cli rapidproto::rapidprotoc)
   if(NOT TARGET ${_cli})
-    # Without this, the literal target name reached the generated makefile, where its colons are a
-    # syntax error a consumer cannot trace back to the missing find_package/add_subdirectory.
+    # Checked first, so that this is the only error: everything below reads the target's
+    # properties, and CMake's own error for that doesn't say what to do.
     message(FATAL_ERROR
       "rapidproto_generate(${target}): there is no ${_cli} target; call find_package(rapidproto) "
       "first, or add RapidProto's sources with add_subdirectory() or FetchContent")
@@ -390,15 +389,23 @@ function(rapidproto_generate target)
     # refusal's diagnostic names the consumer's real directory. NOTE the newline->list split
     # cannot represent a path containing `;`; the CLI accepts such a .proto name, this helper
     # does not.
-    _rapidproto_query(_listed ${target} "${_cli_bin}" ${_common} ${_model_flags}
-                      --out-dir "${RPG_OUT_DIR}" --list-outputs ${_protos_abs})
+    execute_process(
+      COMMAND "${_cli_bin}" ${_common} ${_model_flags} --out-dir "${RPG_OUT_DIR}"
+              --list-outputs ${_protos_abs}
+      OUTPUT_VARIABLE _listed ERROR_VARIABLE _list_err RESULT_VARIABLE _list_rc)
+    _rapidproto_check_run(${target} "${_cli_bin}" "${_list_rc}" "${_list_err}")
+    string(REPLACE "\n" ";" _listed "${_listed}")
     foreach(_rel IN LISTS _listed)
       if(NOT _rel STREQUAL "")
         list(APPEND _outputs "${RPG_OUT_DIR}/${_rel}")
       endif()
     endforeach()
-    _rapidproto_query(_inputs ${target} "${_cli_bin}" ${_common} ${_model_flags}
-                      --out-dir "${RPG_OUT_DIR}" --list-inputs ${_protos_abs})
+    execute_process(
+      COMMAND "${_cli_bin}" ${_common} ${_model_flags} --out-dir "${RPG_OUT_DIR}"
+              --list-inputs ${_protos_abs}
+      OUTPUT_VARIABLE _inputs ERROR_VARIABLE _in_err RESULT_VARIABLE _in_rc)
+    _rapidproto_check_run(${target} "${_cli_bin}" "${_in_rc}" "${_in_err}")
+    string(REPLACE "\n" ";" _inputs "${_inputs}")
     # The BINARY is a configure input too: upgrading an installed rapidproto in place must re-run
     # the query, or a version emitting a different file set leaves the declared list stale.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_inputs} "${_cli_bin}")
