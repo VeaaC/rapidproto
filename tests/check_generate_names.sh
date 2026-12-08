@@ -250,12 +250,19 @@ cmake_case() {
   mkdir -p "$dir"
   printf 'syntax = "proto3";\npackage cmp;\nmessage M { int32 x = 1; }\n' >"$dir/m.proto"
   write_fixture "$dir" imported "rapidproto_generate(gen PROTOS m.proto IMPORT_DIRS . $arg)"
-  local out
+  # `REFUSED:<fragment>`: the configure must fail with <fragment> in its output.
+  local out refused=""
+  if [[ "$want" == REFUSED:* ]]; then refused="${want#REFUSED:}"; fi
   if ! out=$(cmake -S "$dir" -B "$dir/b" 2>&1); then
-    if [[ "$want" == "REFUSED" ]]; then echo "ok   [cmake $label]"; return; fi
+    if [[ -n "$refused" ]] && grep -qF -- "$refused" <<<"$out"; then
+      echo "ok   [cmake $label]"; return
+    fi
+    if [[ -n "$refused" ]]; then
+      echo ">> cmake $label: refused, but not with '$refused'"; tail -3 <<<"$out"; fail=1; return
+    fi
     echo ">> cmake $label: configure failed unexpectedly"; tail -3 <<<"$out"; fail=1; return
   fi
-  if [[ "$want" == "REFUSED" ]]; then
+  if [[ -n "$refused" ]]; then
     echo ">> cmake $label: accepted a value the CLI refuses"; fail=1; return
   fi
   if grep -rqF -- "$want" "$dir/b" --include=build.ninja --include=build.make --include=link.txt \
@@ -268,11 +275,11 @@ cmake_case() {
 
 cmake_case falsy-value   "NAMESPACE_PREFIX N"  "--namespace-prefix N"
 cmake_case ordinary      "NAMESPACE_PREFIX my.decoders" "--namespace-prefix my.decoders"
-cmake_case empty-refused 'NAMESPACE_PREFIX ""' REFUSED
+cmake_case empty-refused 'NAMESPACE_PREFIX ""' 'REFUSED:NAMESPACE_PREFIX needs a value'
 # The other one-value keywords refuse an explicit empty the same way: `GENERATOR ${UNSET_VAR}`
 # silently generated the arena default, and `OUT_DIR ""` silently used the private build dir.
-cmake_case empty-generator 'GENERATOR ""' REFUSED
-cmake_case empty-outdir    'OUT_DIR ""' REFUSED
+cmake_case empty-generator 'GENERATOR ""' 'REFUSED:GENERATOR needs a value'
+cmake_case empty-outdir    'OUT_DIR ""' 'REFUSED:OUT_DIR needs a value'
 
 # ── declared outputs (query mode) ──────────────────────────────────────────────────────────────
 # With an IMPORTED generator -- every find_package consumer, and this fixture -- the helper asks
@@ -359,7 +366,7 @@ printf 'syntax = "proto3";\npackage b1;\nmessage B { int32 x = 1; }\n' >"$clash_
 write_fixture "$clash_dir" imported \
   "rapidproto_generate(t1 PROTOS proto/a.proto IMPORT_DIRS proto OUT_DIR \"$clash_dir/gen\")" \
   "rapidproto_generate(t2 PROTOS proto/b.proto IMPORT_DIRS proto OUT_DIR \"$clash_dir/gen\")"
-expect_configure_failure "$clash_dir" "must not share an OUT_DIR" "shared OUT_DIR (query mode)"
+expect_configure_failure "$clash_dir" "rapidproto_generate(t1) writes" "shared OUT_DIR (query mode)"
 
 # A broken INSTALL -- an imported generator whose binary is missing -- must be a configure error,
 # never a silent degrade to the smaller fallback declaration set.
@@ -444,7 +451,8 @@ printf 'syntax = "proto3";\npackage fb;\nmessage B { int32 x = 1; }\n' >"$fbclas
 write_fixture "$fbclash_dir" alias \
   "rapidproto_generate(t1 PROTOS proto/a.proto IMPORT_DIRS proto OUT_DIR \"$fbclash_dir/gen\")" \
   "rapidproto_generate(t2 PROTOS proto/b.proto IMPORT_DIRS proto OUT_DIR \"$fbclash_dir/gen\")"
-expect_configure_failure "$fbclash_dir" "must not share an OUT_DIR" "shared OUT_DIR (fallback mode)"
+expect_configure_failure "$fbclash_dir" "rapidproto_generate(t1) writes" \
+  "shared OUT_DIR (fallback mode)"
 
 # ── prefix verbatim + dotted, compiled ──────────────────────────────────────────────────────────
 # A member-reserved word as a prefix component is accepted and emitted VERBATIM, and a dotted

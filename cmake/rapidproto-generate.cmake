@@ -80,14 +80,7 @@ endfunction()
 # degrading to the smaller fallback declaration set. Empty ONLY for a non-imported target (the
 # in-tree ALIAS: this project's own build, or a FetchContent consumer), which this very
 # buildsystem builds and so cannot exist yet.
-function(_rapidproto_tool_location out_var tool)
-  if(NOT TARGET "${tool}")
-    # Without this, the literal target name reached the generated makefile, where its colons are a
-    # syntax error a consumer cannot trace back to the missing find_package/add_subdirectory.
-    message(FATAL_ERROR
-      "rapidproto_generate(): no `${tool}` target -- find_package(rapidproto) first, or add the "
-      "rapidproto source tree before calling this")
-  endif()
+function(_rapidproto_tool_location out_var tool target)
   set(_resolved "${tool}")
   get_target_property(_alias "${tool}" ALIASED_TARGET)
   if(_alias)
@@ -118,10 +111,34 @@ function(_rapidproto_tool_location out_var tool)
       return()
     endif()
   endforeach()
+  if(_locations)
+    string(REPLACE ";" "' or '" _missing "there is no rapidprotoc at '${_locations}'")
+  else()
+    set(_missing "${tool} has no IMPORTED_LOCATION")
+  endif()
   message(FATAL_ERROR
-    "rapidproto_generate(): `${tool}` is an imported target but none of its IMPORTED_LOCATION"
-    " properties names an existing file (checked: '${_locations}') -- the rapidproto install is "
-    "broken or was moved")
+    "rapidproto_generate(${target}): the RapidProto install is broken or was moved; ${_missing}")
+endfunction()
+
+# Runs the generator `bin` at configure time with ARGN and sets `out_var` to the lines it prints.
+# A failure stops the configure with the generator's own diagnostics.
+function(_rapidproto_query out_var target bin)
+  execute_process(COMMAND "${bin}" ${ARGN}
+    OUTPUT_VARIABLE _out ERROR_VARIABLE _err RESULT_VARIABLE _rc)
+  if(NOT _rc MATCHES "^[0-9]+$")
+    # A child that cannot even launch (a non-executable file, a target-arch binary) or that
+    # crashed reports why here, with stderr empty.
+    message(FATAL_ERROR "rapidproto_generate(${target}): running '${bin}' failed: ${_rc}")
+  endif()
+  if(NOT _rc EQUAL 0)
+    # Indented lines print as they are. CMake rewraps the others, which split a long location from
+    # its `error:`.
+    string(STRIP "${_err}" _err)
+    string(REPLACE "\n" "\n  " _err "${_err}")
+    message(FATAL_ERROR "rapidproto_generate(${target}): rapidprotoc failed\n  ${_err}")
+  endif()
+  string(REPLACE "\n" ";" _out "${_out}")
+  set(${out_var} "${_out}" PARENT_SCOPE)
 endfunction()
 
 # Error unless `tool` is an imported target (came from find_package) -- under cross-compilation that is a
@@ -136,11 +153,9 @@ function(_rapidproto_require_host_tool tool target)
   get_target_property(_imported "${_resolved}" IMPORTED)
   if(NOT _imported)
     message(FATAL_ERROR
-      "rapidproto_generate(${target}): cross-compiling, but ${tool} is the in-tree generator -- built "
-      "for the target, so it cannot run on the build host. Provide a HOST build of the generators "
-      "(build/install rapidproto for the host, brought in via find_package or an IMPORTED target). "
-      "Note: an imported generator from a TARGET sysroot is equally unrunnable here, and this check "
-      "cannot detect that -- make sure the imported rapidproto::* tools are host binaries.")
+      "rapidproto_generate(${target}): ${tool} is built for the target, so it can't run in this "
+      "cross build; install RapidProto for the build machine and find it with "
+      "find_package(rapidproto)")
   endif()
 endfunction()
 
@@ -178,10 +193,7 @@ function(rapidproto_generate target)
   # used the private build dir, when the caller plainly meant to pass something.
   foreach(_kw NAMESPACE_PREFIX GENERATOR OUT_DIR)
     if("${_kw}" IN_LIST RPG_KEYWORDS_MISSING_VALUES)
-      message(FATAL_ERROR
-        "rapidproto_generate(${target}): ${_kw} was given an empty value -- pass a value, or omit "
-        "the keyword for its default. (NAMESPACE_PREFIX in particular cannot be empty: the "
-        "arena/stream/common roots would land at global scope; default: rp.)")
+      message(FATAL_ERROR "rapidproto_generate(${target}): ${_kw} needs a value")
     endif()
   endforeach()
 
@@ -242,10 +254,9 @@ function(rapidproto_generate target)
   endif()
   if(NOT _rpg_depfile AND NOT DEFINED _RAPIDPROTO_DEPFILE_WARNED)
     message(WARNING
-      "rapidproto_generate(): incremental import tracking needs CMake >= 3.20 (Makefiles) or >= 3.21 "
-      "(Xcode/Visual Studio); on ${CMAKE_GENERATOR} with CMake ${CMAKE_VERSION} it is off. Generation "
-      "stays correct -- but after editing an imported .proto, touch a .proto listed in PROTOS or do a "
-      "clean build.")
+      "rapidproto_generate(): with ${CMAKE_GENERATOR}, CMake ${CMAKE_VERSION} doesn't regenerate "
+      "the headers when an imported .proto changes; after editing one, touch a .proto listed in "
+      "PROTOS, or use CMake 3.20 or later (3.21 for Xcode and Visual Studio)")
     set(_RAPIDPROTO_DEPFILE_WARNED TRUE CACHE INTERNAL "rapidproto depfile-unsupported warning shown")
   endif()
 
@@ -305,6 +316,13 @@ function(rapidproto_generate target)
   endif()
 
   set(_cli rapidproto::rapidprotoc)
+  if(NOT TARGET ${_cli})
+    # Without this, the literal target name reached the generated makefile, where its colons are a
+    # syntax error a consumer cannot trace back to the missing find_package/add_subdirectory.
+    message(FATAL_ERROR
+      "rapidproto_generate(${target}): there is no ${_cli} target; call find_package(rapidproto) "
+      "first, or add RapidProto's sources with add_subdirectory() or FetchContent")
+  endif()
   if(CMAKE_CROSSCOMPILING)
     _rapidproto_require_host_tool(${_cli} ${target})
   endif()
@@ -340,7 +358,7 @@ function(rapidproto_generate target)
   # rebuild from clean) to recover. This is the released behavior, kept deliberately small rather
   # than grown back into a resolver mirror.
   set(_outputs "")
-  _rapidproto_tool_location(_cli_bin ${_cli})
+  _rapidproto_tool_location(_cli_bin ${_cli} ${target})
   # An entry another build rule produces does not exist at configure time, so the generator cannot
   # be asked about it yet -- that shape takes the fallback, like a not-yet-built in-tree tool.
   # The cost, disclosed in the docs: a TYPO'D entry is indistinguishable from a generated one, so
@@ -358,33 +376,15 @@ function(rapidproto_generate target)
     # refusal's diagnostic names the consumer's real directory. NOTE the newline->list split
     # cannot represent a path containing `;`; the CLI accepts such a .proto name, this helper
     # does not.
-    execute_process(
-      COMMAND "${_cli_bin}" ${_common} ${_model_flags} --out-dir "${RPG_OUT_DIR}"
-              --list-outputs ${_protos_abs}
-      OUTPUT_VARIABLE _listed ERROR_VARIABLE _list_err RESULT_VARIABLE _list_rc)
-    if(NOT _list_rc EQUAL 0)
-      # RESULT_VARIABLE included: a child that cannot even launch (non-executable file, a
-      # target-arch binary) reports the reason there, with stderr empty.
-      message(FATAL_ERROR
-        "rapidproto_generate(${target}): ${_cli_bin} --list-outputs failed (${_list_rc}):\n"
-        "${_list_err}")
-    endif()
-    string(REPLACE "\n" ";" _listed "${_listed}")
+    _rapidproto_query(_listed ${target} "${_cli_bin}" ${_common} ${_model_flags}
+                      --out-dir "${RPG_OUT_DIR}" --list-outputs ${_protos_abs})
     foreach(_rel IN LISTS _listed)
       if(NOT _rel STREQUAL "")
         list(APPEND _outputs "${RPG_OUT_DIR}/${_rel}")
       endif()
     endforeach()
-    execute_process(
-      COMMAND "${_cli_bin}" ${_common} ${_model_flags} --out-dir "${RPG_OUT_DIR}"
-              --list-inputs ${_protos_abs}
-      OUTPUT_VARIABLE _inputs ERROR_VARIABLE _in_err RESULT_VARIABLE _in_rc)
-    if(NOT _in_rc EQUAL 0)
-      message(FATAL_ERROR
-        "rapidproto_generate(${target}): ${_cli_bin} --list-inputs failed (${_in_rc}):\n"
-        "${_in_err}")
-    endif()
-    string(REPLACE "\n" ";" _inputs "${_inputs}")
+    _rapidproto_query(_inputs ${target} "${_cli_bin}" ${_common} ${_model_flags}
+                      --out-dir "${RPG_OUT_DIR}" --list-inputs ${_protos_abs})
     # The BINARY is a configure input too: upgrading an installed rapidproto in place must re-run
     # the query, or a version emitting a different file set leaves the declared list stale.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_inputs} "${_cli_bin}")
@@ -422,16 +422,19 @@ function(rapidproto_generate target)
   # command's FIRST output, so overlapping SECONDARY outputs (with a shared OUT_DIR, always at
   # least rapidproto/runtime.hpp) configure cleanly everywhere -- then Ninja hard-errors at build
   # ("multiple rules generate") while Make SILENTLY resolves them by whichever target builds last.
-  # Refused in both modes, at configure -- give each target its own OUT_DIR.
-  get_property(_taken GLOBAL PROPERTY _rapidproto_declared_outputs)
+  # Refused in both modes, at configure -- give each target its own OUT_DIR. Each declared path
+  # records the target that declared it, for the error.
   foreach(_out IN LISTS _outputs)
-    if("${_out}" IN_LIST _taken)
+    get_property(_owner GLOBAL PROPERTY "_rapidproto_output:${_out}")
+    if(NOT "${_owner}" STREQUAL "")
       message(FATAL_ERROR
-        "rapidproto_generate(${target}): ${_out} is already generated by another "
-        "rapidproto_generate() target -- two targets must not share an OUT_DIR")
+        "rapidproto_generate(${target}): rapidproto_generate(${_owner}) writes '${_out}' too; "
+        "give each target its own OUT_DIR")
     endif()
   endforeach()
-  set_property(GLOBAL APPEND PROPERTY _rapidproto_declared_outputs ${_outputs})
+  foreach(_out IN LISTS _outputs)
+    set_property(GLOBAL PROPERTY "_rapidproto_output:${_out}" "${target}")
+  endforeach()
 
   # Name the depfile off the first header -- in BOTH modes the first entry's first decoder header:
   # the CLI plans entries before imports and decoders before the common header precisely so that

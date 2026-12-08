@@ -13,7 +13,7 @@ int main() {
     const auto* pt = rp::arena::tp::Point::decode(
         rapidproto::ByteView(reinterpret_cast<const char*>(wire), sizeof wire), arena);
     if (pt == nullptr || pt->x() != 3 || pt->y() != 4) {
-        std::puts("FAIL: point did not decode as {3, 4}");
+        std::fputs("error: tp.Point did not decode as {3, 4}\n", stderr);
         return 1;
     }
     std::puts("ok: decoded tp.Point{3, 4}");
