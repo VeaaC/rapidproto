@@ -80,7 +80,7 @@ build.
 ## Streaming, decode profiles and serde
 
 - [`.stream(true)`][stream] generates the streaming decoders as well.
-- [`.field_modes(...)`][field-modes] applies a decode profile, which can drop fields, keep
+- [`.field_modes_file(...)`][field-modes] applies a decode profile, which can drop fields, keep
   sub-messages as raw bytes or flag messages that had unknown fields.
 - [`.serde(true)`][serde] adds `serde::Serialize` impls. They need `rapidproto`'s `serde` feature.
 
@@ -91,8 +91,8 @@ compiler, a step that takes ten seconds or more on a clean build. If there's no 
 build fails, the build script falls back to the [wasm generator][how], a prebuilt WebAssembly copy
 that runs in the wasmi interpreter. Either way, the generated code is identical.
 
-A fallback shows up as a warning, `rapidproto-build uses the slower wasm generator`, followed by
-the reason the C++ build failed.
+A fallback shows up as a warning, `rapidproto-build fell back to the slower wasm generator`,
+followed by the reason the C++ build failed and a second warning that says what to do.
 
 With a working compiler you can drop the fallback. Setting
 `default-features = false, features = ["native"]` leaves out the wasm generator's roughly 60
@@ -139,7 +139,7 @@ in the code generated from your schemas.
 [new]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.new
 [docs]: https://docs.rs/rapidproto-build
 [stream]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.stream
-[field-modes]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes
+[field-modes]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes_file
 [serde]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.serde
 [how]: https://docs.rs/rapidproto-build/latest/rapidproto_build/#how-the-generator-runs
 [license]: https://github.com/VeaaC/rapidproto/blob/main/rust/rapidproto-build/LICENSE

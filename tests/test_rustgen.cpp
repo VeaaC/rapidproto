@@ -1295,7 +1295,7 @@ namespace {
 
 // Builds a frame field by field, as the rapidproto-build crate encodes one.
 struct FrameBuilder {
-    std::string bytes = "RPWF5\n";
+    std::string bytes = "RPWF6\n";
     FrameBuilder& u32(std::uint32_t value) {
         for (unsigned i = 0; i < 4; ++i) {
             bytes.push_back(static_cast<char>((value >> (8U * i)) & 0xFFU));
@@ -1317,8 +1317,12 @@ struct FrameOptions {
     bool arena = true;
     bool stream = false;
     std::string_view module_path = "crate";
-    std::string_view modes;
+    std::string_view modes;  // one profile, `p.modes`, unless empty
     bool serde = false;
+    // Directive, name. Initialized, or the aggregate inits that leave it out trip
+    // -Wmissing-field-initializers.
+    // NOLINTNEXTLINE(readability-redundant-member-init): see above
+    std::vector<std::pair<std::string_view, std::string_view>> lines = {};
 };
 
 // A frame generating `body` as its one entry, `a.proto`.
@@ -1326,9 +1330,29 @@ std::string frame_for(std::string_view body, const FrameOptions& options = {}) {
     FrameBuilder frame;
     frame.u32(1).str("a.proto");
     frame.u32(1).str("a.proto").str(body);
-    frame.str(options.modes).u8(false).u8(options.arena).u8(options.stream).u8(options.serde);
+    if (options.modes.empty()) {
+        frame.u32(0);
+    } else {
+        frame.u32(1).str("p.modes").str(options.modes);
+    }
+    frame.u32(static_cast<std::uint32_t>(options.lines.size()));
+    for (const auto& [directive, name] : options.lines) {
+        frame.str(directive).str(name);
+    }
+    frame.u8(false).u8(options.arena).u8(options.stream).u8(options.serde);
     frame.str(options.module_path);
     return frame.bytes;
+}
+
+// The parts of frame_output's success form: the warnings, then the generated Rust.
+std::pair<std::string, std::string> split_output(const std::string& output) {
+    REQUIRE(output.size() >= 4);
+    std::size_t length = 0;
+    for (std::size_t i = 0; i < 4; ++i) {
+        length |= static_cast<std::size_t>(static_cast<unsigned char>(output[i])) << (8U * i);
+    }
+    REQUIRE(output.size() >= 4 + length);
+    return {output.substr(4, length), output.substr(4 + length)};
 }
 
 constexpr std::string_view kFrameSchema =
@@ -1352,25 +1376,57 @@ TEST_CASE("rustgen frame: a malformed frame fails with its first error") {
         CHECK(result.status == FrameStatus::kBadFrame);
         CHECK(has(result.text, message));
     };
-    bad_frame("", "not a RPWF5 frame");
-    bad_frame("RPWF4\n", "not a RPWF5 frame");
+    bad_frame("", "error: input is not a RPWF6 frame");
+    bad_frame("RPWF5\n", "not a RPWF6 frame");
     bad_frame(valid.substr(0, valid.size() - 1), "truncated");  // the last length prefix cut short
     bad_frame(valid + "x", "trailing bytes");
-    // A count far past the data stops at the first failed read (and reserves only what fits).
+    // A count far past the data stops at the first failed read (and reserves only what fits), for
+    // the entries, the sources, the profiles and the lines.
     bad_frame(FrameBuilder{}.u32(0xFFFFFFFFU).bytes, "truncated");
+    bad_frame(FrameBuilder{}.u32(0).u32(0xFFFFFFFFU).bytes, "truncated");
+    bad_frame(FrameBuilder{}.u32(0).u32(0).u32(0xFFFFFFFFU).bytes, "truncated");
+    bad_frame(FrameBuilder{}.u32(0).u32(0).u32(0).u32(0xFFFFFFFFU).bytes, "truncated");
 }
 
 TEST_CASE("rustgen frame: bad options, an unresolved schema and a bad profile each have a status") {
-    CHECK(run_frame(frame_for(kFrameSchema, {false, false, "crate", ""})).status ==
-          FrameStatus::kBadFrame);
+    const auto none = run_frame(frame_for(kFrameSchema, {false, false, "crate", ""}));
+    CHECK(none.status == FrameStatus::kBadFrame);
+    CHECK(none.text == "error: the arena and the streaming decoders are both turned off");
 
     const auto missing = run_frame(frame_for(R"(syntax = "proto3"; import "b.proto";)"));
     CHECK(missing.status == FrameStatus::kResolveError);
-    CHECK(has(missing.text, "b.proto"));
+    CHECK(missing.text ==
+          "a.proto:1:27: error: cannot find 'b.proto'\n"
+          "note: include the directory this import path is relative to");
 
+    // A profile's errors name it; a line given on its own has no location.
     const auto profile =
-        run_frame(frame_for(kFrameSchema, {true, false, "crate", "drop t.Nope\n"}));
+        run_frame(frame_for(kFrameSchema, {true, false, "crate", "# lean\ndrop t.Nope\n"}));
     CHECK(profile.status == FrameStatus::kModesError);
+    CHECK(profile.text == "p.modes:2:6: error: no field or type named 't.Nope'");
+    FrameOptions single;
+    single.lines = {{"drop", "t.M"}, {"raw", "t.M"}};
+    const auto clash = run_frame(frame_for(kFrameSchema, single));
+    CHECK(clash.status == FrameStatus::kModesError);
+    CHECK(clash.text == "error: 't.M' is already dropped");
+    single.lines = {{"keep", "t.M.x"}};
+    CHECK(run_frame(frame_for(kFrameSchema, single)).text ==
+          "error: unknown profile directive 'keep'");
+}
+
+TEST_CASE("rustgen frame: warnings come ahead of the generated code") {
+    const auto result = run_frame(frame_for(R"(syntax = "proto2"; package t;
+        message M { option message_set_wire_format = true; extensions 4 to max; })"));
+    REQUIRE(result.status == FrameStatus::kOk);
+    CHECK(result.warnings ==
+          "a.proto:2:17: warning: 't.M' uses the MessageSet wire format, so all of it decodes as "
+          "unknown fields\n");
+    const auto [warnings, code] = split_output(rapidproto::rustgen::frame_output(result));
+    CHECK(warnings == result.warnings);
+    CHECK(code == result.text);
+    // No warnings: an empty section, still with its length.
+    const auto plain = rapidproto::rustgen::frame_output(run_frame(frame_for(kFrameSchema)));
+    CHECK(split_output(plain).first.empty());
 }
 
 TEST_CASE("rustgen frame: the module path is a path from the crate root") {

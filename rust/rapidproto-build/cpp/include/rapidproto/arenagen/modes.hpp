@@ -45,11 +45,12 @@ enum class FieldMode : std::uint8_t { Materialize, Raw, Drop };
 
 // Where an entry came from, which its errors point at. For a profile line it is the name's place
 // in the file, which the caller registered in a SourceRegistry (render_error then prints
-// `file:line:col: error: ...`); for a flag it is the flag's name.
+// `file:line:col: error: ...`). An entry given on its own has no place, and its errors no
+// location; `flag` may name the flag that gave it, for the caller's own messages.
 struct Origin {
     SourceId source;              // valid for a profile line
     std::size_t byte_offset = 0;  // the entry's name in that source
-    std::string flag;             // "--drop", "--raw", "--unknown" for a flag
+    std::string flag;             // "--drop", "--raw", "--unknown" for an entry from a flag
 
     [[nodiscard]] static Origin from_flag(std::string name) {
         Origin origin;

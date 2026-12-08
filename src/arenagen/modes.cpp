@@ -309,20 +309,21 @@ Error unknown_name(const Origin& origin, std::string_view name, const SymbolTabl
 // Resolve one entry into `sel`; nullopt on success.
 std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symbols,
                                  Selection& sel) {
-    if (entry.name.empty()) {
-        return error_at(entry.origin, "empty name");
-    }
     if (entry.mode == FieldMode::Materialize) {
         return error_at(entry.origin, "an entry drops or keeps raw; decoding is the default");
+    }
+    if (entry.name.empty()) {
+        const std::string_view word = mode_word(entry.mode);
+        return error_at(entry.origin,
+                        quoted(word) + " needs " + std::string(directive_takes(word)));
     }
     const std::string fqn = normalize_name(entry.name);
     const auto conflict = [&](FieldMode existing) {
         Error error =
             error_at(entry.origin, quoted(entry.name) + " is already " + mode_done(existing));
-        const Origin& other = sel.origins[std::string(mode_word(existing)) + " " + fqn];
-        if (!other.flag.empty()) {
-            error.note = Note{{}, 0, "by " + quoted(other.flag)};
-        } else if (other.source.valid()) {
+        // A note can only point at a line in a file; an entry given on its own needs none.
+        if (const Origin& other = sel.origins[std::string(mode_word(existing)) + " " + fqn];
+            other.source.valid()) {
             error.note = Note{other.source, other.byte_offset, "by this entry"};
         }
         return error;
@@ -450,7 +451,8 @@ void apply_selection(const Selection& sel, const ResolvedFileSet& set, FieldMode
 std::optional<Error> apply_unknown_entry(const UnknownEntry& entry, const SymbolTable& symbols,
                                          FieldModes& out, std::vector<std::string>& lines) {
     if (entry.name.empty()) {
-        return error_at(entry.origin, "empty name");
+        return error_at(entry.origin,
+                        "'unknown-fields' needs " + std::string(directive_takes("unknown-fields")));
     }
     const std::string fqn = normalize_name(entry.name);
     const auto it = symbols.messages.find(fqn);

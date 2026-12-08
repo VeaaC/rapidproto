@@ -24,12 +24,12 @@
 #include "rapidproto/rustgen/names.hpp"      // is_raw_ineligible
 #include "rapidproto/rustgen/pipeline.hpp"
 #include "rapidproto/source.hpp"
-#include "rapidproto/source_id.hpp"
 
 namespace rapidproto::rustgen {
 namespace {
 
 constexpr unsigned kBitsPerByte = 8;
+constexpr std::uint32_t kByteMask = 0xFFU;
 constexpr std::size_t kU32Bytes = 4;  // width of a little-endian u32 (and of each length prefix)
 
 // A forward cursor over the frame. Every read is bounds-checked against the end, so a truncated or
@@ -42,10 +42,10 @@ public:
     explicit FrameReader(std::string_view data) : m_data(data) {}
 
     void expect_magic() {
-        static constexpr std::string_view kMagic = "RPWF5\n";
+        static constexpr std::string_view kMagic = "RPWF6\n";
         // substr clamps to what is present, so a short input simply compares unequal -- no throw.
         if (m_data.substr(m_pos, kMagic.size()) != kMagic) {
-            fail("input is not a RPWF5 frame");
+            fail("input is not a RPWF6 frame");
             return;
         }
         m_pos += kMagic.size();
@@ -143,15 +143,22 @@ bool is_module_path(std::string_view path) {
     return true;
 }
 
-FrameResult failure(FrameStatus status, std::string message) {
-    return FrameResult{status, std::move(message)};
+// A failure whose `rendered` diagnostic is ready to print.
+FrameResult failure(FrameStatus status, std::string rendered) {
+    return FrameResult{status, std::move(rendered), {}};
+}
+
+// A failure with no location, rendered as "error: <message>".
+FrameResult failure_at_nowhere(FrameStatus status, const std::string& message) {
+    return failure(status, render_error(Error{0, message}, SourceRegistry{}));
 }
 
 // A decoded frame.
 struct Request {
     std::vector<std::string> entries;
     std::unordered_map<std::string, std::string> sources;  // name -> body (the host's superset)
-    std::string modes_text;
+    std::vector<std::pair<std::string, std::string>> profiles;  // name, `.modes` text
+    std::vector<std::pair<std::string, std::string>> lines;     // directive, name
     bool unknown_all = false;
     bool emit_arena = false;
     bool emit_stream = false;
@@ -183,7 +190,17 @@ std::optional<std::string> read_request(std::string_view frame, Request& request
         request.sources.emplace(std::move(name), std::move(body));
     }
 
-    request.modes_text = reader.bytes();
+    // Profiles and lines are pairs of strings, at least two length prefixes each.
+    for (auto* pairs : {&request.profiles, &request.lines}) {
+        const std::uint32_t n_pairs = reader.u32();
+        pairs->reserve(
+            std::min<std::size_t>(n_pairs, reader.remaining() / (kU32Bytes + kU32Bytes)));
+        for (std::uint32_t i = 0; i < n_pairs && reader.ok(); ++i) {
+            std::string first = reader.bytes();
+            std::string second = reader.bytes();
+            pairs->emplace_back(std::move(first), std::move(second));
+        }
+    }
     request.unknown_all = reader.u8() != 0;
     request.emit_arena = reader.u8() != 0;
     request.emit_stream = reader.u8() != 0;
@@ -202,7 +219,12 @@ std::optional<std::string> check_options(const Request& request) {
         return "no entry files given";
     }
     if (!request.emit_arena && !request.emit_stream) {
-        return "no decoder model selected: enable arena and/or stream";
+        return "the arena and the streaming decoders are both turned off";
+    }
+    for (const auto& [directive, name] : request.lines) {
+        if (directive != "drop" && directive != "raw" && directive != "unknown-fields") {
+            return "unknown profile directive '" + directive + "'";
+        }
     }
     if (!is_module_path(request.module_path)) {
         return "module path '" + request.module_path +
@@ -211,27 +233,36 @@ std::optional<std::string> check_options(const Request& request) {
     return std::nullopt;
 }
 
-// The request's field modes into `modes`; the error message if the profile is malformed or names
-// something that does not exist. The `.modes` text covers the drop/raw/unknown-fields directives
-// (exactly the C++ CLI's --field-modes/--drop/--raw/--unknown, which the host serializes into that
-// text); the global --unknown-present rides as its own flag.
+// The request's field modes into `modes`; the rendered error if a profile is malformed or names
+// something that does not exist. The profiles and lines are the C++ CLI's --field-modes and
+// --drop/--raw/--unknown, the lines first, as the C++ CLI applies them; the global
+// --unknown-present rides as its own flag.
 std::optional<std::string> resolve_modes(const Request& request, const ResolvedFileSet& set,
                                          const SymbolTable& symbols, arenagen::FieldModes& modes) {
-    if (request.modes_text.empty() && !request.unknown_all) {
+    if (request.profiles.empty() && request.lines.empty() && !request.unknown_all) {
         return std::nullopt;
     }
     arenagen::FieldModesSpec spec;
     spec.unknown_all = request.unknown_all;
-    SourceRegistry profile;  // so an error about an entry can point at its line
-    if (!request.modes_text.empty()) {
-        const SourceId id = profile.add("<field-modes>", request.modes_text);
-        if (auto r = arenagen::parse_modes_file(request.modes_text, id, spec); !r) {
-            return render_error(r.error(), profile);
+    for (const auto& [directive, name] : request.lines) {
+        if (directive == "unknown-fields") {
+            spec.unknowns.push_back({name, {}});
+        } else {
+            spec.entries.push_back(
+                {directive == "drop" ? arenagen::FieldMode::Drop : arenagen::FieldMode::Raw,
+                 name,
+                 {}});
+        }
+    }
+    SourceRegistry profiles;  // so an error about an entry can point at its line
+    for (const auto& [name, text] : request.profiles) {
+        if (auto r = arenagen::parse_modes_file(text, profiles.add(name, text), spec); !r) {
+            return render_error(r.error(), profiles);
         }
     }
     auto resolved = arenagen::resolve_field_modes(spec, set, symbols);
     if (!resolved) {
-        return render_error(resolved.error(), profile);
+        return render_error(resolved.error(), profiles);
     }
     modes = std::move(resolved).value();
     return std::nullopt;
@@ -267,11 +298,18 @@ FrameResult generate(const Request& request) {
         return failure(FrameStatus::kModesError, std::move(*error));
     }
 
+    std::string warnings;
+    for (const Error& warning : symbols.warnings) {
+        warnings += render_warning(warning, registry);
+        warnings += '\n';
+    }
+
     // Plan layouts and emit the merged module tree through the shared post-analysis pipeline, the
     // exact tail native rustgen runs (see rustgen/pipeline.hpp) -- so the two cannot drift.
     const RustOptions options{request.emit_arena, request.emit_stream, request.module_path,
                               request.emit_serde};
-    return FrameResult{FrameStatus::kOk, generate_rust(set, symbols, modes, options)};
+    return FrameResult{FrameStatus::kOk, generate_rust(set, symbols, modes, options),
+                       std::move(warnings)};
 }
 
 }  // namespace
@@ -279,12 +317,27 @@ FrameResult generate(const Request& request) {
 FrameResult run_frame(std::string_view frame) {
     Request request;
     if (auto error = read_request(frame, request)) {
-        return failure(FrameStatus::kBadFrame, std::move(*error));
+        return failure_at_nowhere(FrameStatus::kBadFrame, *error);
     }
     if (auto error = check_options(request)) {
-        return failure(FrameStatus::kBadFrame, std::move(*error));
+        return failure_at_nowhere(FrameStatus::kBadFrame, *error);
     }
     return generate(request);
+}
+
+std::string frame_output(const FrameResult& result) {
+    if (result.status != FrameStatus::kOk) {
+        return result.text;
+    }
+    std::string out;
+    out.reserve(kU32Bytes + result.warnings.size() + result.text.size());
+    const auto length = static_cast<std::uint32_t>(result.warnings.size());
+    for (std::size_t i = 0; i < kU32Bytes; ++i) {
+        out.push_back(static_cast<char>((length >> (kBitsPerByte * i)) & kByteMask));
+    }
+    out += result.warnings;
+    out += result.text;
+    return out;
 }
 
 }  // namespace rapidproto::rustgen

@@ -250,11 +250,14 @@ TEST_CASE("modes: validation rejects unknown names, oneof members, required drop
           "error: cannot drop oneof member 'm.Msg.a'");
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.must"}}) ==
           "error: cannot drop required field 'm.Msg.must'");
+    CHECK(err_of({{arenagen::FieldMode::Drop, ""}}) == "error: 'drop' needs a field or type");
+    CHECK(err_of({{arenagen::FieldMode::Raw, ""}}) == "error: 'raw' needs a field or type");
+    // With no line in a file to point at, a conflict has no note.
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Msg.one_blob"},
                   {arenagen::FieldMode::Raw, "m.Msg.one_blob"}}) ==
-          "error: 'm.Msg.one_blob' is already dropped\nnote: by '--drop'");
+          "error: 'm.Msg.one_blob' is already dropped");
     CHECK(err_of({{arenagen::FieldMode::Drop, "m.Blob"}, {arenagen::FieldMode::Raw, "m.Blob"}}) ==
-          "error: 'm.Blob' is already dropped\nnote: by '--drop'");
+          "error: 'm.Blob' is already dropped");
     // Raw applies to message-typed fields only: a payload is what the later decode() consumes.
     CHECK(err_of({{arenagen::FieldMode::Raw, "m.Msg.debug"}}) ==
           "error: cannot keep non-message field 'm.Msg.debug' raw");
@@ -369,6 +372,8 @@ TEST_CASE("modes: unknown-fields selects per message, folds into the id, and val
     CHECK(err_of("Nested") ==
           "error: no message named 'Nested'\nnote: write the name in full, as in 'm.Msg.Nested'");
     CHECK(err_of("Msg.debug") == "error: no message named 'Msg.debug'");
+    // An empty name, which only the Rust API can give, is worded as a bare directive line.
+    CHECK(err_of("") == "error: 'unknown-fields' needs a message");
 }
 
 TEST_CASE("modes: parser handles CRLF and a missing trailing newline; identifiers enforced") {

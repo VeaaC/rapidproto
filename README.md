@@ -301,7 +301,7 @@ cover Rust as well.
   protoc-generated code
 - [Decode profiles](docs/profiles.md): dropping fields, keeping sub-messages as raw bytes and
   tracking unknown fields. Rust sets them with
-  [`Config::field_modes`](https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes).
+  [`Config::field_modes_file`](https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes_file).
 - [CLI & CMake](docs/integration.md): generator flags, CMake, package managers, cross-compiling
 - [Reading OpenStreetMap files](docs/osm-pbf.md): one small program per decoder, each printing
   statistics about an OpenStreetMap PBF file

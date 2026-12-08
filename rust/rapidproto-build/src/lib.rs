@@ -58,10 +58,11 @@
 //! Some other methods change the output:
 //!
 //! - [`Config::stream`] adds streaming decoders.
-//! - [`Config::field_modes`] sets a decode profile.
+//! - [`Config::field_modes_file`] and [`Config::field_modes`] add a decode profile, and
+//!   [`Config::drop`], [`Config::raw`] and [`Config::unknown_fields`] add single profile entries.
 //! - [`Config::serde`] makes the arena messages and enums serializable with serde.
 //!
-//! [`Config::generate`] hands you the code as a `String` and writes nothing.
+//! [`Config::generate`] hands you the code and the schema's warnings, and writes nothing.
 //!
 //! To keep the generated code under version control and review its diffs like any other source,
 //! generate it with the `rapidproto-rust` command instead of a build script.
@@ -78,8 +79,9 @@
 //! The `native` and `wasm` features choose which of them your build has, and the default has both.
 //! `Config` then uses the native generator if it built and the wasm generator if it didn't. When it
 //! falls back, the first `compile` call prints a warning that begins
-//! `rapidproto-build uses the slower wasm generator` and gives the reason. To build one generator
-//! only, set `default-features = false` and pick its feature:
+//! `rapidproto-build fell back to the slower wasm generator` and gives the reason, then a second
+//! one that says what to do; [`fallback_reason`] gives the reason too. To build one generator only,
+//! set `default-features = false` and pick its feature:
 //!
 //! - `native` leaves out the interpreter and its dependencies. Without a C++ compiler your crate
 //!   then fails to build, with no generator to fall back to.
@@ -138,18 +140,30 @@ use std::env;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-/// Why this build uses the wasm generator although the `native` feature is on: the reason the
-/// native one did not build. `None` when it built, or was not asked for.
-#[doc(hidden)]
-pub const NATIVE_FALLBACK: Option<&str> = option_env!("RAPIDPROTO_BUILD_FALLBACK");
+/// Why this build of the crate uses the wasm generator although the `native` feature is on: the
+/// reason the native one did not build, such as `no C++17 compiler could build it`. `None` when it
+/// built, or when the `native` feature is off.
+///
+/// [`Config::compile`] prints it in a cargo warning. A program that calls [`Config::generate`]
+/// can print it itself.
+pub fn fallback_reason() -> Option<&'static str> {
+    NATIVE_FALLBACK
+}
 
-/// One in-memory source file: `name` is how an `import` refers to it (e.g. `"types.proto"`), and
-/// `body` is its text.
+/// See [`fallback_reason`].
+const NATIVE_FALLBACK: Option<&str> = option_env!("RAPIDPROTO_BUILD_FALLBACK");
+
+/// With [`NATIVE_FALLBACK`], what to do in the build to get the native generator.
+const NATIVE_FALLBACK_FIX: Option<&str> = option_env!("RAPIDPROTO_BUILD_FALLBACK_FIX");
+
+/// One in-memory file: a `.proto` source, named as an `import` spells it (e.g. `"types.proto"`), or
+/// a decode profile, named as its errors call it.
 #[doc(hidden)]
+#[derive(Clone, Debug)]
 pub struct SourceFile {
-    /// How an `import` statement spells this file (e.g. `"types.proto"`).
+    /// The file's name.
     pub name: String,
-    /// The file's `.proto` text.
+    /// The file's text.
     pub body: String,
 }
 
@@ -162,9 +176,12 @@ pub struct Request {
     pub entries: Vec<String>,
     /// The entries and every file they may import (a superset is fine).
     pub sources: Vec<SourceFile>,
-    /// A decode profile — the text of a `.modes` file (`drop` / `raw` / `unknown-fields` lines) — or
-    /// empty for the default (decode every field).
-    pub modes: String,
+    /// Decode profiles: each a `.modes` file's text (`drop` / `raw` / `unknown-fields` lines), and
+    /// the name its errors call it. None for the default (decode every field).
+    pub profiles: Vec<SourceFile>,
+    /// Profile lines given on their own: the directive (`drop`, `raw` or `unknown-fields`) and the
+    /// name it takes.
+    pub lines: Vec<(String, String)>,
     /// Reserve space to track unknown fields on every message (see [`Config::unknown_present`]).
     pub unknown_present: bool,
     /// Emit the random-access `arena` decoder model (default on; see [`Config::arena`]).
@@ -183,7 +200,8 @@ impl Default for Request {
         Request {
             entries: Vec::new(),
             sources: Vec::new(),
-            modes: String::new(),
+            profiles: Vec::new(),
+            lines: Vec::new(),
             unknown_present: false,
             arena: true,
             stream: false,
@@ -194,43 +212,96 @@ impl Default for Request {
 }
 
 /// An error from the generator.
-#[derive(Debug)]
+///
+/// It displays as one line, such as `shop.proto:3:5: unknown type 'Money' in message 'shop.Order'`.
+/// Its `Debug` form, which a build script's `main` prints when it returns the error, adds the
+/// `note:` lines that follow it.
 pub struct GenError {
     /// The generator's status: 2 for a malformed request, 3 for a schema that does not resolve, 4 for
-    /// a bad decode profile; negative for an I/O or internal failure. The tests and the CLI read it.
+    /// a bad decode profile; negative for an I/O or internal failure. The tests read it.
     #[doc(hidden)]
     pub code: i32,
-    /// A description of the failure.
+    /// The diagnostic as `rapidproto-rust` prints it: `shop.proto:3:5: error: unknown type ...`, or
+    /// `error: ...` without a location, then any `note:` lines.
     pub message: String,
+}
+
+impl GenError {
+    /// An error with no location, from `message` and any `note:` lines after it.
+    fn new(code: i32, message: impl std::fmt::Display) -> Self {
+        GenError {
+            code,
+            message: format!("error: {message}"),
+        }
+    }
+
+    /// The diagnostic without its `error:` marker.
+    fn unmarked(&self) -> String {
+        without_severity(&self.message, "error")
+    }
+}
+
+/// `diagnostic` with the `<severity>: ` after its location removed, or at its start when it has no
+/// location: `a.proto:1:2: error: x` becomes `a.proto:1:2: x`.
+fn without_severity(diagnostic: &str, severity: &str) -> String {
+    let marker = format!(": {severity}: ");
+    let first_line = diagnostic.lines().next().unwrap_or_default();
+    // A location ends in `:<line>:<col>`, which keeps a path that itself holds the marker intact.
+    let is_number = |part: Option<&str>| {
+        part.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    };
+    let located = first_line
+        .match_indices(&marker)
+        .map(|(at, _)| at)
+        .find(|&at| {
+            let mut parts = first_line[..at].rsplitn(3, ':');
+            let (column, line) = (parts.next(), parts.next());
+            is_number(column) && is_number(line) && parts.next().is_some()
+        });
+    match located {
+        Some(at) => format!(
+            "{}: {}",
+            &diagnostic[..at],
+            &diagnostic[at + marker.len()..]
+        ),
+        None => diagnostic
+            .strip_prefix(&marker[2..])
+            .unwrap_or(diagnostic)
+            .to_owned(),
+    }
 }
 
 impl std::fmt::Display for GenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "generator failed (status {}): {}",
-            self.code, self.message
-        )
+        f.write_str(self.unmarked().lines().next().unwrap_or_default())
+    }
+}
+
+impl std::fmt::Debug for GenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.unmarked())
     }
 }
 
 impl std::error::Error for GenError {}
 
-/// Encodes a [`Request`] into the byte frame the generator takes, through either backend: a `RPWF5`
-/// magic, then little-endian-u32-counted entry names, u32-counted `{name, body}` sources, the
-/// `.modes` text, a one-byte unknown-present flag, two one-byte model flags (arena, stream), a one-byte
-/// serde flag, and the module path. Bodies are length-prefixed, so a proto's newlines/quotes need no
-/// escaping. The generator validates the options; the decode side is `rapidproto/rustgen/frame.hpp`
-/// in the repository.
+/// Encodes a [`Request`] into the byte frame the generator takes, through either backend: a `RPWF6`
+/// magic, then little-endian-u32-counted entry names, u32-counted `{name, body}` sources, u32-counted
+/// `{name, text}` profiles, u32-counted `{directive, name}` profile lines, a one-byte unknown-present
+/// flag, two one-byte model flags (arena, stream), a one-byte serde flag, and the module path. Bodies
+/// are length-prefixed, so a proto's newlines/quotes need no escaping. The generator validates the
+/// options; the decode side is `rapidproto/rustgen/frame.hpp` in the repository.
 mod frame {
     use super::{GenError, Request};
 
     /// Write a u32 little-endian count/length, rejecting (never truncating) a value past u32::MAX --
     /// so a pathologically large source can't silently wrap its length prefix and corrupt the frame.
     fn put_len(buf: &mut Vec<u8>, n: usize) -> Result<(), GenError> {
-        let len = u32::try_from(n).map_err(|_| GenError {
-            code: -1,
-            message: format!("frame field too large: {n} bytes (max {})", u32::MAX),
+        let len = u32::try_from(n).map_err(|_| {
+            GenError::new(
+                -1,
+                "the schemas and profiles are over the generator's 4 GiB limit",
+            )
         })?;
         buf.extend_from_slice(&len.to_le_bytes());
         Ok(())
@@ -244,17 +315,28 @@ mod frame {
 
     pub(super) fn encode(request: &Request) -> Result<Vec<u8>, GenError> {
         let mut buf = Vec::new();
-        buf.extend_from_slice(b"RPWF5\n");
+        buf.extend_from_slice(b"RPWF6\n");
         put_len(&mut buf, request.entries.len())?;
         for entry in &request.entries {
             put_bytes(&mut buf, entry.as_bytes())?;
         }
-        put_len(&mut buf, request.sources.len())?;
-        for source in &request.sources {
-            put_bytes(&mut buf, source.name.as_bytes())?;
-            put_bytes(&mut buf, source.body.as_bytes())?;
+        for files in [&request.sources, &request.profiles] {
+            put_len(&mut buf, files.len())?;
+            for file in files {
+                put_bytes(&mut buf, file.name.as_bytes())?;
+                put_bytes(&mut buf, file.body.as_bytes()).map_err(|_| {
+                    GenError::new(
+                        -1,
+                        format!("'{}' is over the generator's 4 GiB limit", file.name),
+                    )
+                })?;
+            }
         }
-        put_bytes(&mut buf, request.modes.as_bytes())?;
+        put_len(&mut buf, request.lines.len())?;
+        for (directive, name) in &request.lines {
+            put_bytes(&mut buf, directive.as_bytes())?;
+            put_bytes(&mut buf, name.as_bytes())?;
+        }
         buf.push(u8::from(request.unknown_present));
         buf.push(u8::from(request.arena));
         buf.push(u8::from(request.stream));
@@ -283,9 +365,22 @@ pub const BACKENDS: &[Backend] = &[
     Backend::Wasm,
 ];
 
+/// What [`Config::generate`] makes: the code, and the schema's warnings.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct Generated {
+    /// The generated Rust.
+    pub code: String,
+    /// Each warning as `rapidproto-rust` prints it, such as
+    /// `shop.proto:3:9: warning: 'shop.Box' uses the MessageSet wire format, so all of it decodes
+    /// as unknown fields`. A warning names a part of the schema that the code decodes differently
+    /// than the schema says. The code compiles either way.
+    pub warnings: Vec<String>,
+}
+
 /// Run the generator on `request` through a given backend. Public for checking that the backends agree.
 #[doc(hidden)]
-pub fn generate_with(backend: Backend, request: &Request) -> Result<String, GenError> {
+pub fn generate_with(backend: Backend, request: &Request) -> Result<Generated, GenError> {
     let frame = frame::encode(request)?;
     let (status, text) = match backend {
         #[cfg(rp_native)]
@@ -293,14 +388,26 @@ pub fn generate_with(backend: Backend, request: &Request) -> Result<String, GenE
         #[cfg(feature = "wasm")]
         Backend::Wasm => wasm::run(frame)?,
     };
-    if status == 0 {
-        Ok(String::from_utf8_lossy(&text).into_owned())
-    } else {
-        Err(GenError {
+    if status != 0 {
+        return Err(GenError {
             code: status,
             message: String::from_utf8_lossy(&text).trim_end().to_owned(),
-        })
+        });
     }
+    // A little-endian u32 length and that many bytes of warnings, then the code.
+    let split = text.get(..4).and_then(|len| {
+        let len = usize::try_from(u32::from_le_bytes(len.try_into().ok()?)).ok()?;
+        let end = len.checked_add(4)?;
+        Some((text.get(4..end)?, text.get(end..)?))
+    });
+    let (warnings, code) = split.ok_or_else(|| internal("the generator's output is cut short"))?;
+    Ok(Generated {
+        code: String::from_utf8_lossy(code).into_owned(),
+        warnings: String::from_utf8_lossy(warnings)
+            .lines()
+            .map(str::to_owned)
+            .collect(),
+    })
 }
 
 /// The generator compiled by the build script, called in-process through its C ABI
@@ -326,7 +433,7 @@ mod native {
     // resolver's depth-capped recursion on a deep schema, whatever thread the caller is on.
     const STACK_BYTES: usize = 8 << 20;
 
-    /// The generator's status and its output (the generated Rust, or the error message).
+    /// The generator's status and its output (the warnings and the code, or the error message).
     pub(super) fn run(frame: &[u8]) -> Result<(i32, Vec<u8>), GenError> {
         std::thread::scope(|scope| {
             std::thread::Builder::new()
@@ -361,7 +468,7 @@ mod native {
         };
         if status == -1 {
             let detail = String::from_utf8_lossy(&text);
-            text = format!("internal error in the native generator: {detail}").into_bytes();
+            text = format!("error: internal error in the native generator: {detail}").into_bytes();
         }
         (status, text)
     }
@@ -385,7 +492,7 @@ mod wasm {
     /// in sync with the generator source.
     const RUSTGEN_WASM: &[u8] = include_bytes!("../wasm/rustgen.wasm");
 
-    /// The generator's status and its output (the generated Rust, or the error message).
+    /// The generator's status and its output (the warnings and the code, or the error message).
     pub(super) fn run(frame: Vec<u8>) -> Result<(i32, Vec<u8>), GenError> {
         // Validating the embedded generator is the one expensive step, and it never changes, so
         // compile it once and reuse it: a caller that generates many files pays that cost once, not
@@ -449,12 +556,20 @@ mod wasm {
     }
 }
 
-/// A failure inside the runtime (not a clean generator error): no exit code, so report it as -1.
+/// A failure inside the runtime or on the host (not a clean generator error): no exit code, so
+/// report it as -1.
 fn internal(error: impl std::fmt::Display) -> GenError {
-    GenError {
-        code: -1,
-        message: error.to_string(),
-    }
+    GenError::new(-1, error)
+}
+
+/// A decode profile as `Config` was given it.
+#[derive(Debug)]
+enum Profile {
+    /// From [`Config::field_modes_file`]: read when generating, its errors naming the path.
+    File(PathBuf),
+    /// From [`Config::field_modes`]: its errors call it `<field-modes>`, or `<field-modes N>` for
+    /// the Nth.
+    Text(String),
 }
 
 /// Options for generating decoders.
@@ -464,7 +579,8 @@ fn internal(error: impl std::fmt::Display) -> GenError {
 pub struct Config {
     module_path: String,
     includes: Vec<PathBuf>,
-    modes: String,
+    profiles: Vec<Profile>,
+    lines: Vec<(String, String)>, // directive, name
     unknown_present: bool,
     arena: bool,
     stream: bool,
@@ -476,7 +592,7 @@ impl Config {
     /// Creates a config whose output you include at `module_path`.
     ///
     /// A new config generates only arena decoders and applies no
-    /// [decode profile](Config::field_modes). Until you add directories with
+    /// [decode profile](Config::field_modes_file). Until you add directories with
     /// [`include`](Config::include), an import can name any `.proto` file under the current
     /// directory, by its path relative to it. A build script runs in the package root.
     ///
@@ -532,7 +648,8 @@ impl Config {
         Config {
             module_path: module_path.into(),
             includes: Vec::new(),
-            modes: String::new(),
+            profiles: Vec::new(),
+            lines: Vec::new(),
             unknown_present: false,
             arena: true,
             stream: false,
@@ -550,9 +667,9 @@ impl Config {
         self
     }
 
-    /// Sets a decode profile, which changes what the arena decoders store.
+    /// Adds the decode profile in the file at `path`, which changes what the arena decoders store.
     ///
-    /// `modes` holds one directive per line, and `#` starts a comment:
+    /// A profile holds one directive per line, and `#` starts a comment:
     ///
     /// - `drop pkg.Msg.field` removes the field and its accessor.
     /// - `raw pkg.Msg.field` keeps a message or group field as its encoded message. The accessor
@@ -566,6 +683,33 @@ impl Config {
     /// not apply to a `required` field. Naming such a field fails, and a directive for its type
     /// leaves it as it is. Streaming decoders ignore the profile.
     ///
+    /// The file is read when the code is generated, and its errors name it, as in
+    /// `lean.modes:3:6: no field or type named 'shop.Order.note'`. [`compile`](Config::compile)
+    /// tells cargo to run the build script again when it changes. Several profiles, and the entries
+    /// that [`drop`](Config::drop), [`raw`](Config::raw) and
+    /// [`unknown_fields`](Config::unknown_fields) add, combine into one.
+    ///
+    /// ```no_run
+    /// // build.rs
+    /// rapidproto_build::Config::new("crate::schema")
+    ///     .field_modes_file("lean.modes")
+    ///     .compile(&["shop.proto"])
+    ///     .expect("generate decoders");
+    /// ```
+    ///
+    /// [`ProtoBytes`]: https://docs.rs/rapidproto/latest/rapidproto/struct.ProtoBytes.html
+    pub fn field_modes_file(mut self, path: impl Into<PathBuf>) -> Self {
+        self.profiles.push(Profile::File(path.into()));
+        self
+    }
+
+    /// Adds a decode profile from its text, written as for
+    /// [`field_modes_file`](Config::field_modes_file).
+    ///
+    /// Its errors name it `<field-modes>`, as in
+    /// `<field-modes>:1:6: no field or type named 'shop.Order.notes'`. A second one is
+    /// `<field-modes 2>`, and so on.
+    ///
     /// ```no_run
     /// // build.rs
     /// rapidproto_build::Config::new("crate::schema")
@@ -573,10 +717,31 @@ impl Config {
     ///     .compile(&["shop.proto"])
     ///     .expect("generate decoders");
     /// ```
-    ///
-    /// [`ProtoBytes`]: https://docs.rs/rapidproto/latest/rapidproto/struct.ProtoBytes.html
     pub fn field_modes(mut self, modes: impl Into<String>) -> Self {
-        self.modes = modes.into();
+        self.profiles.push(Profile::Text(modes.into()));
+        self
+    }
+
+    /// Drops the field `name` from the arena decoders, or every field of the type `name`.
+    ///
+    /// It adds to the decode profile like a `drop` line, under the rules
+    /// [`field_modes_file`](Config::field_modes_file) lists.
+    pub fn drop(mut self, name: impl Into<String>) -> Self {
+        self.lines.push(("drop".to_owned(), name.into()));
+        self
+    }
+
+    /// Keeps the message or group field `name` encoded, for a later `decode`, or every such field
+    /// of the message type `name`.
+    pub fn raw(mut self, name: impl Into<String>) -> Self {
+        self.lines.push(("raw".to_owned(), name.into()));
+        self
+    }
+
+    /// Adds `has_unknown_fields()` to the arena message `message`.
+    pub fn unknown_fields(mut self, message: impl Into<String>) -> Self {
+        self.lines
+            .push(("unknown-fields".to_owned(), message.into()));
         self
     }
 
@@ -648,37 +813,64 @@ impl Config {
         self
     }
 
-    /// Generates decoders for `entries` and everything they import, and returns the code.
+    /// Generates decoders for `entries` and everything they import, and returns the code with the
+    /// schema's warnings, such as one for a message in the MessageSet wire format.
     ///
     /// Imports resolve against every `.proto` file under the include directories. An entry is named by
     /// its path relative to the first include directory that holds it, or by its file name if none
     /// does. [`Config::compile`] also writes the file and tells cargo when to re-run the build script.
-    pub fn generate(&self, entries: &[impl AsRef<Path>]) -> Result<String, GenError> {
+    pub fn generate(&self, entries: &[impl AsRef<Path>]) -> Result<Generated, GenError> {
+        // The profiles first, as rapidprotoc reads them.
+        let mut profiles = Vec::with_capacity(self.profiles.len());
+        let mut texts = 0;
+        for profile in &self.profiles {
+            profiles.push(match profile {
+                Profile::File(path) => SourceFile {
+                    name: path.display().to_string(),
+                    body: read_profile(path)?,
+                },
+                Profile::Text(text) => {
+                    texts += 1;
+                    SourceFile {
+                        name: if texts == 1 {
+                            "<field-modes>".to_owned()
+                        } else {
+                            format!("<field-modes {texts}>")
+                        },
+                        body: text.clone(),
+                    }
+                }
+            });
+        }
+
         // Canonicalize the include dirs once, so the source walk and the entry-key derivation compare
         // paths in the same absolute/normalized/symlink-resolved terms. Without this a `./`-prefixed
         // or relative-vs-absolute entry path would key differently from how an import names the same
         // file, splitting the closure into two entries.
-        let includes: Vec<PathBuf> = self
-            .include_dirs()
+        // Errors name a directory or an entry as it was given.
+        let cannot_read_dir = |dir: &Path, e: std::io::Error| {
+            internal(format!(
+                "cannot read include directory '{}': {}",
+                dir.display(),
+                io_reason(&e)
+            ))
+        };
+        let given = self.include_dirs();
+        let includes: Vec<PathBuf> = given
             .iter()
-            .map(|dir| {
-                dir.canonicalize()
-                    .map_err(|e| internal(format!("include dir {}: {e}", dir.display())))
-            })
+            .map(|dir| dir.canonicalize().map_err(|e| cannot_read_dir(dir, e)))
             .collect::<Result<_, _>>()?;
 
         let mut sources: BTreeMap<String, String> = BTreeMap::new();
-        for include in &includes {
-            collect_protos(include, include, &mut sources).map_err(internal)?;
+        for (include, dir) in includes.iter().zip(&given) {
+            collect_protos(include, include, &mut sources).map_err(|e| cannot_read_dir(dir, e))?;
         }
         let mut entry_names = Vec::with_capacity(entries.len());
         for entry in entries {
             let entry = entry.as_ref();
-            let canonical = entry
-                .canonicalize()
-                .map_err(|e| internal(format!("entry {}: {e}", entry.display())))?;
+            let canonical = entry.canonicalize().map_err(|e| cannot_read(entry, &e))?;
             let name = import_relative_name(&canonical, &includes);
-            let body = read(&canonical).map_err(internal)?;
+            let body = std::fs::read_to_string(&canonical).map_err(|e| cannot_read(entry, &e))?;
             sources.insert(name.clone(), body);
             entry_names.push(name);
         }
@@ -688,7 +880,8 @@ impl Config {
                 .into_iter()
                 .map(|(name, body)| SourceFile { name, body })
                 .collect(),
-            modes: self.modes.clone(),
+            profiles,
+            lines: self.lines.clone(),
             unknown_present: self.unknown_present,
             arena: self.arena,
             stream: self.stream,
@@ -705,26 +898,34 @@ impl Config {
     /// call whose first entry has the same name, such as `other/message.proto`, fails. Use
     /// [`Config::generate`] to write such files under names of your own.
     ///
-    /// Cargo re-runs the build script when an entry or a `.proto` file under the include
-    /// directories changes. `compile` arranges this with `cargo:rerun-if-changed` lines, which stop
-    /// Cargo from watching the rest of the package; if the build script reads another file, such as
-    /// a [decode profile](Config::field_modes), print a `cargo:rerun-if-changed` line for it too.
+    /// Cargo re-runs the build script when an entry, a `.proto` file under the include directories
+    /// or a [profile file](Config::field_modes_file) changes. `compile` arranges this with
+    /// `cargo:rerun-if-changed` lines, which stop Cargo from watching the rest of the package; if
+    /// the build script reads another file, print a `cargo:rerun-if-changed` line for it too.
+    ///
+    /// It passes the schema's warnings to cargo as cargo warnings.
     pub fn compile(&self, entries: &[impl AsRef<Path>]) -> Result<PathBuf, GenError> {
         // Warned from here, the consumer's own build script, because cargo hides the warnings of a
         // dependency's build script.
-        if let Some(reason) = NATIVE_FALLBACK {
+        // The build script sets the reason and the fix together.
+        if let (Some(reason), Some(fix)) = (NATIVE_FALLBACK, NATIVE_FALLBACK_FIX) {
             static WARNED: std::sync::Once = std::sync::Once::new();
             WARNED.call_once(|| {
                 println!(
-                    "cargo:warning=rapidproto-build uses the slower wasm generator: the native one \
-                     did not build, {reason}. To use the wasm one on purpose, depend on \
-                     rapidproto-build with `default-features = false, features = [\"wasm\"]`."
+                    "cargo:warning=rapidproto-build fell back to the slower wasm generator because \
+                     the native one did not build: {reason}"
+                );
+                println!(
+                    "cargo:warning={fix}, or depend on rapidproto-build with `default-features = \
+                     false, features = [\"wasm\"]` to use the wasm one without this warning"
                 );
             });
         }
-        let out_dir = env::var_os("OUT_DIR").ok_or_else(|| GenError {
-            code: -1,
-            message: "compile(): OUT_DIR is unset -- call it from a cargo build script".to_owned(),
+        let out_dir = env::var_os("OUT_DIR").ok_or_else(|| {
+            GenError::new(
+                -1,
+                "OUT_DIR is unset\nnote: call compile() from a build script, or use generate()",
+            )
         })?;
         // One file covers the whole closure; name it after the first entry's stem, so several
         // compile() calls in one build script land in distinct files.
@@ -741,19 +942,23 @@ impl Config {
             .unwrap_or_else(PoisonError::into_inner)
             .insert(out_path.clone());
         if !first {
-            return Err(GenError {
-                code: -1,
-                message: format!(
-                    "compile(): an earlier call in this build script also writes {stem}.rs, \
-                     since each call names its file after its first entry. Use generate() and \
-                     write the files under names of your own"
+            return Err(GenError::new(
+                -1,
+                format!(
+                    "an earlier compile() call in this build script also writes '{stem}.rs'\n\
+                     note: call generate() and write each file under a name of your own"
                 ),
-            });
+            ));
         }
-        let code = self.generate(entries)?;
-        std::fs::write(&out_path, code).map_err(|e| GenError {
-            code: -1,
-            message: format!("compile(): cannot write {}: {e}", out_path.display()),
+        let generated = self.generate(entries)?;
+        for warning in &generated.warnings {
+            println!("cargo:warning={}", without_severity(warning, "warning"));
+        }
+        std::fs::write(&out_path, generated.code).map_err(|e| {
+            GenError::new(
+                -1,
+                format!("cannot write '{}': {}", out_path.display(), io_reason(&e)),
+            )
         })?;
 
         // Rebuild tracking: the entries themselves, plus every proto on the include path. Watching the
@@ -766,6 +971,11 @@ impl Config {
         for dir in &self.include_dirs() {
             track_protos(dir);
         }
+        for profile in &self.profiles {
+            if let Profile::File(path) = profile {
+                println!("cargo:rerun-if-changed={}", path.display());
+            }
+        }
         Ok(out_path)
     }
 
@@ -777,6 +987,42 @@ impl Config {
         } else {
             self.includes.clone()
         }
+    }
+}
+
+/// The profile file at `path`, read as rapidprotoc reads one: a name that isn't UTF-8 matches
+/// nothing, and only a regular file is read, so a directory doesn't read as an empty profile and a
+/// device such as `/dev/zero` doesn't read forever.
+fn read_profile(path: &Path) -> Result<String, GenError> {
+    if let Ok(metadata) = std::fs::metadata(path) {
+        if !metadata.is_file() {
+            let kind = if metadata.is_dir() {
+                "a directory"
+            } else {
+                "not a regular file"
+            };
+            return Err(internal(format!("'{}' is {kind}", path.display())));
+        }
+    }
+    let bytes = std::fs::read(path).map_err(|e| cannot_read(path, &e))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The error for `path`, a file that can't be read.
+fn cannot_read(path: &Path, error: &std::io::Error) -> GenError {
+    internal(format!(
+        "cannot read '{}': {}",
+        path.display(),
+        io_reason(error)
+    ))
+}
+
+/// `error`'s description without Rust's ` (os error N)`, as rapidprotoc words it.
+fn io_reason(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match text.rfind(" (os error ") {
+        Some(at) if text.ends_with(')') => text[..at].to_owned(),
+        _ => text,
     }
 }
 
@@ -822,10 +1068,8 @@ fn collect_protos(
     root: &Path,
     dir: &Path,
     out: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    let entries = std::fs::read_dir(dir)
-        .map_err(|e| format!("cannot read include dir {}: {e}", dir.display()))?;
-    for entry in entries.flatten() {
+) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)?.flatten() {
         let path = entry.path();
         let Ok(file_type) = entry.file_type() else {
             continue;
@@ -846,10 +1090,6 @@ fn collect_protos(
     Ok(())
 }
 
-fn read(path: &Path) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
-}
-
 /// Forward-slash rendering of a relative path (import keys are `/`-separated regardless of OS).
 fn to_slash(path: &Path) -> String {
     path.components()
@@ -859,4 +1099,31 @@ fn to_slash(path: &Path) -> String {
         })
         .collect::<Vec<_>>()
         .join("/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_severity;
+
+    #[test]
+    fn the_severity_marker_comes_out_after_the_location() {
+        assert_eq!(
+            without_severity("a.proto:1:2: error: x", "error"),
+            "a.proto:1:2: x"
+        );
+        assert_eq!(
+            without_severity("a.proto:1:2: warning: x", "warning"),
+            "a.proto:1:2: x"
+        );
+        assert_eq!(without_severity("error: x\nnote: y", "error"), "x\nnote: y");
+        // A path that holds the marker keeps it.
+        assert_eq!(
+            without_severity("d: error: e/u.proto:3:17: error: x", "error"),
+            "d: error: e/u.proto:3:17: x"
+        );
+        assert_eq!(
+            without_severity("error: u.proto:3:17: error: x", "error"),
+            "error: u.proto:3:17: x"
+        );
+    }
 }

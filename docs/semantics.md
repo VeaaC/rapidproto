@@ -314,7 +314,8 @@ written back out when the message is encoded again.
 Extensions aren't decoded. A field from a message's `extensions` range arrives as an unknown field,
 even where protobuf would decode it through a registered extension. Since a MessageSet
 (`option message_set_wire_format = true`) holds nothing but extensions, all of it decodes as unknown
-fields. `rapidprotoc` prints a warning for each MessageSet it generates.
+fields. `rapidprotoc` and `rapidproto-rust` print a warning for each MessageSet they generate, and
+`Config::compile` passes it to cargo as a warning.
 
 ## Well-known types
 
