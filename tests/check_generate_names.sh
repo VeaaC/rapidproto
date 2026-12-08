@@ -352,7 +352,9 @@ mkdir -p "$badschema_dir/proto"
 printf 'syntax = "proto3";\nmessage B { unknown.Type t = 1; }\n' >"$badschema_dir/proto/bad.proto"
 write_fixture "$badschema_dir" imported \
   'rapidproto_generate(schema PROTOS proto/bad.proto IMPORT_DIRS proto)'
-expect_configure_failure "$badschema_dir" "error: unknown type" "query mode, broken schema"
+# Its location and `error:` stay on one line: CMake rewraps a message's unindented lines.
+expect_configure_failure "$badschema_dir" "bad.proto:2:26: error: unknown type" \
+  "query mode, broken schema"
 
 # Two targets sharing one OUT_DIR -- refused LOUDLY at configure, never resolved by whichever
 # target happens to build last. DISJOINT schemas on purpose: their only overlap is the runtime
@@ -376,6 +378,34 @@ printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$broken_
 write_fixture "$broken_dir" "$WORK/does-not-exist/rapidprotoc" \
   'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
 expect_configure_failure "$broken_dir" "broken or was moved" "broken install"
+
+# A generator that crashes during the query: what it printed before dying is shown.
+crash_dir="$WORK/crash"
+mkdir -p "$crash_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$crash_dir/proto/k.proto"
+printf '#!/bin/sh\necho "dying on purpose" >&2\nkill -ABRT $$\n' >"$crash_dir/crash.sh"
+chmod +x "$crash_dir/crash.sh"
+write_fixture "$crash_dir" "$crash_dir/crash.sh" \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$crash_dir" "dying on purpose" "crashing generator"
+
+# In a cross build, a generator this build compiles is for the target platform and can't run.
+cross_dir="$WORK/cross"
+mkdir -p "$cross_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$cross_dir/proto/k.proto"
+write_fixture "$cross_dir" alias 'set(CMAKE_CROSSCOMPILING TRUE)' \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$cross_dir" "so it can't run in this cross build" "cross build, fetched"
+
+# One target name twice: the default OUT_DIR comes from the name, so the outputs collide, and the
+# error has to blame the name rather than the OUT_DIR the user never gave.
+dupname_dir="$WORK/dupname"
+mkdir -p "$dupname_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$dupname_dir/proto/k.proto"
+write_fixture "$dupname_dir" imported \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)' \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$dupname_dir" "an earlier call made this target" "repeated target name"
 
 # An entry another build rule produces does not exist at configure, so the query cannot run --
 # the helper must fall back (configure succeeds, entry headers predicted) rather than FATAL on a

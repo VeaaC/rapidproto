@@ -111,31 +111,43 @@ function(_rapidproto_tool_location out_var tool target)
       return()
     endif()
   endforeach()
-  if(_locations)
-    string(REPLACE ";" "' or '" _missing "there is no rapidprotoc at '${_locations}'")
-  else()
-    set(_missing "${tool} has no IMPORTED_LOCATION")
+  if(NOT _locations)
+    message(FATAL_ERROR
+      "rapidproto_generate(${target}): the RapidProto install is broken or was moved; ${tool} "
+      "has no IMPORTED_LOCATION")
   endif()
+  list(REMOVE_DUPLICATES _locations)
+  string(REPLACE ";" "\n" _missing "${_locations}")
+  _rapidproto_indent(_missing "${_missing}")
   message(FATAL_ERROR
-    "rapidproto_generate(${target}): the RapidProto install is broken or was moved; ${_missing}")
+    "rapidproto_generate(${target}): the RapidProto install is broken or was moved; rapidprotoc "
+    "isn't at\n${_missing}")
+endfunction()
+
+# `text` with each line indented, for the end of a message. CMake prints an indented line as it is,
+# and rewraps the others, which splits a path at a space or a diagnostic's location from its
+# `error:`.
+function(_rapidproto_indent out_var text)
+  string(STRIP "${text}" text)
+  string(REPLACE "\n" "\n  " text "${text}")
+  set(${out_var} "  ${text}" PARENT_SCOPE)
 endfunction()
 
 # Runs the generator `bin` at configure time with ARGN and sets `out_var` to the lines it prints.
-# A failure stops the configure with the generator's own diagnostics.
+# A failure stops the configure with what the generator printed on stderr.
 function(_rapidproto_query out_var target bin)
   execute_process(COMMAND "${bin}" ${ARGN}
     OUTPUT_VARIABLE _out ERROR_VARIABLE _err RESULT_VARIABLE _rc)
-  if(NOT _rc MATCHES "^[0-9]+$")
-    # A child that cannot even launch (a non-executable file, a target-arch binary) or that
-    # crashed reports why here, with stderr empty.
-    message(FATAL_ERROR "rapidproto_generate(${target}): running '${bin}' failed: ${_rc}")
-  endif()
   if(NOT _rc EQUAL 0)
-    # Indented lines print as they are. CMake rewraps the others, which split a long location from
-    # its `error:`.
     string(STRIP "${_err}" _err)
-    string(REPLACE "\n" "\n  " _err "${_err}")
-    message(FATAL_ERROR "rapidproto_generate(${target}): rapidprotoc failed\n  ${_err}")
+    if(NOT _rc MATCHES "^[0-9]+$")
+      # A child that couldn't launch, or that crashed, has a reason instead of an exit status.
+      set(_err "${bin}: ${_rc}\n${_err}")
+    elseif(_err STREQUAL "")
+      set(_err "${bin} exited with status ${_rc}")
+    endif()
+    _rapidproto_indent(_err "${_err}")
+    message(FATAL_ERROR "rapidproto_generate(${target}): rapidprotoc failed\n${_err}")
   endif()
   string(REPLACE "\n" ";" _out "${_out}")
   set(${out_var} "${_out}" PARENT_SCOPE)
@@ -153,9 +165,9 @@ function(_rapidproto_require_host_tool tool target)
   get_target_property(_imported "${_resolved}" IMPORTED)
   if(NOT _imported)
     message(FATAL_ERROR
-      "rapidproto_generate(${target}): ${tool} is built for the target, so it can't run in this "
-      "cross build; install RapidProto for the build machine and find it with "
-      "find_package(rapidproto)")
+      "rapidproto_generate(${target}): ${tool} is built for the target platform, so it can't run "
+      "in this cross build; install RapidProto for the build machine and use "
+      "find_package(rapidproto) instead of building it here")
   endif()
 endfunction()
 
@@ -246,17 +258,19 @@ function(rapidproto_generate target)
   # Where unsupported, generation is still correct but won't auto-retrigger on an import edit.
   set(_rpg_depfile TRUE)
   if(NOT CMAKE_GENERATOR MATCHES "Ninja")
-    if(CMAKE_VERSION VERSION_LESS 3.20)
-      set(_rpg_depfile FALSE)
-    elseif(CMAKE_GENERATOR MATCHES "Xcode|Visual Studio" AND CMAKE_VERSION VERSION_LESS 3.21)
+    set(_rpg_depfile_cmake 3.20)
+    if(CMAKE_GENERATOR MATCHES "Xcode|Visual Studio")
+      set(_rpg_depfile_cmake 3.21)
+    endif()
+    if(CMAKE_VERSION VERSION_LESS _rpg_depfile_cmake)
       set(_rpg_depfile FALSE)
     endif()
   endif()
   if(NOT _rpg_depfile AND NOT DEFINED _RAPIDPROTO_DEPFILE_WARNED)
     message(WARNING
       "rapidproto_generate(): with ${CMAKE_GENERATOR}, CMake ${CMAKE_VERSION} doesn't regenerate "
-      "the headers when an imported .proto changes; after editing one, touch a .proto listed in "
-      "PROTOS, or use CMake 3.20 or later (3.21 for Xcode and Visual Studio)")
+      "the headers when an imported .proto changes; touch a .proto listed in PROTOS after editing "
+      "one, or use CMake ${_rpg_depfile_cmake} or later")
     set(_RAPIDPROTO_DEPFILE_WARNED TRUE CACHE INTERNAL "rapidproto depfile-unsupported warning shown")
   endif()
 
@@ -426,10 +440,16 @@ function(rapidproto_generate target)
   # records the target that declared it, for the error.
   foreach(_out IN LISTS _outputs)
     get_property(_owner GLOBAL PROPERTY "_rapidproto_output:${_out}")
-    if(NOT "${_owner}" STREQUAL "")
+    if("${_owner}" STREQUAL "${target}")
+      # The default OUT_DIR comes from the target name, so a repeated name lands here.
       message(FATAL_ERROR
-        "rapidproto_generate(${target}): rapidproto_generate(${_owner}) writes '${_out}' too; "
-        "give each target its own OUT_DIR")
+        "rapidproto_generate(${target}): an earlier call made this target; give each call its "
+        "own target name")
+    elseif(NOT "${_owner}" STREQUAL "")
+      _rapidproto_indent(_file "${_out}")
+      message(FATAL_ERROR
+        "rapidproto_generate(${target}): rapidproto_generate(${_owner}) writes the same file; "
+        "give the two targets OUT_DIRs that don't overlap\n${_file}")
     endif()
   endforeach()
   foreach(_out IN LISTS _outputs)
