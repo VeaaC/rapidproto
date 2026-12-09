@@ -49,9 +49,9 @@ class AllWire {
     static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::os, typename Pick::os::Value>)) <= 1U, "oneof member 'AllWire::Pick::os' is matched by more than one catch-all handler");
     static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::os, typename Pick::os::Value>), "a handler for oneof member 'AllWire::Pick::os' is partially generic; take (AllWire::Pick::os, AllWire::Pick::os::Value), or write a catch-all (auto, auto) -> void");
     static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::os, typename Pick::os::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::os, typename Pick::os::Value>)), "a handler for oneof member 'AllWire::Pick::os' has the wrong value type (expected AllWire::Pick::os::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'AllWire::pick' has more than one handler");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'AllWire::pick' is matched by more than one catch-all handler");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset state of oneof 'AllWire::pick' must take exactly (std::monostate)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'AllWire::pick' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'AllWire::pick' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'AllWire::pick' must take exactly (std::monostate)");
     static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Pick::oi, Pick::os, std::monostate>), "a handler matches no member of oneof 'AllWire::pick'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_pick_case) {

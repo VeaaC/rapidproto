@@ -66,9 +66,9 @@ class Collide {
     static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::p2, typename Pick::p2::Value>)) <= 1U, "oneof member 'Collide::Pick::p2' is matched by more than one catch-all handler");
     static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::p2, typename Pick::p2::Value>), "a handler for oneof member 'Collide::Pick::p2' is partially generic; take (Collide::Pick::p2, Collide::Pick::p2::Value), or write a catch-all (auto, auto) -> void");
     static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::p2, typename Pick::p2::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::p2, typename Pick::p2::Value>)), "a handler for oneof member 'Collide::Pick::p2' has the wrong value type (expected Collide::Pick::p2::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'Collide::pick' has more than one handler");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'Collide::pick' is matched by more than one catch-all handler");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset state of oneof 'Collide::pick' must take exactly (std::monostate)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Collide::pick' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Collide::pick' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'Collide::pick' must take exactly (std::monostate)");
     static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Pick::p1, Pick::p2, std::monostate>), "a handler matches no member of oneof 'Collide::pick'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_pick_case) {
@@ -98,9 +98,9 @@ class Collide {
     static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Letters::A, typename Letters::A::Value>)) <= 1U, "oneof member 'Collide::Letters::A' is matched by more than one catch-all handler");
     static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Letters::A, typename Letters::A::Value>), "a handler for oneof member 'Collide::Letters::A' is partially generic; take (Collide::Letters::A, Collide::Letters::A::Value), or write a catch-all (auto, auto) -> void");
     static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Letters::A, typename Letters::A::Value> && !::rapidproto::specifically_handles<rp_Fs, Letters::A, typename Letters::A::Value>)), "a handler for oneof member 'Collide::Letters::A' has the wrong value type (expected Collide::Letters::A::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'Collide::letters' has more than one handler");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'Collide::letters' is matched by more than one catch-all handler");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset state of oneof 'Collide::letters' must take exactly (std::monostate)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Collide::letters' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Collide::letters' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'Collide::letters' must take exactly (std::monostate)");
     static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Letters::a, Letters::A, std::monostate>), "a handler matches no member of oneof 'Collide::letters'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_letters_case) {
@@ -159,9 +159,9 @@ class Callback {
     static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Callback_::python_code, typename Callback_::python_code::Value>)) <= 1U, "oneof member 'Callback::Callback_::python_code' is matched by more than one catch-all handler");
     static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Callback_::python_code, typename Callback_::python_code::Value>), "a handler for oneof member 'Callback::Callback_::python_code' is partially generic; take (Callback::Callback_::python_code, Callback::Callback_::python_code::Value), or write a catch-all (auto, auto) -> void");
     static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Callback_::python_code, typename Callback_::python_code::Value> && !::rapidproto::specifically_handles<rp_Fs, Callback_::python_code, typename Callback_::python_code::Value>)), "a handler for oneof member 'Callback::Callback_::python_code' has the wrong value type (expected Callback::Callback_::python_code::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'Callback::callback' has more than one handler");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'Callback::callback' is matched by more than one catch-all handler");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset state of oneof 'Callback::callback' must take exactly (std::monostate)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Callback::callback' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Callback::callback' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'Callback::callback' must take exactly (std::monostate)");
     static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Callback_::python_code, std::monostate>), "a handler matches no member of oneof 'Callback::callback'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_callback_case) {
@@ -266,9 +266,9 @@ class config {
     static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Config::a, typename Config::a::Value>)) <= 1U, "oneof member 'config::Config::a' is matched by more than one catch-all handler");
     static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Config::a, typename Config::a::Value>), "a handler for oneof member 'config::Config::a' is partially generic; take (config::Config::a, config::Config::a::Value), or write a catch-all (auto, auto) -> void");
     static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Config::a, typename Config::a::Value> && !::rapidproto::specifically_handles<rp_Fs, Config::a, typename Config::a::Value>)), "a handler for oneof member 'config::Config::a' has the wrong value type (expected config::Config::a::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'config::config_' has more than one handler");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'config::config_' is matched by more than one catch-all handler");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset state of oneof 'config::config_' must take exactly (std::monostate)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'config::config_' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'config::config_' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'config::config_' must take exactly (std::monostate)");
     static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Config::a, std::monostate>), "a handler matches no member of oneof 'config::config_'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_config__case) {
@@ -308,9 +308,9 @@ class MaskOneof {
     static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Mask::a, typename Mask::a::Value>)) <= 1U, "oneof member 'MaskOneof::Mask::a' is matched by more than one catch-all handler");
     static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Mask::a, typename Mask::a::Value>), "a handler for oneof member 'MaskOneof::Mask::a' is partially generic; take (MaskOneof::Mask::a, MaskOneof::Mask::a::Value), or write a catch-all (auto, auto) -> void");
     static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Mask::a, typename Mask::a::Value> && !::rapidproto::specifically_handles<rp_Fs, Mask::a, typename Mask::a::Value>)), "a handler for oneof member 'MaskOneof::Mask::a' has the wrong value type (expected MaskOneof::Mask::a::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'MaskOneof::mask' has more than one handler");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'MaskOneof::mask' is matched by more than one catch-all handler");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset state of oneof 'MaskOneof::mask' must take exactly (std::monostate)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'MaskOneof::mask' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'MaskOneof::mask' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'MaskOneof::mask' must take exactly (std::monostate)");
     static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Mask::a, std::monostate>), "a handler matches no member of oneof 'MaskOneof::mask'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_mask_case) {

@@ -93,7 +93,7 @@ void f(rapidproto::ByteView b, rapidproto::Arena& a) {
 
 # A handler NAMING std::monostate with extra parameters can never fire; same names-it-must-handle-it
 # rule as a value member.
-expect_fail oneof-monostate-wrong-shape "a handler for the unset state of oneof 'Msg::pick' must take exactly (std::monostate)" '
+expect_fail oneof-monostate-wrong-shape "a handler for the unset case of oneof 'Msg::pick' must take exactly (std::monostate)" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);

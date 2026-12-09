@@ -29,9 +29,9 @@ using codegen::Printer;
 
 namespace {
 
-// The catch-all the partially-generic error suggests, as docs/streaming.md writes it: the pack takes
-// a map field's key and value too, and `-> void` keeps the body from being instantiated against a
-// lone UnknownField.
+// The catch-all the partially-generic error suggests, as docs/streaming.md writes it: the pack
+// takes a map field's key and value too, and `-> void` keeps the body from being instantiated
+// against a lone UnknownField.
 constexpr std::string_view kCatchAll = "(auto, const auto&...) -> void";
 
 // How one field maps to generated code: the C++ Value delivered to the callback, the wire type its

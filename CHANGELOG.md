@@ -104,8 +104,8 @@ runtime headers.
 - In a cross build without a `rapidproto::rapidprotoc` target, `rapidproto_generate()` used to
   print CMake's own `get_target_property` error before its own. Only its own is left.
 - The compile error for a partially generic handler suggested an `(auto, auto)` catch-all, which
-  never receives a map field. It now gives the handler's exact parameters, or
-  `(auto, const auto&...)`.
+  never receives a map field. It now names the handler's exact parameters, or the streaming
+  decoder's catch-all `(auto, const auto&...) -> void`.
 
 ## 0.5.1 - 2026-09-13
 

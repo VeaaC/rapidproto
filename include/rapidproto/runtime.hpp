@@ -130,7 +130,7 @@ enum class WireError : std::uint8_t {
 };
 
 // What went wrong, as a short lowercase phrase for a log or an error message: "truncated varint".
-constexpr std::string_view to_string(WireError error) noexcept {
+[[nodiscard]] inline std::string to_string(WireError error) {
     switch (error) {
         case WireError::None:
             return "no error";
@@ -1062,9 +1062,9 @@ struct [[nodiscard]] DecodeStatus {
 
 // The status as a short lowercase phrase: "truncated varint at offset 12", "aborted by a handler",
 // or "no error".
-inline std::string to_string(const DecodeStatus& status) {
+[[nodiscard]] inline std::string to_string(const DecodeStatus& status) {
     if (status.wire != WireError::None) {
-        std::string text{to_string(status.wire)};
+        std::string text = to_string(status.wire);
         text += " at offset ";
         text += std::to_string(status.offset);
         return text;
@@ -1245,9 +1245,9 @@ constexpr void invoke_handler(D& dispatcher, Tag tag, Vs&&... vs) {
 // to it (otherwise it is skipped). `bytes` is the raw value bytes after the tag, exactly as they
 // appear on the wire: for a LEN field that includes the length prefix, and for a group it is the
 // body plus the trailing EGROUP marker; the tag is `varint((field_number << 3) | wire_type)`. (See
-// docs/streaming.md for the re-serialize / logging patterns.) Known schema fields you simply did not give a
-// callback for are NOT "unknown"; use a generic `[](auto, const auto&...)` catch-all to receive those,
-// typed.
+// docs/streaming.md for the re-serialize / logging patterns.) Known schema fields you simply did
+// not give a callback for are NOT "unknown"; use a generic `[](auto, const auto&...)` catch-all to
+// receive those, typed.
 struct UnknownField {
     std::uint32_t field_number;
     WireType wire_type;
@@ -1256,8 +1256,8 @@ struct UnknownField {
 
 // True when a single callback `Cb` is specifically an unknown-field handler: invocable with one
 // UnknownField but NOT as a (Tag, Value...) field handler. A variadic field catch-all
-// (`(auto, const auto&...)` / `(auto, auto&&...)`) also accepts a lone UnknownField, but it is a field
-// handler (known fields only) and is excluded here, so unknown fields require an explicit
+// (`(auto, const auto&...)` / `(auto, auto&&...)`) also accepts a lone UnknownField, but it is a
+// field handler (known fields only) and is excluded here, so unknown fields require an explicit
 // `[](UnknownField)` (or 1-arg generic) handler. Folded over the callback pack by the generated
 // `default` arm. std::conjunction short-circuits: the second probe is not instantiated unless the
 // callback accepts a lone UnknownField, so a fixed-arity field catch-all (which does not) is never

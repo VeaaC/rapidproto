@@ -573,13 +573,13 @@ struct ArenaDecodeError {
 
 // The error as a short lowercase phrase, such as "missing required field 3". Only a wire error
 // carries an offset.
-inline std::string to_string(const ArenaDecodeError& error) {
+[[nodiscard]] inline std::string to_string(const ArenaDecodeError& error) {
     using Code = ArenaDecodeError::Code;
     switch (error.code) {
         case Code::None:
             return "no error";
         case Code::Wire: {
-            std::string text{to_string(error.wire)};
+            std::string text = to_string(error.wire);
             text += " at offset ";
             text += std::to_string(error.offset);
             return text;

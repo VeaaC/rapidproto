@@ -138,9 +138,9 @@ class Layout {
     static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Choice::cp, typename Choice::cp::Value>)) <= 1U, "oneof member 'Layout::Choice::cp' is matched by more than one catch-all handler");
     static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Choice::cp, typename Choice::cp::Value>), "a handler for oneof member 'Layout::Choice::cp' is partially generic; take (Layout::Choice::cp, Layout::Choice::cp::Value), or write a catch-all (auto, auto) -> void");
     static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Choice::cp, typename Choice::cp::Value> && !::rapidproto::specifically_handles<rp_Fs, Choice::cp, typename Choice::cp::Value>)), "a handler for oneof member 'Layout::Choice::cp' has the wrong value type (expected Layout::Choice::cp::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'Layout::choice' has more than one handler");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset state of oneof 'Layout::choice' is matched by more than one catch-all handler");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset state of oneof 'Layout::choice' must take exactly (std::monostate)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Layout::choice' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Layout::choice' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'Layout::choice' must take exactly (std::monostate)");
     static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Choice::ci, Choice::cs, Choice::cp, std::monostate>), "a handler matches no member of oneof 'Layout::choice'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_choice_case) {

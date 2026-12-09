@@ -325,7 +325,7 @@ void emit_oneof_accessors(const Emit& emit, const OneofPlan& o, const std::strin
     std::string oneof_name = owner;
     oneof_name += "::";
     oneof_name += emit.names.local.at(o.oneof);
-    std::string unset = "the unset state of oneof '";
+    std::string unset = "the unset case of oneof '";
     unset += oneof_name;
     unset += '\'';
     codegen::emit_dispatch_guards(p, "rp_Fs", "std::monostate", unset, "std::monostate", "", "");
