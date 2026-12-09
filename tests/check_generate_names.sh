@@ -9,7 +9,8 @@
 #   3. NAMESPACE_PREFIX plumbing through the helper, including the refusal of an empty one.
 #   4. The declared-outputs contract in BOTH modes -- query (--list-outputs) delete/restore and
 #      no-op rebuilds, and the fallback's reduced declaration set -- plus the configure-time
-#      refusals (broken schema, broken install, shared OUT_DIR) and the generated-entry fallback.
+#      refusals (broken schema, broken install, a failing or crashing generator, a cross build,
+#      shared OUT_DIR, a repeated target name) and the generated-entry fallback.
 #   5. A compile of generated output under a dotted member-reserved prefix.
 #
 # `rapidproto_generate()` declares those paths as a custom command's OUTPUT, so a disagreement is not
@@ -189,8 +190,8 @@ fi
 
 # Write a fixture project into <dir>: the generator target in one of its two real shapes --
 # `imported` (find_package consumers: the query path) or `alias` (in-tree/FetchContent: the
-# fallback path) -- or an explicit IMPORTED_LOCATION for broken-install shapes; then the include
-# and the caller's lines. ONE authority for this boilerplate: it drifted once (an unnamespaced
+# fallback path) -- an explicit IMPORTED_LOCATION for broken-install shapes, or `none` for no
+# generator target; then the include and the caller's lines. ONE authority for this boilerplate: it drifted once (an unnamespaced
 # target name in a single fixture), invisible until the helper started introspecting the target.
 write_fixture() {
   local dir="$1" shape="$2"
@@ -210,6 +211,7 @@ write_fixture() {
         echo "add_executable(rapidprotoc_local dummy.cpp)"
         echo "add_executable(rapidproto::rapidprotoc ALIAS rapidprotoc_local)"
         ;;
+      none) ;;  # no generator target at all
       *)  # an explicit location, e.g. a path that does not exist
         echo "add_executable(rapidproto::rapidprotoc IMPORTED GLOBAL)"
         echo "set_target_properties(rapidproto::rapidprotoc PROPERTIES IMPORTED_LOCATION \"$shape\")"
@@ -220,16 +222,20 @@ write_fixture() {
   } >"$dir/CMakeLists.txt"
 }
 
-# Configure <dir> expecting FAILURE whose output contains <fragment>; a clean configure or a
-# different diagnostic is a finding. The WHY of each expected failure lives at the call site.
+# Configure <dir> expecting FAILURE whose output contains <fragment>, and not [unwanted] if given;
+# a clean configure or a different diagnostic is a finding. The WHY of each expected failure lives
+# at the call site.
 expect_configure_failure() {
-  local dir="$1" fragment="$2" label="$3" out
+  local dir="$1" fragment="$2" label="$3" unwanted="${4:-}" out
   if out=$(cmake -S "$dir" -B "$dir/b" 2>&1); then
     echo ">> $label: configured cleanly, but must be refused"
     fail=1
   elif ! grep -q "$fragment" <<<"$out"; then
     echo ">> $label: refused, but not with the expected diagnostic ('$fragment'):"
     tail -3 <<<"$out"
+    fail=1
+  elif [[ -n "$unwanted" ]] && grep -q "$unwanted" <<<"$out"; then
+    echo ">> $label: refused, but the output also has '$unwanted'"
     fail=1
   fi
 }
@@ -250,12 +256,19 @@ cmake_case() {
   mkdir -p "$dir"
   printf 'syntax = "proto3";\npackage cmp;\nmessage M { int32 x = 1; }\n' >"$dir/m.proto"
   write_fixture "$dir" imported "rapidproto_generate(gen PROTOS m.proto IMPORT_DIRS . $arg)"
-  local out
+  # `REFUSED:<fragment>`: the configure must fail with <fragment> in its output.
+  local out refused=""
+  if [[ "$want" == REFUSED:* ]]; then refused="${want#REFUSED:}"; fi
   if ! out=$(cmake -S "$dir" -B "$dir/b" 2>&1); then
-    if [[ "$want" == "REFUSED" ]]; then echo "ok   [cmake $label]"; return; fi
+    if [[ -n "$refused" ]] && grep -qF -- "$refused" <<<"$out"; then
+      echo "ok   [cmake $label]"; return
+    fi
+    if [[ -n "$refused" ]]; then
+      echo ">> cmake $label: refused, but not with '$refused'"; tail -3 <<<"$out"; fail=1; return
+    fi
     echo ">> cmake $label: configure failed unexpectedly"; tail -3 <<<"$out"; fail=1; return
   fi
-  if [[ "$want" == "REFUSED" ]]; then
+  if [[ -n "$refused" ]]; then
     echo ">> cmake $label: accepted a value the CLI refuses"; fail=1; return
   fi
   if grep -rqF -- "$want" "$dir/b" --include=build.ninja --include=build.make --include=link.txt \
@@ -268,11 +281,11 @@ cmake_case() {
 
 cmake_case falsy-value   "NAMESPACE_PREFIX N"  "--namespace-prefix N"
 cmake_case ordinary      "NAMESPACE_PREFIX my.decoders" "--namespace-prefix my.decoders"
-cmake_case empty-refused 'NAMESPACE_PREFIX ""' REFUSED
+cmake_case empty-refused 'NAMESPACE_PREFIX ""' 'REFUSED:NAMESPACE_PREFIX needs a value'
 # The other one-value keywords refuse an explicit empty the same way: `GENERATOR ${UNSET_VAR}`
 # silently generated the arena default, and `OUT_DIR ""` silently used the private build dir.
-cmake_case empty-generator 'GENERATOR ""' REFUSED
-cmake_case empty-outdir    'OUT_DIR ""' REFUSED
+cmake_case empty-generator 'GENERATOR ""' 'REFUSED:GENERATOR needs a value'
+cmake_case empty-outdir    'OUT_DIR ""' 'REFUSED:OUT_DIR needs a value'
 
 # ── declared outputs (query mode) ──────────────────────────────────────────────────────────────
 # With an IMPORTED generator -- every find_package consumer, and this fixture -- the helper asks
@@ -345,7 +358,9 @@ mkdir -p "$badschema_dir/proto"
 printf 'syntax = "proto3";\nmessage B { unknown.Type t = 1; }\n' >"$badschema_dir/proto/bad.proto"
 write_fixture "$badschema_dir" imported \
   'rapidproto_generate(schema PROTOS proto/bad.proto IMPORT_DIRS proto)'
-expect_configure_failure "$badschema_dir" "error: unknown type" "query mode, broken schema"
+# Its location and `error:` stay on one line: CMake rewraps a message's unindented lines.
+expect_configure_failure "$badschema_dir" "bad.proto:2:26: error: unknown type" \
+  "query mode, broken schema"
 
 # Two targets sharing one OUT_DIR -- refused LOUDLY at configure, never resolved by whichever
 # target happens to build last. DISJOINT schemas on purpose: their only overlap is the runtime
@@ -359,7 +374,19 @@ printf 'syntax = "proto3";\npackage b1;\nmessage B { int32 x = 1; }\n' >"$clash_
 write_fixture "$clash_dir" imported \
   "rapidproto_generate(t1 PROTOS proto/a.proto IMPORT_DIRS proto OUT_DIR \"$clash_dir/gen\")" \
   "rapidproto_generate(t2 PROTOS proto/b.proto IMPORT_DIRS proto OUT_DIR \"$clash_dir/gen\")"
-expect_configure_failure "$clash_dir" "must not share an OUT_DIR" "shared OUT_DIR (query mode)"
+expect_configure_failure "$clash_dir" "rapidproto_generate(t1) writes" "shared OUT_DIR (query mode)"
+
+# One entry in a directory with an unbalanced `[` configures in query mode. CMake merges a list's
+# elements after such a bracket, so the query's arguments must not pass through one list. (The
+# build dir stays outside it: CMake's own output lists break there.)
+bracket_dir="$WORK/src[1"
+mkdir -p "$bracket_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$bracket_dir/proto/k.proto"
+write_fixture "$bracket_dir" imported \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+if ! out=$(cmake -S "$bracket_dir" -B "$WORK/bracket-build" 2>&1); then
+  echo ">> query mode under a '[' directory: configure failed"; tail -3 <<<"$out"; fail=1
+fi
 
 # A broken INSTALL -- an imported generator whose binary is missing -- must be a configure error,
 # never a silent degrade to the smaller fallback declaration set.
@@ -369,6 +396,63 @@ printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$broken_
 write_fixture "$broken_dir" "$WORK/does-not-exist/rapidprotoc" \
   'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
 expect_configure_failure "$broken_dir" "broken or was moved" "broken install"
+
+# An imported target with no location at all, as only a hand-written Targets file leaves it.
+noloc_dir="$WORK/noloc"
+mkdir -p "$noloc_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$noloc_dir/proto/k.proto"
+write_fixture "$noloc_dir" "" 'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$noloc_dir" "has no IMPORTED_LOCATION" "no generator location"
+
+# A generator that crashes during the query: the reason, and what it printed before dying. SIGKILL
+# rather than SIGABRT, which would leave a core dump of the shell on every run.
+crash_dir="$WORK/crash"
+mkdir -p "$crash_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$crash_dir/proto/k.proto"
+printf '#!/bin/sh\necho "dying on purpose" >&2\nkill -KILL $$\n' >"$crash_dir/crash.sh"
+chmod +x "$crash_dir/crash.sh"
+write_fixture "$crash_dir" "$crash_dir/crash.sh" \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$crash_dir" "dying on purpose" "crashing generator"
+expect_configure_failure "$crash_dir" "crash.sh: " "crashing generator's reason"
+
+# A generator that fails without a word: its exit status stands in for the diagnostics.
+mute_dir="$WORK/mute"
+mkdir -p "$mute_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$mute_dir/proto/k.proto"
+printf '#!/bin/sh\nexit 3\n' >"$mute_dir/mute.sh"
+chmod +x "$mute_dir/mute.sh"
+write_fixture "$mute_dir" "$mute_dir/mute.sh" \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$mute_dir" "mute.sh exited with status 3" "silently failing generator"
+
+# In a cross build, a generator this build compiles is for the target platform and can't run.
+cross_dir="$WORK/cross"
+mkdir -p "$cross_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$cross_dir/proto/k.proto"
+write_fixture "$cross_dir" alias 'set(CMAKE_CROSSCOMPILING TRUE)' \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$cross_dir" "so it can't run in this cross build" "cross build, fetched"
+
+# A cross build with no generator target at all gets the missing-target error and nothing else.
+# CMake's own error for reading a property of a target that doesn't exist used to come first.
+crossnone_dir="$WORK/crossnone"
+mkdir -p "$crossnone_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$crossnone_dir/proto/k.proto"
+write_fixture "$crossnone_dir" none 'set(CMAKE_CROSSCOMPILING TRUE)' \
+  'rapidproto_generate(nope PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$crossnone_dir" "there is no rapidproto::rapidprotoc target" \
+  "cross build, no generator target" "get_target_property"
+
+# One target name twice: the default OUT_DIR comes from the name, so the outputs collide, and the
+# error has to blame the name rather than the OUT_DIR the user never gave.
+dupname_dir="$WORK/dupname"
+mkdir -p "$dupname_dir/proto"
+printf 'syntax = "proto3";\npackage k;\nmessage K { int32 x = 1; }\n' >"$dupname_dir/proto/k.proto"
+write_fixture "$dupname_dir" imported \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)' \
+  'rapidproto_generate(schema PROTOS proto/k.proto IMPORT_DIRS proto)'
+expect_configure_failure "$dupname_dir" "an earlier call made this target" "repeated target name"
 
 # An entry another build rule produces does not exist at configure, so the query cannot run --
 # the helper must fall back (configure succeeds, entry headers predicted) rather than FATAL on a
@@ -444,7 +528,8 @@ printf 'syntax = "proto3";\npackage fb;\nmessage B { int32 x = 1; }\n' >"$fbclas
 write_fixture "$fbclash_dir" alias \
   "rapidproto_generate(t1 PROTOS proto/a.proto IMPORT_DIRS proto OUT_DIR \"$fbclash_dir/gen\")" \
   "rapidproto_generate(t2 PROTOS proto/b.proto IMPORT_DIRS proto OUT_DIR \"$fbclash_dir/gen\")"
-expect_configure_failure "$fbclash_dir" "must not share an OUT_DIR" "shared OUT_DIR (fallback mode)"
+expect_configure_failure "$fbclash_dir" "rapidproto_generate(t1) writes" \
+  "shared OUT_DIR (fallback mode)"
 
 # ── prefix verbatim + dotted, compiled ──────────────────────────────────────────────────────────
 # A member-reserved word as a prefix component is accepted and emitted VERBATIM, and a dotted

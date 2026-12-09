@@ -385,9 +385,8 @@ as a host dependency:
 The headers don't depend on the target, but the generator that writes them has to run on the build
 machine. With Conan's `tool_requires` or vcpkg's `"host": true` it's built for that machine. A
 fetched generator is compiled for the target, though, and in a cross build `rapidproto_generate()`
-rejects it at configure time with
-`cross-compiling, but rapidproto::rapidprotoc is the in-tree generator`. Install RapidProto for the
-build machine instead and use `find_package`.
+rejects it at configure time with `rapidproto::rapidprotoc is built for the target platform`.
+Install RapidProto for the build machine instead and use `find_package`.
 
 A toolchain that keeps `find_package` inside its sysroot (`CMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY`)
 won't follow `CMAKE_PREFIX_PATH` to a prefix you filled with `cmake --install`. Point

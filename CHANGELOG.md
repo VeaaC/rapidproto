@@ -67,6 +67,14 @@ runtime headers.
 - Decode profile and `--namespace-prefix` errors say what is wrong in one line, without the rule
   behind it. A prefix that isn't identifiers joined by dots ends with a `note:` showing one that
   is.
+- All `rapidproto_generate()` errors name their target. The error for two targets whose
+  `OUT_DIR`s overlap names the other target and says what to do, and a target name used twice is
+  reported as such. An empty `GENERATOR`, `OUT_DIR` or `NAMESPACE_PREFIX` is reported as needing a
+  value. When `rapidprotoc` fails at configure time, its error output appears as it printed it;
+  CMake used to rewrap it.
+- A project with many `rapidproto_generate()` targets configures faster. The check that no two
+  targets write the same file took time that grew with the square of the number of files: 30
+  targets of 300 schemas each took over four minutes, and now take a few seconds.
 
 ### Fixed
 
@@ -83,8 +91,10 @@ runtime headers.
   to be reported at the start of the file.
 - With Makefiles before CMake 3.20, or Xcode and Visual Studio before 3.21, an edit to an imported
   `.proto` doesn't regenerate the headers. `rapidproto_generate()`'s warning about this now says to
-  touch a `.proto` listed in `PROTOS` or do a clean build. It used to suggest rerunning CMake, which
-  doesn't help.
+  touch a `.proto` listed in `PROTOS` or use a newer CMake. It used to suggest rerunning CMake,
+  which doesn't help.
+- In a cross build without a `rapidproto::rapidprotoc` target, `rapidproto_generate()` used to
+  print CMake's own `get_target_property` error before its own. Only its own is left.
 
 ## 0.5.1 - 2026-09-13
 

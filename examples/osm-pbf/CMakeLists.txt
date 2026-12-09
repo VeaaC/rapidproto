@@ -16,7 +16,7 @@ endif()
 
 find_package(ZLIB)
 if(NOT ZLIB_FOUND)
-  message(STATUS "rapidproto: zlib not found -- skipping the osm-pbf example")
+  message(STATUS "rapidproto: zlib not found, skipping the osm-pbf example")
   return()
 endif()
 
@@ -44,5 +44,5 @@ if(Python3_FOUND)
             ${CMAKE_CURRENT_SOURCE_DIR}/testdata/mini.osm.pbf
             $<TARGET_FILE:osmstat-arena> $<TARGET_FILE:osmstat-stream>)
 else()
-  message(STATUS "rapidproto: python3 not found -- the osmstat fixture test will NOT run")
+  message(STATUS "rapidproto: python3 not found, skipping the osmstat fixture test")
 endif()

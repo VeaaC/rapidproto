@@ -347,7 +347,7 @@ one for longitudes.
 ## Building and running
 
 The example needs zlib's development files. Without them CMake prints
-`-- rapidproto: zlib not found -- skipping the osm-pbf example` and leaves both programs out. From
+`-- rapidproto: zlib not found, skipping the osm-pbf example` and leaves both programs out. From
 the repository root:
 
 ```sh

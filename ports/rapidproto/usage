@@ -1,12 +1,13 @@
-rapidproto provides CMake targets and a code-generation helper:
+The rapidproto package provides CMake targets and a helper that generates decoders:
 
     find_package(rapidproto CONFIG REQUIRED)
 
-    # One call turns a schema into a linkable, header-only target (self-contained output).
+    # A header-only target with the decoders for schema.proto.
     rapidproto_generate(my_schema
       PROTOS ${CMAKE_CURRENT_SOURCE_DIR}/schema.proto
       IMPORT_DIRS ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(my_target PRIVATE my_schema)
 
-rapidprotoc is a build-time (host) tool. When cross-compiling, depend on rapidproto with
-"host": true in your vcpkg.json so the generator is built for the build machine.
+rapidprotoc runs when you configure and build. When cross-compiling, depend on rapidproto with
+"host": true in your vcpkg.json, so that it's built for the build machine, and point
+rapidproto_DIR at share/rapidproto in the host triplet's install tree.
