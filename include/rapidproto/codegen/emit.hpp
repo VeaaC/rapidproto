@@ -232,7 +232,7 @@ inline void emit_dispatch_guards(Printer& printer, const std::string& pack, cons
         " \"$what$ is matched by more than one catch-all handler\");\n",
         {{"P", pack}, {"A", args}, {"what", what}});
     if (expected.empty()) {
-        // A VALUELESS case (the oneof unset state, args = just the tag): no partially-generic /
+        // A VALUELESS case (the oneof unset case, args = just the tag): no partially-generic /
         // wrong-value-type notion, but a callback naming the tag with extra parameters would
         // silently never fire -- the same names-it-must-handle-it rule, phrased for the bare tag.
         printer.print(

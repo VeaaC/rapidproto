@@ -674,7 +674,7 @@ TEST_CASE("streamgen: well-known-type and cross-file decoders run", "[streamgen]
 }
 
 // The dispatch gate is an exact value-type match. A correct callback still decodes; a
-// generic `[](auto, auto&&...)` catch-all matches every field; and mixing a catch-all with a
+// generic `[](auto, const auto&...)` catch-all matches every field; and mixing a catch-all with a
 // specific callback routes each field to the most specialized handler (no spurious "duplicate"
 // error).
 // (Wrong-value-type and duplicate-callback cases are now compile errors; the compile-fail harness
@@ -689,8 +689,8 @@ TEST_CASE("streamgen: exact-match dispatch routes catch-all and specific callbac
     int other_fields = 0;  // routed to the catch-all
     const rp::stream::p3::Msg msg{ByteView(bin)};
     const DecodeStatus status = msg.decode(
-        [&](rp::stream::p3::Msg::a, std::int32_t v) { a = v; },       // specific
-        [&](auto /*tag*/, auto&&... /*value*/) { ++other_fields; });  // generic catch-all
+        [&](rp::stream::p3::Msg::a, std::int32_t v) { a = v; },            // specific
+        [&](auto /*tag*/, const auto&... /*value*/) { ++other_fields; });  // generic catch-all
 
     CHECK(status.ok());
     CHECK(a == 7);            // the specific callback won for field `a`
