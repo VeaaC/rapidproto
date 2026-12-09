@@ -1522,13 +1522,16 @@ fn a_stray_end_group_tag_is_rejected_by_the_decode_loop() {
     let arena = Arena::new();
     assert!(Msg::decode(&buf, &arena).is_err());
 
-    // The offset ErrorKind::InvalidWireType documents. A stray end tag after a field: the byte after
-    // the tag.
+    // The offsets the `ErrorKind::InvalidWireType` docs give. A stray end tag between two fields: the
+    // byte after the tag, which here is not the end of the input.
     let error = |input: &[u8]| {
         let err = WithGroup::decode(input, &arena).unwrap_err();
         (err.kind(), err.offset())
     };
-    assert_eq!(error(&[0x10, 0x01, 0x0c]), (ErrorKind::InvalidWireType, 3));
+    assert_eq!(
+        error(&[0x10, 0x01, 0x0c, 0x10, 0x01]),
+        (ErrorKind::InvalidWireType, 3)
+    );
     // An end tag for field 97 inside Inner inside MyGroup: where MyGroup's value starts, not Inner's
     // (4) or the tag's (6).
     assert_eq!(

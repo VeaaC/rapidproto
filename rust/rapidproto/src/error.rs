@@ -15,8 +15,9 @@ pub enum ErrorKind {
     VarintOverflow,
     /// An end-group tag has no matching start-group tag.
     ///
-    /// The offset is where the value of the outermost group around the tag starts, or, for a tag
-    /// outside any group, the byte after the tag.
+    /// The offset is where the value of the group around the tag starts, or of the outermost one
+    /// when groups nest directly inside each other. For a tag outside any group, it is the byte after
+    /// the tag.
     InvalidWireType,
     /// Sub-messages or groups nest too deep.
     ///
