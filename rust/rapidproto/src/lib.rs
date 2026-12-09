@@ -46,7 +46,8 @@
 //!
 //! An arena decode fails with [`ErrorKind::MissingRequired`] when a `required` field is absent,
 //! and with [`ErrorKind::RepeatedSingularMessage`] when a non-repeated message or group field
-//! arrives twice. [`DecodeError::field_number`] gives the field's number within its own message.
+//! arrives twice, which for a oneof member means twice in a row. [`DecodeError::field_number`]
+//! gives the field's number within its own message.
 //! The streaming decoder checks neither. The [decoding rules] page covers how both decoders treat
 //! absent fields, fields sent twice, unknown fields, enums and strings.
 //!

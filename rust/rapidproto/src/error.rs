@@ -14,6 +14,9 @@ pub enum ErrorKind {
     /// A varint is longer than ten bytes or does not fit in 64 bits.
     VarintOverflow,
     /// An end-group tag has no matching start-group tag.
+    ///
+    /// The offset is not the tag's own. It is where the value of the group field that holds the tag
+    /// starts, or, for a tag outside any group, the byte after it.
     InvalidWireType,
     /// Sub-messages or groups nest too deep.
     ///
@@ -32,8 +35,9 @@ pub enum ErrorKind {
     /// A singular message or group field appears more than once.
     ///
     /// An arena decoder returns this where Protobuf would merge the two. A singular field of another
-    /// type keeps its last value. [`DecodeError::field_number`] gives the field's number. A message
-    /// value that appears twice in one map entry fails the same way, with the map field's number.
+    /// type keeps its last value. A message or group member of a oneof fails only when it arrives
+    /// twice in a row. [`DecodeError::field_number`] gives the field's number. A message value that
+    /// appears twice in one map entry fails the same way, with the map field's number.
     RepeatedSingularMessage,
     /// The input is longer than `u32::MAX` bytes.
     InputTooLarge,
