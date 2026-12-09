@@ -446,7 +446,7 @@ Key properties:
   repeated/packed fire per element, maps per entry, unmatched/unknown are skipped. No aggregation,
   defaulting, or merging; wire data is forwarded 1:1.
 - **Subset + catch-all.** Only fields you pass a callback for are delivered (rest skipped O(1)); a generic
-  `[](auto, auto){}` catch-all matches every *known* field you didn't name. A one-arg
+  `[](auto, const auto&...) -> void {}` catch-all matches every *known* field you didn't name. A one-arg
   `[](UnknownField){}` receives fields *not in the schema* (forward compat); the catch-all does
   not see
   those. A field with no callback is skipped through a dedicated compile-time-wire skip keyed off

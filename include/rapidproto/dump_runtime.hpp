@@ -668,8 +668,8 @@ template <class T>
 struct dumper {
     static_assert(
         sizeof(T) == 0,
-        "rapidproto::dump: no generated dumper for this type. Include the <stem>.rp.dump.hpp "
-        "generated with --dump, and pass an ARENA message (rp::arena::...), not a streaming one.");
+        "rapidproto::dump takes an arena message by reference and needs its .rp.dump.hpp, "
+        "which rapidprotoc --dump writes");
 };
 
 }  // namespace rapidproto::dump_detail

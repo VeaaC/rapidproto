@@ -5,6 +5,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -318,6 +319,26 @@ TEST_CASE("wire: varint errors set the code", "[wire]") {
         CHECK_FALSE(r.ok);
         CHECK(r.err == WireError::VarintOverflow);
     }
+}
+
+TEST_CASE("wire: to_string gives each WireError its own text", "[wire]") {
+    std::vector<std::string> texts;
+    for (int code = 0; code <= static_cast<int>(WireError::GroupTooDeep); ++code) {
+        texts.push_back(to_string(static_cast<WireError>(code)));
+    }
+    std::vector<std::string> sorted = texts;
+    std::sort(sorted.begin(), sorted.end());
+    CHECK(std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end());
+    CHECK(std::find(texts.begin(), texts.end(), "unknown wire error") == texts.end());
+    CHECK(to_string(WireError::None) == "no error");
+    CHECK(to_string(WireError::GroupTooDeep) == "group depth limit exceeded");
+}
+
+TEST_CASE("wire: to_string of a DecodeStatus", "[wire]") {
+    CHECK(to_string(DecodeStatus::success()) == "no error");
+    CHECK(to_string(DecodeStatus::abort()) == "aborted by a handler");
+    CHECK(to_string(DecodeStatus{WireError::ReservedWireType, false, 12}) ==
+          "reserved wire type at offset 12");
 }
 
 TEST_CASE("wire: read_tag_or_end distinguishes end / tag / error", "[wire]") {

@@ -80,7 +80,8 @@ public:
     // Uninitialized storage for `n` Ts (the generated tree is trivially destructible).
     template <class T>
     T* allocate_array(std::size_t n) noexcept {
-        static_assert(std::is_trivially_destructible_v<T>, "arena objects are never destructed");
+        static_assert(std::is_trivially_destructible_v<T>,
+                      "Arena::allocate_array takes only trivially destructible types");
         if (n == 0 || n > SIZE_MAX / sizeof(T)) {  // reject zero and a count that would overflow
             return nullptr;
         }
@@ -93,7 +94,8 @@ public:
     // individually freed.
     template <class T, class... Args>
     T* create(Args&&... args) noexcept {
-        static_assert(std::is_trivially_destructible_v<T>, "arena objects are never destructed");
+        static_assert(std::is_trivially_destructible_v<T>,
+                      "Arena::create takes only trivially destructible types");
         void* const mem = allocate(sizeof(T), alignof(T));
         if (mem == nullptr) {
             return nullptr;
@@ -568,6 +570,35 @@ struct ArenaDecodeError {
 
     [[nodiscard]] constexpr bool ok() const noexcept { return code == Code::None; }
 };
+
+// The error as a short lowercase phrase, such as "missing required field 3". Only a wire error
+// carries an offset.
+[[nodiscard]] inline std::string to_string(const ArenaDecodeError& error) {
+    using Code = ArenaDecodeError::Code;
+    switch (error.code) {
+        case Code::None:
+            return "no error";
+        case Code::Wire: {
+            std::string text = to_string(error.wire);
+            text += " at offset ";
+            text += std::to_string(error.offset);
+            return text;
+        }
+        case Code::OutOfMemory:
+            return "arena exhausted";
+        case Code::RecursionTooDeep:
+            return "depth limit exceeded";
+        case Code::MissingRequired:
+            return "missing required field " + std::to_string(error.field_number);
+        case Code::RepeatedSingularMessage:
+            return "sub-message in field " + std::to_string(error.field_number) + " occurs twice";
+        case Code::StringTooLong:
+            return "string too long";
+        case Code::InputTooLarge:
+            return "input of 4 GiB or more";
+    }
+    return "unknown decode error";
+}
 
 // ── decode-support helpers (used by generated decoders) ──────────────────────────────────────────────
 // Each records a failure into `err` (if non-null) and is meant to be followed by `return false`/

@@ -863,6 +863,7 @@ TEST_CASE("arena-decode: a missing required field fails the parse", "[arena-deco
     CHECK(m == nullptr);
     CHECK(err.code == ArenaDecodeError::Code::MissingRequired);
     CHECK(err.field_number == 1);
+    CHECK(to_string(err) == "missing required field 1");
 }
 
 TEST_CASE("arena-decode: malformed input fails with a wire error", "[arena-decode]") {
@@ -873,6 +874,31 @@ TEST_CASE("arena-decode: malformed input fails with a wire error", "[arena-decod
     CHECK(m == nullptr);
     CHECK(err.code == ArenaDecodeError::Code::Wire);
     CHECK(err.wire == WireError::TruncatedVarint);
+    CHECK(to_string(err) == "truncated varint at offset 1");
+}
+
+TEST_CASE("arena-decode: to_string gives an offset for a wire error only", "[arena-decode]") {
+    // A reused error keeps the offset of an earlier wire failure; other codes must not print it.
+    using Code = ArenaDecodeError::Code;
+    struct Case {
+        Code code;
+        std::uint32_t field_number;
+        std::string_view text;
+    };
+    const Case cases[] = {
+        {Code::None, 0, "no error"},
+        {Code::Wire, 0, "truncated varint at offset 7"},
+        {Code::OutOfMemory, 0, "arena exhausted"},
+        {Code::RecursionTooDeep, 0, "depth limit exceeded"},
+        {Code::MissingRequired, 3, "missing required field 3"},
+        {Code::RepeatedSingularMessage, 4, "sub-message in field 4 occurs twice"},
+        {Code::StringTooLong, 0, "string too long"},
+        {Code::InputTooLarge, 0, "input of 4 GiB or more"},
+    };
+    for (const Case& c : cases) {
+        CHECK(to_string(ArenaDecodeError{c.code, WireError::TruncatedVarint, 7, c.field_number}) ==
+              c.text);
+    }
 }
 
 TEST_CASE("arena-decode: excessive nesting hits the recursion guard", "[arena-decode]") {

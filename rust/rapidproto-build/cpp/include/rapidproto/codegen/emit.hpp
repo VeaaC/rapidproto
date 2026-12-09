@@ -210,43 +210,52 @@ inline std::string emit_common_header(const FileNode& file, const CppNameTable& 
 // The compile-time dispatch misuse guards both emitters generate, identical up to the name of the
 // callback template-parameter pack (`pack`: streamgen's decode() uses "rp_Callbacks", the arena
 // oneof reader "rp_Fs" -- both `rp_`-prefixed, so no proto name can collide with them). `args` is
-// the trait argument list after the pack ("$f$, $f$::Value" for a field,
-// with Key inserted for a map); `what` names the case for diagnostics; `expected` describes the
-// expected value type(s). Four guards: at most one specific handler (duplicates are an error); at
-// most one catch-all; no partially-generic callback; and a callback that NAMES this case must
-// handle it exactly (per-callback, so a catch-all sibling cannot mask a mistyped callback).
+// the trait argument list after the pack ("$f$, $f$::Value" for a field, with Key inserted for a
+// map); `what` names the case for diagnostics. `tag` and `expected` spell the tag type and the
+// value type(s) as a user writes them, relative to the namespace ("Person::id",
+// "Person::id::Value"); `expected` is empty for the oneof unset case. `catch_all` is the catch-all
+// the partially-generic error suggests, in the form the manual shows for that decoder (unused for
+// the unset case). Four guards: at most one specific handler (duplicates are an error); at most
+// one catch-all; no partially-generic callback; and a callback that NAMES this case must handle it
+// exactly (per-callback, so a catch-all sibling cannot mask a mistyped callback).
 inline void emit_dispatch_guards(Printer& printer, const std::string& pack, const std::string& args,
-                                 const std::string& what, const std::string& expected) {
+                                 const std::string& what, const std::string& tag,
+                                 const std::string& expected, std::string_view catch_all) {
     printer.print(
         "static_assert((0U + ... + static_cast<unsigned>("
         "::rapidproto::specifically_handles<$P$, $A$>)) <= 1U,"
-        " \"$what$ is handled by more than one callback\");\n",
+        " \"$what$ has more than one handler\");\n",
         {{"P", pack}, {"A", args}, {"what", what}});
     printer.print(
         "static_assert((0U + ... + static_cast<unsigned>("
         "::rapidproto::is_catch_all<$P$, $A$>)) <= 1U,"
-        " \"$what$ is matched by more than one catch-all callback\");\n",
+        " \"$what$ is matched by more than one catch-all handler\");\n",
         {{"P", pack}, {"A", args}, {"what", what}});
     if (expected.empty()) {
-        // A VALUELESS case (the oneof unset state, args = just the tag): no partially-generic /
+        // A VALUELESS case (the oneof unset case, args = just the tag): no partially-generic /
         // wrong-value-type notion, but a callback naming the tag with extra parameters would
         // silently never fire -- the same names-it-must-handle-it rule, phrased for the bare tag.
         printer.print(
             "static_assert((true && ... && !(::rapidproto::targets<$P$, $A$>"
             " && !::rapidproto::specifically_handles<$P$, $A$>)),"
-            " \"a callback for $what$ must take exactly ($A$)\");\n",
-            {{"P", pack}, {"A", args}, {"what", what}});
+            " \"a handler for $what$ must take exactly ($T$)\");\n",
+            {{"P", pack}, {"A", args}, {"what", what}, {"T", tag}});
         return;
     }
     printer.print(
         "static_assert((true && ... && !::rapidproto::is_partial_generic<$P$, $A$>),"
-        " \"a callback for $what$ is partially generic; use a concrete (Tag, Value) callback or a"
-        " fully generic (auto, auto) catch-all\");\n",
-        {{"P", pack}, {"A", args}, {"what", what}});
+        " \"a handler for $what$ is partially generic; take ($T$, $expected$), or write a"
+        " catch-all $C$\");\n",
+        {{"P", pack},
+         {"A", args},
+         {"what", what},
+         {"T", tag},
+         {"expected", expected},
+         {"C", catch_all}});
     printer.print(
         "static_assert((true && ... && !(::rapidproto::targets<$P$, $A$>"
         " && !::rapidproto::specifically_handles<$P$, $A$>)),"
-        " \"a callback for $what$ has the wrong value type (expected $expected$)\");\n",
+        " \"a handler for $what$ has the wrong value type (expected $expected$)\");\n",
         {{"P", pack}, {"A", args}, {"what", what}, {"expected", expected}});
 }
 

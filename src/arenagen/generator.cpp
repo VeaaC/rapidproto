@@ -308,19 +308,27 @@ void emit_oneof_accessors(const Emit& emit, const OneofPlan& o, const std::strin
         args += ", typename ";
         args += tagref;
         args += "::Value";
-        // The message's name relative to its namespace, not the local id: several corpus messages
-        // share a local name, so a bare one cannot say which reader rejected the handler.
+        // The member tag type as a user writes it, relative to the namespace: several corpus
+        // messages share a local name, so a bare one cannot say which reader rejected the handler.
+        std::string member_tag = owner;
+        member_tag += "::";
+        member_tag += tagref;
         std::string what = "oneof member '";
-        what += owner;
-        what += "::";
-        what += id;
+        what += member_tag;
         what += '\'';
-        std::string expected = tagref;
+        std::string expected = member_tag;
         expected += "::Value";
-        codegen::emit_dispatch_guards(p, "rp_Fs", args, what, expected);
+        // The catch-all docs/arena.md shows for a oneof: every member takes one value.
+        codegen::emit_dispatch_guards(p, "rp_Fs", args, what, member_tag, expected,
+                                      "(auto, auto) -> void");
     }
-    codegen::emit_dispatch_guards(p, "rp_Fs", "std::monostate",
-                                  "a oneof's unset (std::monostate) state", "");
+    std::string oneof_name = owner;
+    oneof_name += "::";
+    oneof_name += emit.names.local.at(o.oneof);
+    std::string unset = "the unset case of oneof '";
+    unset += oneof_name;
+    unset += '\'';
+    codegen::emit_dispatch_guards(p, "rp_Fs", "std::monostate", unset, "std::monostate", "", "");
     // Per-handler stray guard: every handler must name one of THIS oneof's member tags (or
     // std::monostate, or be a catch-all). Catches a handler pasted from another oneof's reader,
     // which no per-member guard would ever see.
@@ -334,9 +342,8 @@ void emit_oneof_accessors(const Emit& emit, const OneofPlan& o, const std::strin
     tags += "std::monostate";
     p.print(
         "static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, $tags$>),"
-        " \"a callback matches no member of oneof '$o$' (and is not a catch-all or the"
-        " std::monostate unset handler)\");\n",
-        {{"tags", tags}, {"o", o.oneof->name}});
+        " \"a handler matches no member of oneof '$o$'\");\n",
+        {{"tags", tags}, {"o", oneof_name}});
     p.print("auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);\n");
     p.print("switch ($c$) {\n", {{"c", emit.synth.case_member.at(o.oneof)}});
     p.indent();

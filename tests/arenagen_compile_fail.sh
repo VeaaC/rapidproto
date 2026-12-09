@@ -62,29 +62,29 @@ void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   m->pick([](rp::arena::p3::Msg::Pick::a, std::int32_t){}, [](std::monostate){}); }'
 
 # A handler whose value type does not match the member (int32 member, float handler) is rejected.
-expect_fail oneof-wrong-type "wrong value type" '
+expect_fail oneof-wrong-type "a handler for oneof member 'Msg::Pick::a' has the wrong value type (expected Msg::Pick::a::Value)" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p3::Msg::Pick::a, float){}); }'
 
 # Two handlers for the same member is rejected.
-expect_fail oneof-double "more than one callback" '
+expect_fail oneof-double "oneof member 'Msg::Pick::a' has more than one handler" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p3::Msg::Pick::a, std::int32_t){}, [](rp::arena::p3::Msg::Pick::a, std::int32_t){}); }'
 
 # A partially-generic handler (concrete tag, `auto` value) is rejected -- use a concrete (Tag, Value)
-# handler or a fully generic (auto, auto) catch-all.
-expect_fail oneof-partial-generic "partially generic" '
+# handler or a fully generic catch-all.
+expect_fail oneof-partial-generic "is partially generic; take (Msg::Pick::a, Msg::Pick::a::Value), or write a catch-all (auto, auto) -> void" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p3::Msg::Pick::a, auto){}); }'
 
 # A handler for ANOTHER oneof's member can never fire here; rejected instead of silently ignored.
-expect_fail oneof-cross-handler "matches no member" '
+expect_fail oneof-cross-handler "a handler matches no member of oneof 'Msg::pick'" '
 #include "proto2.rp.hpp"
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
@@ -93,7 +93,7 @@ void f(rapidproto::ByteView b, rapidproto::Arena& a) {
 
 # A handler NAMING std::monostate with extra parameters can never fire; same names-it-must-handle-it
 # rule as a value member.
-expect_fail oneof-monostate-wrong-shape "must take exactly (std::monostate)" '
+expect_fail oneof-monostate-wrong-shape "a handler for the unset case of oneof 'Msg::pick' must take exactly (std::monostate)" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
@@ -118,6 +118,16 @@ expect_fail oneof-handler-returns-status "a oneof handler must return void" '
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p3::Msg::Pick::a, std::int32_t) { return rapidproto::DecodeStatus::success(); }); }'
+
+expect_fail arena-create-non-trivial "Arena::create takes only trivially destructible types" '
+#include "proto3.rp.hpp"
+#include <string>
+void f(rapidproto::Arena& a) { (void)a.create<std::string>(); }'
+
+expect_fail arena-allocate-array-non-trivial "Arena::allocate_array takes only trivially destructible types" '
+#include "proto3.rp.hpp"
+#include <string>
+void f(rapidproto::Arena& a) { (void)a.allocate_array<std::string>(2); }'
 
 # A field DROPPED by the field-modes profile has no accessor at all: touching it is a loud
 # compile error, not a silent default value.

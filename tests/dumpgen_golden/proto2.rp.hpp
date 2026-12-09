@@ -124,18 +124,18 @@ class OneofGroup {
   };
   std::optional<std::int32_t> after() const noexcept { return (m_rp_mask & (std::uint8_t{1} << 0)) != 0 ? std::optional<std::int32_t>(m_after) : std::nullopt; }
   template <class... rp_Fs> void pick(rp_Fs&&... rp_fs) const {
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::i, typename Pick::i::Value>)) <= 1U, "oneof member 'OneofGroup::i' is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::i, typename Pick::i::Value>)) <= 1U, "oneof member 'OneofGroup::i' is matched by more than one catch-all callback");
-    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::i, typename Pick::i::Value>), "a callback for oneof member 'OneofGroup::i' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::i, typename Pick::i::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::i, typename Pick::i::Value>)), "a callback for oneof member 'OneofGroup::i' has the wrong value type (expected Pick::i::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::g, typename Pick::g::Value>)) <= 1U, "oneof member 'OneofGroup::g' is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::g, typename Pick::g::Value>)) <= 1U, "oneof member 'OneofGroup::g' is matched by more than one catch-all callback");
-    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::g, typename Pick::g::Value>), "a callback for oneof member 'OneofGroup::g' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::g, typename Pick::g::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::g, typename Pick::g::Value>)), "a callback for oneof member 'OneofGroup::g' has the wrong value type (expected Pick::g::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "a oneof's unset (std::monostate) state is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "a oneof's unset (std::monostate) state is matched by more than one catch-all callback");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a callback for a oneof's unset (std::monostate) state must take exactly (std::monostate)");
-    static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Pick::i, Pick::g, std::monostate>), "a callback matches no member of oneof 'pick' (and is not a catch-all or the std::monostate unset handler)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::i, typename Pick::i::Value>)) <= 1U, "oneof member 'OneofGroup::Pick::i' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::i, typename Pick::i::Value>)) <= 1U, "oneof member 'OneofGroup::Pick::i' is matched by more than one catch-all handler");
+    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::i, typename Pick::i::Value>), "a handler for oneof member 'OneofGroup::Pick::i' is partially generic; take (OneofGroup::Pick::i, OneofGroup::Pick::i::Value), or write a catch-all (auto, auto) -> void");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::i, typename Pick::i::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::i, typename Pick::i::Value>)), "a handler for oneof member 'OneofGroup::Pick::i' has the wrong value type (expected OneofGroup::Pick::i::Value)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::g, typename Pick::g::Value>)) <= 1U, "oneof member 'OneofGroup::Pick::g' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::g, typename Pick::g::Value>)) <= 1U, "oneof member 'OneofGroup::Pick::g' is matched by more than one catch-all handler");
+    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::g, typename Pick::g::Value>), "a handler for oneof member 'OneofGroup::Pick::g' is partially generic; take (OneofGroup::Pick::g, OneofGroup::Pick::g::Value), or write a catch-all (auto, auto) -> void");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::g, typename Pick::g::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::g, typename Pick::g::Value>)), "a handler for oneof member 'OneofGroup::Pick::g' has the wrong value type (expected OneofGroup::Pick::g::Value)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'OneofGroup::pick' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'OneofGroup::pick' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'OneofGroup::pick' must take exactly (std::monostate)");
+    static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Pick::i, Pick::g, std::monostate>), "a handler matches no member of oneof 'OneofGroup::pick'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_pick_case) {
       case 1:
@@ -238,18 +238,18 @@ class OneofGroupStraddle {
   };
   std::optional<std::int32_t> mid() const noexcept { return (m_rp_mask & (std::uint8_t{1} << 0)) != 0 ? std::optional<std::int32_t>(m_mid) : std::nullopt; }
   template <class... rp_Fs> void pick(rp_Fs&&... rp_fs) const {
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::head, typename Pick::head::Value>)) <= 1U, "oneof member 'OneofGroupStraddle::head' is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::head, typename Pick::head::Value>)) <= 1U, "oneof member 'OneofGroupStraddle::head' is matched by more than one catch-all callback");
-    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::head, typename Pick::head::Value>), "a callback for oneof member 'OneofGroupStraddle::head' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::head, typename Pick::head::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::head, typename Pick::head::Value>)), "a callback for oneof member 'OneofGroupStraddle::head' has the wrong value type (expected Pick::head::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::tail, typename Pick::tail::Value>)) <= 1U, "oneof member 'OneofGroupStraddle::tail' is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::tail, typename Pick::tail::Value>)) <= 1U, "oneof member 'OneofGroupStraddle::tail' is matched by more than one catch-all callback");
-    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::tail, typename Pick::tail::Value>), "a callback for oneof member 'OneofGroupStraddle::tail' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::tail, typename Pick::tail::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::tail, typename Pick::tail::Value>)), "a callback for oneof member 'OneofGroupStraddle::tail' has the wrong value type (expected Pick::tail::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "a oneof's unset (std::monostate) state is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "a oneof's unset (std::monostate) state is matched by more than one catch-all callback");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a callback for a oneof's unset (std::monostate) state must take exactly (std::monostate)");
-    static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Pick::head, Pick::tail, std::monostate>), "a callback matches no member of oneof 'pick' (and is not a catch-all or the std::monostate unset handler)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::head, typename Pick::head::Value>)) <= 1U, "oneof member 'OneofGroupStraddle::Pick::head' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::head, typename Pick::head::Value>)) <= 1U, "oneof member 'OneofGroupStraddle::Pick::head' is matched by more than one catch-all handler");
+    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::head, typename Pick::head::Value>), "a handler for oneof member 'OneofGroupStraddle::Pick::head' is partially generic; take (OneofGroupStraddle::Pick::head, OneofGroupStraddle::Pick::head::Value), or write a catch-all (auto, auto) -> void");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::head, typename Pick::head::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::head, typename Pick::head::Value>)), "a handler for oneof member 'OneofGroupStraddle::Pick::head' has the wrong value type (expected OneofGroupStraddle::Pick::head::Value)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::tail, typename Pick::tail::Value>)) <= 1U, "oneof member 'OneofGroupStraddle::Pick::tail' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::tail, typename Pick::tail::Value>)) <= 1U, "oneof member 'OneofGroupStraddle::Pick::tail' is matched by more than one catch-all handler");
+    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::tail, typename Pick::tail::Value>), "a handler for oneof member 'OneofGroupStraddle::Pick::tail' is partially generic; take (OneofGroupStraddle::Pick::tail, OneofGroupStraddle::Pick::tail::Value), or write a catch-all (auto, auto) -> void");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::tail, typename Pick::tail::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::tail, typename Pick::tail::Value>)), "a handler for oneof member 'OneofGroupStraddle::Pick::tail' has the wrong value type (expected OneofGroupStraddle::Pick::tail::Value)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'OneofGroupStraddle::pick' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'OneofGroupStraddle::pick' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'OneofGroupStraddle::pick' must take exactly (std::monostate)");
+    static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Pick::head, Pick::tail, std::monostate>), "a handler matches no member of oneof 'OneofGroupStraddle::pick'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_pick_case) {
       case 1:
@@ -322,18 +322,18 @@ class Container {
   ::rapidproto::MapView<By_nameEntry> by_name() const noexcept { return m_by_name; }
   ::rapidproto::MapView<By_idEntry> by_id() const noexcept { return m_by_id; }
   template <class... rp_Fs> void choice(rp_Fs&&... rp_fs) const {
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Choice::ci, typename Choice::ci::Value>)) <= 1U, "oneof member 'Container::ci' is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Choice::ci, typename Choice::ci::Value>)) <= 1U, "oneof member 'Container::ci' is matched by more than one catch-all callback");
-    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Choice::ci, typename Choice::ci::Value>), "a callback for oneof member 'Container::ci' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Choice::ci, typename Choice::ci::Value> && !::rapidproto::specifically_handles<rp_Fs, Choice::ci, typename Choice::ci::Value>)), "a callback for oneof member 'Container::ci' has the wrong value type (expected Choice::ci::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Choice::cn, typename Choice::cn::Value>)) <= 1U, "oneof member 'Container::cn' is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Choice::cn, typename Choice::cn::Value>)) <= 1U, "oneof member 'Container::cn' is matched by more than one catch-all callback");
-    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Choice::cn, typename Choice::cn::Value>), "a callback for oneof member 'Container::cn' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Choice::cn, typename Choice::cn::Value> && !::rapidproto::specifically_handles<rp_Fs, Choice::cn, typename Choice::cn::Value>)), "a callback for oneof member 'Container::cn' has the wrong value type (expected Choice::cn::Value)");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "a oneof's unset (std::monostate) state is handled by more than one callback");
-    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "a oneof's unset (std::monostate) state is matched by more than one catch-all callback");
-    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a callback for a oneof's unset (std::monostate) state must take exactly (std::monostate)");
-    static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Choice::ci, Choice::cn, std::monostate>), "a callback matches no member of oneof 'choice' (and is not a catch-all or the std::monostate unset handler)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Choice::ci, typename Choice::ci::Value>)) <= 1U, "oneof member 'Container::Choice::ci' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Choice::ci, typename Choice::ci::Value>)) <= 1U, "oneof member 'Container::Choice::ci' is matched by more than one catch-all handler");
+    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Choice::ci, typename Choice::ci::Value>), "a handler for oneof member 'Container::Choice::ci' is partially generic; take (Container::Choice::ci, Container::Choice::ci::Value), or write a catch-all (auto, auto) -> void");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Choice::ci, typename Choice::ci::Value> && !::rapidproto::specifically_handles<rp_Fs, Choice::ci, typename Choice::ci::Value>)), "a handler for oneof member 'Container::Choice::ci' has the wrong value type (expected Container::Choice::ci::Value)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Choice::cn, typename Choice::cn::Value>)) <= 1U, "oneof member 'Container::Choice::cn' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Choice::cn, typename Choice::cn::Value>)) <= 1U, "oneof member 'Container::Choice::cn' is matched by more than one catch-all handler");
+    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Choice::cn, typename Choice::cn::Value>), "a handler for oneof member 'Container::Choice::cn' is partially generic; take (Container::Choice::cn, Container::Choice::cn::Value), or write a catch-all (auto, auto) -> void");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Choice::cn, typename Choice::cn::Value> && !::rapidproto::specifically_handles<rp_Fs, Choice::cn, typename Choice::cn::Value>)), "a handler for oneof member 'Container::Choice::cn' has the wrong value type (expected Container::Choice::cn::Value)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Container::choice' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Container::choice' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'Container::choice' must take exactly (std::monostate)");
+    static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Choice::ci, Choice::cn, std::monostate>), "a handler matches no member of oneof 'Container::choice'");
     auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
     switch (m_rp_choice_case) {
       case 1:
