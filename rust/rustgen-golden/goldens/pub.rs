@@ -292,7 +292,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::r#pub::stream::r#pub::pub_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] w => $c:expr, $($r:tt)*) => { $crate::r#pub::stream::r#pub::pub_stream!(@f [$($a)* WANT_w on_w: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::r#pub::stream::r#pub::pub_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::r#pub::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: w, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`pub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of w, unknown")) };
       (@f $a:tt) => { $crate::r#pub::rp_rt::stream_visitor!($crate::r#pub::stream::r#pub::PubVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

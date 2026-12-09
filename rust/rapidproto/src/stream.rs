@@ -127,6 +127,10 @@ pub enum Flow {
 /// What a handler closure may return. Its four impls are the returns the module docs allow, which
 /// rustc lists when a handler returns another type.
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "a handler cannot return `{Self}`",
+    label = "a handler in this visitor returns `{Self}`"
+)]
 pub trait HandlerRet {
     fn into_outcome(self) -> Result<Flow, DecodeError>;
 }

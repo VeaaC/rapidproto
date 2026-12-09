@@ -670,7 +670,7 @@ pub mod stream {
       (@f [$($a:tt)*] sub => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux___stream!(@f [$($a)* WANT_sub on_sub: $crate::pkgalias::stream::pa::linux::Sub<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] f => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux___stream!(@f [$($a)* WANT_f on_f: $crate::pkgalias::common::pa::linux::E = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux___stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::pkgalias::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: e, sub, f, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`linux___stream!` takes no field `", ::core::stringify!($bad), "`; use one of e, sub, f, unknown")) };
       (@f $a:tt) => { $crate::pkgalias::rp_rt::stream_visitor!($crate::pkgalias::stream::pa::linux__Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -822,7 +822,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgalias::stream::pa::linux::sub_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] f => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux::sub_stream!(@f [$($a)* WANT_f on_f: $crate::pkgalias::common::pa::linux::E = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux::sub_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::pkgalias::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: f, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of f, unknown")) };
         (@f $a:tt) => { $crate::pkgalias::rp_rt::stream_visitor!($crate::pkgalias::stream::pa::linux::SubVisitor<'rp_a> $a) };
       }
       #[doc(inline)]

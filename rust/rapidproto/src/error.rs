@@ -32,7 +32,8 @@ pub enum ErrorKind {
     /// A singular message or group field appears more than once.
     ///
     /// An arena decoder returns this where Protobuf would merge the two. A singular field of another
-    /// type keeps its last value. [`DecodeError::field_number`] gives the field's number.
+    /// type keeps its last value. [`DecodeError::field_number`] gives the field's number. A message
+    /// value that appears twice in one map entry fails the same way, with the map field's number.
     RepeatedSingularMessage,
     /// The input is longer than `u32::MAX` bytes.
     InputTooLarge,
@@ -51,7 +52,10 @@ pub enum ErrorKind {
 /// The offset counts from the start of the message that failed. For a sub-message or a map entry, that
 /// is the first byte after its length prefix, and for a group the first byte after its start-group tag.
 /// A value that is cut short, or a malformed group, reports where its value starts, just after its
-/// tag. A decoder reports an [`ArenaExhausted`](ErrorKind::ArenaExhausted) error at offset 0.
+/// tag. An [`ArenaExhausted`](ErrorKind::ArenaExhausted),
+/// [`MissingRequired`](ErrorKind::MissingRequired) or [`InputTooLarge`](ErrorKind::InputTooLarge)
+/// error has no position in the input. A decoder reports it at offset 0, and its text leaves the
+/// offset out.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DecodeError {
     kind: ErrorKind,
@@ -102,23 +106,37 @@ impl DecodeError {
 
 impl core::fmt::Display for DecodeError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let what = match self.kind {
-            ErrorKind::InvalidUtf8 => {
-                return write!(f, "invalid UTF-8 at byte {} of a string", self.offset);
+        let offset = self.offset;
+        // A field number comes only from a decoder, and only with `MissingRequired` or
+        // `RepeatedSingularMessage`. An error built with `new` has none.
+        match (self.kind, self.field) {
+            (ErrorKind::Truncated, _) => write!(f, "truncated input at offset {offset}"),
+            (ErrorKind::InvalidTag, _) => write!(f, "invalid field tag at offset {offset}"),
+            (ErrorKind::VarintOverflow, _) => write!(f, "varint overflow at offset {offset}"),
+            (ErrorKind::InvalidWireType, _) => {
+                write!(f, "unmatched end-group tag at offset {offset}")
             }
-            ErrorKind::Truncated => "truncated input",
-            ErrorKind::InvalidTag => "invalid field tag",
-            ErrorKind::VarintOverflow => "varint overflow",
-            ErrorKind::InvalidWireType => "invalid wire type",
-            ErrorKind::DepthLimitExceeded => "depth limit exceeded",
-            ErrorKind::ArenaExhausted => "arena exhausted",
-            ErrorKind::MissingRequired => "missing required field",
-            ErrorKind::RepeatedSingularMessage => "repeated singular message field",
-            ErrorKind::InputTooLarge => "input too large",
-        };
-        match self.field {
-            Some(field) => write!(f, "{what} (field {field}) at offset {}", self.offset),
-            None => write!(f, "{what} at offset {}", self.offset),
+            (ErrorKind::DepthLimitExceeded, _) => {
+                write!(f, "depth limit exceeded at offset {offset}")
+            }
+            (ErrorKind::ArenaExhausted, _) => f.write_str("arena exhausted"),
+            (ErrorKind::MissingRequired, Some(field)) => {
+                write!(f, "missing required field {field}")
+            }
+            (ErrorKind::MissingRequired, None) => f.write_str("missing required field"),
+            (ErrorKind::RepeatedSingularMessage, Some(field)) => {
+                write!(
+                    f,
+                    "sub-message in field {field} occurs twice at offset {offset}"
+                )
+            }
+            (ErrorKind::RepeatedSingularMessage, None) => {
+                write!(f, "sub-message occurs twice at offset {offset}")
+            }
+            (ErrorKind::InputTooLarge, _) => f.write_str("input of 4 GiB or more"),
+            (ErrorKind::InvalidUtf8, _) => {
+                write!(f, "invalid UTF-8 at byte {offset} of a string")
+            }
         }
     }
 }
@@ -156,5 +174,36 @@ mod tests {
         let error = to_str(b"ab\xffc").unwrap_err();
         assert_eq!((error.kind(), error.offset()), (ErrorKind::InvalidUtf8, 2));
         assert_eq!(error.to_string(), "invalid UTF-8 at byte 2 of a string");
+    }
+
+    #[test]
+    fn display_gives_an_offset_only_where_the_input_has_a_position() {
+        use ErrorKind::*;
+        let at = |kind| DecodeError::new(kind, 7);
+        let cases = [
+            (at(Truncated), "truncated input at offset 7"),
+            (at(InvalidTag), "invalid field tag at offset 7"),
+            (at(VarintOverflow), "varint overflow at offset 7"),
+            (at(InvalidWireType), "unmatched end-group tag at offset 7"),
+            (at(DepthLimitExceeded), "depth limit exceeded at offset 7"),
+            (at(ArenaExhausted), "arena exhausted"),
+            (
+                at(MissingRequired).with_field(3),
+                "missing required field 3",
+            ),
+            (at(MissingRequired), "missing required field"),
+            (
+                at(RepeatedSingularMessage).with_field(4),
+                "sub-message in field 4 occurs twice at offset 7",
+            ),
+            (
+                at(RepeatedSingularMessage),
+                "sub-message occurs twice at offset 7",
+            ),
+            (at(InputTooLarge), "input of 4 GiB or more"),
+        ];
+        for (error, text) in cases {
+            assert_eq!(error.to_string(), text);
+        }
     }
 }

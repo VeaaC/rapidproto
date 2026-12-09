@@ -420,7 +420,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::weakmain::stream::wd::w_dep_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::weakmain::stream::wd::w_dep_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::weakmain::stream::wd::w_dep_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::weakmain::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`w_dep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::weakmain::rp_rt::stream_visitor!($crate::weakmain::stream::wd::WDepVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -575,7 +575,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::weakmain::stream::wm::w_main_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] d => $c:expr, $($r:tt)*) => { $crate::weakmain::stream::wm::w_main_stream!(@f [$($a)* WANT_d on_d: $crate::weakmain::stream::wd::WDep<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::weakmain::stream::wm::w_main_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::weakmain::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: d, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`w_main_stream!` takes no field `", ::core::stringify!($bad), "`; use one of d, unknown")) };
       (@f $a:tt) => { $crate::weakmain::rp_rt::stream_visitor!($crate::weakmain::stream::wm::WMainVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

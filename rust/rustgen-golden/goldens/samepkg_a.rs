@@ -417,7 +417,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::samepkg_a::stream::samepkg::second_b_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::samepkg_a::stream::samepkg::second_b_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::samepkg_a::stream::samepkg::second_b_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::samepkg_a::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`second_b_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::samepkg_a::rp_rt::stream_visitor!($crate::samepkg_a::stream::samepkg::SecondBVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -569,7 +569,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::samepkg_a::stream::samepkg::first_a_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] b => $c:expr, $($r:tt)*) => { $crate::samepkg_a::stream::samepkg::first_a_stream!(@f [$($a)* WANT_b on_b: $crate::samepkg_a::stream::samepkg::SecondB<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::samepkg_a::stream::samepkg::first_a_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::samepkg_a::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: b, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`first_a_stream!` takes no field `", ::core::stringify!($bad), "`; use one of b, unknown")) };
       (@f $a:tt) => { $crate::samepkg_a::rp_rt::stream_visitor!($crate::samepkg_a::stream::samepkg::FirstAVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

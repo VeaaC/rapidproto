@@ -3081,7 +3081,7 @@ pub mod stream {
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::small_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] y => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::small_stream!(@f [$($a)* WANT_y on_y: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::small_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: x, y, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`small_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, y, unknown")) };
       (@f $a:tt) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::SmallVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -3269,7 +3269,7 @@ pub mod stream {
       (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::req_inline_stream!(@f [$($a)* WANT_s on_s: $crate::arena_manyreq::stream::mr::Small<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] tag => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::req_inline_stream!(@f [$($a)* WANT_tag on_tag: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::req_inline_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: s, tag, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`req_inline_stream!` takes no field `", ::core::stringify!($bad), "`; use one of s, tag, unknown")) };
       (@f $a:tt) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::ReqInlineVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -5723,7 +5723,7 @@ pub mod stream {
       (@f [$($a:tt)*] f64 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f64 on_f64: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] f65 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f65 on_f65: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24, f25, f26, f27, f28, f29, f30, f31, f32, f33, f34, f35, f36, f37, f38, f39, f40, f41, f42, f43, f44, f45, f46, f47, f48, f49, f50, f51, f52, f53, f54, f55, f56, f57, f58, f59, f60, f61, f62, f63, f64, f65, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`many_required_stream!` takes no field `", ::core::stringify!($bad), "`; use one of f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24, f25, f26, f27, f28, f29, f30, f31, f32, f33, f34, f35, f36, f37, f38, f39, f40, f41, f42, f43, f44, f45, f46, f47, f48, f49, f50, f51, f52, f53, f54, f55, f56, f57, f58, f59, f60, f61, f62, f63, f64, f65, unknown")) };
       (@f $a:tt) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::ManyRequiredVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

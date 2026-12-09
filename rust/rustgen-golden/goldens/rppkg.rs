@@ -725,7 +725,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rppkg::stream::rapidproto::wire_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::rppkg::stream::rapidproto::wire_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rppkg::stream::rapidproto::wire_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rppkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`wire_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, unknown")) };
       (@f $a:tt) => { $crate::rppkg::rp_rt::stream_visitor!($crate::rppkg::stream::rapidproto::wireVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -875,7 +875,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rppkg::stream::rapidproto::arena_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] y => $c:expr, $($r:tt)*) => { $crate::rppkg::stream::rapidproto::arena_stream!(@f [$($a)* WANT_y on_y: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rppkg::stream::rapidproto::arena_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rppkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: y, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`arena_stream!` takes no field `", ::core::stringify!($bad), "`; use one of y, unknown")) };
       (@f $a:tt) => { $crate::rppkg::rp_rt::stream_visitor!($crate::rppkg::stream::rapidproto::ArenaVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -1025,7 +1025,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rppkg::stream::rapidproto::tag_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::rppkg::stream::rapidproto::tag_stream!(@f [$($a)* WANT_s on_s: $crate::rppkg::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rppkg::stream::rapidproto::tag_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rppkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: s, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`tag_stream!` takes no field `", ::core::stringify!($bad), "`; use one of s, unknown")) };
       (@f $a:tt) => { $crate::rppkg::rp_rt::stream_visitor!($crate::rppkg::stream::rapidproto::TagVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -1175,7 +1175,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rppkg::stream::rapidproto::byte_view_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] b => $c:expr, $($r:tt)*) => { $crate::rppkg::stream::rapidproto::byte_view_stream!(@f [$($a)* WANT_b on_b: $crate::rppkg::rp_rt::ProtoBytes<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rppkg::stream::rapidproto::byte_view_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rppkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: b, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`byte_view_stream!` takes no field `", ::core::stringify!($bad), "`; use one of b, unknown")) };
       (@f $a:tt) => { $crate::rppkg::rp_rt::stream_visitor!($crate::rppkg::stream::rapidproto::ByteViewVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

@@ -985,7 +985,7 @@ pub mod stream {
       (@f [$($a:tt)*] ufx => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_ufx on_ufx: ::core::primitive::u64 = $c;] $($r)*) };
       (@f [$($a:tt)*] usf => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_usf on_usf: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::expanded::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: uzz, ub, uk, ufx, usf, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`expanded_stream!` takes no field `", ::core::stringify!($bad), "`; use one of uzz, ub, uk, ufx, usf, unknown")) };
       (@f $a:tt) => { $crate::expanded::rp_rt::stream_visitor!($crate::expanded::stream::xp::ExpandedVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

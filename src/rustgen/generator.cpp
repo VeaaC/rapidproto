@@ -3404,7 +3404,7 @@ void emit_stream_macro(Printer& printer, const NameTable& table, const MessageNo
     printer.set("self", module + "::" + macro_name);
     printer.set("rt", stream_runtime_path(table));
     printer.set("trait", module + "::" + table.messages.at(msg.fqn).visitor_name);
-    std::string valid_keys;  // for the unknown-field compile_error
+    std::string valid_keys = slots.empty() ? "use " : "use one of ";  // for the fallback's error
     for (const StreamSlot& slot : slots) {
         valid_keys += slot.name + ", ";
     }
@@ -3438,13 +3438,14 @@ void emit_stream_macro(Printer& printer, const NameTable& table, const MessageNo
         row(slot.name, "WANT_" + slot.name, stream_slot_value_type(table, slot, "'rp_a", true));
     }
     row("unknown", "WANT_UNKNOWN", stream_runtime_path(table) + "::stream::UnknownField<'rp_a>");
-    // Fallback: an `ident =>` that matched none of the field arms above is a mistyped or unsupported
-    // field. Name it and list the selectable fields, instead of the bare "no rules expected this
-    // token" a muncher would otherwise give. Must come after every field arm.
+    // Fallback: an `ident =>` that matched none of the field arms above is a mistyped field, or a
+    // field written as in the schema when its key was escaped (`type` for `type_`). Name it and list
+    // the keys, instead of the bare "no rules expected this token" a muncher would otherwise give.
+    // Must come after every field arm.
     printer.print(
         "(@f $$a:tt $$bad:ident => $$c:expr, $$($$r:tt)*) => { "
-        "::core::compile_error!(::core::concat!(\"unknown field `\", ::core::stringify!($$bad), "
-        "\"` for this message; selectable fields: $valid$\")) };\n");
+        "::core::compile_error!(::core::concat!(\"`$mac$!` takes no field `\", "
+        "::core::stringify!($$bad), \"`; $valid$\")) };\n");
     printer.print("(@f $$a:tt) => { $rt$::stream_visitor!($trait$<'rp_a> $$a) };\n");
     printer.outdent();
     printer.print("}\n");

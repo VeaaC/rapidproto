@@ -1091,7 +1091,7 @@ pub mod stream {
       (@f [$($a:tt)*] oi => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_oi on_oi: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] os => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_os on_os: $crate::wire_all::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::wire_all::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: zz, db, fx, s, by, nested, packed, g, oi, os, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`all_wire_stream!` takes no field `", ::core::stringify!($bad), "`; use one of zz, db, fx, s, by, nested, packed, g, oi, os, unknown")) };
       (@f $a:tt) => { $crate::wire_all::rp_rt::stream_visitor!($crate::wire_all::stream::wire::AllWireVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -1243,7 +1243,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::wire_all::stream::wire::all_wire::g_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire::g_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire::g_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::wire_all::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: a, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`g_stream!` takes no field `", ::core::stringify!($bad), "`; use one of a, unknown")) };
         (@f $a:tt) => { $crate::wire_all::rp_rt::stream_visitor!($crate::wire_all::stream::wire::all_wire::GVisitor<'rp_a> $a) };
       }
       #[doc(inline)]

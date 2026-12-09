@@ -295,7 +295,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgorder_pkg::stream::po::linux::sub_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::pkgorder_pkg::stream::po::linux::sub_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::pkgorder_pkg::stream::po::linux::sub_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::pkgorder_pkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::pkgorder_pkg::rp_rt::stream_visitor!($crate::pkgorder_pkg::stream::po::linux::SubVisitor<'rp_a> $a) };
       }
       #[doc(inline)]

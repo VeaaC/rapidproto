@@ -6177,7 +6177,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::search_response_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] results => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::search_response_stream!(@f [$($a)* WANT_results on_results: $crate::collide::stream::collide::search_response::Result<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::search_response_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: results, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`search_response_stream!` takes no field `", ::core::stringify!($bad), "`; use one of results, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::SearchResponseVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6329,7 +6329,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::search_response::result_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] url => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::search_response::result_stream!(@f [$($a)* WANT_url on_url: $crate::collide::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::search_response::result_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: url, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`result_stream!` takes no field `", ::core::stringify!($bad), "`; use one of url, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::search_response::ResultVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -6480,7 +6480,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::default_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::default_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::default_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`default_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::DefaultVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6630,7 +6630,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::fixed_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::fixed_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::fixed_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`fixed_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::FixedVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6782,7 +6782,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::uses_fixed_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] fixed => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::uses_fixed_stream!(@f [$($a)* WANT_fixed on_fixed: $crate::collide::stream::collide::Fixed<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::uses_fixed_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: fixed, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`uses_fixed_stream!` takes no field `", ::core::stringify!($bad), "`; use one of fixed, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::UsesFixedVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -7042,7 +7042,7 @@ pub mod stream {
       (@f [$($a:tt)*] on => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::response_stream!(@f [$($a)* WANT_on on_on: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] off => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::response_stream!(@f [$($a)* WANT_off on_off: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::response_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: error, value, on, off, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`response_stream!` takes no field `", ::core::stringify!($bad), "`; use one of error, value, on, off, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::ResponseVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -7194,7 +7194,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::response::error_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] code => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::response::error_stream!(@f [$($a)* WANT_code on_code: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::response::error_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: code, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`error_stream!` takes no field `", ::core::stringify!($bad), "`; use one of code, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::response::ErrorVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -7345,7 +7345,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::u8__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u8__stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u8__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`u8__stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::u8_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -7495,7 +7495,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::u32__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u32__stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u32__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`u32__stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::u32_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -7645,7 +7645,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::bool__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::bool__stream!(@f [$($a)* WANT_v on_v: ::core::primitive::bool = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::bool__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`bool__stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::bool_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -7795,7 +7795,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::f64__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::f64__stream!(@f [$($a)* WANT_v on_v: ::core::primitive::f64 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::f64__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`f64__stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::f64_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -7991,7 +7991,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::usize__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] flags => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::usize__stream!(@f [$($a)* WANT_flags on_flags: ::core::primitive::bool = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::usize__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: flags, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`usize__stream!` takes no field `", ::core::stringify!($bad), "`; use one of flags, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::usize_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -8143,7 +8143,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::u8_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u8_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide::stream::collide::u8::In<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u8_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: nested, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`u8_stream!` takes no field `", ::core::stringify!($bad), "`; use one of nested, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::U8Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -8295,7 +8295,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::u8::in_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u8::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u8::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::u8::InVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -8448,7 +8448,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::u32_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u32_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide::stream::collide::u32::In<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u32_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: nested, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`u32_stream!` takes no field `", ::core::stringify!($bad), "`; use one of nested, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::U32Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -8600,7 +8600,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::u32::in_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u32::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::u32::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::u32::InVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -8753,7 +8753,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::bool_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::bool_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide::stream::collide::bool::In<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::bool_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: nested, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`bool_stream!` takes no field `", ::core::stringify!($bad), "`; use one of nested, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::BoolVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -8905,7 +8905,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::bool::in_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::bool::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::bool::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::bool::InVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -9514,7 +9514,7 @@ pub mod stream {
       (@f [$($a:tt)*] j => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::prims_stream!(@f [$($a)* WANT_j on_j: ::core::primitive::u32 = $c;] $($r)*) };
       (@f [$($a:tt)*] k => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::prims_stream!(@f [$($a)* WANT_k on_k: ::core::primitive::u32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::prims_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: a, b, c, d, e, f, g, h, i, j, k, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`prims_stream!` takes no field `", ::core::stringify!($bad), "`; use one of a, b, c, d, e, f, g, h, i, j, k, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::PrimsVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -9664,7 +9664,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::node_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::node_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::node_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`node_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::NodeVisitor_<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -9854,7 +9854,7 @@ pub mod stream {
       (@f [$($a:tt)*] node => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::tree_stream!(@f [$($a)* WANT_node on_node: $crate::collide::stream::collide::tree::Node<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] node_visitor => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::tree_stream!(@f [$($a)* WANT_node_visitor on_node_visitor: $crate::collide::stream::collide::tree::NodeVisitor<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::tree_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: node, node_visitor, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`tree_stream!` takes no field `", ::core::stringify!($bad), "`; use one of node, node_visitor, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::TreeVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -10006,7 +10006,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::tree::node_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::tree::node_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::tree::node_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`node_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::tree::NodeVisitor_<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -10156,7 +10156,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::tree::node_visitor_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::tree::node_visitor_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::tree::node_visitor_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`node_visitor_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::tree::NodeVisitorVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -10345,7 +10345,7 @@ pub mod stream {
       (@f [$($a:tt)*] child => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::v_stream!(@f [$($a)* WANT_child on_child: $crate::collide::stream::collide::V<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::v_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::v_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: child, v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`v_stream!` takes no field `", ::core::stringify!($bad), "`; use one of child, v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::VVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -10497,7 +10497,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::type_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::type_stream!(@f [$($a)* WANT_x on_x: $crate::collide::stream::collide::r#type::X<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::type_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`type_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::TypeVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -10649,7 +10649,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::r#type::x_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::r#type::x_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::r#type::x_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`x_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::r#type::XVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -10800,7 +10800,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::type__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::type__stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::type__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`type__stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::type_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -10950,7 +10950,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::type___stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::type___stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::type___stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`type___stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::type__Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -11880,7 +11880,7 @@ pub mod stream {
       (@f [$($a:tt)*] opt => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::holder_stream!(@f [$($a)* WANT_opt on_opt: $crate::collide::stream::collide::Option::Opt<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] sub => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::holder_stream!(@f [$($a)* WANT_sub on_sub: $crate::collide::stream::collide::NodeVisitor::X<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::holder_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: Some, None, Ok, Err, rp_out, rp_presence, decode_into, maybe, o, k, search, uses_fixed, default, response, prims, v, type_, under, node, tree, opt, sub, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of Some, None, Ok, Err, rp_out, rp_presence, decode_into, maybe, o, k, search, uses_fixed, default, response, prims, v, type_, under, node, tree, opt, sub, unknown")) };
       (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::HolderVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -12032,7 +12032,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::NodeVisitor::x_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::NodeVisitor::x_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::NodeVisitor::x_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`x_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::NodeVisitor::XVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -12185,7 +12185,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::Option::opt_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::opt_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::opt_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`opt_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::Option::OptVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -12337,7 +12337,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::Option::u8_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::u8_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide::stream::collide::Option::u8::In<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::u8_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: nested, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`u8_stream!` takes no field `", ::core::stringify!($bad), "`; use one of nested, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::Option::U8Visitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -12489,7 +12489,7 @@ pub mod stream {
           ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::Option::u8::in_stream!(@f [[$s]] $($f => $c,)*) };
           (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::u8::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
           (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::u8::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
           (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::Option::u8::InVisitor<'rp_a> $a) };
         }
         #[doc(inline)]
@@ -12642,7 +12642,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::Option::u32_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::u32_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide::stream::collide::Option::u32::In<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::u32_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: nested, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`u32_stream!` takes no field `", ::core::stringify!($bad), "`; use one of nested, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::Option::U32Visitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -12794,7 +12794,7 @@ pub mod stream {
           ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::Option::u32::in_stream!(@f [[$s]] $($f => $c,)*) };
           (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::u32::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
           (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::u32::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
           (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::Option::u32::InVisitor<'rp_a> $a) };
         }
         #[doc(inline)]
@@ -12947,7 +12947,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::Option::bool_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::bool_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide::stream::collide::Option::bool::In<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::bool_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: nested, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`bool_stream!` takes no field `", ::core::stringify!($bad), "`; use one of nested, unknown")) };
         (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::Option::BoolVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -13099,7 +13099,7 @@ pub mod stream {
           ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide::stream::collide::Option::bool::in_stream!(@f [[$s]] $($f => $c,)*) };
           (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::bool::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
           (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide::stream::collide::Option::bool::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: v, unknown")) };
+          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
           (@f $a:tt) => { $crate::collide::rp_rt::stream_visitor!($crate::collide::stream::collide::Option::bool::InVisitor<'rp_a> $a) };
         }
         #[doc(inline)]

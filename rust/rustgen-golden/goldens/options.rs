@@ -508,7 +508,7 @@ pub mod stream {
       (@f [$($a:tt)*] special2 => $c:expr, $($r:tt)*) => { $crate::options::stream::opt::m_stream!(@f [$($a)* WANT_special2 on_special2: ::core::primitive::f64 = $c;] $($r)*) };
       (@f [$($a:tt)*] special3 => $c:expr, $($r:tt)*) => { $crate::options::stream::opt::m_stream!(@f [$($a)* WANT_special3 on_special3: ::core::primitive::f64 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::options::stream::opt::m_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::options::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: f, special, special2, special3, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of f, special, special2, special3, unknown")) };
       (@f $a:tt) => { $crate::options::rp_rt::stream_visitor!($crate::options::stream::opt::MVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
