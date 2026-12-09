@@ -3406,9 +3406,11 @@ void emit_stream_macro(Printer& printer, const NameTable& table, const MessageNo
     printer.set("trait", module + "::" + table.messages.at(msg.fqn).visitor_name);
     std::string valid_keys = slots.empty() ? "use " : "use one of ";  // for the fallback's error
     for (const StreamSlot& slot : slots) {
-        valid_keys += slot.name + ", ";
+        valid_keys += '`';
+        valid_keys += slot.name;
+        valid_keys += "`, ";
     }
-    valid_keys += "unknown";
+    valid_keys += "`unknown`";
     printer.set("valid", valid_keys);
 
     printer.print(

@@ -851,7 +851,7 @@ pub mod stream {
       (@f [$($a:tt)*] expanded_nums => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_expanded_nums on_expanded_nums: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] delim => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_delim on_delim: $crate::editions2023::stream::ed23::M<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::editions2023::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of implicit_scalar, explicit_scalar, child, packed_nums, expanded_nums, delim, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `implicit_scalar`, `explicit_scalar`, `child`, `packed_nums`, `expanded_nums`, `delim`, `unknown`")) };
       (@f $a:tt) => { $crate::editions2023::rp_rt::stream_visitor!($crate::editions2023::stream::ed23::MVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

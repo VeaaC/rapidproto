@@ -417,7 +417,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::forward::stream::fwd::fwd_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] z => $c:expr, $($r:tt)*) => { $crate::forward::stream::fwd::fwd_stream!(@f [$($a)* WANT_z on_z: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::forward::stream::fwd::fwd_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::forward::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`fwd_stream!` takes no field `", ::core::stringify!($bad), "`; use one of z, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`fwd_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `z`, `unknown`")) };
       (@f $a:tt) => { $crate::forward::rp_rt::stream_visitor!($crate::forward::stream::fwd::FwdVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -570,7 +570,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::forward::stream::r#pub::pub_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] w => $c:expr, $($r:tt)*) => { $crate::forward::stream::r#pub::pub_stream!(@f [$($a)* WANT_w on_w: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::forward::stream::r#pub::pub_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::forward::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`pub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of w, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`pub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `w`, `unknown`")) };
       (@f $a:tt) => { $crate::forward::rp_rt::stream_visitor!($crate::forward::stream::r#pub::PubVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

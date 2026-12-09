@@ -1856,7 +1856,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::rp_rt_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rt_stream!(@f [$($a)* WANT_x on_x: $crate::gluenames::stream::gluenames::rp_rt_::X<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rt_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_rt_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_rt_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
       (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::RpRtVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2008,7 +2008,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::rp_rt_::x_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rt_::x_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rt_::x_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`x_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`x_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
         (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::rp_rt_::XVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -2159,7 +2159,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::sized_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::sized_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::sized_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sized_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sized_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
       (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::SizedVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2309,7 +2309,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::foo_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::foo_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::foo_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`foo_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`foo_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
       (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::FooVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2461,7 +2461,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::foo_stream_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] inner => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::foo_stream_stream!(@f [$($a)* WANT_inner on_inner: $crate::gluenames::stream::gluenames::foo_stream::In<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::foo_stream_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`foo_stream_stream!` takes no field `", ::core::stringify!($bad), "`; use one of inner, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`foo_stream_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `unknown`")) };
       (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::FooStreamVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2613,7 +2613,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::foo_stream::in_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::foo_stream::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::foo_stream::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
         (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::foo_stream::InVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -2728,7 +2728,7 @@ pub mod stream {
       ($($f:ident => $c:expr),* $(,)?) => { $crate::gluenames::stream::gluenames::rp_v_stream!(@f [[]] $($f => $c,)*) };
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::rp_v_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_v_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_v_stream!` takes no field `", ::core::stringify!($bad), "`; use unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_v_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`")) };
       (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::rp_vVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2878,7 +2878,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::rp_rest_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rest_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::u32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rest_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_rest_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_rest_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
       (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::rp_restVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -3292,7 +3292,7 @@ pub mod stream {
       (@f [$($a:tt)*] empty => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::holder_stream!(@f [$($a)* WANT_empty on_empty: $crate::gluenames::stream::gluenames::rp_v<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] rest => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::holder_stream!(@f [$($a)* WANT_rest on_rest: $crate::gluenames::stream::gluenames::rp_rest<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::holder_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of nested, sub, sized, foo, ser, state, empty, rest, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `nested`, `sub`, `sized`, `foo`, `ser`, `state`, `empty`, `rest`, `unknown`")) };
       (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::HolderVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -3444,7 +3444,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::rp_rt::rp_rt_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rt::rp_rt_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rt::rp_rt_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_rt_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_rt_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
         (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::rp_rt::rp_rtVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -3596,7 +3596,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::gluenames::stream::gluenames::rp_rt::sub_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] inner => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rt::sub_stream!(@f [$($a)* WANT_inner on_inner: $crate::gluenames::stream::gluenames::rp_rt::rp_rt<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::gluenames::stream::gluenames::rp_rt::sub_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::gluenames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of inner, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `unknown`")) };
         (@f $a:tt) => { $crate::gluenames::rp_rt::stream_visitor!($crate::gluenames::stream::gluenames::rp_rt::SubVisitor<'rp_a> $a) };
       }
       #[doc(inline)]

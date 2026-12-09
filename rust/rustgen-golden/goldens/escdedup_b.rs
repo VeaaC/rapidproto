@@ -288,7 +288,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::escdedup_b::stream::escdedup::decode__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::escdedup_b::stream::escdedup::decode__stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::escdedup_b::stream::escdedup::decode__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::escdedup_b::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`decode__stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`decode__stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
       (@f $a:tt) => { $crate::escdedup_b::rp_rt::stream_visitor!($crate::escdedup_b::stream::escdedup::decode_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]

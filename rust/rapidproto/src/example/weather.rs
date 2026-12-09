@@ -922,7 +922,7 @@ pub mod stream {
       (@f [$($a:tt)*] latitude => $c:expr, $($r:tt)*) => { $crate::example::stream::weather::location_stream!(@f [$($a)* WANT_latitude on_latitude: ::core::primitive::f64 = $c;] $($r)*) };
       (@f [$($a:tt)*] longitude => $c:expr, $($r:tt)*) => { $crate::example::stream::weather::location_stream!(@f [$($a)* WANT_longitude on_longitude: ::core::primitive::f64 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::example::stream::weather::location_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::example::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`location_stream!` takes no field `", ::core::stringify!($bad), "`; use one of latitude, longitude, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`location_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `latitude`, `longitude`, `unknown`")) };
       (@f $a:tt) => { $crate::example::rp_rt::stream_visitor!($crate::example::stream::weather::LocationVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -1460,7 +1460,7 @@ pub mod stream {
       (@f [$($a:tt)*] error => $c:expr, $($r:tt)*) => { $crate::example::stream::weather::station_stream!(@f [$($a)* WANT_error on_error: $crate::example::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] uptime_seconds => $c:expr, $($r:tt)*) => { $crate::example::stream::weather::station_stream!(@f [$($a)* WANT_uptime_seconds on_uptime_seconds: ::core::primitive::u64 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::example::stream::weather::station_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::example::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`station_stream!` takes no field `", ::core::stringify!($bad), "`; use one of name, location, unit, temperatures, note, labels, error, uptime_seconds, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`station_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `name`, `location`, `unit`, `temperatures`, `note`, `labels`, `error`, `uptime_seconds`, `unknown`")) };
       (@f $a:tt) => { $crate::example::rp_rt::stream_visitor!($crate::example::stream::weather::StationVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -1612,7 +1612,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::example::stream::weather::report_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] stations => $c:expr, $($r:tt)*) => { $crate::example::stream::weather::report_stream!(@f [$($a)* WANT_stations on_stations: $crate::example::stream::weather::Station<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::example::stream::weather::report_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::example::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`report_stream!` takes no field `", ::core::stringify!($bad), "`; use one of stations, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`report_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `stations`, `unknown`")) };
       (@f $a:tt) => { $crate::example::rp_rt::stream_visitor!($crate::example::stream::weather::ReportVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

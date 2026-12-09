@@ -295,7 +295,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_visitor::stream::collide::NodeVisitor::x_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide_visitor::stream::collide::NodeVisitor::x_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide_visitor::stream::collide::NodeVisitor::x_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide_visitor::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`x_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`x_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
         (@f $a:tt) => { $crate::collide_visitor::rp_rt::stream_visitor!($crate::collide_visitor::stream::collide::NodeVisitor::XVisitor<'rp_a> $a) };
       }
       #[doc(inline)]

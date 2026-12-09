@@ -15,8 +15,8 @@ pub enum ErrorKind {
     VarintOverflow,
     /// An end-group tag has no matching start-group tag.
     ///
-    /// The offset is not the tag's own. It is where the value of the group field that holds the tag
-    /// starts, or, for a tag outside any group, the byte after it.
+    /// The offset is where the value of the outermost group around the tag starts, or, for a tag
+    /// outside any group, the byte after the tag.
     InvalidWireType,
     /// Sub-messages or groups nest too deep.
     ///
@@ -35,9 +35,10 @@ pub enum ErrorKind {
     /// A singular message or group field appears more than once.
     ///
     /// An arena decoder returns this where Protobuf would merge the two. A singular field of another
-    /// type keeps its last value. A message or group member of a oneof fails only when it arrives
-    /// twice in a row. [`DecodeError::field_number`] gives the field's number. A message value that
-    /// appears twice in one map entry fails the same way, with the map field's number.
+    /// type keeps its last value. [`DecodeError::field_number`] gives the field's number. A message
+    /// or group member of a oneof fails only when it arrives again before another member of the same
+    /// oneof. A message value that appears twice in one map entry fails too, with the map field's
+    /// number.
     RepeatedSingularMessage,
     /// The input is longer than `u32::MAX` bytes.
     InputTooLarge,
@@ -112,7 +113,7 @@ impl core::fmt::Display for DecodeError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let offset = self.offset;
         // A field number comes only from a decoder, and only with `MissingRequired` or
-        // `RepeatedSingularMessage`. An error built with `new` has none.
+        // `RepeatedSingularMessage`. A handler's error, built with `new`, has none.
         match (self.kind, self.field) {
             (ErrorKind::Truncated, _) => write!(f, "truncated input at offset {offset}"),
             (ErrorKind::InvalidTag, _) => write!(f, "invalid field tag at offset {offset}"),

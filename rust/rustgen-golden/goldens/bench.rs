@@ -3970,7 +3970,7 @@ pub mod stream {
       (@f [$($a:tt)*] city => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::address_stream!(@f [$($a)* WANT_city on_city: $crate::bench::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] zip => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::address_stream!(@f [$($a)* WANT_zip on_zip: ::core::primitive::u32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::address_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`address_stream!` takes no field `", ::core::stringify!($bad), "`; use one of street, city, zip, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`address_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `street`, `city`, `zip`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::AddressVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -4156,7 +4156,7 @@ pub mod stream {
       (@f [$($a:tt)*] key => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::attribute_stream!(@f [$($a)* WANT_key on_key: $crate::bench::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::attribute_stream!(@f [$($a)* WANT_value on_value: $crate::bench::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::attribute_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`attribute_stream!` takes no field `", ::core::stringify!($bad), "`; use one of key, value, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`attribute_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `key`, `value`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::AttributeVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -4806,7 +4806,7 @@ pub mod stream {
       (@f [$($a:tt)*] attributes => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::person_stream!(@f [$($a)* WANT_attributes on_attributes: $crate::bench::stream::bench::Attribute<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] counters => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::person_stream!(@f [$($a)* WANT_counters on_counters: ($crate::bench::rp_rt::ProtoStr<'rp_a>, ::core::primitive::i32) = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::person_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`person_stream!` takes no field `", ::core::stringify!($bad), "`; use one of id, name, email, active, score, created, address, tags, history, attributes, counters, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`person_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `id`, `name`, `email`, `active`, `score`, `created`, `address`, `tags`, `history`, `attributes`, `counters`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::PersonVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -5030,7 +5030,7 @@ pub mod stream {
       (@f [$($a:tt)*] version => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::dataset_stream!(@f [$($a)* WANT_version on_version: ::core::primitive::i64 = $c;] $($r)*) };
       (@f [$($a:tt)*] people => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::dataset_stream!(@f [$($a)* WANT_people on_people: $crate::bench::stream::bench::Person<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::dataset_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`dataset_stream!` takes no field `", ::core::stringify!($bad), "`; use one of name, version, people, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`dataset_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `name`, `version`, `people`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::DatasetVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -5544,7 +5544,7 @@ pub mod stream {
       (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::wide_stream!(@f [$($a)* WANT_s on_s: $crate::bench::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] t => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::wide_stream!(@f [$($a)* WANT_t on_t: $crate::bench::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::wide_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`wide_stream!` takes no field `", ::core::stringify!($bad), "`; use one of a, b, c, d, s, t, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`wide_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `b`, `c`, `d`, `s`, `t`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::WideVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -5696,7 +5696,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::bench::stream::bench::wide_set_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] items => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::wide_set_stream!(@f [$($a)* WANT_items on_items: $crate::bench::stream::bench::Wide<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::wide_set_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`wide_set_stream!` takes no field `", ::core::stringify!($bad), "`; use one of items, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`wide_set_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `items`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::WideSetVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6136,7 +6136,7 @@ pub mod stream {
       (@f [$($a:tt)*] zz => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::big_stream!(@f [$($a)* WANT_zz on_zz: ::core::primitive::i64 = $c;] $($r)*) };
       (@f [$($a:tt)*] kinds => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::big_stream!(@f [$($a)* WANT_kinds on_kinds: $crate::bench::common::bench::Kind = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::big_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`big_stream!` takes no field `", ::core::stringify!($bad), "`; use one of numbers, reals, zz, kinds, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`big_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `numbers`, `reals`, `zz`, `kinds`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::BigVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6288,7 +6288,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::bench::stream::bench::big_set_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] items => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::big_set_stream!(@f [$($a)* WANT_items on_items: $crate::bench::stream::bench::Big<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::big_set_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`big_set_stream!` takes no field `", ::core::stringify!($bad), "`; use one of items, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`big_set_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `items`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::BigSetVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6510,7 +6510,7 @@ pub mod stream {
       (@f [$($a:tt)*] y => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::vec3_stream!(@f [$($a)* WANT_y on_y: ::core::primitive::f64 = $c;] $($r)*) };
       (@f [$($a:tt)*] z => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::vec3_stream!(@f [$($a)* WANT_z on_z: ::core::primitive::f64 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::vec3_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`vec3_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, y, z, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`vec3_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `y`, `z`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::Vec3Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6772,7 +6772,7 @@ pub mod stream {
       (@f [$($a:tt)*] velocity => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::particle_stream!(@f [$($a)* WANT_velocity on_velocity: $crate::bench::stream::bench::Vec3<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] color => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::particle_stream!(@f [$($a)* WANT_color on_color: ::core::primitive::u32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::particle_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`particle_stream!` takes no field `", ::core::stringify!($bad), "`; use one of id, position, velocity, color, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`particle_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `id`, `position`, `velocity`, `color`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::ParticleVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6924,7 +6924,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::bench::stream::bench::particle_set_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] items => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::particle_set_stream!(@f [$($a)* WANT_items on_items: $crate::bench::stream::bench::Particle<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::particle_set_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`particle_set_stream!` takes no field `", ::core::stringify!($bad), "`; use one of items, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`particle_set_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `items`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::ParticleSetVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -7254,7 +7254,7 @@ pub mod stream {
       (@f [$($a:tt)*] e => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::sample_stream!(@f [$($a)* WANT_e on_e: ::core::primitive::bool = $c;] $($r)*) };
       (@f [$($a:tt)*] f => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::sample_stream!(@f [$($a)* WANT_f on_f: ::core::primitive::u32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::sample_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sample_stream!` takes no field `", ::core::stringify!($bad), "`; use one of a, b, c, d, e, f, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sample_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `b`, `c`, `d`, `e`, `f`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::SampleVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -8092,7 +8092,7 @@ pub mod stream {
       (@f [$($a:tt)*] f19 => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::record_stream!(@f [$($a)* WANT_f19 on_f19: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] f20 => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::record_stream!(@f [$($a)* WANT_f20 on_f20: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::record_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`record_stream!` takes no field `", ::core::stringify!($bad), "`; use one of f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, s1, s2, f18, f19, f20, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`record_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `f1`, `f2`, `f3`, `f4`, `f5`, `f6`, `f7`, `f8`, `f9`, `f10`, `f11`, `f12`, `f13`, `f14`, `f15`, `s1`, `s2`, `f18`, `f19`, `f20`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::RecordVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -8244,7 +8244,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::bench::stream::bench::record_set_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] records => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::record_set_stream!(@f [$($a)* WANT_records on_records: $crate::bench::stream::bench::Record<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::bench::stream::bench::record_set_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::bench::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`record_set_stream!` takes no field `", ::core::stringify!($bad), "`; use one of records, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`record_set_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `records`, `unknown`")) };
       (@f $a:tt) => { $crate::bench::rp_rt::stream_visitor!($crate::bench::stream::bench::RecordSetVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

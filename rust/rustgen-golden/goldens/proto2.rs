@@ -3767,7 +3767,7 @@ pub mod stream {
       (@f [$($a:tt)*] packed_nums => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::scalars_stream!(@f [$($a)* WANT_packed_nums on_packed_nums: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] expanded_nums => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::scalars_stream!(@f [$($a)* WANT_expanded_nums on_expanded_nums: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::scalars_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`scalars_stream!` takes no field `", ::core::stringify!($bad), "`; use one of i32, i64, u32, u64, s32, s64, f32, f64, sf32, sf64, b, s, by, fl, db, color, packed_nums, expanded_nums, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`scalars_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `i32`, `i64`, `u32`, `u64`, `s32`, `s64`, `f32`, `f64`, `sf32`, `sf64`, `b`, `s`, `by`, `fl`, `db`, `color`, `packed_nums`, `expanded_nums`, `unknown`")) };
       (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::ScalarsVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -3900,7 +3900,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto2::stream::p2::with_group_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] mygroup => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::with_group_stream!(@f [$($a)* WANT_mygroup on_mygroup: $crate::proto2::stream::p2::with_group::MyGroup<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::with_group_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`with_group_stream!` takes no field `", ::core::stringify!($bad), "`; use one of mygroup, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`with_group_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `mygroup`, `unknown`")) };
       (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::WithGroupVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -4071,7 +4071,7 @@ pub mod stream {
         (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::with_group::my_group_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] inner => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::with_group::my_group_stream!(@f [$($a)* WANT_inner on_inner: $crate::proto2::stream::p2::with_group::my_group::Inner<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::with_group::my_group_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`my_group_stream!` takes no field `", ::core::stringify!($bad), "`; use one of a, inner, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`my_group_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `inner`, `unknown`")) };
         (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::with_group::MyGroupVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -4223,7 +4223,7 @@ pub mod stream {
           ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto2::stream::p2::with_group::my_group::inner_stream!(@f [[$s]] $($f => $c,)*) };
           (@f [$($a:tt)*] flag => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::with_group::my_group::inner_stream!(@f [$($a)* WANT_flag on_flag: ::core::primitive::bool = $c;] $($r)*) };
           (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::with_group::my_group::inner_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of flag, unknown")) };
+          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `flag`, `unknown`")) };
           (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::with_group::my_group::InnerVisitor<'rp_a> $a) };
         }
         #[doc(inline)]
@@ -4430,7 +4430,7 @@ pub mod stream {
       (@f [$($a:tt)*] i => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group_stream!(@f [$($a)* WANT_i on_i: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] g => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group_stream!(@f [$($a)* WANT_g on_g: $crate::proto2::stream::p2::oneof_group::G<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`oneof_group_stream!` takes no field `", ::core::stringify!($bad), "`; use one of after, i, g, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`oneof_group_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `after`, `i`, `g`, `unknown`")) };
       (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::OneofGroupVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -4618,7 +4618,7 @@ pub mod stream {
         (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group::g_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group::g_stream!(@f [$($a)* WANT_s on_s: $crate::proto2::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group::g_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`g_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, s, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`g_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `s`, `unknown`")) };
         (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::oneof_group::GVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -4752,7 +4752,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto2::stream::p2::group_number_reuse_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] g => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::group_number_reuse_stream!(@f [$($a)* WANT_g on_g: $crate::proto2::stream::p2::group_number_reuse::G<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::group_number_reuse_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`group_number_reuse_stream!` takes no field `", ::core::stringify!($bad), "`; use one of g, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`group_number_reuse_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `g`, `unknown`")) };
       (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::GroupNumberReuseVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -4904,7 +4904,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto2::stream::p2::group_number_reuse::g_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] two => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::group_number_reuse::g_stream!(@f [$($a)* WANT_two on_two: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::group_number_reuse::g_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`g_stream!` takes no field `", ::core::stringify!($bad), "`; use one of two, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`g_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `two`, `unknown`")) };
         (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::group_number_reuse::GVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -5074,7 +5074,7 @@ pub mod stream {
       (@f [$($a:tt)*] item => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::repeated_group_stream!(@f [$($a)* WANT_item on_item: $crate::proto2::stream::p2::repeated_group::Item<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] tail => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::repeated_group_stream!(@f [$($a)* WANT_tail on_tail: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::repeated_group_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`repeated_group_stream!` takes no field `", ::core::stringify!($bad), "`; use one of item, tail, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`repeated_group_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `item`, `tail`, `unknown`")) };
       (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::RepeatedGroupVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -5226,7 +5226,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto2::stream::p2::repeated_group::item_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::repeated_group::item_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::repeated_group::item_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`item_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`item_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
         (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::repeated_group::ItemVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -5432,7 +5432,7 @@ pub mod stream {
       (@f [$($a:tt)*] head => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group_straddle_stream!(@f [$($a)* WANT_head on_head: $crate::proto2::stream::p2::oneof_group_straddle::Head<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] tail => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group_straddle_stream!(@f [$($a)* WANT_tail on_tail: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group_straddle_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`oneof_group_straddle_stream!` takes no field `", ::core::stringify!($bad), "`; use one of mid, head, tail, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`oneof_group_straddle_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `mid`, `head`, `tail`, `unknown`")) };
       (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::OneofGroupStraddleVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -5584,7 +5584,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto2::stream::p2::oneof_group_straddle::head_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group_straddle::head_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::oneof_group_straddle::head_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`head_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`head_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
         (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::oneof_group_straddle::HeadVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -6063,7 +6063,7 @@ pub mod stream {
       (@f [$($a:tt)*] ci => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::container_stream!(@f [$($a)* WANT_ci on_ci: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] cn => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::container_stream!(@f [$($a)* WANT_cn on_cn: $crate::proto2::stream::p2::container::Nested<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::container_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`container_stream!` takes no field `", ::core::stringify!($bad), "`; use one of items, by_name, by_id, ci, cn, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`container_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `items`, `by_name`, `by_id`, `ci`, `cn`, `unknown`")) };
       (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::ContainerVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -6215,7 +6215,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto2::stream::p2::container::nested_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::container::nested_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto2::stream::p2::container::nested_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto2::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`nested_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`nested_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
         (@f $a:tt) => { $crate::proto2::rp_rt::stream_visitor!($crate::proto2::stream::p2::container::NestedVisitor<'rp_a> $a) };
       }
       #[doc(inline)]

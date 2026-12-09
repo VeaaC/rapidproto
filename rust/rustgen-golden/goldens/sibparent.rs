@@ -288,7 +288,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::sibparent::stream::sib::logging_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::sibparent::stream::sib::logging_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::sibparent::stream::sib::logging_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::sibparent::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`logging_stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`logging_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
       (@f $a:tt) => { $crate::sibparent::rp_rt::stream_visitor!($crate::sibparent::stream::sib::loggingVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

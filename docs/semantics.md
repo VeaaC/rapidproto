@@ -247,7 +247,7 @@ RapidProto's decoders do depends on the kind of field:
 | map key, in two entries | both entries | a call per entry | later entry |
 | map key or scalar value, in one entry | last of each | one call, last of each | last of each |
 | singular message or group | fails | a call each time | merged |
-| oneof, the same message member twice in a row | fails | a call each time | merged |
+| oneof, the same message member twice, no other member between | fails | a call each time | merged |
 | map message value, in one entry | fails | one call, last value | merged |
 
 A `string` sent as `"AAA"` and then as `"BBB"` reads `"BBB"`. A repeated field takes its elements

@@ -527,7 +527,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgorder_b::stream::po::linux__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::pkgorder_b::stream::po::linux__stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::pkgorder_b::stream::po::linux__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::pkgorder_b::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`linux__stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`linux__stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
       (@f $a:tt) => { $crate::pkgorder_b::rp_rt::stream_visitor!($crate::pkgorder_b::stream::po::linux_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -677,7 +677,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgorder_b::stream::po::linux___stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::pkgorder_b::stream::po::linux___stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::pkgorder_b::stream::po::linux___stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::pkgorder_b::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`linux___stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`linux___stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
       (@f $a:tt) => { $crate::pkgorder_b::rp_rt::stream_visitor!($crate::pkgorder_b::stream::po::linux__Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -829,7 +829,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgorder_b::stream::po::linux::sub_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::pkgorder_b::stream::po::linux::sub_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::pkgorder_b::stream::po::linux::sub_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::pkgorder_b::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
         (@f $a:tt) => { $crate::pkgorder_b::rp_rt::stream_visitor!($crate::pkgorder_b::stream::po::linux::SubVisitor<'rp_a> $a) };
       }
       #[doc(inline)]

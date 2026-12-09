@@ -415,7 +415,7 @@ pub mod stream {
       (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::editions2024::stream::ed24::m_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] b => $c:expr, $($r:tt)*) => { $crate::editions2024::stream::ed24::m_stream!(@f [$($a)* WANT_b on_b: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::editions2024::stream::ed24::m_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::editions2024::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of a, b, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `b`, `unknown`")) };
       (@f $a:tt) => { $crate::editions2024::rp_rt::stream_visitor!($crate::editions2024::stream::ed24::MVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

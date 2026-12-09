@@ -422,7 +422,7 @@ pub mod stream {
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::dep::stream::dep::dep_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] de => $c:expr, $($r:tt)*) => { $crate::dep::stream::dep::dep_stream!(@f [$($a)* WANT_de on_de: $crate::dep::common::dep::DepEnum = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::dep::stream::dep::dep_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::dep::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`dep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of v, de, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`dep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `de`, `unknown`")) };
       (@f $a:tt) => { $crate::dep::rp_rt::stream_visitor!($crate::dep::stream::dep::DepVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

@@ -675,7 +675,7 @@ pub mod stream {
       (@f [$($a:tt)*] psf => $c:expr, $($r:tt)*) => { $crate::packed::stream::pk::packed_stream!(@f [$($a)* WANT_psf on_psf: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] pf => $c:expr, $($r:tt)*) => { $crate::packed::stream::pk::packed_stream!(@f [$($a)* WANT_pf on_pf: ::core::primitive::f32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::packed::stream::pk::packed_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::packed::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`packed_stream!` takes no field `", ::core::stringify!($bad), "`; use one of pd, psf, pf, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`packed_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `pd`, `psf`, `pf`, `unknown`")) };
       (@f $a:tt) => { $crate::packed::rp_rt::stream_visitor!($crate::packed::stream::pk::PackedVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

@@ -507,7 +507,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::escdedup_a::stream::escdedup::decode__stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::escdedup_a::stream::escdedup::decode__stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::escdedup_a::stream::escdedup::decode__stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::escdedup_a::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`decode__stream!` takes no field `", ::core::stringify!($bad), "`; use one of x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`decode__stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
       (@f $a:tt) => { $crate::escdedup_a::rp_rt::stream_visitor!($crate::escdedup_a::stream::escdedup::decode_Visitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -695,7 +695,7 @@ pub mod stream {
       (@f [$($a:tt)*] ref_ => $c:expr, $($r:tt)*) => { $crate::escdedup_a::stream::escdedup::holder_stream!(@f [$($a)* WANT_ref_ on_ref_: $crate::escdedup_a::stream::escdedup::decode_<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] kind => $c:expr, $($r:tt)*) => { $crate::escdedup_a::stream::escdedup::holder_stream!(@f [$($a)* WANT_kind on_kind: $crate::escdedup_a::common::escdedup::decode = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::escdedup_a::stream::escdedup::holder_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::escdedup_a::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of ref_, kind, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `ref_`, `kind`, `unknown`")) };
       (@f $a:tt) => { $crate::escdedup_a::rp_rt::stream_visitor!($crate::escdedup_a::stream::escdedup::HolderVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
