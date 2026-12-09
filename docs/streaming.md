@@ -257,7 +257,7 @@ also why it checks `wire` rather than `ok()`.
 
 Malformed input ends the decode too, with `wire` set to what was wrong. `offset` gives the error's
 position in bytes. It counts from the beginning of the input, or of the sub-message, packed field or
-map entry the error is in. `rapidproto::to_string(status)` puts the two together for a log, as in
+map entry the error is in. `rapidproto::to_string(status)` puts the two together, as in
 `truncated varint at offset 12`.
 
 Nothing a handler did before a failure is undone. Given only the first 20 bytes of the input above,

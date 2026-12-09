@@ -43,7 +43,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Fwd::decode(rp_Callbacks&&... rp_callbacks
     rp_do_1: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, z, z::Value>)) <= 1U, "field 'Fwd::z' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, z, z::Value>)) <= 1U, "field 'Fwd::z' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, z, z::Value>), "a handler for field 'Fwd::z' is partially generic; take exactly (Fwd::z, Fwd::z::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, z, z::Value>), "a handler for field 'Fwd::z' is partially generic; take (Fwd::z, Fwd::z::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, z, z::Value> && !::rapidproto::specifically_handles<rp_Callbacks, z, z::Value>)), "a handler for field 'Fwd::z' has the wrong value type (expected Fwd::z::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, z, z::Value>)) {
         std::uint64_t rp_raw = 0;

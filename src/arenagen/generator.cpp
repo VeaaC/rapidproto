@@ -318,7 +318,9 @@ void emit_oneof_accessors(const Emit& emit, const OneofPlan& o, const std::strin
         what += '\'';
         std::string expected = member_tag;
         expected += "::Value";
-        codegen::emit_dispatch_guards(p, "rp_Fs", args, what, member_tag, expected);
+        // The catch-all docs/arena.md shows for a oneof: every member takes one value.
+        codegen::emit_dispatch_guards(p, "rp_Fs", args, what, member_tag, expected,
+                                      "(auto, auto) -> void");
     }
     std::string oneof_name = owner;
     oneof_name += "::";
@@ -326,7 +328,7 @@ void emit_oneof_accessors(const Emit& emit, const OneofPlan& o, const std::strin
     std::string unset = "the unset state of oneof '";
     unset += oneof_name;
     unset += '\'';
-    codegen::emit_dispatch_guards(p, "rp_Fs", "std::monostate", unset, "std::monostate", "");
+    codegen::emit_dispatch_guards(p, "rp_Fs", "std::monostate", unset, "std::monostate", "", "");
     // Per-handler stray guard: every handler must name one of THIS oneof's member tags (or
     // std::monostate, or be a catch-all). Catches a handler pasted from another oneof's reader,
     // which no per-member guard would ever see.

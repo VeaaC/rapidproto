@@ -213,13 +213,14 @@ inline std::string emit_common_header(const FileNode& file, const CppNameTable& 
 // the trait argument list after the pack ("$f$, $f$::Value" for a field,
 // with Key inserted for a map); `what` names the case for diagnostics. `tag` and `expected` spell
 // the tag type and the value type(s) as a user writes them, relative to the namespace
-// ("Person::id", "Person::id::Value"); `expected` is empty for the oneof unset state. Four guards:
-// at most one specific handler (duplicates are an error); at most one catch-all; no
-// partially-generic callback; and a callback that NAMES this case must handle it exactly
-// (per-callback, so a catch-all sibling cannot mask a mistyped callback).
+// ("Person::id", "Person::id::Value"); `expected` is empty for the oneof unset state. `catch_all`
+// is the catch-all the partially-generic error suggests, in the form the manual shows for that
+// decoder (unused for the unset state). Four guards: at most one specific handler (duplicates are an error); at most one
+// catch-all; no partially-generic callback; and a callback that NAMES this case must handle it
+// exactly (per-callback, so a catch-all sibling cannot mask a mistyped callback).
 inline void emit_dispatch_guards(Printer& printer, const std::string& pack, const std::string& args,
                                  const std::string& what, const std::string& tag,
-                                 const std::string& expected) {
+                                 const std::string& expected, std::string_view catch_all) {
     printer.print(
         "static_assert((0U + ... + static_cast<unsigned>("
         "::rapidproto::specifically_handles<$P$, $A$>)) <= 1U,"
@@ -243,9 +244,14 @@ inline void emit_dispatch_guards(Printer& printer, const std::string& pack, cons
     }
     printer.print(
         "static_assert((true && ... && !::rapidproto::is_partial_generic<$P$, $A$>),"
-        " \"a handler for $what$ is partially generic; take exactly ($T$, $expected$), or write a"
-        " catch-all (auto, const auto&...)\");\n",
-        {{"P", pack}, {"A", args}, {"what", what}, {"T", tag}, {"expected", expected}});
+        " \"a handler for $what$ is partially generic; take ($T$, $expected$), or write a"
+        " catch-all $C$\");\n",
+        {{"P", pack},
+         {"A", args},
+         {"what", what},
+         {"T", tag},
+         {"expected", expected},
+         {"C", catch_all}});
     printer.print(
         "static_assert((true && ... && !(::rapidproto::targets<$P$, $A$>"
         " && !::rapidproto::specifically_handles<$P$, $A$>)),"

@@ -571,8 +571,8 @@ struct ArenaDecodeError {
     [[nodiscard]] constexpr bool ok() const noexcept { return code == Code::None; }
 };
 
-// The error as a short lowercase phrase: "truncated varint at offset 12", "missing required field
-// 3", or "no error". Only a wire error carries an offset.
+// The error as a short lowercase phrase, such as "missing required field 3". Only a wire error
+// carries an offset.
 inline std::string to_string(const ArenaDecodeError& error) {
     using Code = ArenaDecodeError::Code;
     switch (error.code) {
@@ -591,7 +591,7 @@ inline std::string to_string(const ArenaDecodeError& error) {
         case Code::MissingRequired:
             return "missing required field " + std::to_string(error.field_number);
         case Code::RepeatedSingularMessage:
-            return "singular message field " + std::to_string(error.field_number) + " occurs twice";
+            return "sub-message in field " + std::to_string(error.field_number) + " occurs twice";
         case Code::StringTooLong:
             return "string too long";
         case Code::InputTooLarge:

@@ -20,9 +20,8 @@ runtime headers.
 - The [decoding rules](docs/semantics.md) page, formerly "Schema features & semantics", covers Rust
   as well as C++. It also says that a known field with the wrong wire type is skipped without
   counting as an unknown field.
-- `rapidproto::to_string` describes a decode error in a few words, for a log:
-  `truncated varint at offset 12` for a `DecodeStatus` or an `ArenaDecodeError`, `truncated varint`
-  for a `WireError`.
+- `rapidproto::to_string` gives the text of a `WireError`, a `DecodeStatus` or an
+  `ArenaDecodeError`, as in `truncated varint at offset 12`.
 
 ### Changed
 

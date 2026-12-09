@@ -57,13 +57,25 @@ void f() { rp::stream::p2::Container c{rapidproto::ByteView{}};
            (void)c.decode([](rp::stream::p2::Container::by_id, std::int32_t) {}); }'  # forgot the value param
 
 # A partially-generic callback (auto in exactly one position) is rejected in BOTH directions.
-expect_fail partial-generic-value "a handler for field 'Msg::a' is partially generic; take exactly (Msg::a, Msg::a::Value), or write a catch-all (auto, const auto&...)" '
+expect_fail partial-generic-value "a handler for field 'Msg::a' is partially generic; take (Msg::a, Msg::a::Value), or write a catch-all (auto, const auto&...) -> void" '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}}; (void)m.decode([](rp::stream::p3::Msg::a, auto) {}); }'
 
 expect_fail partial-generic-tag "partially generic" '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}}; (void)m.decode([](auto, std::int32_t) {}); }'
+
+expect_fail map-partial-generic "a handler for map field 'Container::by_id' is partially generic; take (Container::by_id, Container::by_id::Key, Container::by_id::Value), or write a catch-all (auto, const auto&...) -> void" '
+#include "proto2.rp.stream.hpp"
+void f() { rp::stream::p2::Container c{rapidproto::ByteView{}};
+           (void)c.decode([](rp::stream::p2::Container::by_id, auto, auto) {}); }'
+
+# Positive control: the catch-all the partially-generic error suggests compiles on a message with
+# map fields, even with a body that reads the tag.
+expect_pass hinted-catchall '
+#include "proto2.rp.stream.hpp"
+void f() { rp::stream::p2::Container c{rapidproto::ByteView{}};
+           (void)c.decode([](auto tag, const auto&...) -> void { (void)tag.kName; }); }'
 
 # A catch-all sibling must NOT mask a mistyped concrete callback (per-callback wrong-type guard).
 expect_fail catchall-masks-wrong-type "wrong value type" '
@@ -110,6 +122,11 @@ expect_fail cross-message-callback "a handler matches no field of 'Msg'" '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}};
            (void)m.decode([](rp::stream::p2::Scalars::u32, std::uint32_t) {}); }'
+
+expect_fail nested-cross-message-callback "a handler matches no field of 'Container::Nested'" '
+#include "proto2.rp.stream.hpp"
+void f() { rp::stream::p2::Container::Nested n{rapidproto::ByteView{}};
+           (void)n.decode([](rp::stream::p2::Scalars::u32, std::uint32_t) {}); }'
 
 # Positive control: an UnknownField-only handler is a valid (non-stray) callback set.
 expect_pass unknown-only '

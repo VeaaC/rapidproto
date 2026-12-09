@@ -44,7 +44,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Duration::decode(rp_Callbacks&&... rp_call
     rp_do_1: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, seconds, seconds::Value>)) <= 1U, "field 'Duration::seconds' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, seconds, seconds::Value>)) <= 1U, "field 'Duration::seconds' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, seconds, seconds::Value>), "a handler for field 'Duration::seconds' is partially generic; take exactly (Duration::seconds, Duration::seconds::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, seconds, seconds::Value>), "a handler for field 'Duration::seconds' is partially generic; take (Duration::seconds, Duration::seconds::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, seconds, seconds::Value> && !::rapidproto::specifically_handles<rp_Callbacks, seconds, seconds::Value>)), "a handler for field 'Duration::seconds' has the wrong value type (expected Duration::seconds::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, seconds, seconds::Value>)) {
         std::uint64_t rp_raw = 0;
@@ -66,7 +66,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Duration::decode(rp_Callbacks&&... rp_call
     rp_do_2: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, nanos, nanos::Value>)) <= 1U, "field 'Duration::nanos' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, nanos, nanos::Value>)) <= 1U, "field 'Duration::nanos' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, nanos, nanos::Value>), "a handler for field 'Duration::nanos' is partially generic; take exactly (Duration::nanos, Duration::nanos::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, nanos, nanos::Value>), "a handler for field 'Duration::nanos' is partially generic; take (Duration::nanos, Duration::nanos::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, nanos, nanos::Value> && !::rapidproto::specifically_handles<rp_Callbacks, nanos, nanos::Value>)), "a handler for field 'Duration::nanos' has the wrong value type (expected Duration::nanos::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, nanos, nanos::Value>)) {
         std::uint64_t rp_raw = 0;

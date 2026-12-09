@@ -49,7 +49,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Packed::decode(rp_Callbacks&&... rp_callba
     rp_do_1: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, pd, pd::Value>)) <= 1U, "field 'Packed::pd' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, pd, pd::Value>)) <= 1U, "field 'Packed::pd' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, pd, pd::Value>), "a handler for field 'Packed::pd' is partially generic; take exactly (Packed::pd, Packed::pd::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, pd, pd::Value>), "a handler for field 'Packed::pd' is partially generic; take (Packed::pd, Packed::pd::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, pd, pd::Value> && !::rapidproto::specifically_handles<rp_Callbacks, pd, pd::Value>)), "a handler for field 'Packed::pd' has the wrong value type (expected Packed::pd::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, pd, pd::Value>)) {
         std::uint64_t rp_raw = 0;
@@ -99,7 +99,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Packed::decode(rp_Callbacks&&... rp_callba
     rp_do_2: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, psf, psf::Value>)) <= 1U, "field 'Packed::psf' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, psf, psf::Value>)) <= 1U, "field 'Packed::psf' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, psf, psf::Value>), "a handler for field 'Packed::psf' is partially generic; take exactly (Packed::psf, Packed::psf::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, psf, psf::Value>), "a handler for field 'Packed::psf' is partially generic; take (Packed::psf, Packed::psf::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, psf, psf::Value> && !::rapidproto::specifically_handles<rp_Callbacks, psf, psf::Value>)), "a handler for field 'Packed::psf' has the wrong value type (expected Packed::psf::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, psf, psf::Value>)) {
         std::uint32_t rp_raw = 0;
@@ -147,7 +147,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Packed::decode(rp_Callbacks&&... rp_callba
     rp_do_3: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, pf, pf::Value>)) <= 1U, "field 'Packed::pf' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, pf, pf::Value>)) <= 1U, "field 'Packed::pf' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, pf, pf::Value>), "a handler for field 'Packed::pf' is partially generic; take exactly (Packed::pf, Packed::pf::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, pf, pf::Value>), "a handler for field 'Packed::pf' is partially generic; take (Packed::pf, Packed::pf::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, pf, pf::Value> && !::rapidproto::specifically_handles<rp_Callbacks, pf, pf::Value>)), "a handler for field 'Packed::pf' has the wrong value type (expected Packed::pf::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, pf, pf::Value>)) {
         std::uint32_t rp_raw = 0;

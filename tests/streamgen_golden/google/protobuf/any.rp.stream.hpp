@@ -44,7 +44,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Any::decode(rp_Callbacks&&... rp_callbacks
     rp_do_1: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, type_url, type_url::Value>)) <= 1U, "field 'Any::type_url' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, type_url, type_url::Value>)) <= 1U, "field 'Any::type_url' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, type_url, type_url::Value>), "a handler for field 'Any::type_url' is partially generic; take exactly (Any::type_url, Any::type_url::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, type_url, type_url::Value>), "a handler for field 'Any::type_url' is partially generic; take (Any::type_url, Any::type_url::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, type_url, type_url::Value> && !::rapidproto::specifically_handles<rp_Callbacks, type_url, type_url::Value>)), "a handler for field 'Any::type_url' has the wrong value type (expected Any::type_url::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, type_url, type_url::Value>)) {
         ::rapidproto::ByteView rp_val;
@@ -66,7 +66,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Any::decode(rp_Callbacks&&... rp_callbacks
     rp_do_2: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, value, value::Value>)) <= 1U, "field 'Any::value' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, value, value::Value>)) <= 1U, "field 'Any::value' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, value, value::Value>), "a handler for field 'Any::value' is partially generic; take exactly (Any::value, Any::value::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, value, value::Value>), "a handler for field 'Any::value' is partially generic; take (Any::value, Any::value::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, value, value::Value> && !::rapidproto::specifically_handles<rp_Callbacks, value, value::Value>)), "a handler for field 'Any::value' has the wrong value type (expected Any::value::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, value, value::Value>)) {
         ::rapidproto::ByteView rp_val;

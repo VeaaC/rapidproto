@@ -49,7 +49,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Event::decode(rp_Callbacks&&... rp_callbac
     rp_do_1: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, at, at::Value>)) <= 1U, "field 'Event::at' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, at, at::Value>)) <= 1U, "field 'Event::at' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, at, at::Value>), "a handler for field 'Event::at' is partially generic; take exactly (Event::at, Event::at::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, at, at::Value>), "a handler for field 'Event::at' is partially generic; take (Event::at, Event::at::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, at, at::Value> && !::rapidproto::specifically_handles<rp_Callbacks, at, at::Value>)), "a handler for field 'Event::at' has the wrong value type (expected Event::at::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, at, at::Value>)) {
         ::rapidproto::ByteView rp_val;
@@ -72,7 +72,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Event::decode(rp_Callbacks&&... rp_callbac
     rp_do_2: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, took, took::Value>)) <= 1U, "field 'Event::took' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, took, took::Value>)) <= 1U, "field 'Event::took' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, took, took::Value>), "a handler for field 'Event::took' is partially generic; take exactly (Event::took, Event::took::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, took, took::Value>), "a handler for field 'Event::took' is partially generic; take (Event::took, Event::took::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, took, took::Value> && !::rapidproto::specifically_handles<rp_Callbacks, took, took::Value>)), "a handler for field 'Event::took' has the wrong value type (expected Event::took::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, took, took::Value>)) {
         ::rapidproto::ByteView rp_val;
@@ -94,7 +94,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Event::decode(rp_Callbacks&&... rp_callbac
     rp_do_3: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, shape, shape::Value>)) <= 1U, "field 'Event::shape' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, shape, shape::Value>)) <= 1U, "field 'Event::shape' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, shape, shape::Value>), "a handler for field 'Event::shape' is partially generic; take exactly (Event::shape, Event::shape::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, shape, shape::Value>), "a handler for field 'Event::shape' is partially generic; take (Event::shape, Event::shape::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, shape, shape::Value> && !::rapidproto::specifically_handles<rp_Callbacks, shape, shape::Value>)), "a handler for field 'Event::shape' has the wrong value type (expected Event::shape::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, shape, shape::Value>)) {
         ::rapidproto::ByteView rp_val;

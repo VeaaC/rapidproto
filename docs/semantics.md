@@ -269,7 +269,7 @@ bool decode_both(const std::string& a, const std::string& b) {
     const w::Station* station = w::Station::decode(input, arena, &err);
     if (station == nullptr) {
         if (err.code == rapidproto::ArenaDecodeError::Code::RepeatedSingularMessage) {
-            std::cerr << "field " << err.field_number << " appears twice\n";  // field 2
+            std::cerr << rapidproto::to_string(err) << '\n';  // sub-message in field 2 occurs twice
         }
         return false;
     }

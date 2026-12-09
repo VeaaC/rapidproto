@@ -43,7 +43,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Ref::decode(rp_Callbacks&&... rp_callbacks
     rp_do_1: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, target, target::Value>)) <= 1U, "field 'Ref::target' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, target, target::Value>)) <= 1U, "field 'Ref::target' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, target, target::Value>), "a handler for field 'Ref::target' is partially generic; take exactly (Ref::target, Ref::target::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, target, target::Value>), "a handler for field 'Ref::target' is partially generic; take (Ref::target, Ref::target::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, target, target::Value> && !::rapidproto::specifically_handles<rp_Callbacks, target, target::Value>)), "a handler for field 'Ref::target' has the wrong value type (expected Ref::target::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, target, target::Value>)) {
         ::rapidproto::ByteView rp_val;

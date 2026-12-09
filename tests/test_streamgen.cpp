@@ -674,7 +674,7 @@ TEST_CASE("streamgen: well-known-type and cross-file decoders run", "[streamgen]
 }
 
 // The dispatch gate is an exact value-type match. A correct callback still decodes; a
-// generic `[](auto, auto)` catch-all matches every field; and mixing a catch-all with a specific
+// generic `[](auto, auto)` catch-all matches every non-map field; and mixing a catch-all with a specific
 // callback routes each field to the most specialized handler (no spurious "duplicate" error).
 // (Wrong-value-type and duplicate-callback cases are now compile errors; the compile-fail harness
 // in tests/streamgen_compile_fail.sh asserts that.)

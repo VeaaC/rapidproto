@@ -77,7 +77,7 @@ void f(rapidproto::ByteView b, rapidproto::Arena& a) {
 
 # A partially-generic handler (concrete tag, `auto` value) is rejected -- use a concrete (Tag, Value)
 # handler or a fully generic catch-all.
-expect_fail oneof-partial-generic "is partially generic; take exactly (Msg::Pick::a, Msg::Pick::a::Value)" '
+expect_fail oneof-partial-generic "is partially generic; take (Msg::Pick::a, Msg::Pick::a::Value), or write a catch-all (auto, auto) -> void" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
@@ -123,6 +123,11 @@ expect_fail arena-create-non-trivial "Arena::create takes only trivially destruc
 #include "proto3.rp.hpp"
 #include <string>
 void f(rapidproto::Arena& a) { (void)a.create<std::string>(); }'
+
+expect_fail arena-allocate-array-non-trivial "Arena::allocate_array takes only trivially destructible types" '
+#include "proto3.rp.hpp"
+#include <string>
+void f(rapidproto::Arena& a) { (void)a.allocate_array<std::string>(2); }'
 
 # A field DROPPED by the field-modes profile has no accessor at all: touching it is a loud
 # compile error, not a silent default value.

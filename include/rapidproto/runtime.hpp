@@ -1255,8 +1255,8 @@ struct UnknownField {
 };
 
 // True when a single callback `Cb` is specifically an unknown-field handler: invocable with one
-// UnknownField but NOT as a (Tag, Value...) field handler. A generic field catch-all
-// (`(auto, auto)` / `(auto, auto&&...)`) also accepts a lone UnknownField, but it is a field
+// UnknownField but NOT as a (Tag, Value...) field handler. A variadic field catch-all
+// (`(auto, const auto&...)` / `(auto, auto&&...)`) also accepts a lone UnknownField, but it is a field
 // handler (known fields only) and is excluded here, so unknown fields require an explicit
 // `[](UnknownField)` (or 1-arg generic) handler. Folded over the callback pack by the generated
 // `default` arm. std::conjunction short-circuits: the second probe is not instantiated unless the

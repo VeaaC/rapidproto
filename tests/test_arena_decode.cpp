@@ -891,7 +891,7 @@ TEST_CASE("arena-decode: to_string gives an offset for a wire error only", "[are
         {Code::OutOfMemory, 0, "arena exhausted"},
         {Code::RecursionTooDeep, 0, "depth limit exceeded"},
         {Code::MissingRequired, 3, "missing required field 3"},
-        {Code::RepeatedSingularMessage, 4, "singular message field 4 occurs twice"},
+        {Code::RepeatedSingularMessage, 4, "sub-message in field 4 occurs twice"},
         {Code::StringTooLong, 0, "string too long"},
         {Code::InputTooLarge, 0, "input of 4 GiB or more"},
     };

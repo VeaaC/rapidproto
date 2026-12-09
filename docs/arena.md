@@ -328,9 +328,8 @@ struct ArenaDecodeError {
 
 For `Wire`, `wire` names the wire-format problem. `offset` is measured from where the innermost
 message or packed field begins, and `err` doesn't say which one that was. `MissingRequired` and
-`RepeatedSingularMessage` name the field in `field_number`. For a log, `rapidproto::to_string(err)`
-describes the failure in a few words, such as `missing required field 3` or `truncated varint at
-offset 12`.
+`RepeatedSingularMessage` name the field in `field_number`. `rapidproto::to_string(err)` turns all
+of this into one line of text, such as `missing required field 3`.
 
 Nothing touches `err` when a decode succeeds. If you reuse one, it can still hold an earlier failure
 after a later decode succeeds. Test the returned pointer rather than `ok()`, and read `err` only

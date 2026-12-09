@@ -29,6 +29,11 @@ using codegen::Printer;
 
 namespace {
 
+// The catch-all the partially-generic error suggests, as docs/streaming.md writes it: the pack takes
+// a map field's key and value too, and `-> void` keeps the body from being instantiated against a
+// lone UnknownField.
+constexpr std::string_view kCatchAll = "(auto, const auto&...) -> void";
+
 // How one field maps to generated code: the C++ Value delivered to the callback, the wire type its
 // arm matches, and the expression turning the raw value-threaded read (a fresh local) into the Value
 // (decode_pre + read-local + decode_post).
@@ -163,7 +168,7 @@ void emit_map_arm(Printer& printer, const CppNameTable& symbols, const MapFieldN
     const std::string tag = owner + "::" + fname;
     codegen::emit_dispatch_guards(
         printer, "rp_Callbacks", fname + ", " + fname + "::Key, " + fname + "::Value",
-        "map field '" + tag + "'", tag, tag + "::Key, " + tag + "::Value");
+        "map field '" + tag + "'", tag, tag + "::Key, " + tag + "::Value", kCatchAll);
     printer.print(
         "if constexpr ((false || ... ||"
         " ::rapidproto::handles_one<rp_Callbacks, $f$, $f$::Key, $f$::Value>)) {\n",
@@ -468,7 +473,7 @@ void emit_arm(Printer& printer, const std::string& fname, const FieldGen& gen, b
     printer.indent();
     const std::string tag = owner + "::" + fname;
     codegen::emit_dispatch_guards(printer, "rp_Callbacks", fname + ", " + fname + "::Value",
-                                  "field '" + tag + "'", tag, tag + "::Value");
+                                  "field '" + tag + "'", tag, tag + "::Value", kCatchAll);
     printer.print(
         "if constexpr ((false || ... ||"
         " ::rapidproto::handles_one<rp_Callbacks, $f$, $f$::Value>)) {\n",
@@ -639,7 +644,7 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
         // general-switch arm, so this label body is the sole site for them.
         const std::string tag = qualifier + "::" + fname;
         codegen::emit_dispatch_guards(printer, "rp_Callbacks", fname + ", " + fname + "::Value",
-                                      "field '" + tag + "'", tag, tag + "::Value");
+                                      "field '" + tag + "'", tag, tag + "::Value", kCatchAll);
         printer.print(
             "if constexpr ((false || ... ||"
             " ::rapidproto::handles_one<rp_Callbacks, $f$, $f$::Value>)) {\n",

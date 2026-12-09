@@ -42,7 +42,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus SourceContext::decode(rp_Callbacks&&... rp
     rp_do_1: {
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, file_name, file_name::Value>)) <= 1U, "field 'SourceContext::file_name' has more than one handler");
       static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, file_name, file_name::Value>)) <= 1U, "field 'SourceContext::file_name' is matched by more than one catch-all handler");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, file_name, file_name::Value>), "a handler for field 'SourceContext::file_name' is partially generic; take exactly (SourceContext::file_name, SourceContext::file_name::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, file_name, file_name::Value>), "a handler for field 'SourceContext::file_name' is partially generic; take (SourceContext::file_name, SourceContext::file_name::Value), or write a catch-all (auto, const auto&...) -> void");
       static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, file_name, file_name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, file_name, file_name::Value>)), "a handler for field 'SourceContext::file_name' has the wrong value type (expected SourceContext::file_name::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, file_name, file_name::Value>)) {
         ::rapidproto::ByteView rp_val;
