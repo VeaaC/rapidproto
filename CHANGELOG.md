@@ -20,6 +20,9 @@ runtime headers.
 - The [decoding rules](docs/semantics.md) page, formerly "Schema features & semantics", covers Rust
   as well as C++. It also says that a known field with the wrong wire type is skipped without
   counting as an unknown field.
+- `rapidproto::to_string` describes a decode error in a few words, for a log:
+  `truncated varint at offset 12` for a `DecodeStatus` or an `ArenaDecodeError`, `truncated varint`
+  for a `WireError`.
 
 ### Changed
 
@@ -75,6 +78,12 @@ runtime headers.
 - A project with many `rapidproto_generate()` targets configures faster. The check that no two
   targets write the same file took time that grew with the square of the number of files: 30
   targets of 300 schemas each took over four minutes, and now take a few seconds.
+- The compile errors for handler mistakes say "handler", as the manual does, and spell types the
+  way you write them: `a handler for field 'Person::id' has the wrong value type (expected
+  Person::id::Value)`. A handler that matches no field names the message without its namespace, and
+  one that matches no oneof member names the oneof's method, as in `'Person::workplace'`.
+- The `static_assert`s in `rapidproto::dump`, `Arena::create` and `Arena::allocate_array` say what
+  the call needs.
 
 ### Fixed
 
@@ -95,6 +104,9 @@ runtime headers.
   which doesn't help.
 - In a cross build without a `rapidproto::rapidprotoc` target, `rapidproto_generate()` used to
   print CMake's own `get_target_property` error before its own. Only its own is left.
+- The compile error for a partially generic handler suggested an `(auto, auto)` catch-all, which
+  never receives a map field. It now gives the handler's exact parameters, or
+  `(auto, const auto&...)`.
 
 ## 0.5.1 - 2026-09-13
 

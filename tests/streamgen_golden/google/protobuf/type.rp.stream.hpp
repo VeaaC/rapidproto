@@ -107,7 +107,7 @@ struct Option {
 
 template <class... rp_Callbacks>
 RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callbacks) const {
-  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, name, fields, oneofs, options, source_context, syntax>), "a callback matches no field of '::rp::stream::google::protobuf::Type' (and is not a catch-all or unknown-field handler)");
+  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, name, fields, oneofs, options, source_context, syntax>), "a handler matches no field of 'Type'");
   [[maybe_unused]] auto rp_dispatch = ::rapidproto::combine(static_cast<rp_Callbacks&&>(rp_callbacks)...);
   const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(rp_span);
   const std::uint8_t* const rp_cend = rp_c + rp_span.size();
@@ -126,10 +126,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
     }
     goto rp_field_general;
     rp_do_1: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Type::name' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Type::name' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a callback for field 'Type::name' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a callback for field 'Type::name' has the wrong value type (expected name::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Type::name' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Type::name' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a handler for field 'Type::name' is partially generic; take exactly (Type::name, Type::name::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a handler for field 'Type::name' has the wrong value type (expected Type::name::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -149,10 +149,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_2: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, fields, fields::Value>)) <= 1U, "field 'Type::fields' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, fields, fields::Value>)) <= 1U, "field 'Type::fields' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, fields, fields::Value>), "a callback for field 'Type::fields' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, fields, fields::Value> && !::rapidproto::specifically_handles<rp_Callbacks, fields, fields::Value>)), "a callback for field 'Type::fields' has the wrong value type (expected fields::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, fields, fields::Value>)) <= 1U, "field 'Type::fields' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, fields, fields::Value>)) <= 1U, "field 'Type::fields' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, fields, fields::Value>), "a handler for field 'Type::fields' is partially generic; take exactly (Type::fields, Type::fields::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, fields, fields::Value> && !::rapidproto::specifically_handles<rp_Callbacks, fields, fields::Value>)), "a handler for field 'Type::fields' has the wrong value type (expected Type::fields::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, fields, fields::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -173,10 +173,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_3: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, oneofs, oneofs::Value>)) <= 1U, "field 'Type::oneofs' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, oneofs, oneofs::Value>)) <= 1U, "field 'Type::oneofs' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, oneofs, oneofs::Value>), "a callback for field 'Type::oneofs' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, oneofs, oneofs::Value> && !::rapidproto::specifically_handles<rp_Callbacks, oneofs, oneofs::Value>)), "a callback for field 'Type::oneofs' has the wrong value type (expected oneofs::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, oneofs, oneofs::Value>)) <= 1U, "field 'Type::oneofs' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, oneofs, oneofs::Value>)) <= 1U, "field 'Type::oneofs' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, oneofs, oneofs::Value>), "a handler for field 'Type::oneofs' is partially generic; take exactly (Type::oneofs, Type::oneofs::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, oneofs, oneofs::Value> && !::rapidproto::specifically_handles<rp_Callbacks, oneofs, oneofs::Value>)), "a handler for field 'Type::oneofs' has the wrong value type (expected Type::oneofs::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, oneofs, oneofs::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -197,10 +197,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_4: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Type::options' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Type::options' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, options, options::Value>), "a callback for field 'Type::options' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, options, options::Value> && !::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)), "a callback for field 'Type::options' has the wrong value type (expected options::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Type::options' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Type::options' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, options, options::Value>), "a handler for field 'Type::options' is partially generic; take exactly (Type::options, Type::options::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, options, options::Value> && !::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)), "a handler for field 'Type::options' has the wrong value type (expected Type::options::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, options, options::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -221,10 +221,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_5: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, source_context, source_context::Value>)) <= 1U, "field 'Type::source_context' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, source_context, source_context::Value>)) <= 1U, "field 'Type::source_context' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, source_context, source_context::Value>), "a callback for field 'Type::source_context' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, source_context, source_context::Value> && !::rapidproto::specifically_handles<rp_Callbacks, source_context, source_context::Value>)), "a callback for field 'Type::source_context' has the wrong value type (expected source_context::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, source_context, source_context::Value>)) <= 1U, "field 'Type::source_context' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, source_context, source_context::Value>)) <= 1U, "field 'Type::source_context' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, source_context, source_context::Value>), "a handler for field 'Type::source_context' is partially generic; take exactly (Type::source_context, Type::source_context::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, source_context, source_context::Value> && !::rapidproto::specifically_handles<rp_Callbacks, source_context, source_context::Value>)), "a handler for field 'Type::source_context' has the wrong value type (expected Type::source_context::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, source_context, source_context::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -243,10 +243,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_6: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, syntax, syntax::Value>)) <= 1U, "field 'Type::syntax' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, syntax, syntax::Value>)) <= 1U, "field 'Type::syntax' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, syntax, syntax::Value>), "a callback for field 'Type::syntax' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, syntax, syntax::Value> && !::rapidproto::specifically_handles<rp_Callbacks, syntax, syntax::Value>)), "a callback for field 'Type::syntax' has the wrong value type (expected syntax::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, syntax, syntax::Value>)) <= 1U, "field 'Type::syntax' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, syntax, syntax::Value>)) <= 1U, "field 'Type::syntax' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, syntax, syntax::Value>), "a handler for field 'Type::syntax' is partially generic; take exactly (Type::syntax, Type::syntax::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, syntax, syntax::Value> && !::rapidproto::specifically_handles<rp_Callbacks, syntax, syntax::Value>)), "a handler for field 'Type::syntax' has the wrong value type (expected Type::syntax::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, syntax, syntax::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
@@ -299,7 +299,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
 
 template <class... rp_Callbacks>
 RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbacks) const {
-  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, kind, cardinality, number, name, type_url, oneof_index, packed, options, json_name, default_value>), "a callback matches no field of '::rp::stream::google::protobuf::Field' (and is not a catch-all or unknown-field handler)");
+  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, kind, cardinality, number, name, type_url, oneof_index, packed, options, json_name, default_value>), "a handler matches no field of 'Field'");
   [[maybe_unused]] auto rp_dispatch = ::rapidproto::combine(static_cast<rp_Callbacks&&>(rp_callbacks)...);
   const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(rp_span);
   const std::uint8_t* const rp_cend = rp_c + rp_span.size();
@@ -322,10 +322,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
     }
     goto rp_field_general;
     rp_do_1: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, kind, kind::Value>)) <= 1U, "field 'Field::kind' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, kind, kind::Value>)) <= 1U, "field 'Field::kind' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, kind, kind::Value>), "a callback for field 'Field::kind' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, kind, kind::Value> && !::rapidproto::specifically_handles<rp_Callbacks, kind, kind::Value>)), "a callback for field 'Field::kind' has the wrong value type (expected kind::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, kind, kind::Value>)) <= 1U, "field 'Field::kind' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, kind, kind::Value>)) <= 1U, "field 'Field::kind' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, kind, kind::Value>), "a handler for field 'Field::kind' is partially generic; take exactly (Field::kind, Field::kind::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, kind, kind::Value> && !::rapidproto::specifically_handles<rp_Callbacks, kind, kind::Value>)), "a handler for field 'Field::kind' has the wrong value type (expected Field::kind::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, kind, kind::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
@@ -345,10 +345,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_2: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, cardinality, cardinality::Value>)) <= 1U, "field 'Field::cardinality' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, cardinality, cardinality::Value>)) <= 1U, "field 'Field::cardinality' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, cardinality, cardinality::Value>), "a callback for field 'Field::cardinality' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, cardinality, cardinality::Value> && !::rapidproto::specifically_handles<rp_Callbacks, cardinality, cardinality::Value>)), "a callback for field 'Field::cardinality' has the wrong value type (expected cardinality::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, cardinality, cardinality::Value>)) <= 1U, "field 'Field::cardinality' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, cardinality, cardinality::Value>)) <= 1U, "field 'Field::cardinality' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, cardinality, cardinality::Value>), "a handler for field 'Field::cardinality' is partially generic; take exactly (Field::cardinality, Field::cardinality::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, cardinality, cardinality::Value> && !::rapidproto::specifically_handles<rp_Callbacks, cardinality, cardinality::Value>)), "a handler for field 'Field::cardinality' has the wrong value type (expected Field::cardinality::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, cardinality, cardinality::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
@@ -368,10 +368,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_3: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, number, number::Value>)) <= 1U, "field 'Field::number' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, number, number::Value>)) <= 1U, "field 'Field::number' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, number, number::Value>), "a callback for field 'Field::number' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, number, number::Value> && !::rapidproto::specifically_handles<rp_Callbacks, number, number::Value>)), "a callback for field 'Field::number' has the wrong value type (expected number::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, number, number::Value>)) <= 1U, "field 'Field::number' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, number, number::Value>)) <= 1U, "field 'Field::number' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, number, number::Value>), "a handler for field 'Field::number' is partially generic; take exactly (Field::number, Field::number::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, number, number::Value> && !::rapidproto::specifically_handles<rp_Callbacks, number, number::Value>)), "a handler for field 'Field::number' has the wrong value type (expected Field::number::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, number, number::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
@@ -391,10 +391,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_4: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Field::name' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Field::name' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a callback for field 'Field::name' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a callback for field 'Field::name' has the wrong value type (expected name::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Field::name' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Field::name' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a handler for field 'Field::name' is partially generic; take exactly (Field::name, Field::name::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a handler for field 'Field::name' has the wrong value type (expected Field::name::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -414,10 +414,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_6: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, type_url, type_url::Value>)) <= 1U, "field 'Field::type_url' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, type_url, type_url::Value>)) <= 1U, "field 'Field::type_url' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, type_url, type_url::Value>), "a callback for field 'Field::type_url' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, type_url, type_url::Value> && !::rapidproto::specifically_handles<rp_Callbacks, type_url, type_url::Value>)), "a callback for field 'Field::type_url' has the wrong value type (expected type_url::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, type_url, type_url::Value>)) <= 1U, "field 'Field::type_url' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, type_url, type_url::Value>)) <= 1U, "field 'Field::type_url' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, type_url, type_url::Value>), "a handler for field 'Field::type_url' is partially generic; take exactly (Field::type_url, Field::type_url::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, type_url, type_url::Value> && !::rapidproto::specifically_handles<rp_Callbacks, type_url, type_url::Value>)), "a handler for field 'Field::type_url' has the wrong value type (expected Field::type_url::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, type_url, type_url::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -437,10 +437,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_7: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, oneof_index, oneof_index::Value>)) <= 1U, "field 'Field::oneof_index' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, oneof_index, oneof_index::Value>)) <= 1U, "field 'Field::oneof_index' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, oneof_index, oneof_index::Value>), "a callback for field 'Field::oneof_index' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, oneof_index, oneof_index::Value> && !::rapidproto::specifically_handles<rp_Callbacks, oneof_index, oneof_index::Value>)), "a callback for field 'Field::oneof_index' has the wrong value type (expected oneof_index::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, oneof_index, oneof_index::Value>)) <= 1U, "field 'Field::oneof_index' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, oneof_index, oneof_index::Value>)) <= 1U, "field 'Field::oneof_index' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, oneof_index, oneof_index::Value>), "a handler for field 'Field::oneof_index' is partially generic; take exactly (Field::oneof_index, Field::oneof_index::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, oneof_index, oneof_index::Value> && !::rapidproto::specifically_handles<rp_Callbacks, oneof_index, oneof_index::Value>)), "a handler for field 'Field::oneof_index' has the wrong value type (expected Field::oneof_index::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, oneof_index, oneof_index::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
@@ -460,10 +460,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_8: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, packed, packed::Value>)) <= 1U, "field 'Field::packed' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, packed, packed::Value>)) <= 1U, "field 'Field::packed' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, packed, packed::Value>), "a callback for field 'Field::packed' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, packed, packed::Value> && !::rapidproto::specifically_handles<rp_Callbacks, packed, packed::Value>)), "a callback for field 'Field::packed' has the wrong value type (expected packed::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, packed, packed::Value>)) <= 1U, "field 'Field::packed' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, packed, packed::Value>)) <= 1U, "field 'Field::packed' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, packed, packed::Value>), "a handler for field 'Field::packed' is partially generic; take exactly (Field::packed, Field::packed::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, packed, packed::Value> && !::rapidproto::specifically_handles<rp_Callbacks, packed, packed::Value>)), "a handler for field 'Field::packed' has the wrong value type (expected Field::packed::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, packed, packed::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
@@ -483,10 +483,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_9: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Field::options' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Field::options' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, options, options::Value>), "a callback for field 'Field::options' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, options, options::Value> && !::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)), "a callback for field 'Field::options' has the wrong value type (expected options::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Field::options' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Field::options' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, options, options::Value>), "a handler for field 'Field::options' is partially generic; take exactly (Field::options, Field::options::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, options, options::Value> && !::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)), "a handler for field 'Field::options' has the wrong value type (expected Field::options::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, options, options::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -507,10 +507,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_10: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, json_name, json_name::Value>)) <= 1U, "field 'Field::json_name' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, json_name, json_name::Value>)) <= 1U, "field 'Field::json_name' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, json_name, json_name::Value>), "a callback for field 'Field::json_name' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, json_name, json_name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, json_name, json_name::Value>)), "a callback for field 'Field::json_name' has the wrong value type (expected json_name::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, json_name, json_name::Value>)) <= 1U, "field 'Field::json_name' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, json_name, json_name::Value>)) <= 1U, "field 'Field::json_name' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, json_name, json_name::Value>), "a handler for field 'Field::json_name' is partially generic; take exactly (Field::json_name, Field::json_name::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, json_name, json_name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, json_name, json_name::Value>)), "a handler for field 'Field::json_name' has the wrong value type (expected Field::json_name::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, json_name, json_name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -529,10 +529,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       continue;
     }
     rp_do_11: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, default_value, default_value::Value>)) <= 1U, "field 'Field::default_value' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, default_value, default_value::Value>)) <= 1U, "field 'Field::default_value' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, default_value, default_value::Value>), "a callback for field 'Field::default_value' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, default_value, default_value::Value> && !::rapidproto::specifically_handles<rp_Callbacks, default_value, default_value::Value>)), "a callback for field 'Field::default_value' has the wrong value type (expected default_value::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, default_value, default_value::Value>)) <= 1U, "field 'Field::default_value' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, default_value, default_value::Value>)) <= 1U, "field 'Field::default_value' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, default_value, default_value::Value>), "a handler for field 'Field::default_value' is partially generic; take exactly (Field::default_value, Field::default_value::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, default_value, default_value::Value> && !::rapidproto::specifically_handles<rp_Callbacks, default_value, default_value::Value>)), "a handler for field 'Field::default_value' has the wrong value type (expected Field::default_value::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, default_value, default_value::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -589,7 +589,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
 
 template <class... rp_Callbacks>
 RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callbacks) const {
-  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, name, enumvalue, options, source_context, syntax>), "a callback matches no field of '::rp::stream::google::protobuf::Enum' (and is not a catch-all or unknown-field handler)");
+  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, name, enumvalue, options, source_context, syntax>), "a handler matches no field of 'Enum'");
   [[maybe_unused]] auto rp_dispatch = ::rapidproto::combine(static_cast<rp_Callbacks&&>(rp_callbacks)...);
   const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(rp_span);
   const std::uint8_t* const rp_cend = rp_c + rp_span.size();
@@ -607,10 +607,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
     }
     goto rp_field_general;
     rp_do_1: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Enum::name' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Enum::name' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a callback for field 'Enum::name' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a callback for field 'Enum::name' has the wrong value type (expected name::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Enum::name' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Enum::name' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a handler for field 'Enum::name' is partially generic; take exactly (Enum::name, Enum::name::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a handler for field 'Enum::name' has the wrong value type (expected Enum::name::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -630,10 +630,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_2: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, enumvalue, enumvalue::Value>)) <= 1U, "field 'Enum::enumvalue' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, enumvalue, enumvalue::Value>)) <= 1U, "field 'Enum::enumvalue' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, enumvalue, enumvalue::Value>), "a callback for field 'Enum::enumvalue' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, enumvalue, enumvalue::Value> && !::rapidproto::specifically_handles<rp_Callbacks, enumvalue, enumvalue::Value>)), "a callback for field 'Enum::enumvalue' has the wrong value type (expected enumvalue::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, enumvalue, enumvalue::Value>)) <= 1U, "field 'Enum::enumvalue' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, enumvalue, enumvalue::Value>)) <= 1U, "field 'Enum::enumvalue' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, enumvalue, enumvalue::Value>), "a handler for field 'Enum::enumvalue' is partially generic; take exactly (Enum::enumvalue, Enum::enumvalue::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, enumvalue, enumvalue::Value> && !::rapidproto::specifically_handles<rp_Callbacks, enumvalue, enumvalue::Value>)), "a handler for field 'Enum::enumvalue' has the wrong value type (expected Enum::enumvalue::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, enumvalue, enumvalue::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -654,10 +654,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_3: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Enum::options' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Enum::options' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, options, options::Value>), "a callback for field 'Enum::options' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, options, options::Value> && !::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)), "a callback for field 'Enum::options' has the wrong value type (expected options::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Enum::options' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, options, options::Value>)) <= 1U, "field 'Enum::options' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, options, options::Value>), "a handler for field 'Enum::options' is partially generic; take exactly (Enum::options, Enum::options::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, options, options::Value> && !::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)), "a handler for field 'Enum::options' has the wrong value type (expected Enum::options::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, options, options::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -678,10 +678,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_4: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, source_context, source_context::Value>)) <= 1U, "field 'Enum::source_context' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, source_context, source_context::Value>)) <= 1U, "field 'Enum::source_context' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, source_context, source_context::Value>), "a callback for field 'Enum::source_context' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, source_context, source_context::Value> && !::rapidproto::specifically_handles<rp_Callbacks, source_context, source_context::Value>)), "a callback for field 'Enum::source_context' has the wrong value type (expected source_context::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, source_context, source_context::Value>)) <= 1U, "field 'Enum::source_context' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, source_context, source_context::Value>)) <= 1U, "field 'Enum::source_context' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, source_context, source_context::Value>), "a handler for field 'Enum::source_context' is partially generic; take exactly (Enum::source_context, Enum::source_context::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, source_context, source_context::Value> && !::rapidproto::specifically_handles<rp_Callbacks, source_context, source_context::Value>)), "a handler for field 'Enum::source_context' has the wrong value type (expected Enum::source_context::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, source_context, source_context::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -700,10 +700,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       continue;
     }
     rp_do_5: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, syntax, syntax::Value>)) <= 1U, "field 'Enum::syntax' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, syntax, syntax::Value>)) <= 1U, "field 'Enum::syntax' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, syntax, syntax::Value>), "a callback for field 'Enum::syntax' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, syntax, syntax::Value> && !::rapidproto::specifically_handles<rp_Callbacks, syntax, syntax::Value>)), "a callback for field 'Enum::syntax' has the wrong value type (expected syntax::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, syntax, syntax::Value>)) <= 1U, "field 'Enum::syntax' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, syntax, syntax::Value>)) <= 1U, "field 'Enum::syntax' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, syntax, syntax::Value>), "a handler for field 'Enum::syntax' is partially generic; take exactly (Enum::syntax, Enum::syntax::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, syntax, syntax::Value> && !::rapidproto::specifically_handles<rp_Callbacks, syntax, syntax::Value>)), "a handler for field 'Enum::syntax' has the wrong value type (expected Enum::syntax::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, syntax, syntax::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
@@ -755,7 +755,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
 
 template <class... rp_Callbacks>
 RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_callbacks) const {
-  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, name, number, options>), "a callback matches no field of '::rp::stream::google::protobuf::EnumValue' (and is not a catch-all or unknown-field handler)");
+  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, name, number, options>), "a handler matches no field of 'EnumValue'");
   [[maybe_unused]] auto rp_dispatch = ::rapidproto::combine(static_cast<rp_Callbacks&&>(rp_callbacks)...);
   const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(rp_span);
   const std::uint8_t* const rp_cend = rp_c + rp_span.size();
@@ -771,10 +771,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
     }
     goto rp_field_general;
     rp_do_1: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'EnumValue::name' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'EnumValue::name' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a callback for field 'EnumValue::name' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a callback for field 'EnumValue::name' has the wrong value type (expected name::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'EnumValue::name' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'EnumValue::name' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a handler for field 'EnumValue::name' is partially generic; take exactly (EnumValue::name, EnumValue::name::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a handler for field 'EnumValue::name' has the wrong value type (expected EnumValue::name::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -794,10 +794,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       continue;
     }
     rp_do_2: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, number, number::Value>)) <= 1U, "field 'EnumValue::number' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, number, number::Value>)) <= 1U, "field 'EnumValue::number' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, number, number::Value>), "a callback for field 'EnumValue::number' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, number, number::Value> && !::rapidproto::specifically_handles<rp_Callbacks, number, number::Value>)), "a callback for field 'EnumValue::number' has the wrong value type (expected number::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, number, number::Value>)) <= 1U, "field 'EnumValue::number' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, number, number::Value>)) <= 1U, "field 'EnumValue::number' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, number, number::Value>), "a handler for field 'EnumValue::number' is partially generic; take exactly (EnumValue::number, EnumValue::number::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, number, number::Value> && !::rapidproto::specifically_handles<rp_Callbacks, number, number::Value>)), "a handler for field 'EnumValue::number' has the wrong value type (expected EnumValue::number::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, number, number::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
@@ -816,10 +816,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       continue;
     }
     rp_do_3: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)) <= 1U, "field 'EnumValue::options' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, options, options::Value>)) <= 1U, "field 'EnumValue::options' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, options, options::Value>), "a callback for field 'EnumValue::options' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, options, options::Value> && !::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)), "a callback for field 'EnumValue::options' has the wrong value type (expected options::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)) <= 1U, "field 'EnumValue::options' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, options, options::Value>)) <= 1U, "field 'EnumValue::options' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, options, options::Value>), "a handler for field 'EnumValue::options' is partially generic; take exactly (EnumValue::options, EnumValue::options::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, options, options::Value> && !::rapidproto::specifically_handles<rp_Callbacks, options, options::Value>)), "a handler for field 'EnumValue::options' has the wrong value type (expected EnumValue::options::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, options, options::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -870,7 +870,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
 
 template <class... rp_Callbacks>
 RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callbacks) const {
-  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, name, value>), "a callback matches no field of '::rp::stream::google::protobuf::Option' (and is not a catch-all or unknown-field handler)");
+  static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks, name, value>), "a handler matches no field of 'Option'");
   [[maybe_unused]] auto rp_dispatch = ::rapidproto::combine(static_cast<rp_Callbacks&&>(rp_callbacks)...);
   const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(rp_span);
   const std::uint8_t* const rp_cend = rp_c + rp_span.size();
@@ -885,10 +885,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
     }
     goto rp_field_general;
     rp_do_1: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Option::name' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Option::name' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a callback for field 'Option::name' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a callback for field 'Option::name' has the wrong value type (expected name::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Option::name' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, name, name::Value>)) <= 1U, "field 'Option::name' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, name, name::Value>), "a handler for field 'Option::name' is partially generic; take exactly (Option::name, Option::name::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, name, name::Value> && !::rapidproto::specifically_handles<rp_Callbacks, name, name::Value>)), "a handler for field 'Option::name' has the wrong value type (expected Option::name::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
@@ -907,10 +907,10 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
       continue;
     }
     rp_do_2: {
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, value, value::Value>)) <= 1U, "field 'Option::value' is handled by more than one callback");
-      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, value, value::Value>)) <= 1U, "field 'Option::value' is matched by more than one catch-all callback");
-      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, value, value::Value>), "a callback for field 'Option::value' is partially generic; use a concrete (Tag, Value) callback or a fully generic (auto, auto) catch-all");
-      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, value, value::Value> && !::rapidproto::specifically_handles<rp_Callbacks, value, value::Value>)), "a callback for field 'Option::value' has the wrong value type (expected value::Value)");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Callbacks, value, value::Value>)) <= 1U, "field 'Option::value' has more than one handler");
+      static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Callbacks, value, value::Value>)) <= 1U, "field 'Option::value' is matched by more than one catch-all handler");
+      static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Callbacks, value, value::Value>), "a handler for field 'Option::value' is partially generic; take exactly (Option::value, Option::value::Value), or write a catch-all (auto, const auto&...)");
+      static_assert((true && ... && !(::rapidproto::targets<rp_Callbacks, value, value::Value> && !::rapidproto::specifically_handles<rp_Callbacks, value, value::Value>)), "a handler for field 'Option::value' has the wrong value type (expected Option::value::Value)");
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, value, value::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);

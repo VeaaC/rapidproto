@@ -48,7 +48,7 @@ FLAGS=(-std=c++17 -fsyntax-only -I"$WORK/gen")
 fail=0
 
 # A streaming type has no dumper: the models are one root segment apart, so this is easy to reach.
-expect_fail streaming-type "no generated dumper for this type" '
+expect_fail streaming-type "rapidproto::dump takes an arena message by reference and needs its .rp.dump.hpp" '
 #include "d.rp.hpp"
 #include "d.rp.stream.hpp"
 #include "d.rp.dump.hpp"
@@ -56,7 +56,7 @@ void f(rp::stream::df::M m) { (void)rapidproto::dump(m); }
 '
 
 # The likelier slip: arena decode() returns a POINTER, and dump takes the message.
-expect_fail pointer-not-reference "no generated dumper for this type" '
+expect_fail pointer-not-reference "rapidproto::dump takes an arena message by reference and needs its .rp.dump.hpp" '
 #include "d.rp.hpp"
 #include "d.rp.dump.hpp"
 void f(const rp::arena::df::M* p) { (void)rapidproto::dump(p); }

@@ -160,9 +160,10 @@ void emit_map_arm(Printer& printer, const CppNameTable& symbols, const MapFieldN
 
     printer.print("case $f$::kNumber:\n", {{"f", fname}});
     printer.indent();
+    const std::string tag = owner + "::" + fname;
     codegen::emit_dispatch_guards(
         printer, "rp_Callbacks", fname + ", " + fname + "::Key, " + fname + "::Value",
-        "map field '" + owner + "::" + fname + "'", fname + "::Key, " + fname + "::Value");
+        "map field '" + tag + "'", tag, tag + "::Key, " + tag + "::Value");
     printer.print(
         "if constexpr ((false || ... ||"
         " ::rapidproto::handles_one<rp_Callbacks, $f$, $f$::Key, $f$::Value>)) {\n",
@@ -465,8 +466,9 @@ void emit_arm(Printer& printer, const std::string& fname, const FieldGen& gen, b
 
     printer.print("case $f$::kNumber:\n", {{"f", fname}});
     printer.indent();
+    const std::string tag = owner + "::" + fname;
     codegen::emit_dispatch_guards(printer, "rp_Callbacks", fname + ", " + fname + "::Value",
-                                  "field '" + owner + "::" + fname + "'", fname + "::Value");
+                                  "field '" + tag + "'", tag, tag + "::Value");
     printer.print(
         "if constexpr ((false || ... ||"
         " ::rapidproto::handles_one<rp_Callbacks, $f$, $f$::Value>)) {\n",
@@ -550,12 +552,6 @@ bool is_threaded_field(const FieldNode& field, const FieldGen& gen) {
 void emit_decode_def(Printer& printer, const CppNameTable& symbols, const MessageNode& message,
                      const std::string& qualifier) {
     const auto fields = collect_fields(symbols, message);
-    // The name a USER writes for this message, for the MESSAGE-level guard below only. Corpus
-    // schemas hold several messages called `M`, so a bare local name cannot say which decode()
-    // rejected the callback. The per-field guards instead take `qualifier` (the same name relative
-    // to this file's namespace): it is emitted once per field, and the absolute head is a constant
-    // for the whole file -- on a large schema, repeating it costs megabytes of header.
-    const std::string owner = cpp_type_name(symbols, message.fqn);
     printer.print("template <class... rp_Callbacks>\n");
     // RP_FLATTEN: force the calls in this function inline. GCC's flatten goes on to any depth (the
     // wire primitives, dispatch, sub-decodes); Clang's takes only the calls written here. Without
@@ -577,9 +573,8 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     }
     printer.print(
         "static_assert((true && ... && !::rapidproto::is_stray_callback<rp_Callbacks$tags$>),"
-        " \"a callback matches no field of '$D$' (and is not a catch-all or unknown-field"
-        " handler)\");\n",
-        {{"tags", tags}, {"D", owner}});
+        " \"a handler matches no field of '$Q$'\");\n",
+        {{"tags", tags}, {"Q", qualifier}});
     printer.print(
         "[[maybe_unused]] auto rp_dispatch = "
         "::rapidproto::combine(static_cast<rp_Callbacks&&>(rp_callbacks)...);\n");
@@ -642,9 +637,9 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
         const std::string fname = symbols.local.at(field);
         // The stray-callback / wrong-wire guards, emitted once per field: a threaded field has no
         // general-switch arm, so this label body is the sole site for them.
+        const std::string tag = qualifier + "::" + fname;
         codegen::emit_dispatch_guards(printer, "rp_Callbacks", fname + ", " + fname + "::Value",
-                                      "field '" + qualifier + "::" + fname + "'",
-                                      fname + "::Value");
+                                      "field '" + tag + "'", tag, tag + "::Value");
         printer.print(
             "if constexpr ((false || ... ||"
             " ::rapidproto::handles_one<rp_Callbacks, $f$, $f$::Value>)) {\n",

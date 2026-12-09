@@ -154,7 +154,8 @@ int main() {
     rapidproto::ArenaDecodeError err;
     const ex::Person* person = ex::Person::decode(rapidproto::ByteView(input), arena, &err);
     if (person == nullptr) {
-        return 1;  // malformed input: err.code says why
+        std::cerr << "person.bin: " << rapidproto::to_string(err) << '\n';
+        return 1;
     }
 
     std::uint32_t id = person->id();
@@ -191,7 +192,8 @@ rapidproto::DecodeStatus status = ex::Person{rapidproto::ByteView(input)}.decode
     [](ex::Person::name, std::string_view name) { std::cout << name << '\n'; },
     [](ex::Person::id, std::uint32_t id) { std::cout << id << '\n'; });
 if (!status.ok()) {
-    return 1;  // malformed input
+    std::cerr << "person.bin: " << rapidproto::to_string(status) << '\n';
+    return 1;
 }
 ```
 

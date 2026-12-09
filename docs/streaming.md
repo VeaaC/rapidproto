@@ -226,7 +226,7 @@ std::optional<std::string_view> first_email(rapidproto::ByteView input) {
             return rapidproto::DecodeStatus::abort();
         });
     if (status.wire != rapidproto::WireError::None) {
-        std::cerr << "malformed Person\n";
+        std::cerr << "malformed Person: " << rapidproto::to_string(status) << '\n';
         return std::nullopt;
     }
     return found;  // points into input
@@ -257,7 +257,8 @@ also why it checks `wire` rather than `ok()`.
 
 Malformed input ends the decode too, with `wire` set to what was wrong. `offset` gives the error's
 position in bytes. It counts from the beginning of the input, or of the sub-message, packed field or
-map entry the error is in.
+map entry the error is in. `rapidproto::to_string(status)` puts the two together for a log, as in
+`truncated varint at offset 12`.
 
 Nothing a handler did before a failure is undone. Given only the first 20 bytes of the input above,
 `print_person` prints `Ada` and `email ada@x.org` before it reports the error.
@@ -276,12 +277,12 @@ and UndefinedBehaviorSanitizer.
 ## Compile errors
 
 Most handler mistakes stop the build. Taking `id` as a `std::int64_t`, which its `std::uint32_t`
-would convert to, fails with "a callback for field 'Person::id' has the wrong value type (expected
-id::Value)". An `int` for an enum fails the same way. The build also fails on two handlers for one
-field, or on a handler that names a field of some other message, such as `ex::Address::city` passed
-to `Person`'s `decode`. Once a handler names its field, its value parameter must be concrete too,
-which rules out `[](ex::Person::id, auto)`. A handler for a field that has since been renamed or
-removed from the schema fails with the compiler's own error about a missing type.
+would convert to, fails with "a handler for field 'Person::id' has the wrong value type (expected
+Person::id::Value)". An `int` for an enum fails the same way. The build also fails on two handlers
+for one field, or on a handler that names a field of some other message, such as `ex::Address::city`
+passed to `Person`'s `decode`. Once a handler names its field, its value parameter must be concrete
+too, which rules out `[](ex::Person::id, auto)`. A handler for a field that has since been renamed
+or removed from the schema fails with the compiler's own error about a missing type.
 
 ## Lifetimes and threads
 

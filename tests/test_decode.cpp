@@ -210,6 +210,7 @@ TEST_CASE("decode: a callback abort stops decoding and propagates", "[decode]") 
 
     CHECK_FALSE(status.ok());
     CHECK(status.aborted);
+    CHECK(to_string(status) == "aborted by a handler");
     CHECK(id == 42);      // id (field 1) was delivered before the abort
     CHECK(nums.empty());  // decoding stopped at field 2
 }
@@ -221,6 +222,7 @@ TEST_CASE("decode: a wire error propagates as a DecodeStatus", "[decode]") {
     CHECK_FALSE(status.ok());
     CHECK_FALSE(status.aborted);
     CHECK(status.wire == WireError::TruncatedVarint);
+    CHECK(to_string(status) == "truncated varint at offset 1");
 }
 
 TEST_CASE("decode: a wire error mid-stream stops after earlier fields are delivered", "[decode]") {
@@ -232,6 +234,7 @@ TEST_CASE("decode: a wire error mid-stream stops after earlier fields are delive
     CHECK(id == 42);  // delivered before the error was hit
     CHECK_FALSE(status.ok());
     CHECK(status.wire == WireError::LengthExceedsBuffer);
+    CHECK(to_string(status) == "truncated length-delimited value at offset 3");
 }
 
 TEST_CASE("decode: read with no callbacks traverses and validates, delivering nothing",

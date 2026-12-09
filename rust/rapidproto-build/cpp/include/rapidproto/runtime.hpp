@@ -48,6 +48,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -127,6 +128,41 @@ enum class WireError : std::uint8_t {
     UnterminatedGroup,
     GroupTooDeep,
 };
+
+// What went wrong, as a short lowercase phrase for a log or an error message: "truncated varint".
+constexpr std::string_view to_string(WireError error) noexcept {
+    switch (error) {
+        case WireError::None:
+            return "no error";
+        case WireError::TruncatedVarint:
+            return "truncated varint";
+        case WireError::VarintOverflow:
+            return "varint overflow";
+        case WireError::InvalidFieldNumber:
+            return "field number 0 in a tag";
+        case WireError::FieldNumberRange:
+            return "field number out of range";
+        case WireError::ReservedWireType:
+            return "reserved wire type";
+        case WireError::TruncatedI32:
+            return "truncated 32-bit value";
+        case WireError::TruncatedI64:
+            return "truncated 64-bit value";
+        case WireError::LengthExceedsBuffer:
+            return "truncated length-delimited value";
+        case WireError::LengthTooLarge:
+            return "length too large for this platform";
+        case WireError::UnexpectedEndGroup:
+            return "end-group tag outside a group";
+        case WireError::EndGroupMismatch:
+            return "end-group tag for another field";
+        case WireError::UnterminatedGroup:
+            return "unterminated group";
+        case WireError::GroupTooDeep:
+            return "group depth limit exceeded";
+    }
+    return "unknown wire error";
+}
 
 // The whole wire tag for a (field, wire type) as one integer: (field_number << 3) | wire_type. For
 // field numbers 1..15 this is a single byte, so generated decoders use it as a switch case label to
@@ -1024,6 +1060,18 @@ struct [[nodiscard]] DecodeStatus {
     static constexpr DecodeStatus abort() noexcept { return {WireError::None, true, 0}; }
 };
 
+// The status as a short lowercase phrase: "truncated varint at offset 12", "aborted by a handler",
+// or "no error".
+inline std::string to_string(const DecodeStatus& status) {
+    if (status.wire != WireError::None) {
+        std::string text{to_string(status.wire)};
+        text += " at offset ";
+        text += std::to_string(status.offset);
+        return text;
+    }
+    return status.aborted ? "aborted by a handler" : "no error";
+}
+
 // The overload-set pattern: inherit every callback's operator() so the right one is selected by
 // the (Tag, Value...) arguments. `combine` builds it from a callback pack (decayed, owned).
 template <class... Fs>
@@ -1041,8 +1089,8 @@ constexpr overloaded<std::decay_t<Fs>...> combine(Fs&&... fs) {
 // `is_invocable`-with-probes would accept any convertible parameter (a `(Tag, float)` lambda
 // silently narrowing a `double` field, or a `(Tag, std::optional<int32_t>)` lambda wrapping an
 // int32 field), so instead the gate compares the callback's actual parameter types against the
-// expected ones. A generic `[](auto, auto)` catch-all (a templated operator()) has no fixed
-// parameter list and matches every field.
+// expected ones. A generic `[](auto, const auto&...)` catch-all (a templated operator()) has no
+// fixed parameter list and matches every field; `[](auto, auto)` matches every field but a map.
 //
 // A callback must be either fully concrete `(Tag, Value...)` or a fully generic `(auto, auto...)`
 // catch-all. A partially-generic callback (`(auto, int32_t)` or `(Foo::id, auto)`) is rejected by a
@@ -1172,7 +1220,7 @@ template <class D, class Tag, class... Vs>
 constexpr DecodeStatus invoke_field(D& dispatcher, Tag tag, Vs&&... vs) {
     using Ret = std::invoke_result_t<D&, Tag, Vs...>;
     static_assert(std::is_void_v<Ret> || std::is_same_v<Ret, DecodeStatus>,
-                  "a field callback must return void or rapidproto::DecodeStatus");
+                  "a field handler must return void or rapidproto::DecodeStatus");
     if constexpr (std::is_void_v<Ret>) {
         dispatcher(tag, std::forward<Vs>(vs)...);
         return DecodeStatus::success();
@@ -1187,8 +1235,7 @@ constexpr DecodeStatus invoke_field(D& dispatcher, Tag tag, Vs&&... vs) {
 template <class D, class Tag, class... Vs>
 constexpr void invoke_handler(D& dispatcher, Tag tag, Vs&&... vs) {
     static_assert(std::is_void_v<std::invoke_result_t<D&, Tag, Vs...>>,
-                  "a oneof handler must return void (the message is already decoded; there is"
-                  " nothing to abort)");
+                  "a oneof handler must return void");
     dispatcher(tag, std::forward<Vs>(vs)...);
 }
 
@@ -1199,7 +1246,8 @@ constexpr void invoke_handler(D& dispatcher, Tag tag, Vs&&... vs) {
 // appear on the wire: for a LEN field that includes the length prefix, and for a group it is the
 // body plus the trailing EGROUP marker; the tag is `varint((field_number << 3) | wire_type)`. (See
 // docs/streaming.md for the re-serialize / logging patterns.) Known schema fields you simply did not give a
-// callback for are NOT "unknown"; use a generic `[](auto, auto)` catch-all to receive those, typed.
+// callback for are NOT "unknown"; use a generic `[](auto, const auto&...)` catch-all to receive those,
+// typed.
 struct UnknownField {
     std::uint32_t field_number;
     WireType wire_type;
@@ -1250,7 +1298,7 @@ template <class D>
 constexpr DecodeStatus invoke_unknown(D& dispatcher, UnknownField field) {
     using Ret = std::invoke_result_t<D&, UnknownField>;
     static_assert(std::is_void_v<Ret> || std::is_same_v<Ret, DecodeStatus>,
-                  "an unknown-field callback must return void or rapidproto::DecodeStatus");
+                  "an unknown-field handler must return void or rapidproto::DecodeStatus");
     if constexpr (std::is_void_v<Ret>) {
         dispatcher(field);
         return DecodeStatus::success();

@@ -23,7 +23,7 @@ expect_pass control-correct '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}}; (void)m.decode([](rp::stream::p3::Msg::a, std::int32_t) {}); }'
 
-expect_fail wrong-value-type "wrong value type" '
+expect_fail wrong-value-type "a handler for field 'Msg::a' has the wrong value type (expected Msg::a::Value)" '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}}; (void)m.decode([](rp::stream::p3::Msg::a, double) {}); }'
 
@@ -41,12 +41,12 @@ expect_fail wrapper-of-value "wrong value type" '
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}};
            (void)m.decode([](rp::stream::p3::Msg::a, std::optional<std::int32_t>) {}); }'
 
-expect_fail duplicate-callback "more than one callback" '
+expect_fail duplicate-callback "field 'Msg::a' has more than one handler" '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}};
            (void)m.decode([](rp::stream::p3::Msg::a, std::int32_t) {}, [](rp::stream::p3::Msg::a, std::int32_t) {}); }'
 
-expect_fail map-wrong-value-type "wrong value type" '
+expect_fail map-wrong-value-type "a handler for map field 'Container::by_id' has the wrong value type (expected Container::by_id::Key, Container::by_id::Value)" '
 #include "proto2.rp.stream.hpp"
 void f() { rp::stream::p2::Container c{rapidproto::ByteView{}};
            (void)c.decode([](rp::stream::p2::Container::by_id, std::int32_t, int) {}); }'
@@ -57,7 +57,7 @@ void f() { rp::stream::p2::Container c{rapidproto::ByteView{}};
            (void)c.decode([](rp::stream::p2::Container::by_id, std::int32_t) {}); }'  # forgot the value param
 
 # A partially-generic callback (auto in exactly one position) is rejected in BOTH directions.
-expect_fail partial-generic-value "partially generic" '
+expect_fail partial-generic-value "a handler for field 'Msg::a' is partially generic; take exactly (Msg::a, Msg::a::Value), or write a catch-all (auto, const auto&...)" '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}}; (void)m.decode([](rp::stream::p3::Msg::a, auto) {}); }'
 
@@ -90,7 +90,7 @@ expect_fail lvalue-ref-value "partially generic" '
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}}; (void)m.decode([](auto, auto&) {}); }'
 
 # Two catch-alls both match every field -> an ambiguous dispatch; rejected with a clear message.
-expect_fail two-catch-alls "more than one catch-all" '
+expect_fail two-catch-alls "is matched by more than one catch-all handler" '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}};
            (void)m.decode([](auto, auto) {}, [](auto, auto) {}); }'
@@ -105,7 +105,7 @@ expect_fail removed-field "no_such_field" '
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}}; (void)m.decode([](rp::stream::p3::Msg::no_such_field, int) {}); }'
 
 # A callback for ANOTHER message's field can never fire here; rejected instead of silently ignored.
-expect_fail cross-message-callback "matches no field" '
+expect_fail cross-message-callback "a handler matches no field of 'Msg'" '
 #include "proto2.rp.stream.hpp"
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}};
@@ -116,6 +116,16 @@ expect_pass unknown-only '
 #include "proto3.rp.stream.hpp"
 void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}};
            (void)m.decode([](rapidproto::UnknownField) {}); }'
+
+expect_fail handler-returns-int "a field handler must return void or rapidproto::DecodeStatus" '
+#include "proto3.rp.stream.hpp"
+void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}};
+           (void)m.decode([](rp::stream::p3::Msg::a, std::int32_t) { return 1; }); }'
+
+expect_fail unknown-handler-returns-int "an unknown-field handler must return void or rapidproto::DecodeStatus" '
+#include "proto3.rp.stream.hpp"
+void f() { rp::stream::p3::Msg m{rapidproto::ByteView{}};
+           (void)m.decode([](rapidproto::UnknownField) { return 1; }); }'
 
 if [[ "$fail" == "0" ]]; then
   echo "compile-fail: all snippets correctly rejected"

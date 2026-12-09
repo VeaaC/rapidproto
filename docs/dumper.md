@@ -47,7 +47,7 @@ For Ada's message from the arena decoder's page, `dump_person` prints a single l
 `rapidproto::dump` returns the text as a `std::string` without a final newline. It takes the
 message itself, `*person` here. Hand it the pointer, a type from the
 [streaming decoder](streaming.md), or a message whose `.rp.dump.hpp` you haven't included, and the
-build stops at a `static_assert` that begins `rapidproto::dump: no generated dumper for this type`.
+build stops at a `static_assert` that begins `rapidproto::dump takes an arena message by reference`.
 
 ## What it prints
 
