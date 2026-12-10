@@ -3257,7 +3257,7 @@ pub mod stream {
       (@f [$($a:tt)*] d => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_d on_d: ::core::primitive::f64 = $c;] $($r)*) };
       (@f [$($a:tt)*] e => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_e on_e: $crate::proto3::rp_rt::ProtoBytes<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto3::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: implicit_i, explicit_i, name, state, self_, nums, unpacked, states, reals, codes, bools, ratio, scale, chunks, counts, flags, toggles, ratios, blobs, a, b, c, d, e, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`msg_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `implicit_i`, `explicit_i`, `name`, `state`, `self_`, `nums`, `unpacked`, `states`, `reals`, `codes`, `bools`, `ratio`, `scale`, `chunks`, `counts`, `flags`, `toggles`, `ratios`, `blobs`, `a`, `b`, `c`, `d`, `e`, `unknown`")) };
       (@f $a:tt) => { $crate::proto3::rp_rt::stream_visitor!($crate::proto3::stream::p3::MsgVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

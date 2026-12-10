@@ -483,7 +483,7 @@ pub mod stream {
       (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::stdpkg::stream::std::types_stream!(@f [$($a)* WANT_s on_s: $crate::stdpkg::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] many => $c:expr, $($r:tt)*) => { $crate::stdpkg::stream::std::types_stream!(@f [$($a)* WANT_many on_many: ::core::primitive::i64 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::stdpkg::stream::std::types_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::stdpkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: n, s, many, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`types_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `n`, `s`, `many`, `unknown`")) };
       (@f $a:tt) => { $crate::stdpkg::rp_rt::stream_visitor!($crate::stdpkg::stream::std::TypesVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

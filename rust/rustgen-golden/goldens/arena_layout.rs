@@ -2004,7 +2004,7 @@ pub mod stream {
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::point_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] y => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::point_stream!(@f [$($a)* WANT_y on_y: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::point_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: x, y, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`point_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `y`, `unknown`")) };
       (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::PointVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2226,7 +2226,7 @@ pub mod stream {
       (@f [$($a:tt)*] b => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::big_stream!(@f [$($a)* WANT_b on_b: ::core::primitive::u64 = $c;] $($r)*) };
       (@f [$($a:tt)*] c => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::big_stream!(@f [$($a)* WANT_c on_c: ::core::primitive::u64 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::big_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: a, b, c, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`big_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `b`, `c`, `unknown`")) };
       (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::BigVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2376,7 +2376,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::stream::al::has_string_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::has_string_stream!(@f [$($a)* WANT_s on_s: $crate::arena_layout::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::has_string_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: s, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`has_string_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`")) };
       (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::HasStringVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2526,7 +2526,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::stream::al::bool_wrap_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::bool_wrap_stream!(@f [$($a)* WANT_value on_value: ::core::primitive::bool = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::bool_wrap_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: value, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`bool_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`")) };
       (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::BoolWrapVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -2714,7 +2714,7 @@ pub mod stream {
       (@f [$($a:tt)*] next => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::self_ref_stream!(@f [$($a)* WANT_next on_next: $crate::arena_layout::stream::al::SelfRef<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::self_ref_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::self_ref_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: next, v, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`self_ref_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `next`, `v`, `unknown`")) };
       (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::SelfRefVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -3786,7 +3786,7 @@ pub mod stream {
       (@f [$($a:tt)*] cs => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_cs on_cs: $crate::arena_layout::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] cp => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_cp on_cp: $crate::arena_layout::stream::al::Point<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: b1, big, b2, small, opt, name, oname, color, pt, bg, hs, flag, nums, points, labels, counts, grid, ci, cs, cp, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`layout_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `b1`, `big`, `b2`, `small`, `opt`, `name`, `oname`, `color`, `pt`, `bg`, `hs`, `flag`, `nums`, `points`, `labels`, `counts`, `grid`, `ci`, `cs`, `cp`, `unknown`")) };
       (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::LayoutVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

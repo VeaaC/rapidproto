@@ -601,7 +601,7 @@ pub mod stream {
       (@f [$($a:tt)*] k => $c:expr, $($r:tt)*) => { $crate::nestenum::stream::ne::outer_stream!(@f [$($a)* WANT_k on_k: $crate::nestenum::common::ne::outer::Kind = $c;] $($r)*) };
       (@f [$($a:tt)*] i => $c:expr, $($r:tt)*) => { $crate::nestenum::stream::ne::outer_stream!(@f [$($a)* WANT_i on_i: $crate::nestenum::stream::ne::outer::Inner<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::nestenum::stream::ne::outer_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::nestenum::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: k, i, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `k`, `i`, `unknown`")) };
       (@f $a:tt) => { $crate::nestenum::rp_rt::stream_visitor!($crate::nestenum::stream::ne::OuterVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -753,7 +753,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::nestenum::stream::ne::outer::inner_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] d => $c:expr, $($r:tt)*) => { $crate::nestenum::stream::ne::outer::inner_stream!(@f [$($a)* WANT_d on_d: $crate::nestenum::common::ne::outer::inner::Deep = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::nestenum::stream::ne::outer::inner_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::nestenum::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: d, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `d`, `unknown`")) };
         (@f $a:tt) => { $crate::nestenum::rp_rt::stream_visitor!($crate::nestenum::stream::ne::outer::InnerVisitor<'rp_a> $a) };
       }
       #[doc(inline)]

@@ -2489,7 +2489,7 @@ pub mod stream {
         (@f [$($a:tt)*] seconds => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::timestamp_stream!(@f [$($a)* WANT_seconds on_seconds: ::core::primitive::i64 = $c;] $($r)*) };
         (@f [$($a:tt)*] nanos => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::timestamp_stream!(@f [$($a)* WANT_nanos on_nanos: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::timestamp_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: seconds, nanos, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`timestamp_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `seconds`, `nanos`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::TimestampVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -2675,7 +2675,7 @@ pub mod stream {
         (@f [$($a:tt)*] seconds => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::duration_stream!(@f [$($a)* WANT_seconds on_seconds: ::core::primitive::i64 = $c;] $($r)*) };
         (@f [$($a:tt)*] nanos => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::duration_stream!(@f [$($a)* WANT_nanos on_nanos: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::duration_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: seconds, nanos, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`duration_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `seconds`, `nanos`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::DurationVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -2861,7 +2861,7 @@ pub mod stream {
         (@f [$($a:tt)*] type_url => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::any_stream!(@f [$($a)* WANT_type_url on_type_url: $crate::usewkt::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::any_stream!(@f [$($a)* WANT_value on_value: $crate::usewkt::rp_rt::ProtoBytes<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::any_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: type_url, value, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`any_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `type_url`, `value`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::AnyVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -3011,7 +3011,7 @@ pub mod stream {
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::usewkt::stream::google::protobuf::source_context_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] file_name => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::source_context_stream!(@f [$($a)* WANT_file_name on_file_name: $crate::usewkt::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::source_context_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: file_name, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`source_context_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `file_name`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::SourceContextVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -3347,7 +3347,7 @@ pub mod stream {
         (@f [$($a:tt)*] source_context => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::type_stream!(@f [$($a)* WANT_source_context on_source_context: $crate::usewkt::stream::google::protobuf::SourceContext<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] syntax => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::type_stream!(@f [$($a)* WANT_syntax on_syntax: $crate::usewkt::common::google::protobuf::Syntax = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::type_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: name, fields, oneofs, options, source_context, syntax, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`type_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `name`, `fields`, `oneofs`, `options`, `source_context`, `syntax`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::TypeVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -3823,7 +3823,7 @@ pub mod stream {
         (@f [$($a:tt)*] json_name => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::field_stream!(@f [$($a)* WANT_json_name on_json_name: $crate::usewkt::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] default_value => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::field_stream!(@f [$($a)* WANT_default_value on_default_value: $crate::usewkt::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::field_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: kind, cardinality, number, name, type_url, oneof_index, packed, options, json_name, default_value, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`field_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `kind`, `cardinality`, `number`, `name`, `type_url`, `oneof_index`, `packed`, `options`, `json_name`, `default_value`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::FieldVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -4123,7 +4123,7 @@ pub mod stream {
         (@f [$($a:tt)*] source_context => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::enum_stream!(@f [$($a)* WANT_source_context on_source_context: $crate::usewkt::stream::google::protobuf::SourceContext<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] syntax => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::enum_stream!(@f [$($a)* WANT_syntax on_syntax: $crate::usewkt::common::google::protobuf::Syntax = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::enum_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: name, enumvalue, options, source_context, syntax, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`enum_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `name`, `enumvalue`, `options`, `source_context`, `syntax`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::EnumVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -4347,7 +4347,7 @@ pub mod stream {
         (@f [$($a:tt)*] number => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::enum_value_stream!(@f [$($a)* WANT_number on_number: ::core::primitive::i32 = $c;] $($r)*) };
         (@f [$($a:tt)*] options => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::enum_value_stream!(@f [$($a)* WANT_options on_options: $crate::usewkt::stream::google::protobuf::Option<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::enum_value_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: name, number, options, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`enum_value_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `name`, `number`, `options`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::EnumValueVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -4535,7 +4535,7 @@ pub mod stream {
         (@f [$($a:tt)*] name => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::option_stream!(@f [$($a)* WANT_name on_name: $crate::usewkt::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::option_stream!(@f [$($a)* WANT_value on_value: $crate::usewkt::stream::google::protobuf::Any<'rp_a> = $c;] $($r)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::google::protobuf::option_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: name, value, unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`option_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `name`, `value`, `unknown`")) };
         (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::google::protobuf::OptionVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -4767,7 +4767,7 @@ pub mod stream {
       (@f [$($a:tt)*] took => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::uw::event_stream!(@f [$($a)* WANT_took on_took: $crate::usewkt::stream::google::protobuf::Duration<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] shape => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::uw::event_stream!(@f [$($a)* WANT_shape on_shape: $crate::usewkt::stream::google::protobuf::Type<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::usewkt::stream::uw::event_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::usewkt::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: at, took, shape, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`event_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `at`, `took`, `shape`, `unknown`")) };
       (@f $a:tt) => { $crate::usewkt::rp_rt::stream_visitor!($crate::usewkt::stream::uw::EventVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

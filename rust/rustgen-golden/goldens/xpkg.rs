@@ -751,7 +751,7 @@ pub mod stream {
           (@f [$($a:tt)*] self_ => $c:expr, $($r:tt)*) => { $crate::xpkg::stream::com::example::deep::outer_stream!(@f [$($a)* WANT_self_ on_self_: $crate::xpkg::stream::com::example::deep::Outer<'rp_a> = $c;] $($r)*) };
           (@f [$($a:tt)*] mode => $c:expr, $($r:tt)*) => { $crate::xpkg::stream::com::example::deep::outer_stream!(@f [$($a)* WANT_mode on_mode: $crate::xpkg::common::com::example::deep::Mode = $c;] $($r)*) };
           (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xpkg::stream::com::example::deep::outer_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xpkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: inner, self_, mode, unknown")) };
+          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `self_`, `mode`, `unknown`")) };
           (@f $a:tt) => { $crate::xpkg::rp_rt::stream_visitor!($crate::xpkg::stream::com::example::deep::OuterVisitor<'rp_a> $a) };
         }
         #[doc(inline)]
@@ -903,7 +903,7 @@ pub mod stream {
             ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xpkg::stream::com::example::deep::outer::inner_stream!(@f [[$s]] $($f => $c,)*) };
             (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::xpkg::stream::com::example::deep::outer::inner_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
             (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xpkg::stream::com::example::deep::outer::inner_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xpkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-            (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: x, unknown")) };
+            (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
             (@f $a:tt) => { $crate::xpkg::rp_rt::stream_visitor!($crate::xpkg::stream::com::example::deep::outer::InnerVisitor<'rp_a> $a) };
           }
           #[doc(inline)]
@@ -1061,7 +1061,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xpkg::stream::other::ref_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] target => $c:expr, $($r:tt)*) => { $crate::xpkg::stream::other::ref_stream!(@f [$($a)* WANT_target on_target: $crate::xpkg::stream::com::example::deep::Outer<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xpkg::stream::other::ref_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xpkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: target, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`ref_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `target`, `unknown`")) };
       (@f $a:tt) => { $crate::xpkg::rp_rt::stream_visitor!($crate::xpkg::stream::other::RefVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

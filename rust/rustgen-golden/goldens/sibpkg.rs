@@ -309,7 +309,7 @@ pub mod stream {
             ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::sibpkg::stream::sib::stream::logging::v1::entry_stream!(@f [[$s]] $($f => $c,)*) };
             (@f [$($a:tt)*] y => $c:expr, $($r:tt)*) => { $crate::sibpkg::stream::sib::stream::logging::v1::entry_stream!(@f [$($a)* WANT_y on_y: ::core::primitive::i32 = $c;] $($r)*) };
             (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::sibpkg::stream::sib::stream::logging::v1::entry_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::sibpkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-            (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: y, unknown")) };
+            (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`entry_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `y`, `unknown`")) };
             (@f $a:tt) => { $crate::sibpkg::rp_rt::stream_visitor!($crate::sibpkg::stream::sib::stream::logging::v1::EntryVisitor<'rp_a> $a) };
           }
           #[doc(inline)]

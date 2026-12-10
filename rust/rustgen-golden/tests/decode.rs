@@ -585,6 +585,17 @@ fn oneof_repeated_message_member_is_rejected() {
     assert_eq!(err.kind(), ErrorKind::RepeatedSingularMessage);
     assert_eq!(err.field_number(), Some(4));
 
+    // A field outside the oneof (items) between the two leaves cn held, so the second is rejected too.
+    let mut between = Vec::new();
+    put_len(&mut between, 4, &nested(7)); // cn
+    put_len(&mut between, 5, &[]); // items
+    put_len(&mut between, 4, &[]); // cn again, still held
+    let err = Container::decode(&between, &arena).unwrap_err();
+    assert_eq!(
+        (err.kind(), err.field_number()),
+        (ErrorKind::RepeatedSingularMessage, Some(4))
+    );
+
     // An intervening different member (ci) clears the slot, so the later cn starts fresh and decodes.
     let mut buf2 = Vec::new();
     put_len(&mut buf2, 4, &nested(7)); // cn
@@ -1510,6 +1521,23 @@ fn a_stray_end_group_tag_is_rejected_by_the_decode_loop() {
     put_tag(&mut buf, 1, 4); // stray EGROUP for field 1
     let arena = Arena::new();
     assert!(Msg::decode(&buf, &arena).is_err());
+
+    // The offsets the `ErrorKind::InvalidWireType` docs give. A stray end tag between two fields: the
+    // byte after the tag, which here is not the end of the input.
+    let error = |input: &[u8]| {
+        let err = WithGroup::decode(input, &arena).unwrap_err();
+        (err.kind(), err.offset())
+    };
+    assert_eq!(
+        error(&[0x10, 0x01, 0x0c, 0x10, 0x01]),
+        (ErrorKind::InvalidWireType, 3)
+    );
+    // An end tag for field 97 inside Inner inside MyGroup: where MyGroup's value starts, not Inner's
+    // (4) or the tag's (6).
+    assert_eq!(
+        error(&[0x0b, 0x10, 0x05, 0x1b, 0x20, 0x01, 0x8c, 0x06]),
+        (ErrorKind::InvalidWireType, 1)
+    );
 }
 
 // The collide golden once more, compiled here WITH the prelude (the golden crate compiles every golden

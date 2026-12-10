@@ -457,7 +457,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_unknown::stream::au::flag_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::flag_stream!(@f [$($a)* WANT_value on_value: ::core::primitive::bool = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::flag_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_unknown::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: value, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`flag_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`")) };
       (@f $a:tt) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::FlagVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -645,7 +645,7 @@ pub mod stream {
       (@f [$($a:tt)*] flag => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::holder_stream!(@f [$($a)* WANT_flag on_flag: $crate::arena_unknown::stream::au::Flag<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] n => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::holder_stream!(@f [$($a)* WANT_n on_n: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::holder_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_unknown::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: flag, n, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `flag`, `n`, `unknown`")) };
       (@f $a:tt) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::HolderVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

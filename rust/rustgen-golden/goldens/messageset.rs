@@ -566,7 +566,7 @@ pub mod stream {
       (@f [$($a:tt)*] ordinary => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::outer_stream!(@f [$($a)* WANT_ordinary on_ordinary: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] container => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::outer_stream!(@f [$($a)* WANT_container on_container: $crate::messageset::stream::ms::outer::Container<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::outer_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: ordinary, container, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `ordinary`, `container`, `unknown`")) };
       (@f $a:tt) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::OuterVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -682,7 +682,7 @@ pub mod stream {
         ($($f:ident => $c:expr),* $(,)?) => { $crate::messageset::stream::ms::outer::container_stream!(@f [[]] $($f => $c,)*) };
         ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::messageset::stream::ms::outer::container_stream!(@f [[$s]] $($f => $c,)*) };
         (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::outer::container_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: unknown")) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`container_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`")) };
         (@f $a:tt) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::outer::ContainerVisitor<'rp_a> $a) };
       }
       #[doc(inline)]
@@ -833,7 +833,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::messageset::stream::ms::ext_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::ext_stream!(@f [$($a)* WANT_s on_s: $crate::messageset::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::ext_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: s, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`ext_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`")) };
       (@f $a:tt) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::ExtVisitor<'rp_a> $a) };
     }
     #[doc(inline)]

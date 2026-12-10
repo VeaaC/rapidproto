@@ -824,7 +824,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rootnames::stream::rn::stream_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::stream_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::stream_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rootnames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`stream_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
       (@f $a:tt) => { $crate::rootnames::rp_rt::stream_visitor!($crate::rootnames::stream::rn::streamVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -974,7 +974,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rootnames::stream::rn::arena_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::arena_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::arena_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rootnames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`arena_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
       (@f $a:tt) => { $crate::rootnames::rp_rt::stream_visitor!($crate::rootnames::stream::rn::arenaVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -1124,7 +1124,7 @@ pub mod stream {
       ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rootnames::stream::rn::common_stream!(@f [[$s]] $($f => $c,)*) };
       (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::common_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::common_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rootnames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: x, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`common_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
       (@f $a:tt) => { $crate::rootnames::rp_rt::stream_visitor!($crate::rootnames::stream::rn::commonVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
@@ -1388,7 +1388,7 @@ pub mod stream {
       (@f [$($a:tt)*] c => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::holder_stream!(@f [$($a)* WANT_c on_c: $crate::rootnames::stream::rn::common<'rp_a> = $c;] $($r)*) };
       (@f [$($a:tt)*] r => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::holder_stream!(@f [$($a)* WANT_r on_r: $crate::rootnames::common::rn::rp = $c;] $($r)*) };
       (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rootnames::stream::rn::holder_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rootnames::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("unknown field `", ::core::stringify!($bad), "` for this message; selectable fields: s, a, c, r, unknown")) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `a`, `c`, `r`, `unknown`")) };
       (@f $a:tt) => { $crate::rootnames::rp_rt::stream_visitor!($crate::rootnames::stream::rn::HolderVisitor<'rp_a> $a) };
     }
     #[doc(inline)]
