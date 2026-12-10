@@ -80,7 +80,7 @@ int main() {
     }
 
     // (3) Malformed input fails with an error, never undefined behavior. Truncate mid-record and
-    // print what went wrong, as a real consumer would log it.
+    // print what went wrong, as a real program would log it.
     rapidproto::Arena scratch;
     rapidproto::ArenaDecodeError bad{};
     if (demo::Shape::decode(bytes.substr(0, 5), scratch, &bad) != nullptr ||

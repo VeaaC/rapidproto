@@ -118,8 +118,8 @@ inline bool inflate_blob(std::string_view deflated, std::size_t raw_size, std::s
         std::fprintf(stderr, "osmstat: zlib data inflates to %lu bytes, not raw_size %zu\n",
                      static_cast<unsigned long>(dest_len), raw_size);
     } else if (rc == Z_BUF_ERROR) {
-        // The output is full and the stream goes on: more data, an end that was cut off, or
-        // corrupt data that inflates past raw_size.
+        // The output is full but the stream hasn't ended: it has more data, its end was cut off,
+        // or corrupt data inflated past raw_size.
         std::fprintf(stderr, "osmstat: zlib data doesn't end at raw_size %zu\n", raw_size);
     } else {
         std::fprintf(stderr, "osmstat: zlib inflate failed (%s)\n", zError(rc));

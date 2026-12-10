@@ -203,7 +203,7 @@ int main(int argc, char** argv) {
         const auto payload =
             osmpbf_input::blob_payload(raw, deflated, blob->raw_size().value_or(0), inflated);
         if (!payload) {
-            return 1;
+            return 1;  // blob_payload printed why
         }
         t_inflate += clock.take();
         payload_bytes += payload->size();

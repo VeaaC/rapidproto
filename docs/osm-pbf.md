@@ -182,7 +182,7 @@ if (failed) {
 const auto payload =
     osmpbf_input::blob_payload(raw, deflated, blob->raw_size().value_or(0), inflated);
 if (!payload) {
-    return 1;
+    return 1;  // blob_payload printed why
 }
 ```
 
