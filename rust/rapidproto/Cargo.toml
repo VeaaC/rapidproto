@@ -4,10 +4,10 @@ version = "0.1.0-alpha.2"
 edition = "2021"
 rust-version.workspace = true
 license = "Apache-2.0"
-description = "Runtime for the Protobuf decoders that rapidproto-build generates."
+description = "The runtime for RapidProto's fast Rust decoders, which rapidproto-build generates from Protobuf schemas."
 repository = "https://github.com/VeaaC/rapidproto"
 readme = "README.md"
-keywords = ["protobuf", "protocol-buffers", "decode", "zero-copy", "no-std"]
+keywords = ["protobuf", "protocol-buffers", "decode", "arena", "no-std"]
 categories = ["encoding", "parser-implementations", "no-std", "no-std::no-alloc"]
 
 [features]
