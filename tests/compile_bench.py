@@ -285,7 +285,7 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
         else:
             include = root / case.include
         if not schema.is_file():
-            raise SystemExit(f"{case.name}: {schema} not found (moved upstream?)")
+            raise SystemExit(f"{case.name}: {schema} not found; upstream may have moved it")
 
     out = work / f"gen-{case.name}"
     # Generated once PER CASE, not per compiler: collect() calls this for every compiler with the
@@ -400,7 +400,8 @@ def prepare_cases(case_filter: list[str] | None) -> tuple[list[Case], list[str]]
                and not fetch_corpus.is_current(CORPUS, source_by_name[c.corpus_source])]
     cases = [c for c in cases if c.name not in skipped]
     if not cases:
-        raise SystemExit("no cases to run (corpus not fetched? see tests/fetch_corpus.py)")
+        raise SystemExit("no cases to run, since the corpus isn't fetched\n"
+                         "note: tests/fetch_corpus.py fetches it")
     if skipped:
         print(f"note: skipping {', '.join(skipped)} (corpus not fetched)", file=sys.stderr)
     return cases, skipped
@@ -515,7 +516,7 @@ def cmd_table(args: argparse.Namespace) -> int:
 # .text reproduced byte-identically (any real growth clears 5%), peak RSS within ~1%, and
 # seconds is wall clock, so it alone gets slack for machine load.
 METRIC_THRESHOLDS = {"text_bytes": 5.0, "peak_rss_kb": 10.0, "seconds": 20.0}
-METRIC_NAMES = {"text_bytes": ".text", "peak_rss_kb": "peak RSS", "seconds": "seconds"}
+METRIC_NAMES = {"text_bytes": ".text", "peak_rss_kb": "peak memory", "seconds": "seconds"}
 
 
 def describe_thresholds(thresholds: dict[str, float]) -> str:
@@ -572,7 +573,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
     the slack.
     """
     if args.threshold is not None and args.threshold < 0:
-        raise SystemExit("diff: --threshold must be >= 0")
+        raise SystemExit("--threshold must be at least 0")
     old_header, old_records = load(args.old)
     new_header, new_records = load(args.new)
     for name, header in (("old", old_header), ("new", new_header)):
@@ -591,6 +592,8 @@ def cmd_diff(args: argparse.Namespace) -> int:
     thresholds = ({m: args.threshold for m in METRICS} if args.threshold is not None
                   else METRIC_THRESHOLDS)
     regressions, skipped, compared, vanished = compare(old_records, new_records, thresholds)
+    gate_desc = (f"{args.threshold:g}% for every metric" if args.threshold is not None else
+                 describe_thresholds(thresholds))
     for missing in vanished:
         print(f"missing from the new snapshot: {'/'.join(missing)}")
     for line in skipped:
@@ -603,16 +606,15 @@ def cmd_diff(args: argparse.Namespace) -> int:
               f"--case can leave them out")
         return 1
     if regressions:
+        print(f"FAIL: {len(regressions)} regression(s) beyond {gate_desc}")
         return 1
     # A comparison that matched nothing must never read as success -- snapshots from different
     # compilers share no keys at all, and skipped pairs are not compared pairs.
     if compared == 0:
         raise SystemExit(
-            f"diff: the snapshots share no comparable measurement ({len(skipped)} skipped), so "
+            f"the snapshots share no comparable measurement ({len(skipped)} skipped), so "
             f"nothing was checked"
         )
-    gate_desc = (f"{args.threshold:g}% for every metric" if args.threshold is not None else
-                 describe_thresholds(thresholds))
     print(f"OK: {compared} pairs compared ({len(skipped)} skipped), no regression beyond "
           f"{gate_desc}")
     return 0
@@ -657,4 +659,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit as exc:
+        # A refusal is raised as SystemExit(message); print it as an error. Integer exits (the
+        # verdicts, argparse) pass through.
+        if isinstance(exc.code, str):
+            sys.exit(f"error: {exc.code}")
+        raise

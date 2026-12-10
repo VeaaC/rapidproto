@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Fetch the OpenStreetMap extract the OSM PBF benchmark reads, and check its SHA-256.
+"""Fetch the OpenStreetMap extract that the OSM PBF benchmark scenarios read, and check its SHA-256.
 
     python3 tests/fetch_osm_dataset.py            # fetch into build/corpus/osm/ unless it's there
     python3 tests/fetch_osm_dataset.py --force    # fetch it again even if the hash matches
@@ -46,8 +46,8 @@ def main() -> int:
     args = ap.parse_args()
     target = args.dest / NAME
     if args.dest.resolve() != DEFAULT_DEST.resolve():
-        print(f"note: the benchmark looks in <CORPUS_DIR>/osm, and CMake's CORPUS_DIR is "
-              f"{DEFAULT_DEST.parent} unless you set it")
+        print(f"note: the C++ benchmark looks in <CORPUS_DIR>/osm, and CMake's CORPUS_DIR "
+              f"defaults to {DEFAULT_DEST.parent}")
 
     if not args.force and file_ok(target):
         print(f"osm dataset up to date: {target}")
@@ -74,7 +74,7 @@ def main() -> int:
               file=sys.stderr)
         return 1
     tmp.replace(target)
-    print(f"fetched {target} ({SIZE} bytes, sha256 verified)")
+    print(f"fetched {target} ({SIZE} bytes, SHA-256 checked)")
     return 0
 
 

@@ -16,8 +16,7 @@ fetches nothing and needs no network. Git ignores the fetched files, and the pro
 none of them.
 """
 
-# Why the corpus exists and the pin-bump rule: CONTRIBUTING.md, "The real-world schema corpus".
-# Run the gate before and after a bump, so a new parse failure is traceable to it.
+# Why the corpus exists and how to bump a pin: CONTRIBUTING.md, "The real-world schema corpus".
 
 from __future__ import annotations
 
@@ -108,9 +107,9 @@ SOURCES: list[Source] = [
         why=(
             "The conformance test schemas, descriptor.proto and plugin.proto, all maintained by "
             "the people who define the format. The unittest*.proto files are left out because "
-            "they import a large closure and include files written to fail the compiler, which "
+            "they import a large closure, and some of them are meant to fail compilation, which "
             "the corpus sweep would count as failures. The upb C sources and "
-            "third_party/utf8_range come along for the arena benchmark's upb arm, which is "
+            "third_party/utf8_range come along for the arena program's upb arm, which is "
             "built from this pin."
         ),
         probe="src/google/protobuf/descriptor.proto",
@@ -128,9 +127,9 @@ SOURCES: list[Source] = [
             "google_message1 and google_message2 datasets. They are anonymized message shapes "
             "from Google production and the basis of protobuf's own published figures, so "
             "anyone can check numbers measured on them. Pinned to v21.12 because later "
-            "releases removed the benchmarks directory. The google_message3 and "
-            "google_message4 schemas come along for parse coverage; their datasets are git-LFS "
-            "files that aren't stored at this tag, so none are fetched."
+            "releases dropped benchmarks.proto and its datasets. The google_message3 and "
+            "google_message4 schemas come along for parse coverage; their datasets aren't in "
+            "the repository at this tag."
         ),
         probe="benchmarks/benchmarks.proto",
     ),
@@ -158,7 +157,7 @@ SOURCES: list[Source] = [
         include_root="include",
         license="BSL-1.0",
         why=(
-            "The usual C++ library for OSM data. The OSM PBF benchmark's baseline arm "
+            "The usual C++ library for OSM data. The libosmium arm of the OSM PBF scenarios "
             "(tests/bench_arm_osm.cpp) reads the dataset with it, built from this pin. "
             "Header-only and without .proto files, so the corpus sweep doesn't see it. Its PBF "
             "reader needs protozero (below) and zlib."
@@ -175,9 +174,9 @@ SOURCES: list[Source] = [
         include_root="include",
         license="BSD-2-Clause",
         why=(
-            "libosmium's Protobuf layer. The streaming benchmark's protozero arm uses this copy "
-            "instead of a system install, so both uses get one recorded version. Header-only, "
-            "without .proto files."
+            "libosmium's Protobuf layer. Whenever it's fetched, both benchmark programs' "
+            "protozero arms use this copy instead of a system install, so every use gets one "
+            "recorded version. Header-only, without .proto files."
         ),
         probe="include/protozero/pbf_reader.hpp",
         protoless=True,
@@ -198,7 +197,8 @@ def run(args: list[str], cwd: Path | None = None) -> None:
         # it in only on success.
         raise SystemExit(
             f"git failed (exit {exc.returncode}): {' '.join(args)}\n"
-            f"note: git's own message is above; anything fetched before is unchanged"
+            f"note: fix what git reports above and run this again; a corpus fetched before stays "
+            f"as it was"
         ) from exc
 
 
@@ -343,8 +343,8 @@ def checkout(work: Path, source: Source) -> None:
         raise SystemExit(
             f"{source.name}: '{source.ref}' resolved to {resolved}, but the pin is {source.sha}\n"
             f"note: if you just changed the pin, use the commit on the '^{{}}' line of "
-            f"'git ls-remote --tags {source.repo} | grep {source.ref}'; otherwise upstream moved "
-            f"'{source.ref}'"
+            f"'git ls-remote --tags {source.repo} | grep {source.ref}'; if upstream moved "
+            f"'{source.ref}', check the new commit and update the pin in tests/fetch_corpus.py"
         )
     if not (work / source.probe).is_file():
         raise SystemExit(
@@ -420,9 +420,6 @@ def main() -> int:
     parser.add_argument("--list", action="store_true",
                         help="describe the sources and exit, without the network")
     args = parser.parse_args()
-    if not args.list and args.dest.resolve() != DEFAULT_DEST.resolve():
-        print("note: the C++ tests look only in build/corpus, and the benchmarks in CMake's "
-              "CORPUS_DIR, which is build/corpus unless you set it")
 
     selected = SOURCES
     if args.only:
@@ -431,6 +428,11 @@ def main() -> int:
         if unknown:
             parser.error(f"unknown source(s): {', '.join(unknown)} (known: {', '.join(sorted(known))})")
         selected = [s for s in SOURCES if s.name in args.only]
+
+    if not args.list and args.dest.resolve() != DEFAULT_DEST.resolve():
+        print("note: the C++ benchmark programs find it through CMake's CORPUS_DIR and the Rust "
+              "benchmark through RAPIDPROTO_FETCHED_CORPUS; everything else looks only in "
+              "build/corpus")
 
     if args.list:
         for source in selected:
@@ -442,7 +444,7 @@ def main() -> int:
         return 0
 
     if not shutil.which("git"):
-        raise SystemExit("error: git is required to fetch the corpus")
+        raise SystemExit("git is required to fetch the corpus")
 
     args.dest.mkdir(parents=True, exist_ok=True)
     for source in selected:
@@ -458,4 +460,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit as exc:
+        # A refusal is raised as SystemExit(message); print it as an error. Integer exits
+        # (argparse) pass through.
+        if isinstance(exc.code, str):
+            sys.exit(f"error: {exc.code}")
+        raise

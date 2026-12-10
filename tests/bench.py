@@ -3,14 +3,15 @@
 # Copyright 2026 Christian Vetter
 """Build and run the two C++ decode benchmarks, and compare their results.
 
-    bench.py run [--build-dir <dir>] [--core <n>] [--repeat <n>] [--out <file>] [--compile]
+    bench.py run [--build-dir <dir>] [--core <n>] [--out <file>] [--repeat <n>] [--compile]
     bench.py table <snapshot> [<snapshot> ...]
     bench.py diff <old> <new> [--threshold <percent>]
     bench.py experiment <baseline> [<variant>]
 
-`run` builds rapidproto_bench (the streaming decoder) and rapidproto_arena_bench (the arena
-decoder), runs each with RAPIDPROTO_BENCH_JSON=1 and writes their records to a snapshot, an NDJSON
-file whose first line names the compiler, the protobuf version and the git revision. `table` shows
+`run` builds rapidproto_bench, which times the streaming decoder, and rapidproto_arena_bench, which
+times the arena decoder. It runs each with RAPIDPROTO_BENCH_JSON=1 and writes their records to a
+snapshot, an NDJSON file whose first line names the compiler, the protobuf version and the git
+revision. Each record names the decoder it belongs to. `table` shows
 one snapshot or compares several. `diff` checks a new snapshot against an old one and exits 1 on a
 regression in GB/s or, where both carry the compile-cost sweep that --compile adds, in compile
 cost. `experiment` makes a snapshot of each of two commits and diffs them.
@@ -136,7 +137,7 @@ def build_and_run(build_dir, core, repeat=DEFAULT_REPEAT):
     other = {}  # non-arm records (`mem` etc.): keep one, never aggregate
     for decoder, target in BENCHES:
         binary = os.path.join(build_dir, target)
-        where = "unpinned" if no_pin else f"pinned to core {core}"
+        where = "without taskset" if no_pin else f"under taskset on core {core}"
         for r in range(repeat):
             print(f"running {decoder} ({binary}) {where} [{r + 1}/{repeat}] ...", file=sys.stderr)
             try:
@@ -268,7 +269,7 @@ def collect_compile(build_dir, cases, skipped):
 
 def run(args):
     if args.repeat < 1:  # repeat=0 would write a header-only snapshot and exit 0
-        sys.exit("run: --repeat must be >= 1")
+        sys.exit("--repeat must be at least 1")
     if os.environ.get("RAPIDPROTO_BENCH_ONLY"):
         print("warning: RAPIDPROTO_BENCH_ONLY is set, so this snapshot covers only part of the "
               "suite and diff will refuse it", file=sys.stderr)
@@ -323,7 +324,7 @@ def render_one(path):
     h = header or {}
     print(f"snapshot: {h.get('compiler','?')} / protobuf {h.get('protobuf_version','?')} "
           f"/ rev {h.get('git_rev','?')}   ({os.path.basename(path)})")
-    for decoder, title in (("stream", "STREAMING decoder"), ("arena", "ARENA decoder")):
+    for decoder, title in (("stream", "streaming decoder"), ("arena", "arena decoder")):
         rows = [a for a in arms if a["decoder"] == decoder]
         if not rows:
             continue
@@ -335,7 +336,7 @@ def render_one(path):
             scen = "" if a["scenario"] == last else a["scenario"]
             last = a["scenario"]
             vs = "baseline" if a["baseline"] else f"{a['vs_base_pct']:+.1f}%"
-            flag = "" if a["ok"] else "  MISMATCH"
+            flag = "" if a["ok"] else "  checksum mismatch"
             print(f"  {scen:<24}{a['arm']:<14}{a['gb_s']:>7.2f}"
                   f"{fmt(a.get('cyc_b'), '>8.2f')}{fmt(a.get('ins_b'), '>9.2f')}"
                   f"{vs:>10}  {a['verdict']}{flag}")
@@ -435,8 +436,8 @@ def render_compare(paths):
                     for m in by_key)
                 print(f"  {k[0]:<12}{k[1]:<8}{k[2]:<12}{cells}")
     elif any(comp for (_, _, _, comp) in snaps):
-        print("\nnote: only some of the snapshots have the compile-cost sweep, so compile cost "
-              "isn't compared; make all of them with --compile")
+        print("\nnote: only some of the snapshots have the compile-cost sweep, so the table leaves "
+              "compile cost out; --compile adds it to a snapshot")
 
 
 def table(args):
@@ -478,14 +479,14 @@ def diff_compile(old_header, new_header, old_records, new_records, requested=Fal
     side = "old" if not old_records else "new"
     if not old_records or not new_records:
         print(f"\nnote: the {side} snapshot has no compile-cost sweep, so compile cost isn't "
-              f"compared; make both snapshots with --compile")
+              f"compared")
         return None, f"the {side} snapshot has no compile-cost sweep"
     for field, what in (("compile_cxxflags", "compiler flags"),
                         ("compile_requested_cases", "cases"),
                         ("compile_compilers", "compilers")):
         if old_header.get(field) != new_header.get(field):
-            print(f"\nnote: the two compile-cost sweeps used different {what}, so compile cost "
-                  f"isn't compared")
+            print(f"\nnote: the two compile-cost sweeps used different {what}, so their results "
+                  f"can't be compared")
             return None, f"the sweeps used different {what}"
     thresholds = compile_bench.METRIC_THRESHOLDS
     regressions, skipped, compared, vanished = compile_bench.compare(
@@ -527,7 +528,7 @@ def diff(args):
     in one binary. Run both snapshots pinned to a quiesced box (tests/bench_box.sh). The sweep's
     n<=100 scenarios are excluded from pass/fail (see overhead_dominated)."""
     if args.threshold < 0:  # a negative threshold would make the regression/improvement sets overlap
-        sys.exit("diff: --threshold must be >= 0")
+        sys.exit("--threshold must be at least 0")
     (ho, ao, _, co), (hn, an, _, cn) = load(args.old), load(args.new)
     ho, hn = ho or {}, hn or {}
     tag = lambda h: f"{h.get('compiler', '?')} rev {h.get('git_rev', '?')}"
@@ -550,8 +551,8 @@ def diff(args):
     # un-diffable, so those fall through to the flat threshold and the note below.
     if None not in ro and None not in rn and ro != rn:
         counts = lambda ks: "/".join(str(k) for k in sorted(ks))
-        sys.exit(f"diff: the snapshots were made with different --repeat counts ({counts(ro)} "
-                 f"and {counts(rn)})\nnote: make both with the same --repeat")
+        sys.exit(f"the snapshots were made with different --repeat counts ({counts(ro)} and "
+                 f"{counts(rn)})\nnote: use one --repeat for both")
 
     # (gb_s delta%, decoder, scenario, arm, old_gb, new_gb, old_ins, new_ins). Delta is signed as a
     # PERFORMANCE change: positive = faster (GB/s up), negative = slower (a regression).
@@ -616,14 +617,14 @@ def diff(args):
 
     for h, side in ((ho, "old"), (hn, "new")):
         if h.get("scenario_filter"):
-            sys.exit(f"diff: the {side} snapshot was made with RAPIDPROTO_BENCH_ONLY="
-                     f"{h['scenario_filter']!r} and covers only part of the suite\n"
-                     f"note: make it again without RAPIDPROTO_BENCH_ONLY")
+            sys.exit(f"the {side} snapshot was made with RAPIDPROTO_BENCH_ONLY="
+                     f"{h['scenario_filter']!r}\n"
+                     f"note: run it again without RAPIDPROTO_BENCH_ONLY")
     if not rows:
-        sys.exit("diff: no arm appears in both snapshots, so nothing was checked\n"
+        sys.exit("no arm appears in both snapshots, so nothing was checked\n"
                  "note: check that neither snapshot is empty or cut short")
     if removed:
-        sys.exit(f"diff: {len(removed)} arm(s) of the old snapshot are missing from the new one, "
+        sys.exit(f"{len(removed)} arm(s) of the old snapshot are missing from the new one, "
                  f"such as {'/'.join(removed[0])}")
     ex = f"; {excluded} arms on 10- and 100-value pools left out" if excluded else ""
     extra = f"; {len(added)} added, {len(removed)} removed" if (added or removed) else ""
@@ -637,9 +638,9 @@ def diff(args):
             if (a.get("decoder"), a.get("scenario"), a.get("arm")) in gated_keys
             and (a.get("spread_pct") is None or (a.get("runs") or 1) < 5)]
     if rows and thin:
-        print(f"note: arms without a noise figure (fewer than 5 runs, or an older snapshot) were "
-              f"held to the {t:.1f}% threshold alone; make both snapshots with --repeat "
-              f"{DEFAULT_REPEAT}")
+        print(f"note: some arms lack a noise figure in one or both snapshots (fewer than "
+              f"{DEFAULT_REPEAT} runs, or an older snapshot); --repeat {DEFAULT_REPEAT} or more "
+              f"gives every arm one")
     if regr:
         print(f"\nFAIL: {len(regr)} GB/s regression(s) exceed {t:.1f}%")
         sys.exit(1)
@@ -678,17 +679,17 @@ def experiment(args):
     deterministic ins/B column or re-run the PRETTY bench and read its within-run `vs <baseline>` verdict.
     Refuses to run on a dirty working tree (it checks out refs) and always restores the original ref."""
     if args.repeat < 1:
-        sys.exit("experiment: --repeat must be >= 1")
+        sys.exit("--repeat must be at least 1")
     # Check before measuring: a filtered snapshot cannot be gated, and finding that out after ten
     # runs across two checkouts wastes tens of minutes.
     if os.environ.get("RAPIDPROTO_BENCH_ONLY"):
-        sys.exit("experiment: RAPIDPROTO_BENCH_ONLY is set, so the snapshots would cover only part "
-                 "of the suite and could not be diffed; unset it")
+        sys.exit("RAPIDPROTO_BENCH_ONLY is set, and diff refuses snapshots of part of the suite\n"
+                 "note: unset it")
     if args.threshold < 0:
-        sys.exit("experiment: --threshold must be >= 0")
+        sys.exit("--threshold must be at least 0")
     if subprocess.check_output(["git", "-C", REPO, "status", "--porcelain"], text=True).strip():
-        sys.exit("experiment: the working tree has changes or untracked files\n"
-                 "note: commit or remove them, or stash them with 'git stash -u'")
+        sys.exit("the working tree has changes or untracked files, and experiment checks out "
+                 "other commits\nnote: commit or remove them, or stash them with 'git stash -u'")
 
     compile_cases, compile_skipped = compile_preflight(args.compile)
 
@@ -700,7 +701,7 @@ def experiment(args):
             return subprocess.check_output(
                 ["git", "-C", REPO, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], text=True).strip()
         except subprocess.CalledProcessError:
-            sys.exit(f"experiment: '{ref}' is not a valid git ref")
+            sys.exit(f"'{ref}' is not a commit in this repository")
 
     baseline_sha = resolve(args.baseline)
     variant_sha = resolve(args.variant or "HEAD")
@@ -710,8 +711,8 @@ def experiment(args):
         subprocess.check_call(["git", "-C", REPO, "checkout", "-q", sha])
         records, pv = build_and_run(args.build_dir, args.core, args.repeat)
         if not any(r.get("rec") == "arm" for r in records):
-            sys.exit(f"experiment: the benchmarks at '{ref}' wrote no NDJSON arm records; that "
-                     f"commit may be older than their NDJSON output")
+            sys.exit(f"the benchmarks at '{ref}' wrote no NDJSON arm records; that commit may be "
+                     f"older than their NDJSON output")
         extra_header = {}
         if compile_cases is not None:
             # The checked-out ref's OWN generator and headers: rapidprotoc is rebuilt in this
@@ -760,8 +761,8 @@ def main():
     r.add_argument("--build-dir", metavar="<dir>", default=os.path.join(REPO, "build", "gcc-pb35"),
                    help="build and run in <dir> (default: build/gcc-pb35)")
     r.add_argument("--core", metavar="<n>", default="2",
-                   help="pin the programs to core <n>, or leave them unpinned with 'none' "
-                        "(default: 2)")
+                   help="run the programs under taskset on core <n>, or without taskset with "
+                        "'none' (default: 2)")
     r.add_argument("--out", metavar="<file>", default=None,
                    help="write the snapshot to <file> "
                         "(default: bench_snapshots/<compiler>-<rev>.ndjson)")
@@ -769,7 +770,7 @@ def main():
                    help=f"run each program <n> times and keep each arm's median run "
                         f"(default: {DEFAULT_REPEAT})")
     r.add_argument("--compile", action="store_true",
-                   help="add the compile-cost sweep to the snapshot, which takes about two minutes")
+                   help="add the compile-cost sweep to the snapshot, which takes under two minutes")
     r.set_defaults(func=run)
 
     t = sub.add_parser("table", help="show one snapshot, or compare several")
@@ -781,8 +782,8 @@ def main():
     d.add_argument("old", metavar="<old>", help="the snapshot to compare against")
     d.add_argument("new", metavar="<new>", help="the snapshot to check")
     d.add_argument("--threshold", metavar="<percent>", type=float, default=10.0,
-                   help="fail an arm whose GB/s drops by more than <percent> and its own noise "
-                        "(default: 10)")
+                   help="fail an arm whose GB/s drops by more than both <percent> and its own "
+                        "noise (default: 10)")
     d.set_defaults(func=diff)
 
     e = sub.add_parser("experiment", help="make a snapshot of each of two commits and diff them")
@@ -792,17 +793,17 @@ def main():
     e.add_argument("--build-dir", metavar="<dir>", default=os.path.join(REPO, "build", "gcc-pb35"),
                    help="build and run in <dir> (default: build/gcc-pb35)")
     e.add_argument("--core", metavar="<n>", default="2",
-                   help="pin the programs to core <n>, or leave them unpinned with 'none' "
-                        "(default: 2)")
+                   help="run the programs under taskset on core <n>, or without taskset with "
+                        "'none' (default: 2)")
     e.add_argument("--repeat", metavar="<n>", type=int, default=DEFAULT_REPEAT,
                    help=f"run each program <n> times per commit and keep each arm's median run "
                         f"(default: {DEFAULT_REPEAT})")
     e.add_argument("--threshold", metavar="<percent>", type=float, default=10.0,
-                   help="fail an arm whose GB/s drops by more than <percent> and its own noise "
-                        "(default: 10)")
+                   help="fail an arm whose GB/s drops by more than both <percent> and its own "
+                        "noise (default: 10)")
     e.add_argument("--compile", action="store_true",
                    help="add the compile-cost sweep to both snapshots and check it, which takes "
-                        "about two minutes per commit")
+                        "under two minutes per commit")
     e.set_defaults(func=experiment)
 
     args = ap.parse_args()
@@ -810,4 +811,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit as exc:
+        # A refusal is raised as SystemExit(message); print it as an error. Integer exits (the
+        # verdicts, argparse) pass through.
+        if isinstance(exc.code, str):
+            sys.exit(f"error: {exc.code}")
+        raise

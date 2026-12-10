@@ -75,7 +75,7 @@ case "${1:-}" in
 setup)
     mkdir -p "$(dirname "$STATE")"
     if [[ -f "$STATE" ]]; then
-        echo "note: keeping the values $STATE saved before the first setup;" \
+        echo "note: $STATE already holds the values from before the first setup and stays;" \
              "run restore first to save new ones"
     else
         { echo "smt=$(get $SMT)"
@@ -105,11 +105,11 @@ setup)
     fi
     if ((FAILED > 0)); then
         echo "error: $FAILED setting(s) did not apply, so the machine is only partly set up" >&2
-        echo "note: run 'tests/bench_box.sh restore' to undo the rest," \
+        echo "note: run 'tests/bench_box.sh restore' to undo the settings that did apply," \
              "or run setup again as root" >&2
         exit 1
     fi
-    echo "done. Restore with: tests/bench_box.sh restore"
+    echo "done; tests/bench_box.sh restore undoes it"
     ;;
 restore)
     [[ -f "$STATE" ]] || { echo "error: nothing to restore, $STATE doesn't exist" >&2; exit 1; }
@@ -137,7 +137,7 @@ restore)
         exit 1
     fi
     rm -f "$STATE"
-    echo "done (saved state cleared)."
+    echo "done; the saved values are deleted"
     ;;
 status)
     status

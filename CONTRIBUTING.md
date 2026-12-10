@@ -93,7 +93,8 @@ per-file front-end diagnostics rather than one error per pipeline run.
 
 Pins carry both the ref and the commit it resolved to, and a mismatch fails loudly - bump a pin **in
 its own commit**, never as a side effect of other work, so a corpus change can't be a hidden variable
-behind an unrelated failure.
+behind an unrelated failure. Run the gate before and after the bump, so a new parse failure is
+traceable to it.
 
 ## The differential against protobuf
 
