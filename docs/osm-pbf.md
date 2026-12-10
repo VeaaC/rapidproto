@@ -177,7 +177,7 @@ blob->data(
         failed = true;
     });
 if (failed) {
-    return 1;
+    return 1;  // the handler printed why
 }
 const auto payload =
     osmpbf_input::blob_payload(raw, deflated, blob->raw_size().value_or(0), inflated);

@@ -197,7 +197,7 @@ int main(int argc, char** argv) {
                 failed = true;
             });
         if (failed) {
-            return 1;
+            return 1;  // the handler printed why
         }
         clock.take();
         const auto payload =
