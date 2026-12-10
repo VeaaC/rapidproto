@@ -18,165 +18,176 @@ mod walk_arena;
 mod walk_stream;
 
 use std::io;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use rapidproto::Arena;
 use rayon::prelude::*;
 
 use osm::arena::{blob::Data, Blob, BlobHeader, HeaderBlock, PrimitiveBlock};
-use pbf_input::{blob_payload, next_frame, read_file, take_blob, Stopwatch};
+use pbf_input::{inflate, next_frame, read_file, take_blob, Stopwatch};
 use stats::{feature_supported, mib_per_s, Stats};
 use walk_arena::walk_block;
 
+const USAGE: &str = "usage: osmstat [--stream] [--sequential] <file.osm.pbf>";
+
 // Decode a Blob's payload: extract the oneof (raw bytes or zlib), then resolve to a byte slice. The
-// returned slice borrows `blob_bytes` (raw) or `inflated` (zlib), so both -- plus `blob_arena` -- must
-// outlive it.
+// returned slice borrows `blob_bytes` (raw) or `inflated` (zlib), so those and `blob_arena` must
+// outlive it. `blob_offset` is where the Blob starts in the file, for the error messages.
 fn blob_to_payload<'a>(
+    blob_offset: usize,
     blob_bytes: &'a [u8],
     blob_arena: &'a Arena<'a>,
     inflated: &'a mut Vec<u8>,
 ) -> Result<&'a [u8], String> {
-    let blob = Blob::decode(blob_bytes, blob_arena).map_err(|e| format!("bad Blob ({e:?})"))?;
-    let raw_size = blob.raw_size().unwrap_or(0) as i64;
-    let (raw, deflated): (&[u8], &[u8]) = match blob.data() {
-        Some(Data::Raw(v)) => (v, &[]),
-        Some(Data::ZlibData(v)) => (&[], v),
-        Some(_) => return Err("unsupported blob compression (only raw/zlib)".into()),
+    let blob = Blob::decode(blob_bytes, blob_arena)
+        .map_err(|e| format!("bad Blob at offset {blob_offset} ({e})"))?;
+    let scheme = match blob.data() {
+        Some(Data::Raw(v)) => return Ok(v),
+        Some(Data::ZlibData(v)) => {
+            return inflate(v, blob.raw_size().unwrap_or(0) as i64, inflated)
+        }
+        Some(Data::LzmaData(_)) => "lzma",
+        Some(Data::ObsoleteBzip2Data(_)) => "bzip2",
+        Some(Data::Lz4Data(_)) => "lz4",
+        Some(Data::ZstdData(_)) => "zstd",
         None => return Err("Blob carries no data".into()),
     };
-    blob_payload(raw, deflated, raw_size, inflated).ok_or_else(|| "blob payload failed".into())
+    Err(format!("unsupported blob compression '{scheme}'"))
 }
 
 // Decode one OSMData Blob (wire bytes) and walk its PrimitiveBlock into a per-block `Stats`, in the
 // selected model. Self-contained (own arenas + inflate buffer), so it runs on any thread. The Blob
 // container itself is decoded with the arena model either way -- `stream` selects the model for the
 // PrimitiveBlock, where all the data is.
-fn process_block(blob_bytes: &[u8], stream: bool) -> Result<Stats, String> {
+fn process_block(blob_offset: usize, blob_bytes: &[u8], stream: bool) -> Result<Stats, String> {
     let blob_arena = Arena::new();
     let mut inflated = Vec::new();
-    let payload = blob_to_payload(blob_bytes, &blob_arena, &mut inflated)?;
-    let mut s = if stream {
-        walk_stream::walk_block_stream(payload)?
+    let payload = blob_to_payload(blob_offset, blob_bytes, &blob_arena, &mut inflated)?;
+    let walked = if stream {
+        walk_stream::walk_block_stream(payload)
     } else {
         let arena = Arena::new();
-        let block = PrimitiveBlock::decode(payload, &arena)
-            .map_err(|e| format!("bad PrimitiveBlock ({e:?})"))?;
-        walk_block(block)
+        PrimitiveBlock::decode(payload, &arena).map(walk_block)
     };
+    let mut s = walked
+        .map_err(|e| format!("bad PrimitiveBlock in the Blob at offset {blob_offset} ({e})"))?;
     s.payload_bytes = payload.len() as u64;
     Ok(s)
 }
 
 // An OSMHeader block: decode it (in the selected model) and refuse any required feature we do not
 // implement.
-fn check_header(blob_bytes: &[u8], stream: bool) -> Result<(), String> {
+fn check_header(blob_offset: usize, blob_bytes: &[u8], stream: bool) -> Result<(), String> {
     let blob_arena = Arena::new();
     let mut inflated = Vec::new();
-    let payload = blob_to_payload(blob_bytes, &blob_arena, &mut inflated)?;
-    if stream {
-        return walk_stream::check_header_stream(payload);
+    let payload = blob_to_payload(blob_offset, blob_bytes, &blob_arena, &mut inflated)?;
+    let bad_header = |e| format!("bad OSMHeader block in the Blob at offset {blob_offset} ({e})");
+    let unsupported = if stream {
+        walk_stream::unsupported_feature_stream(payload).map_err(bad_header)?
+    } else {
+        let arena = Arena::new();
+        let hb = HeaderBlock::decode(payload, &arena).map_err(bad_header)?;
+        hb.required_features()
+            .iter()
+            .map(|f| f.to_str_lossy())
+            .find(|name| !feature_supported(name))
+            .map(|name| name.into_owned())
+    };
+    match unsupported {
+        Some(name) => Err(format!("file requires unsupported feature '{name}'")),
+        None => Ok(()),
     }
-    let arena = Arena::new();
-    let hb =
-        HeaderBlock::decode(payload, &arena).map_err(|e| format!("bad OSMHeader block ({e:?})"))?;
-    for f in hb.required_features() {
-        let name = f.to_str_lossy();
-        if !feature_supported(&name) {
-            return Err(format!("file requires unsupported feature '{name}'"));
-        }
-    }
-    Ok(())
 }
 
 struct Args {
-    path: String,
+    path: PathBuf,
     sequential: bool,
     stream: bool,
 }
 
-fn parse_args() -> Result<Args, String> {
+// `None` unless the arguments are one file, with or without the two flags; `main` then prints the
+// usage line.
+// `args_os`, since a file name needn't be UTF-8.
+fn parse_args() -> Option<Args> {
     let mut path = None;
     let mut sequential = false;
     let mut stream = false;
-    for arg in std::env::args().skip(1) {
-        match arg.as_str() {
-            "--sequential" => sequential = true,
-            "--stream" => stream = true,
-            s if s.starts_with("--") => return Err(format!("unknown flag {s}")),
-            s => {
-                if path.replace(s.to_owned()).is_some() {
-                    return Err("more than one input file".into());
-                }
-            }
+    for arg in std::env::args_os().skip(1) {
+        match arg.to_str() {
+            Some("--sequential") => sequential = true,
+            Some("--stream") => stream = true,
+            _ if arg.as_encoded_bytes().starts_with(b"-") => return None,
+            _ if path.is_some() => return None,
+            _ => path = Some(PathBuf::from(arg)),
         }
     }
-    match path {
-        Some(path) => Ok(Args {
-            path,
-            sequential,
-            stream,
-        }),
-        None => Err("no input file".into()),
-    }
+    Some(Args {
+        path: path?,
+        sequential,
+        stream,
+    })
 }
 
-fn run() -> Result<(), String> {
-    let args = parse_args()?;
+fn run(args: &Args) -> Result<(), String> {
     let mut clock = Stopwatch::new();
-    let file = read_file(&args.path).ok_or_else(|| format!("cannot read {}", args.path))?;
+    let file = read_file(&args.path)?;
     let t_read = clock.take();
 
-    // Framing pass: decode each BlobHeader, feature-check the OSMHeader, collect the OSMData blob
-    // slices (they borrow `file`). Unknown blob types are reserved for future use -- skip them.
+    // Framing pass: decode each BlobHeader, feature-check the OSMHeader, collect each OSMData Blob's
+    // start offset and bytes (the bytes borrow `file`). Unknown blob types are reserved for future
+    // use, so they're skipped.
     let mut offset = 0;
-    let mut data_blobs: Vec<&[u8]> = Vec::new();
+    let mut data_blobs: Vec<(usize, &[u8])> = Vec::new();
     let mut header_seen = false;
-    while let Some(hbytes) = next_frame(&file, &mut offset) {
+    while let Some(hbytes) = next_frame(&file, &mut offset)? {
+        // Where the BlobHeader and the Blob start in the file, for the error messages.
+        let header_offset = offset - hbytes.len();
+        let blob_offset = offset;
         let frame_arena = Arena::new();
         let bh = BlobHeader::decode(hbytes, &frame_arena)
-            .map_err(|e| format!("bad BlobHeader ({e:?})"))?;
+            .map_err(|e| format!("bad BlobHeader at offset {header_offset} ({e})"))?;
         let is_header = bh.r#type() == "OSMHeader";
         let is_data = bh.r#type() == "OSMData";
-        let blob = take_blob(&file, &mut offset, bh.datasize())
-            .ok_or_else(|| "bad Blob framing".to_owned())?;
+        let blob = take_blob(&file, &mut offset, bh.datasize())?;
         if is_header {
-            check_header(blob, args.stream)?;
+            check_header(blob_offset, blob, args.stream)?;
             header_seen = true;
         } else if is_data {
-            data_blobs.push(blob);
+            data_blobs.push((blob_offset, blob));
         }
     }
-    if offset != file.len() {
-        return Err("malformed framing".into()); // next_frame/take_blob already reported where
-    }
     if !header_seen {
-        return Err("no OSMHeader block -- not an .osm.pbf file?".into());
+        return Err("no OSMHeader block; is this an .osm.pbf file?".into());
     }
     let t_frame = clock.take();
 
     // Decode + walk every data block. The blocks are independent, so parallel is the default: each
-    // rayon task owns its arenas; `try_fold` accumulates within a worker and `try_reduce` merges the
-    // workers. Sequential is the same `process_block` folded on one thread -- identical output.
+    // rayon task owns its arenas, and `reduce` merges the per-block results in file order and keeps
+    // the first error, so a bad file fails as it does in a sequential run. A parallel run still
+    // decodes every block before it reports that error. Sequential is the same `process_block`
+    // folded on one thread.
     clock.take();
     let stream = args.stream;
     let stats: Stats = if args.sequential {
         data_blobs
             .iter()
-            .try_fold(Stats::default(), |mut acc, &b| {
-                acc.merge(process_block(b, stream)?);
+            .try_fold(Stats::default(), |mut acc, &(at, b)| {
+                acc.merge(process_block(at, b, stream)?);
                 Ok::<_, String>(acc)
             })?
     } else {
         data_blobs
             .par_iter()
-            .try_fold(Stats::default, |mut acc, &b| {
-                acc.merge(process_block(b, stream)?);
-                Ok::<_, String>(acc)
-            })
-            .try_reduce(Stats::default, |mut a, b| {
-                a.merge(b);
-                Ok(a)
-            })?
+            .map(|&(at, b)| process_block(at, b, stream))
+            .reduce(
+                || Ok(Stats::default()),
+                |a, b| {
+                    let mut a = a?;
+                    a.merge(b?);
+                    Ok(a)
+                },
+            )?
     };
     let t_process = clock.take();
 
@@ -207,7 +218,11 @@ fn run() -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    let Some(args) = parse_args() else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(msg) => {
             eprintln!("osmstat: {msg}");

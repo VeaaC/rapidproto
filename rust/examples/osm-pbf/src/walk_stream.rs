@@ -26,6 +26,8 @@
 //! materializes and resolves singular fields) it does not reject a missing `required` field and counts
 //! a duplicated singular message field more than once. Neither can crash or read out of bounds.
 
+use rapidproto::DecodeError;
+
 use crate::osm::stream::*;
 use crate::stats::{coord_nano, feature_supported, wrap_add, Stats};
 
@@ -59,9 +61,8 @@ struct Dense<'a, 's> {
 }
 
 /// Decode one OSMData `PrimitiveBlock` payload into a per-block [`Stats`] via the streaming model.
-pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, String> {
-    let bad_block = |e| format!("bad PrimitiveBlock ({e:?})");
-    let block = PrimitiveBlock::new(payload).map_err(bad_block)?;
+pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, DecodeError> {
+    let block = PrimitiveBlock::new(payload)?;
 
     // Pass 1: the stringtable (tag keys index it) and the coordinate scaling. Each field sets a
     // disjoint local, so the plain macro fits; absent fields keep their proto2 schema defaults.
@@ -69,14 +70,12 @@ pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, String> {
     let mut granularity = 100i64;
     let mut lat_offset = 0i64;
     let mut lon_offset = 0i64;
-    block
-        .decode(primitive_block_stream! {
-            stringtable => |st| st.decode(string_table_stream! { s => |b| strings.push(b.as_slice()) }),
-            granularity => |v| granularity = v as i64,
-            lat_offset => |v| lat_offset = v,
-            lon_offset => |v| lon_offset = v,
-        })
-        .map_err(bad_block)?;
+    block.decode(primitive_block_stream! {
+        stringtable => |st| st.decode(string_table_stream! { s => |b| strings.push(b.as_slice()) }),
+        granularity => |v| granularity = v as i64,
+        lat_offset => |v| lat_offset = v,
+        lon_offset => |v| lon_offset = v,
+    })?;
 
     // Pass 2: walk the groups into one shared `Agg` via the macro's shared-state form.
     let mut stats = Stats::default();
@@ -160,35 +159,27 @@ pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, String> {
                     }))
                 },
             })),
-        }))
-        .map_err(bad_block)?;
+        }))?;
 
     stats.blocks = 1;
     stats.merge_block_keys(&key_counts, |i| strings[i]);
     Ok(stats)
 }
 
-/// Decode an OSMHeader `HeaderBlock` payload via streaming and refuse any required feature we do not
-/// implement -- the streaming counterpart of the arena header check. One disjoint local, so the plain
-/// macro fits.
-pub fn check_header_stream(payload: &[u8]) -> Result<(), String> {
-    let bad_header = |e| format!("bad OSMHeader block ({e:?})");
+/// Decode an OSMHeader `HeaderBlock` payload via streaming and return the first required feature we do
+/// not implement, as the arena header check in `main` does. One disjoint local, so the plain macro
+/// fits.
+pub fn unsupported_feature_stream(payload: &[u8]) -> Result<Option<String>, DecodeError> {
     let mut unsupported: Option<String> = None;
-    HeaderBlock::new(payload)
-        .map_err(bad_header)?
-        .decode(header_block_stream! {
-            required_features => |f| {
-                if unsupported.is_none() {
-                    let name = f.to_str_lossy();
-                    if !feature_supported(&name) {
-                        unsupported = Some(name.into_owned());
-                    }
+    HeaderBlock::new(payload)?.decode(header_block_stream! {
+        required_features => |f| {
+            if unsupported.is_none() {
+                let name = f.to_str_lossy();
+                if !feature_supported(&name) {
+                    unsupported = Some(name.into_owned());
                 }
-            },
-        })
-        .map_err(bad_header)?;
-    match unsupported {
-        Some(name) => Err(format!("file requires unsupported feature '{name}'")),
-        None => Ok(()),
-    }
+            }
+        },
+    })?;
+    Ok(unsupported)
 }

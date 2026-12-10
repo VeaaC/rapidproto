@@ -1,10 +1,12 @@
-//! File reading, blob framing and zlib inflate -- the generic .osm.pbf container handling that gets to
-//! the protobuf bytes, none of it RapidProto-specific (`main` does the decode).
+//! File reading, blob framing and zlib inflate, the generic .osm.pbf container handling that gets to
+//! the protobuf bytes. None of it is RapidProto-specific (`main` does the decode). Each function's
+//! error is the message `main` prints.
 //!
 //! A .osm.pbf is a sequence of `[4-byte big-endian length][BlobHeader][Blob]`: the BlobHeader names the
 //! blob's type and size, the Blob wraps the payload raw or zlib-deflated.
 
 use std::io::Read;
+use std::path::Path;
 use std::time::Instant;
 
 use flate2::read::ZlibDecoder;
@@ -16,62 +18,51 @@ pub const MAX_BLOB_HEADER: u32 = 64 * 1024;
 pub const MAX_BLOB: i64 = 32 * 1024 * 1024;
 pub const MAX_RAW_SIZE: i64 = 2 * MAX_BLOB;
 
-/// One framing step: the BlobHeader bytes at `*offset`, advancing past them. Returns `None` at clean
-/// end-of-file (`*offset == file.len()`) AND on malformed framing -- but the latter reports the error
-/// and poisons `*offset` PAST the end, so after the loop a caller tells them apart with
-/// `*offset == file.len()`.
-pub fn next_frame<'a>(file: &'a [u8], offset: &mut usize) -> Option<&'a [u8]> {
-    if *offset >= file.len() {
-        return None; // clean EOF at ==; a poisoned offset (>) stays that way
+/// One framing step: the BlobHeader bytes at `*offset`, advancing past them. `Ok(None)` at the end of
+/// the file.
+pub fn next_frame<'a>(file: &'a [u8], offset: &mut usize) -> Result<Option<&'a [u8]>, String> {
+    if *offset == file.len() {
+        return Ok(None);
     }
     if file.len() - *offset < 4 {
-        eprintln!("osmstat: truncated frame length at offset {offset}");
-        *offset = file.len() + 1;
-        return None;
+        return Err(format!("truncated frame length at offset {offset}"));
     }
     let b = |i: usize| file[*offset + i] as u32;
     let header_len = (b(0) << 24) | (b(1) << 16) | (b(2) << 8) | b(3);
-    *offset += 4;
-    if header_len >= MAX_BLOB_HEADER || (file.len() - *offset) < header_len as usize {
-        eprintln!(
-            "osmstat: bad BlobHeader length {header_len} at offset {}",
-            *offset - 4
-        );
-        *offset = file.len() + 1;
-        return None;
+    if header_len >= MAX_BLOB_HEADER || (file.len() - *offset - 4) < header_len as usize {
+        return Err(format!(
+            "bad BlobHeader length {header_len} at offset {offset}"
+        ));
     }
+    *offset += 4;
     let header = &file[*offset..*offset + header_len as usize];
     *offset += header_len as usize;
-    Some(header)
+    Ok(Some(header))
 }
 
 /// The Blob bytes after a frame's header, sized by the BlobHeader's `datasize` field.
-pub fn take_blob<'a>(file: &'a [u8], offset: &mut usize, datasize: i32) -> Option<&'a [u8]> {
+pub fn take_blob<'a>(
+    file: &'a [u8],
+    offset: &mut usize,
+    datasize: i32,
+) -> Result<&'a [u8], String> {
     if datasize < 0 || datasize as i64 > MAX_BLOB || (file.len() - *offset) < datasize as usize {
-        eprintln!("osmstat: bad Blob datasize {datasize} at offset {offset}");
-        *offset = file.len() + 1;
-        return None;
+        return Err(format!("bad Blob datasize {datasize} at offset {offset}"));
     }
     let blob = &file[*offset..*offset + datasize as usize];
     *offset += datasize as usize;
-    Some(blob)
+    Ok(blob)
 }
 
-/// Resolve a Blob's payload once `main` has extracted the oneof members: raw bytes pass through, zlib
-/// inflates into the caller's reused buffer (sized to `raw_size`). `None` (already reported) on a bad
-/// `raw_size` or a failed inflate. The returned slice borrows `raw` or `inflated`.
-pub fn blob_payload<'a>(
-    raw: &'a [u8],
+/// Inflate a Blob's `zlib_data` into `inflated`, which must come out at exactly `raw_size` bytes. The
+/// returned slice borrows `inflated`.
+pub fn inflate<'a>(
     deflated: &[u8],
     raw_size: i64,
     inflated: &'a mut Vec<u8>,
-) -> Option<&'a [u8]> {
-    if deflated.is_empty() {
-        return Some(raw);
-    }
+) -> Result<&'a [u8], String> {
     if raw_size <= 0 || raw_size > MAX_RAW_SIZE {
-        eprintln!("osmstat: bad raw_size {raw_size}");
-        return None;
+        return Err(format!("bad raw_size {raw_size}"));
     }
     inflated.clear();
     inflated.reserve(raw_size as usize);
@@ -80,22 +71,21 @@ pub fn blob_payload<'a>(
     // length check below rejects both too-short and too-long.
     let mut dec = ZlibDecoder::new(deflated).take(raw_size as u64 + 1);
     match dec.read_to_end(inflated) {
-        Ok(_) if inflated.len() == raw_size as usize => Some(inflated),
-        Ok(got) => {
-            eprintln!("osmstat: zlib inflate size mismatch (got {got}, want {raw_size})");
-            None
+        Ok(got) if got as i64 == raw_size => Ok(inflated),
+        Ok(got) if got as i64 > raw_size => {
+            Err(format!("zlib data doesn't end at raw_size {raw_size}"))
         }
-        Err(e) => {
-            eprintln!("osmstat: zlib inflate failed ({e})");
-            None
-        }
+        Ok(got) => Err(format!(
+            "zlib data inflates to {got} bytes, not raw_size {raw_size}"
+        )),
+        Err(e) => Err(format!("zlib inflate failed ({e})")),
     }
 }
 
-/// Read a whole file into memory, or `None` on any I/O error (the whole payload is mapped at once --
-/// the planet file is large but this keeps the example simple and the framing a plain slice walk).
-pub fn read_file(path: &str) -> Option<Vec<u8>> {
-    std::fs::read(path).ok()
+/// Read a whole file into memory. A planet file is large, but reading it whole keeps the example
+/// simple and the framing a plain slice walk.
+pub fn read_file(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("cannot read '{}': {e}", path.display()))
 }
 
 /// Wall-clock timing for the stderr report.
