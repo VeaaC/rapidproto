@@ -11,12 +11,13 @@
 `run` builds rapidproto_bench, which times the streaming decoder, and rapidproto_arena_bench, which
 times the arena decoder. It runs each with RAPIDPROTO_BENCH_JSON=1 and writes their records to a
 snapshot, an NDJSON file whose first line names the compiler, the protobuf version and the git
-revision. Each record names the decoder it belongs to. `table` shows
-one snapshot or compares several. `diff` checks a new snapshot against an old one and exits 1 on a
-regression in GB/s or, where both carry the compile-cost sweep that --compile adds, in compile
-cost. `experiment` makes a snapshot of each of two commits and diffs them.
+revision. Each record names the decoder it belongs to. `table` shows one snapshot or compares
+several. `diff` checks a new snapshot against an old one and exits 1 on a regression in GB/s or,
+where both carry the compile-cost sweep that --compile adds, in compile cost. `experiment` makes a
+snapshot of each of two commits and diffs them.
 
-docs/running-benchmarks.md explains the snapshot, the regression check and the thresholds.
+docs/running-benchmarks.md shows how to configure build/gcc-pb35 and explains the snapshot, the
+regression check and the thresholds.
 """
 import argparse
 import json
@@ -98,8 +99,8 @@ def check_machine(core):
           file=sys.stderr)
     for what, how in problems:
         print(f"  - {what}\n      {how}", file=sys.stderr)
-    print("note: tests/bench_box.sh setup makes all these changes and restore undoes them; so does "
-          "a reboot", file=sys.stderr)
+    print("note: tests/bench_box.sh setup makes these changes and restore undoes them; a reboot "
+          "undoes them too, so run setup again after one", file=sys.stderr)
     print(file=sys.stderr)
 
 
@@ -425,7 +426,7 @@ def render_compare(paths):
             clabels = [os.path.basename(p) for p in paths]
         for metric, title, spec in (("seconds", "compile seconds  (lower is better)", ">10.2f"),
                                     ("text_bytes", ".text bytes  (lower is better)", ">10"),
-                                    ("peak_rss_kb", "peak compiler RSS KB  (lower is better)",
+                                    ("peak_rss_kb", "peak compiler memory KB  (lower is better)",
                                      ">10")):
             print(f"\n{title}")
             head = "".join(f"{lab[:14]:>15}" for lab in clabels)
@@ -627,7 +628,7 @@ def diff(args):
         sys.exit(f"{len(removed)} arm(s) of the old snapshot are missing from the new one, "
                  f"such as {'/'.join(removed[0])}")
     ex = f"; {excluded} arms on 10- and 100-value pools left out" if excluded else ""
-    extra = f"; {len(added)} added, {len(removed)} removed" if (added or removed) else ""
+    extra = f"; {len(added)} added" if added else ""  # removed arms were refused above
     quiet = len(rows) - len(regr) - len(impr) - len(muted)
     print(f"\n{quiet} arms unchanged (|delta| <= {t:.1f}%){ex}{extra}")
     # Fires when EITHER side cannot supply usable per-arm noise -- no `spread_pct` at all (an
@@ -638,9 +639,8 @@ def diff(args):
             if (a.get("decoder"), a.get("scenario"), a.get("arm")) in gated_keys
             and (a.get("spread_pct") is None or (a.get("runs") or 1) < 5)]
     if rows and thin:
-        print(f"note: some arms lack a noise figure in one or both snapshots (fewer than "
-              f"{DEFAULT_REPEAT} runs, or an older snapshot); --repeat {DEFAULT_REPEAT} or more "
-              f"gives every arm one")
+        print("note: some arms lack a noise figure in one or both snapshots (fewer than 5 runs, "
+              "or an older snapshot); --repeat 5 or more gives every arm one")
     if regr:
         print(f"\nFAIL: {len(regr)} GB/s regression(s) exceed {t:.1f}%")
         sys.exit(1)

@@ -336,15 +336,13 @@ def checkout(work: Path, source: Source) -> None:
     run(["git", "checkout", "-q", "FETCH_HEAD"], cwd=work)
 
     resolved = capture(["git", "rev-parse", "HEAD"], cwd=work)
-    # Besides a moved upstream ref, a new pin can hold the wrong hash: for an annotated tag,
-    # `git ls-remote --tags URL PATTERN` without the peeled `refs/tags/X^{}` line shows the tag
-    # object, while the pin needs the commit that `git rev-parse` gives after checkout.
+    # The pin is the commit, not an annotated tag's own object (which `git ls-remote --tags` also
+    # lists), so a new pin is easiest to take from this message.
     if resolved != source.sha:
         raise SystemExit(
             f"{source.name}: '{source.ref}' resolved to {resolved}, but the pin is {source.sha}\n"
-            f"note: if you just changed the pin, use the commit on the '^{{}}' line of "
-            f"'git ls-remote --tags {source.repo} | grep {source.ref}'; if upstream moved "
-            f"'{source.ref}', check the new commit and update the pin in tests/fetch_corpus.py"
+            f"note: if {resolved} is the commit you want, make it the pin's sha in "
+            f"tests/fetch_corpus.py"
         )
     if not (work / source.probe).is_file():
         raise SystemExit(
@@ -430,9 +428,9 @@ def main() -> int:
         selected = [s for s in SOURCES if s.name in args.only]
 
     if not args.list and args.dest.resolve() != DEFAULT_DEST.resolve():
-        print("note: the C++ benchmark programs find it through CMake's CORPUS_DIR and the Rust "
-              "benchmark through RAPIDPROTO_FETCHED_CORPUS; everything else looks only in "
-              "build/corpus")
+        print("note: the C++ benchmark programs read the corpus from CMake's CORPUS_DIR and the "
+              "Rust benchmark from RAPIDPROTO_FETCHED_CORPUS; the tests and compile_bench.py look "
+              "in build/corpus")
 
     if args.list:
         for source in selected:

@@ -307,8 +307,8 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
     names = sorted(set(DECODE_DEF.findall(arena_header.read_text())))
     if not names:
         raise SystemExit(
-            f"{case.name}: no decoders found in {arena_header.name}; DECODE_DEF no longer "
-            f"matches the generated code"
+            f"{case.name}: no decoders found in {arena_header.name}; the generator is from an "
+            f"older commit, or DECODE_DEF no longer matches its output"
         )
     # The per-model roots (PR #50) made the out-of-line spellings ABSOLUTE (`::rp::arena::p3::M`).
     # Strip the arena header's own namespace so `names` is model-agnostic again -- each model's TU
@@ -321,7 +321,8 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
         if not name.startswith(prefix):
             raise SystemExit(
                 f"{case.name}: decoder {name} is outside {arena_header.name}'s namespace "
-                f"{arena_ns}\nnote: update DECODE_DEF to the generator's spelling")
+                f"{arena_ns}, so the generator may predate this sweep or spell names in a way "
+                f"DECODE_DEF doesn't expect")
         relative.append(name[len(prefix):])
     names = relative
     capped = names[: case.max_messages] if case.max_messages else names
@@ -336,7 +337,7 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
         if text < MIN_TEXT_PER_DECODER * len(capped):
             raise SystemExit(
                 f"{case.name}/{model}/{compiler}: {text} bytes of .text is too little for "
-                f"{len(capped)} decoders\nnote: check DECODE_DEF against the generated code"
+                f"{len(capped)} decoders, as if DECODE_DEF had matched the wrong functions"
             )
         records.append({
             "rec": "compile", "case": case.name, "model": model, "compiler": compiler,
@@ -490,7 +491,7 @@ def key(rec: dict) -> tuple:
 def render(records: list[dict], indent: str = "") -> None:
     """The compile-record table body; shared with tests/bench.py's embedded compile section."""
     print(f"{indent}{'case':<12}{'model':<8}{'compiler':<12}{'seconds':>9}{'.text':>11}"
-          f"{'peakRSS':>10}{'msgs':>7}")
+          f"{'peak KB':>10}{'msgs':>7}")
     for rec in sorted(records, key=key):
         print(f"{indent}{rec['case']:<12}{rec['model']:<8}{rec['compiler']:<12}"
               f"{rec['seconds']:>9.2f}{rec['text_bytes']:>11}{rec['peak_rss_kb']:>10}"
@@ -517,6 +518,7 @@ def cmd_table(args: argparse.Namespace) -> int:
 # seconds is wall clock, so it alone gets slack for machine load.
 METRIC_THRESHOLDS = {"text_bytes": 5.0, "peak_rss_kb": 10.0, "seconds": 20.0}
 METRIC_NAMES = {"text_bytes": ".text", "peak_rss_kb": "peak memory", "seconds": "seconds"}
+METRIC_UNITS = {"text_bytes": "bytes", "peak_rss_kb": "KB", "seconds": "s"}
 
 
 def describe_thresholds(thresholds: dict[str, float]) -> str:
@@ -551,9 +553,10 @@ def compare(old_records: list[dict], new_records: list[dict],
             checked += 1
             delta = (after - before) / before * 100.0
             if delta > thresholds[metric]:
+                unit = METRIC_UNITS[metric]
                 regressions.append(
-                    f"{'/'.join(key(rec))} {METRIC_NAMES[metric]}: {before} -> {after}  "
-                    f"(+{delta:.1f}% > {thresholds[metric]:g}%)")
+                    f"{'/'.join(key(rec))} {METRIC_NAMES[metric]}: {before} {unit} -> {after} "
+                    f"{unit}  (+{delta:.1f}% > {thresholds[metric]:g}%)")
         # Count pairs whose metrics were actually comparable. A renamed metric key would
         # otherwise degrade diff to checking nothing while still reporting a pair count.
         if checked:
@@ -592,7 +595,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
     thresholds = ({m: args.threshold for m in METRICS} if args.threshold is not None
                   else METRIC_THRESHOLDS)
     regressions, skipped, compared, vanished = compare(old_records, new_records, thresholds)
-    gate_desc = (f"{args.threshold:g}% for every metric" if args.threshold is not None else
+    gate_desc = (f"{args.threshold:g}%" if args.threshold is not None else
                  describe_thresholds(thresholds))
     for missing in vanished:
         print(f"missing from the new snapshot: {'/'.join(missing)}")

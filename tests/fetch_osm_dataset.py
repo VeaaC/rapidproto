@@ -50,7 +50,7 @@ def main() -> int:
               f"defaults to {DEFAULT_DEST.parent}")
 
     if not args.force and file_ok(target):
-        print(f"osm dataset up to date: {target}")
+        print(f"OSM dataset up to date: {target}")
         return 0
 
     args.dest.mkdir(parents=True, exist_ok=True)

@@ -76,7 +76,7 @@ setup)
     mkdir -p "$(dirname "$STATE")"
     if [[ -f "$STATE" ]]; then
         echo "note: $STATE already holds the values from before the first setup and stays;" \
-             "run restore first to save new ones"
+             "to save new ones, run restore and then setup"
     else
         { echo "smt=$(get $SMT)"
           echo "turbo=$(get $TURBO)"

@@ -80,7 +80,7 @@ table uses them.
 `run --compile` and `experiment --compile` add the
 [compile-cost sweep](benchmark-method.md#the-compile-cost-sweep) to the snapshot, which takes under
 two minutes. Both rebuild `rapidprotoc` first, so `experiment` measures each commit's own generator.
-Add it when a change touches the generated code.
+Add `--compile` when a change touches the generator or the runtime.
 
 ## The regression check
 
