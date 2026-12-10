@@ -159,7 +159,7 @@ SOURCES: list[Source] = [
         why=(
             "The usual C++ library for OSM data. The libosmium arm of the OSM PBF scenarios "
             "(tests/bench_arm_osm.cpp) reads the dataset with it, built from this pin. "
-            "Header-only and without .proto files, so the corpus sweep doesn't see it. Its PBF "
+            "Header-only, with no .proto files for the corpus sweep. Its PBF "
             "reader needs protozero (below) and zlib."
         ),
         probe="include/osmium/io/pbf_input.hpp",
@@ -336,17 +336,17 @@ def checkout(work: Path, source: Source) -> None:
     run(["git", "checkout", "-q", "FETCH_HEAD"], cwd=work)
 
     resolved = capture(["git", "rev-parse", "HEAD"], cwd=work)
-    # The pin is the commit, not an annotated tag's own object (which `git ls-remote --tags` also
-    # lists), so a new pin is easiest to take from this message.
+    # A pinned sha is the commit, not an annotated tag's own object, which `git ls-remote --tags`
+    # also lists.
     if resolved != source.sha:
         raise SystemExit(
-            f"{source.name}: '{source.ref}' resolved to {resolved}, but the pin is {source.sha}\n"
-            f"note: if {resolved} is the commit you want, make it the pin's sha in "
-            f"tests/fetch_corpus.py"
+            f"{source.name}: '{source.ref}' resolved to {resolved}, but its pinned sha is "
+            f"{source.sha}\nnote: if {resolved} is the commit you want, make it the sha of the "
+            f"'{source.name}' entry in tests/fetch_corpus.py"
         )
     if not (work / source.probe).is_file():
         raise SystemExit(
-            f"{source.name}: the fetched tree has no {source.probe}, so the sparse-checkout "
+            f"{source.name}: the fetched tree has no {source.probe}; the sparse-checkout "
             f"patterns no longer match upstream's layout"
         )
 
@@ -364,7 +364,7 @@ def fetch(dest: Path, source: Source) -> None:
     work = dest / f"{source.name}.partial"
     if final.exists() and not is_ours(final):
         raise SystemExit(
-            f"{final} exists and isn't a checkout this script made, so it stays\n"
+            f"{final} exists and isn't a checkout this script made\n"
             f"note: move it aside, or pass another --dest"
         )
     for stale in (work, dest / f"{source.name}.old"):
@@ -427,11 +427,6 @@ def main() -> int:
             parser.error(f"unknown source(s): {', '.join(unknown)} (known: {', '.join(sorted(known))})")
         selected = [s for s in SOURCES if s.name in args.only]
 
-    if not args.list and args.dest.resolve() != DEFAULT_DEST.resolve():
-        print("note: the C++ benchmark programs read the corpus from CMake's CORPUS_DIR and the "
-              "Rust benchmark from RAPIDPROTO_FETCHED_CORPUS; the tests and compile_bench.py look "
-              "in build/corpus")
-
     if args.list:
         for source in selected:
             print(f"{source.name}  {source.repo}@{source.ref}  [{source.license}]")
@@ -443,6 +438,11 @@ def main() -> int:
 
     if not shutil.which("git"):
         raise SystemExit("git is required to fetch the corpus")
+
+    if args.dest.resolve() != DEFAULT_DEST.resolve():
+        print("note: the C++ benchmark programs read the corpus from CMake's CORPUS_DIR and the "
+              "Rust benchmark from RAPIDPROTO_FETCHED_CORPUS; the tests and compile_bench.py look "
+              "in build/corpus")
 
     args.dest.mkdir(parents=True, exist_ok=True)
     for source in selected:

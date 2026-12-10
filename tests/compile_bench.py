@@ -250,7 +250,8 @@ def measure(compiler: str, tu: Path, include: Path) -> tuple[float, int, int]:
 
 
 def emit_tu(path: Path, header: str, namespace: str, names: list[str], model: str) -> None:
-    """One external-linkage function per message (see the module docstring on why)."""
+    """One external-linkage function per message (see the Methodology comment at the top of the
+    file on why)."""
     body = [f'#include "{header}"', "#include <cstddef>", ""]
     if model == "stream":
         # Declared, never defined: with -c there is nothing to link, so the call is opaque and
@@ -302,7 +303,7 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
     stem = schema.relative_to(include).with_suffix("")
     arena_header, stream_header = out / f"{stem}.rp.hpp", out / f"{stem}.rp.stream.hpp"
     if not arena_header.is_file():
-        raise SystemExit(f"{case.name}: rapidprotoc ran but wrote no {arena_header}, so it may "
+        raise SystemExit(f"{case.name}: rapidprotoc ran but wrote no {arena_header}; it may "
                          f"come from a commit with another output layout")
     names = sorted(set(DECODE_DEF.findall(arena_header.read_text())))
     if not names:
@@ -320,9 +321,8 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
     for name in names:
         if not name.startswith(prefix):
             raise SystemExit(
-                f"{case.name}: decoder {name} is outside {arena_header.name}'s namespace "
-                f"{arena_ns}, so the generator may predate this sweep or spell names in a way "
-                f"DECODE_DEF doesn't expect")
+                f"{case.name}: decoder {name} in {arena_header.name} isn't qualified with "
+                f"{prefix}, which older generators left out")
         relative.append(name[len(prefix):])
     names = relative
     capped = names[: case.max_messages] if case.max_messages else names
@@ -518,7 +518,7 @@ def cmd_table(args: argparse.Namespace) -> int:
 # seconds is wall clock, so it alone gets slack for machine load.
 METRIC_THRESHOLDS = {"text_bytes": 5.0, "peak_rss_kb": 10.0, "seconds": 20.0}
 METRIC_NAMES = {"text_bytes": ".text", "peak_rss_kb": "peak memory", "seconds": "seconds"}
-METRIC_UNITS = {"text_bytes": "bytes", "peak_rss_kb": "KB", "seconds": "s"}
+METRIC_UNITS = {"text_bytes": " bytes", "peak_rss_kb": " KB", "seconds": ""}
 
 
 def describe_thresholds(thresholds: dict[str, float]) -> str:
@@ -555,7 +555,7 @@ def compare(old_records: list[dict], new_records: list[dict],
             if delta > thresholds[metric]:
                 unit = METRIC_UNITS[metric]
                 regressions.append(
-                    f"{'/'.join(key(rec))} {METRIC_NAMES[metric]}: {before} {unit} -> {after} "
+                    f"{'/'.join(key(rec))} {METRIC_NAMES[metric]}: {before}{unit} -> {after}"
                     f"{unit}  (+{delta:.1f}% > {thresholds[metric]:g}%)")
         # Count pairs whose metrics were actually comparable. A renamed metric key would
         # otherwise degrade diff to checking nothing while still reporting a pair count.
@@ -615,8 +615,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
     # compilers share no keys at all, and skipped pairs are not compared pairs.
     if compared == 0:
         raise SystemExit(
-            f"the snapshots share no comparable measurement ({len(skipped)} skipped), so "
-            f"nothing was checked"
+            f"the snapshots share no comparable measurement ({len(skipped)} skipped)"
         )
     print(f"OK: {compared} pairs compared ({len(skipped)} skipped), no regression beyond "
           f"{gate_desc}")

@@ -80,7 +80,7 @@ def check_machine(core):
     # The harness opens a PER-TASK event with exclude_kernel=1, which levels 0-2 all permit; only
     # level 3+ (an extra level Debian/Ubuntu carry) denies perf_event_open outright.
     if paranoid is not None and paranoid.lstrip("-").isdigit() and int(paranoid) >= 3:
-        problems.append(("hardware counters are blocked, so cyc/B and ins/B will be n/a",
+        problems.append(("hardware counters are blocked; cyc/B and ins/B will be n/a",
                          "sudo sysctl -w kernel.perf_event_paranoid=2"))
     if read("/sys/devices/system/cpu/smt/control") == "on":
         problems.append(("SMT is on",
@@ -95,12 +95,11 @@ def check_machine(core):
                          "scaling_governor; do echo performance > $g; done'"))
     if not problems:
         return
-    print("\nwarning: this machine isn't set up for benchmarking, so the results will be noisier:",
-          file=sys.stderr)
+    print("\nwarning: this machine isn't set up for benchmarking:", file=sys.stderr)
     for what, how in problems:
         print(f"  - {what}\n      {how}", file=sys.stderr)
-    print("note: tests/bench_box.sh setup makes these changes and restore undoes them; a reboot "
-          "undoes them too, so run setup again after one", file=sys.stderr)
+    print("note: tests/bench_box.sh setup makes these changes and restore undoes them, as does a "
+          "reboot; run setup again after one", file=sys.stderr)
     print(file=sys.stderr)
 
 
@@ -285,7 +284,7 @@ def run(args):
             compile_records, extra_header = collect_compile(args.build_dir, cases, skipped)
             records = records + compile_records
         except (SystemExit, subprocess.CalledProcessError, OSError) as e:
-            print(f"warning: the compile-cost sweep failed, so the snapshot has throughput only: "
+            print(f"warning: the compile-cost sweep failed and the snapshot has throughput only: "
                   f"{e}", file=sys.stderr)
             extra_header = {}
     write_snapshot(records, pv, args.build_dir, args.core, args.out, extra_header)
@@ -479,15 +478,14 @@ def diff_compile(old_header, new_header, old_records, new_records, requested=Fal
         return None, None
     side = "old" if not old_records else "new"
     if not old_records or not new_records:
-        print(f"\nnote: the {side} snapshot has no compile-cost sweep, so compile cost isn't "
-              f"compared")
+        print(f"\nnote: the {side} snapshot has no compile-cost sweep to compare")
         return None, f"the {side} snapshot has no compile-cost sweep"
     for field, what in (("compile_cxxflags", "compiler flags"),
                         ("compile_requested_cases", "cases"),
                         ("compile_compilers", "compilers")):
         if old_header.get(field) != new_header.get(field):
-            print(f"\nnote: the two compile-cost sweeps used different {what}, so their results "
-                  f"can't be compared")
+            print(f"\nnote: the two compile-cost sweeps used different {what} and can't be "
+                  f"compared")
             return None, f"the sweeps used different {what}"
     thresholds = compile_bench.METRIC_THRESHOLDS
     regressions, skipped, compared, vanished = compile_bench.compare(
@@ -500,7 +498,7 @@ def diff_compile(old_header, new_header, old_records, new_records, requested=Fal
     for missing in vanished:
         print(f"  missing from the new snapshot: {'/'.join(missing)}")
     if compared == 0 and not vanished:
-        print("  note: no measurement appears in both sweeps, so compile cost isn't checked")
+        print("  note: the two sweeps share no measurement to compare")
         return None, "no measurement appears in both sweeps"
     if regressions:
         return (f"FAIL: {len(regressions)} compile-cost regression(s) past their metric's "
@@ -622,7 +620,7 @@ def diff(args):
                      f"{h['scenario_filter']!r}\n"
                      f"note: run it again without RAPIDPROTO_BENCH_ONLY")
     if not rows:
-        sys.exit("no arm appears in both snapshots, so nothing was checked\n"
+        sys.exit("no arm appears in both snapshots; nothing was checked\n"
                  "note: check that neither snapshot is empty or cut short")
     if removed:
         sys.exit(f"{len(removed)} arm(s) of the old snapshot are missing from the new one, "
@@ -726,8 +724,8 @@ def experiment(args):
                     args.build_dir, compile_cases, compile_skipped)
                 records = records + compile_records
             except (SystemExit, subprocess.CalledProcessError, OSError) as e:
-                print(f"warning: no compile-cost sweep at '{ref}', so its snapshot has throughput "
-                      f"only: {e}", file=sys.stderr)
+                print(f"warning: the compile-cost sweep failed at '{ref}', and that snapshot has "
+                      f"throughput only: {e}", file=sys.stderr)
                 extra_header = {}
         return write_snapshot(records, pv, args.build_dir, args.core,
                               os.path.join(snapdir, f"exp-{name}.ndjson"), extra_header)

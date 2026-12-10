@@ -75,8 +75,8 @@ case "${1:-}" in
 setup)
     mkdir -p "$(dirname "$STATE")"
     if [[ -f "$STATE" ]]; then
-        echo "note: $STATE already holds the values from before the first setup and stays;" \
-             "to save new ones, run restore and then setup"
+        echo "note: $STATE already holds the values from before the first setup," \
+             "and restore puts those back"
     else
         { echo "smt=$(get $SMT)"
           echo "turbo=$(get $TURBO)"
@@ -132,8 +132,8 @@ restore)
         esac
     done < "$STATE"
     if ((FAILED > 0 || SKIPPED > 0)); then
-        echo "error: $((FAILED + SKIPPED)) setting(s) were not restored," \
-             "so $STATE stays for another restore" >&2
+        echo "error: $((FAILED + SKIPPED)) setting(s) were not restored;" \
+             "$STATE stays for another restore" >&2
         exit 1
     fi
     rm -f "$STATE"
