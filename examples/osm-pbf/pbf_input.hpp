@@ -32,7 +32,7 @@ inline constexpr std::int64_t kMaxRawSize = 2 * kMaxBlob;
 // The whole file, or nullopt after printing why it can't be read.
 inline std::optional<std::string> read_file(const char* path) {
     const auto fail = [path](int error) {
-        std::fprintf(stderr, "osmstat: cannot read %s: %s\n", path,
+        std::fprintf(stderr, "osmstat: cannot read '%s': %s\n", path,
                      std::generic_category().message(error).c_str());
         return std::nullopt;
     };
@@ -86,7 +86,8 @@ inline std::optional<std::string_view> next_frame(std::string_view file, std::si
     return header;
 }
 
-// The Blob bytes after a frame's header, sized by the BlobHeader's datasize field.
+// The Blob bytes after a frame's header, sized by the BlobHeader's datasize field. Returns nullopt
+// after printing why when datasize is out of range or runs past the end of the file.
 inline std::optional<std::string_view> take_blob(std::string_view file, std::size_t& offset,
                                                  std::int32_t datasize) {
     if (datasize < 0 || datasize > kMaxBlob ||
@@ -117,7 +118,8 @@ inline bool inflate_blob(std::string_view deflated, std::size_t raw_size, std::s
         std::fprintf(stderr, "osmstat: zlib data inflates to %lu bytes, not raw_size %zu\n",
                      static_cast<unsigned long>(dest_len), raw_size);
     } else if (rc == Z_BUF_ERROR) {
-        // The output is full and the stream goes on: more data, or an end that was cut off.
+        // The output is full and the stream goes on: more data, an end that was cut off, or
+        // corrupt data that inflates past raw_size.
         std::fprintf(stderr, "osmstat: zlib data doesn't end at raw_size %zu\n", raw_size);
     } else {
         std::fprintf(stderr, "osmstat: zlib inflate failed (%s)\n", zError(rc));

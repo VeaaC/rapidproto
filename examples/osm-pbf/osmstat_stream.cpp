@@ -33,7 +33,7 @@ using osmstat::Stats;
 
 namespace {
 
-// A handler that returns this status stops the decode.
+// Prints the refusal and returns abort(), which ends the decode.
 rapidproto::DecodeStatus unsupported(const char* scheme) {
     std::fprintf(stderr, "osmstat: unsupported blob compression '%s'\n", scheme);
     return rapidproto::DecodeStatus::abort();
@@ -195,7 +195,7 @@ int main(int argc, char** argv) {
         clock.take();
         // BlobHeader: two fields wanted, the rest skipped.
         std::string_view blob_type;
-        std::int32_t datasize = -1;
+        std::optional<std::int32_t> datasize;
         rapidproto::DecodeStatus st = pbf::BlobHeader{*header_bytes}.decode(
             [&](pbf::BlobHeader::type, std::string_view v) { blob_type = v; },
             [&](pbf::BlobHeader::datasize, std::int32_t v) { datasize = v; });
@@ -204,7 +204,15 @@ int main(int argc, char** argv) {
                          rapidproto::to_string(st).c_str());
             return 1;
         }
-        const auto blob_bytes = osmpbf_input::take_blob(*file, offset, datasize);
+        // A streaming decode doesn't check required fields, and without a datasize there's no
+        // Blob to read.
+        if (!datasize) {
+            std::fprintf(stderr,
+                         "osmstat: bad BlobHeader at offset %zu (missing required field %u)\n",
+                         header_offset, static_cast<unsigned>(pbf::BlobHeader::datasize::kNumber));
+            return 1;
+        }
+        const auto blob_bytes = osmpbf_input::take_blob(*file, offset, *datasize);
         if (!blob_bytes) {
             return 1;  // take_blob printed why
         }
