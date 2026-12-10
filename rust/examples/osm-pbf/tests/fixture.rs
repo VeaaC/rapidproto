@@ -5,7 +5,8 @@
 //!    on what the file contains;
 //! 2. that output equals the golden below;
 //! 3. a TRUNCATED file makes osmstat exit nonzero in both models (a framing error must not pass as
-//!    success).
+//!    success), with one `osmstat:` line on stderr;
+//! 4. bad arguments print the usage line and exit 2.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -81,6 +82,24 @@ fn truncated_file_is_rejected() {
             !out.status.success(),
             "osmstat exited 0 on a truncated file (args {args:?})"
         );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.lines().count() == 1 && stderr.starts_with("osmstat: "),
+            "want one `osmstat:` line (args {args:?}), got:\n{stderr}"
+        );
     }
     let _ = std::fs::remove_file(&tmp);
+}
+
+#[test]
+fn bad_arguments_print_the_usage_line() {
+    for args in [vec![], vec!["--help"], vec!["a.osm.pbf", "b.osm.pbf"]] {
+        let out = osmstat(&args);
+        assert_eq!(out.status.code(), Some(2), "exit status for {args:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stderr),
+            "usage: osmstat [--stream] [--sequential] <file.osm.pbf>\n",
+            "stderr for {args:?}"
+        );
+    }
 }

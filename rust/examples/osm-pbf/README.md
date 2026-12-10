@@ -102,7 +102,8 @@ cargo test -p osm-pbf-example
 
 [`tests/fixture.rs`](tests/fixture.rs) runs the fixture with all four flag combinations and
 compares each output with the lines shown above. A second test drops the last 20 bytes of the
-fixture and looks for an error exit from `osmstat`.
+fixture and looks for an error exit from `osmstat` with a one-line message. A third gives it bad
+arguments and expects the usage line.
 
 ## Untrusted input
 
