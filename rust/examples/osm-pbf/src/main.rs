@@ -43,7 +43,7 @@ fn blob_to_payload<'a>(
     let blob = Blob::decode(blob_bytes, blob_arena)
         .map_err(|e| format!("bad Blob at offset {blob_offset} ({e})"))?;
     let scheme = match blob.data() {
-        Some(Data::Raw(v)) => return Ok(v.as_slice()),
+        Some(Data::Raw(v)) => return Ok(v),
         Some(Data::ZlibData(v)) => {
             return inflate(v, blob.raw_size().unwrap_or(0) as i64, inflated)
         }
@@ -106,7 +106,7 @@ struct Args {
     stream: bool,
 }
 
-// `None` for anything but one file and the two flags, such as `--help`: `main` prints the usage line.
+// `None` unless the arguments are one file and either flag; `main` then prints the usage line.
 // `args_os`, since a file name needn't be UTF-8.
 fn parse_args() -> Option<Args> {
     let mut path = None;
@@ -133,8 +133,8 @@ fn run(args: &Args) -> Result<(), String> {
     let file = read_file(&args.path)?;
     let t_read = clock.take();
 
-    // Framing pass: decode each BlobHeader, feature-check the OSMHeader, collect the OSMData blob
-    // slices (they borrow `file`) with where each starts. Unknown blob types are reserved for future
+    // Framing pass: decode each BlobHeader, feature-check the OSMHeader, collect each OSMData Blob's
+    // start offset and bytes (the bytes borrow `file`). Unknown blob types are reserved for future
     // use, so they're skipped.
     let mut offset = 0;
     let mut data_blobs: Vec<(usize, &[u8])> = Vec::new();
@@ -162,9 +162,9 @@ fn run(args: &Args) -> Result<(), String> {
     let t_frame = clock.take();
 
     // Decode + walk every data block. The blocks are independent, so parallel is the default: each
-    // rayon task owns its arenas; `fold` accumulates within a worker and `reduce` merges the workers
-    // in file order, keeping the first error, so a bad file names the same block as a sequential
-    // run. Sequential is the same `process_block` folded on one thread.
+    // rayon task owns its arenas, and `reduce` merges the per-block results in file order and keeps
+    // the first error, so a bad file fails as it does in a sequential run. It still decodes every
+    // block before reporting that error. Sequential is the same `process_block` folded on one thread.
     clock.take();
     let stream = args.stream;
     let stats: Stats = if args.sequential {
@@ -177,14 +177,7 @@ fn run(args: &Args) -> Result<(), String> {
     } else {
         data_blobs
             .par_iter()
-            .fold(
-                || Ok(Stats::default()),
-                |acc: Result<Stats, String>, &(at, b)| {
-                    let mut acc = acc?;
-                    acc.merge(process_block(at, b, stream)?);
-                    Ok(acc)
-                },
-            )
+            .map(|&(at, b)| process_block(at, b, stream))
             .reduce(
                 || Ok(Stats::default()),
                 |a, b| {
