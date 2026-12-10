@@ -19,8 +19,8 @@ class RapidprotoConan(ConanFile):
     homepage = "https://github.com/VeaaC/rapidproto"
     url = "https://github.com/VeaaC/rapidproto"
     description = (
-        "A decode-only protobuf code generator for C++: turns .proto schemas into fast arena and "
-        "streaming decoders that depend only on a std-library-only, header-only runtime."
+        "Generates fast Protobuf decoders for C++ from .proto schemas. They need only the standard "
+        "library and RapidProto's header-only runtime."
     )
     topics = ("protobuf", "protocol-buffers", "code-generator", "decoder", "cpp17", "header-only")
 
