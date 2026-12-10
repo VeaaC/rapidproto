@@ -106,7 +106,8 @@ struct Args {
     stream: bool,
 }
 
-// `None` unless the arguments are one file and either flag; `main` then prints the usage line.
+// `None` unless the arguments are one file, with or without the two flags; `main` then prints the
+// usage line.
 // `args_os`, since a file name needn't be UTF-8.
 fn parse_args() -> Option<Args> {
     let mut path = None;
@@ -163,8 +164,9 @@ fn run(args: &Args) -> Result<(), String> {
 
     // Decode + walk every data block. The blocks are independent, so parallel is the default: each
     // rayon task owns its arenas, and `reduce` merges the per-block results in file order and keeps
-    // the first error, so a bad file fails as it does in a sequential run. It still decodes every
-    // block before reporting that error. Sequential is the same `process_block` folded on one thread.
+    // the first error, so a bad file fails as it does in a sequential run. A parallel run still
+    // decodes every block before it reports that error. Sequential is the same `process_block`
+    // folded on one thread.
     clock.take();
     let stream = args.stream;
     let stats: Stats = if args.sequential {
