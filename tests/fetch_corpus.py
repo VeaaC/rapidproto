@@ -1,40 +1,23 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Fetch the real-world schema corpus RapidProto's integration tests run against.
+"""Fetch the third-party schemas and sources that the tests and benchmarks use.
 
-Why this exists: RapidProto parses `.proto` itself rather than consuming a protoc
-FileDescriptorSet, so nothing in the build checks the front-end against schemas protoc
-actually accepts. The synthetic `tests/corpus/` pins semantics we chose; this corpus is
-the compatibility check -- real schemas, written by other people, with option shapes and
-import graphs we did not think of.
-
-Nothing here is vendored. Each source is fetched at a PINNED ref into `build/corpus/`
-(gitignored) and is a development-only dependency, like Catch2 and protozero: RapidProto
-redistributes none of it. Every fetch is a blob-filtered, depth-1, sparse checkout of just
-the paths we need, so the whole corpus is ~100 MB rather than several GB.
-
-Usage:
-    python3 tests/fetch_corpus.py               # fetch everything missing or stale
-    python3 tests/fetch_corpus.py --list        # show the sources, no network
+    python3 tests/fetch_corpus.py                 # fetch every source that's missing or out of date
+    python3 tests/fetch_corpus.py --list          # describe the sources, without the network
     python3 tests/fetch_corpus.py --only protobuf --only googleapis
-    python3 tests/fetch_corpus.py --force       # refetch even if the stamp matches
-    python3 tests/fetch_corpus.py --dest DIR    # default: build/corpus
+    python3 tests/fetch_corpus.py --force         # fetch again even if up to date
+    python3 tests/fetch_corpus.py --dest <dir>    # fetch into <dir>, not build/corpus
 
-A source is re-fetched only when its stamp file disagrees with the pinned ref, so re-running
-this is cheap and offline-safe once populated.
-
-Pin policy
-----------
-Every source is pinned to an exact ref AND the SHA that ref resolved to when it was pinned.
-If a fetch resolves to a different SHA -- upstream moved a tag, or a branch advanced -- the
-fetch FAILS loudly rather than quietly changing what the tests run against.
-
-Pins are bumped **deliberately, in their own commit**, never as a side effect of other work:
-a corpus change must never be a hidden variable when an unrelated gate starts failing. When
-bumping, run the gate before and after so any new parse failure is attributable to the bump.
-`googleapis` is pinned to a SHA rather than a tag because upstream publishes no releases.
+Each source is a sparse git checkout of the paths --list shows, about 100 MB in all, at a pinned
+ref and the commit it resolved to when it was pinned. If the ref now resolves to another commit,
+the fetch fails instead of changing what the tests run against. Once everything is there, a run
+fetches nothing and needs no network. Git ignores the fetched files, and the project distributes
+none of them.
 """
+
+# Why the corpus exists and the pin-bump rule: CONTRIBUTING.md, "The real-world schema corpus".
+# Run the gate before and after a bump, so a new parse failure is traceable to it.
 
 from __future__ import annotations
 
@@ -123,14 +106,12 @@ SOURCES: list[Source] = [
         include_root="src",
         license="BSD-3-Clause",
         why=(
-            "The conformance message schemas, plus descriptor.proto and plugin.proto. These "
-            "are deliberate, curated sets maintained by the people who define the format -- "
-            "not an arbitrary sample of the repository. The unittest*.proto family is "
-            "excluded on purpose: it carries a large transitive import closure and mixes in "
-            "intentionally-invalid fixtures used for compiler error-path tests, which would "
-            "produce false failures under a 'must parse' assertion. The upb/ C sources (plus "
-            "third_party/utf8_range) ride along for the arena bench's upb baseline arm, "
-            "compiled from this same pin."
+            "The conformance test schemas, descriptor.proto and plugin.proto, all maintained by "
+            "the people who define the format. The unittest*.proto files are left out because "
+            "they import a large closure and include files written to fail the compiler, which "
+            "the corpus sweep would count as failures. The upb C sources and "
+            "third_party/utf8_range come along for the arena benchmark's upb arm, which is "
+            "built from this pin."
         ),
         probe="src/google/protobuf/descriptor.proto",
     ),
@@ -143,14 +124,13 @@ SOURCES: list[Source] = [
         include_root="benchmarks",
         license="BSD-3-Clause",
         why=(
-            "The official cross-language benchmark suite: benchmarks.proto plus the "
-            "google_message1/google_message2 datasets -- anonymized real Google production "
-            "message shapes, and the basis of protobuf's own published performance figures, "
-            "so numbers measured on them are checkable by third parties. Pinned to v21.12 "
-            "because the benchmarks directory was DELETED from later releases; the tag is "
-            "the only way to get it. The google_message3/4 SCHEMAS come along as extra parse "
-            "coverage; their datasets are git-LFS and are not in-tree at this tag, so no "
-            "pointer files land."
+            "Protobuf's cross-language benchmark suite, benchmarks.proto and the "
+            "google_message1 and google_message2 datasets. They are anonymized message shapes "
+            "from Google production and the basis of protobuf's own published figures, so "
+            "anyone can check numbers measured on them. Pinned to v21.12 because later "
+            "releases removed the benchmarks directory. The google_message3 and "
+            "google_message4 schemas come along for parse coverage; their datasets are git-LFS "
+            "files that aren't stored at this tag, so none are fetched."
         ),
         probe="benchmarks/benchmarks.proto",
     ),
@@ -163,9 +143,9 @@ SOURCES: list[Source] = [
         include_root=".",
         license="Apache-2.0",
         why=(
-            "Breadth: thousands of production schemas with heavy custom options, deep "
-            "import graphs, and every naming shape in use. This is where parser gaps show up "
-            "-- pinned to a SHA because upstream has no release tags."
+            "Thousands of production schemas with heavy custom options, deep import graphs and "
+            "every naming shape in use, where parser gaps show up. Pinned to a commit because "
+            "upstream publishes no release tags."
         ),
         probe="google/rpc/status.proto",
     ),
@@ -178,10 +158,10 @@ SOURCES: list[Source] = [
         include_root="include",
         license="BSL-1.0",
         why=(
-            "The de-facto standard C++ OSM library: the baseline arm of the OSM PBF benchmark "
-            "scenario (tests/bench_arm_osm.cpp) reads the dataset through it, compiled from "
-            "this pin. Header-only; carries no .proto files, so it adds nothing to the parse "
-            "sweep. Its PBF reader needs protozero (pinned below) and zlib."
+            "The usual C++ library for OSM data. The OSM PBF benchmark's baseline arm "
+            "(tests/bench_arm_osm.cpp) reads the dataset with it, built from this pin. "
+            "Header-only and without .proto files, so the corpus sweep doesn't see it. Its PBF "
+            "reader needs protozero (below) and zlib."
         ),
         probe="include/osmium/io/pbf_input.hpp",
         protoless=True,
@@ -195,9 +175,9 @@ SOURCES: list[Source] = [
         include_root="include",
         license="BSD-2-Clause",
         why=(
-            "libosmium's protobuf layer, and the zero-copy baseline the Dataset arm already "
-            "measures against a system install. Fetching it pinned puts BOTH uses on one "
-            "recorded version whenever the corpus is present. Header-only, no .proto files."
+            "libosmium's Protobuf layer. The streaming benchmark's protozero arm uses this copy "
+            "instead of a system install, so both uses get one recorded version. Header-only, "
+            "without .proto files."
         ),
         probe="include/protozero/pbf_reader.hpp",
         protoless=True,
@@ -214,10 +194,11 @@ def run(args: list[str], cwd: Path | None = None) -> None:
     try:
         subprocess.run(args, cwd=cwd, check=True, stdout=subprocess.DEVNULL)
     except subprocess.CalledProcessError as exc:
+        # A corpus fetched earlier stays as it was: fetch() stages into <name>.partial and swaps
+        # it in only on success.
         raise SystemExit(
             f"git failed (exit {exc.returncode}): {' '.join(args)}\n"
-            f"See git's own error above. Any previously fetched corpus is left untouched: "
-            f"this stages into <name>.partial and only swaps it in on success."
+            f"note: git's own message is above; anything fetched before is unchanged"
         ) from exc
 
 
@@ -355,21 +336,20 @@ def checkout(work: Path, source: Source) -> None:
     run(["git", "checkout", "-q", "FETCH_HEAD"], cwd=work)
 
     resolved = capture(["git", "rev-parse", "HEAD"], cwd=work)
+    # Besides a moved upstream ref, a new pin can hold the wrong hash: for an annotated tag,
+    # `git ls-remote --tags URL PATTERN` without the peeled `refs/tags/X^{}` line shows the tag
+    # object, while the pin needs the commit that `git rev-parse` gives after checkout.
     if resolved != source.sha:
         raise SystemExit(
-            f"{source.name}: ref '{source.ref}' resolved to {resolved}, but the corpus pins "
-            f"{source.sha}.\n"
-            f"Either upstream moved the ref, or the pin records an ANNOTATED TAG OBJECT rather "
-            f"than the commit it points at -- `git ls-remote --tags URL PATTERN` does not print "
-            f"the peeled `refs/tags/X^{{}}` line, so it is easy to record the wrong one. The "
-            f"commit is what `git rev-parse` yields after checkout:\n"
-            f"    git ls-remote --tags {source.repo} | grep '{source.ref}'\n"
-            f"Verify the change is benign, then update the pin in {Path(__file__).name}."
+            f"{source.name}: '{source.ref}' resolved to {resolved}, but the pin is {source.sha}\n"
+            f"note: if you just changed the pin, use the commit on the '^{{}}' line of "
+            f"'git ls-remote --tags {source.repo} | grep {source.ref}'; otherwise upstream moved "
+            f"'{source.ref}'"
         )
     if not (work / source.probe).is_file():
         raise SystemExit(
-            f"{source.name}: fetch succeeded but {source.probe} is missing -- the "
-            f"sparse-checkout patterns {source.patterns} no longer match upstream's layout."
+            f"{source.name}: the fetched tree has no {source.probe}, so the sparse-checkout "
+            f"patterns no longer match upstream's layout"
         )
 
 
@@ -386,8 +366,8 @@ def fetch(dest: Path, source: Source) -> None:
     work = dest / f"{source.name}.partial"
     if final.exists() and not is_ours(final):
         raise SystemExit(
-            f"{final} exists but is not a git checkout this script created; refusing to "
-            f"delete it. Move it aside, or pick a different --dest."
+            f"{final} exists and isn't a checkout this script made, so it stays\n"
+            f"note: move it aside, or pass another --dest"
         )
     for stale in (work, dest / f"{source.name}.old"):
         if stale.exists():
@@ -426,17 +406,23 @@ def main() -> int:
     )
     parser.add_argument(
         "--dest",
+        metavar="<dir>",
         type=Path,
         default=DEFAULT_DEST,
-        help="corpus directory; the C++ tests only probe the default, so a custom "
-        "--dest is for inspection, not for feeding the gate",
+        help="fetch into <dir> (default: build/corpus)",
     )
     parser.add_argument(
-        "--only", action="append", default=[], metavar="NAME", help="fetch just this source (repeatable)"
+        "--only", action="append", default=[], metavar="<name>",
+        help="fetch only the source <name> (repeatable)"
     )
-    parser.add_argument("--force", action="store_true", help="refetch even when the stamp matches")
-    parser.add_argument("--list", action="store_true", help="describe the sources and exit (no network)")
+    parser.add_argument("--force", action="store_true",
+                        help="fetch again even if a source is up to date")
+    parser.add_argument("--list", action="store_true",
+                        help="describe the sources and exit, without the network")
     args = parser.parse_args()
+    if not args.list and args.dest.resolve() != DEFAULT_DEST.resolve():
+        print("note: the C++ tests look only in build/corpus, and the benchmarks in CMake's "
+              "CORPUS_DIR, which is build/corpus unless you set it")
 
     selected = SOURCES
     if args.only:
