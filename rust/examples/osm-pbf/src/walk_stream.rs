@@ -167,8 +167,8 @@ pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, DecodeError> {
 }
 
 /// Decode an OSMHeader `HeaderBlock` payload via streaming and return the first required feature we do
-/// not implement -- the streaming counterpart of the arena header check. One disjoint local, so the
-/// plain macro fits.
+/// not implement, as the arena header check in `main` does. One disjoint local, so the plain macro
+/// fits.
 pub fn unsupported_feature_stream(payload: &[u8]) -> Result<Option<String>, DecodeError> {
     let mut unsupported: Option<String> = None;
     HeaderBlock::new(payload)?.decode(header_block_stream! {

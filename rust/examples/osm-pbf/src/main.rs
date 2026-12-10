@@ -18,20 +18,21 @@ mod walk_arena;
 mod walk_stream;
 
 use std::io;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use rapidproto::Arena;
 use rayon::prelude::*;
 
 use osm::arena::{blob::Data, Blob, BlobHeader, HeaderBlock, PrimitiveBlock};
-use pbf_input::{blob_payload, next_frame, read_file, take_blob, Stopwatch};
+use pbf_input::{inflate, next_frame, read_file, take_blob, Stopwatch};
 use stats::{feature_supported, mib_per_s, Stats};
 use walk_arena::walk_block;
 
 const USAGE: &str = "usage: osmstat [--stream] [--sequential] <file.osm.pbf>";
 
 // Decode a Blob's payload: extract the oneof (raw bytes or zlib), then resolve to a byte slice. The
-// returned slice borrows `blob_bytes` (raw) or `inflated` (zlib), so both -- plus `blob_arena` -- must
+// returned slice borrows `blob_bytes` (raw) or `inflated` (zlib), so those and `blob_arena` must
 // outlive it. `blob_offset` is where the Blob starts in the file, for the error messages.
 fn blob_to_payload<'a>(
     blob_offset: usize,
@@ -41,10 +42,11 @@ fn blob_to_payload<'a>(
 ) -> Result<&'a [u8], String> {
     let blob = Blob::decode(blob_bytes, blob_arena)
         .map_err(|e| format!("bad Blob at offset {blob_offset} ({e})"))?;
-    let raw_size = blob.raw_size().unwrap_or(0) as i64;
     let scheme = match blob.data() {
-        Some(Data::Raw(v)) => return blob_payload(v, &[], raw_size, inflated),
-        Some(Data::ZlibData(v)) => return blob_payload(&[], v, raw_size, inflated),
+        Some(Data::Raw(v)) => return Ok(v.as_slice()),
+        Some(Data::ZlibData(v)) => {
+            return inflate(v, blob.raw_size().unwrap_or(0) as i64, inflated)
+        }
         Some(Data::LzmaData(_)) => "lzma",
         Some(Data::ObsoleteBzip2Data(_)) => "bzip2",
         Some(Data::Lz4Data(_)) => "lz4",
@@ -99,23 +101,24 @@ fn check_header(blob_offset: usize, blob_bytes: &[u8], stream: bool) -> Result<(
 }
 
 struct Args {
-    path: String,
+    path: PathBuf,
     sequential: bool,
     stream: bool,
 }
 
 // `None` for anything but one file and the two flags, such as `--help`: `main` prints the usage line.
+// `args_os`, since a file name needn't be UTF-8.
 fn parse_args() -> Option<Args> {
     let mut path = None;
     let mut sequential = false;
     let mut stream = false;
-    for arg in std::env::args().skip(1) {
-        match arg.as_str() {
-            "--sequential" => sequential = true,
-            "--stream" => stream = true,
-            s if s.starts_with('-') => return None,
+    for arg in std::env::args_os().skip(1) {
+        match arg.to_str() {
+            Some("--sequential") => sequential = true,
+            Some("--stream") => stream = true,
+            _ if arg.as_encoded_bytes().starts_with(b"-") => return None,
             _ if path.is_some() => return None,
-            _ => path = Some(arg),
+            _ => path = Some(PathBuf::from(arg)),
         }
     }
     Some(Args {
@@ -132,7 +135,7 @@ fn run(args: &Args) -> Result<(), String> {
 
     // Framing pass: decode each BlobHeader, feature-check the OSMHeader, collect the OSMData blob
     // slices (they borrow `file`) with where each starts. Unknown blob types are reserved for future
-    // use -- skip them.
+    // use, so they're skipped.
     let mut offset = 0;
     let mut data_blobs: Vec<(usize, &[u8])> = Vec::new();
     let mut header_seen = false;
@@ -159,8 +162,9 @@ fn run(args: &Args) -> Result<(), String> {
     let t_frame = clock.take();
 
     // Decode + walk every data block. The blocks are independent, so parallel is the default: each
-    // rayon task owns its arenas; `try_fold` accumulates within a worker and `try_reduce` merges the
-    // workers. Sequential is the same `process_block` folded on one thread -- identical output.
+    // rayon task owns its arenas; `fold` accumulates within a worker and `reduce` merges the workers
+    // in file order, keeping the first error, so a bad file names the same block as a sequential
+    // run. Sequential is the same `process_block` folded on one thread.
     clock.take();
     let stream = args.stream;
     let stats: Stats = if args.sequential {
@@ -173,14 +177,22 @@ fn run(args: &Args) -> Result<(), String> {
     } else {
         data_blobs
             .par_iter()
-            .try_fold(Stats::default, |mut acc, &(at, b)| {
-                acc.merge(process_block(at, b, stream)?);
-                Ok::<_, String>(acc)
-            })
-            .try_reduce(Stats::default, |mut a, b| {
-                a.merge(b);
-                Ok(a)
-            })?
+            .fold(
+                || Ok(Stats::default()),
+                |acc: Result<Stats, String>, &(at, b)| {
+                    let mut acc = acc?;
+                    acc.merge(process_block(at, b, stream)?);
+                    Ok(acc)
+                },
+            )
+            .reduce(
+                || Ok(Stats::default()),
+                |a, b| {
+                    let mut a = a?;
+                    a.merge(b?);
+                    Ok(a)
+                },
+            )?
     };
     let t_process = clock.take();
 

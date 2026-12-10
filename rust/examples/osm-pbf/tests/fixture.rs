@@ -4,7 +4,7 @@
 //!    -- prints BYTE-IDENTICAL stdout: the two decode models and the two execution modes must all agree
 //!    on what the file contains;
 //! 2. that output equals the golden below;
-//! 3. a TRUNCATED file makes osmstat exit nonzero in both models (a framing error must not pass as
+//! 3. a truncated file makes osmstat exit nonzero in both models (a framing error must not pass as
 //!    success), with one `osmstat:` line on stderr;
 //! 4. bad arguments print the usage line and exit 2.
 

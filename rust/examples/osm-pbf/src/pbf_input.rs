@@ -1,11 +1,12 @@
-//! File reading, blob framing and zlib inflate -- the generic .osm.pbf container handling that gets to
-//! the protobuf bytes, none of it RapidProto-specific (`main` does the decode). Each function's error
-//! is the message `main` prints.
+//! File reading, blob framing and zlib inflate, the generic .osm.pbf container handling that gets to
+//! the protobuf bytes. None of it is RapidProto-specific (`main` does the decode). Each function's
+//! error is the message `main` prints.
 //!
 //! A .osm.pbf is a sequence of `[4-byte big-endian length][BlobHeader][Blob]`: the BlobHeader names the
 //! blob's type and size, the Blob wraps the payload raw or zlib-deflated.
 
 use std::io::Read;
+use std::path::Path;
 use std::time::Instant;
 
 use flate2::read::ZlibDecoder;
@@ -53,18 +54,13 @@ pub fn take_blob<'a>(
     Ok(blob)
 }
 
-/// Resolve a Blob's payload once `main` has extracted the oneof members: raw bytes pass through, zlib
-/// inflates into the caller's reused buffer (sized to `raw_size`). The returned slice borrows `raw` or
-/// `inflated`.
-pub fn blob_payload<'a>(
-    raw: &'a [u8],
+/// Inflate a Blob's `zlib_data` into `inflated`, which must come out at exactly `raw_size` bytes. The
+/// returned slice borrows `inflated`.
+pub fn inflate<'a>(
     deflated: &[u8],
     raw_size: i64,
     inflated: &'a mut Vec<u8>,
 ) -> Result<&'a [u8], String> {
-    if deflated.is_empty() {
-        return Ok(raw);
-    }
     if raw_size <= 0 || raw_size > MAX_RAW_SIZE {
         return Err(format!("bad raw_size {raw_size}"));
     }
@@ -86,10 +82,10 @@ pub fn blob_payload<'a>(
     }
 }
 
-/// Read a whole file into memory (the whole payload is mapped at once -- the planet file is large but
-/// this keeps the example simple and the framing a plain slice walk).
-pub fn read_file(path: &str) -> Result<Vec<u8>, String> {
-    std::fs::read(path).map_err(|e| format!("cannot read '{path}': {e}"))
+/// Read a whole file into memory. A planet file is large, but reading it whole keeps the example
+/// simple and the framing a plain slice walk.
+pub fn read_file(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("cannot read '{}': {e}", path.display()))
 }
 
 /// Wall-clock timing for the stderr report.
