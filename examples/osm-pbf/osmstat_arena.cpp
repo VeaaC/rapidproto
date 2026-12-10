@@ -125,7 +125,8 @@ void walk_block(const pbf::PrimitiveBlock* block, Stats& stats,
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) {
+    // No flags: an argument such as --help gets the usage line.
+    if (argc != 2 || argv[1][0] == '-') {
         std::fprintf(stderr, "usage: osmstat-arena <file.osm.pbf>\n");
         return 2;
     }
@@ -133,8 +134,7 @@ int main(int argc, char** argv) {
     osmpbf_input::Stopwatch clock;
     const auto file = osmpbf_input::read_file(argv[1]);
     if (!file) {
-        std::fprintf(stderr, "osmstat: cannot read %s\n", argv[1]);
-        return 1;
+        return 1;  // read_file printed why
     }
     const double t_read = clock.take();
 
@@ -153,23 +153,28 @@ int main(int argc, char** argv) {
 
     std::size_t offset = 0;
     while (const auto header_bytes = osmpbf_input::next_frame(*file, offset)) {
-        const std::size_t frame_offset = offset - header_bytes->size() - 4;
+        // Where the BlobHeader and the Blob start in the file, for the error messages.
+        const std::size_t header_offset = offset - header_bytes->size();
+        const std::size_t blob_offset = offset;
         arena.reset();
         rapidproto::ArenaDecodeError err{};
 
         clock.take();
         const pbf::BlobHeader* header =
             pbf::BlobHeader::decode(rapidproto::ByteView(*header_bytes), arena, &err);
-        const auto blob_bytes = header != nullptr
-                                    ? osmpbf_input::take_blob(*file, offset, header->datasize())
-                                    : std::nullopt;
-        if (!blob_bytes) {
-            std::fprintf(stderr, "osmstat: bad BlobHeader at offset %zu\n", frame_offset);
+        if (header == nullptr) {
+            std::fprintf(stderr, "osmstat: bad BlobHeader at offset %zu (%s)\n", header_offset,
+                         rapidproto::to_string(err).c_str());
             return 1;
+        }
+        const auto blob_bytes = osmpbf_input::take_blob(*file, offset, header->datasize());
+        if (!blob_bytes) {
+            return 1;  // take_blob printed why
         }
         const pbf::Blob* blob = pbf::Blob::decode(rapidproto::ByteView(*blob_bytes), arena, &err);
         if (blob == nullptr) {
-            std::fprintf(stderr, "osmstat: bad Blob at offset %zu\n", frame_offset);
+            std::fprintf(stderr, "osmstat: bad Blob at offset %zu (%s)\n", blob_offset,
+                         rapidproto::to_string(err).c_str());
             return 1;
         }
         t_decode += clock.take();
@@ -209,7 +214,9 @@ int main(int argc, char** argv) {
                 pbf::HeaderBlock::decode(rapidproto::ByteView(*payload), arena, &err);
             t_decode += clock.take();
             if (hb == nullptr) {
-                std::fprintf(stderr, "osmstat: bad OSMHeader block\n");
+                std::fprintf(stderr,
+                             "osmstat: bad OSMHeader block in the Blob at offset %zu (%s)\n",
+                             blob_offset, rapidproto::to_string(err).c_str());
                 return 1;
             }
             for (const std::string_view feature : hb->required_features()) {
@@ -226,8 +233,8 @@ int main(int argc, char** argv) {
                 pbf::PrimitiveBlock::decode(rapidproto::ByteView(*payload), arena, &err);
             t_decode += clock.take();
             if (block == nullptr) {
-                std::fprintf(stderr, "osmstat: bad PrimitiveBlock (code %d at offset %zu)\n",
-                             static_cast<int>(err.code), offset);
+                std::fprintf(stderr, "osmstat: bad PrimitiveBlock in the Blob at offset %zu (%s)\n",
+                             blob_offset, rapidproto::to_string(err).c_str());
                 return 1;
             }
             walk_block(block, stats, key_counts);
@@ -239,7 +246,7 @@ int main(int argc, char** argv) {
         return 1;  // next_frame already reported the framing error
     }
     if (!header_seen) {
-        std::fprintf(stderr, "osmstat: no OSMHeader block -- not an .osm.pbf file?\n");
+        std::fprintf(stderr, "osmstat: no OSMHeader block; is this an .osm.pbf file?\n");
         return 1;
     }
 

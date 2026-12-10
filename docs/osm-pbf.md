@@ -144,11 +144,12 @@ while (const auto header_bytes = osmpbf_input::next_frame(*file, offset)) {
 
     const pbf::BlobHeader* header =
         pbf::BlobHeader::decode(rapidproto::ByteView(*header_bytes), arena, &err);
-    const auto blob_bytes = header != nullptr
-                                ? osmpbf_input::take_blob(*file, offset, header->datasize())
-                                : std::nullopt;
-    if (!blob_bytes) {
+    if (header == nullptr) {
         // print an error and return 1
+    }
+    const auto blob_bytes = osmpbf_input::take_blob(*file, offset, header->datasize());
+    if (!blob_bytes) {
+        return 1;  // take_blob printed why
     }
     const pbf::Blob* blob = pbf::Blob::decode(rapidproto::ByteView(*blob_bytes), arena, &err);
     if (blob == nullptr) {
@@ -270,9 +271,12 @@ st = pbf::Blob{*blob_bytes}.decode(
     [&](pbf::Blob::raw, std::string_view v) { raw = v; },
     [&](pbf::Blob::zlib_data, std::string_view v) { deflated = v; },
     // lzma_data and OBSOLETE_bzip2_data are refused the same way
-    [&](pbf::Blob::lz4_data, std::string_view) { failed = unsupported("lz4"); },
-    [&](pbf::Blob::zstd_data, std::string_view) { failed = unsupported("zstd"); });
-if (!st.ok() || failed) {
+    [&](pbf::Blob::lz4_data, std::string_view) { return unsupported("lz4"); },
+    [&](pbf::Blob::zstd_data, std::string_view) { return unsupported("zstd"); });
+if (st.aborted) {
+    return 1;  // unsupported() printed why
+}
+if (!st.ok()) {
     // print an error and return 1
 }
 const auto payload = osmpbf_input::blob_payload(raw, deflated, raw_size, inflated);
@@ -281,7 +285,10 @@ const auto payload = osmpbf_input::blob_payload(raw, deflated, raw_size, inflate
 To the streaming decoder the oneof's members are [ordinary fields](streaming.md#field-kinds). Each
 has a handler of its own, which takes the member's
 [field tag type](streaming.md#handlers), `pbf::Blob::zlib_data` for example, as its first
-parameter. Inflating waits until `decode` returns, since `raw_size` may come after `zlib_data`.
+parameter. This program's `unsupported()` prints the same message as the arena program's and
+returns `rapidproto::DecodeStatus::abort()`, which
+[ends the decode](streaming.md#errors-and-stopping-early) with `st.aborted` set. Inflating waits
+until `decode` returns, since `raw_size` may come after `zlib_data`.
 
 A data block is decoded twice. The first pass reads the string table and the scaling fields:
 
@@ -296,7 +303,7 @@ rapidproto::DecodeStatus st = pbf::PrimitiveBlock{payload}.decode(
     [&](pbf::PrimitiveBlock::lat_offset, std::int64_t v) { lat_offset = v; },
     [&](pbf::PrimitiveBlock::lon_offset, std::int64_t v) { lon_offset = v; });
 if (!st.ok()) {
-    return false;
+    return st;
 }
 ```
 

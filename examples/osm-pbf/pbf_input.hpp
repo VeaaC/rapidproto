@@ -11,12 +11,14 @@
 
 #include <zlib.h>
 
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 namespace osmpbf_input {
 
@@ -27,12 +29,18 @@ inline constexpr std::uint32_t kMaxBlobHeader = 64u * 1024;
 inline constexpr std::int64_t kMaxBlob = 32 * 1024 * 1024;
 inline constexpr std::int64_t kMaxRawSize = 2 * kMaxBlob;
 
+// The whole file, or nullopt after printing why it can't be read.
 inline std::optional<std::string> read_file(const char* path) {
+    const auto fail = [path](int error) {
+        std::fprintf(stderr, "osmstat: cannot read %s: %s\n", path,
+                     std::generic_category().message(error).c_str());
+        return std::nullopt;
+    };
     // C stdio, not ifstream: libstdc++'s filebuf throws on read errors (e.g. the path is a
     // directory) regardless of the exception mask, which would abort the program.
     std::FILE* const f = std::fopen(path, "rb");
     if (f == nullptr) {
-        return std::nullopt;
+        return fail(errno);
     }
     std::string data;
     char buf[1 << 16];
@@ -41,9 +49,10 @@ inline std::optional<std::string> read_file(const char* path) {
         data.append(buf, got);
     }
     const bool ok = std::ferror(f) == 0;
+    const int error = errno;  // fclose may change it
     std::fclose(f);
     if (!ok) {
-        return std::nullopt;
+        return fail(error);
     }
     return data;
 }
@@ -94,24 +103,32 @@ inline std::optional<std::string_view> take_blob(std::string_view file, std::siz
 
 // Inflate `deflated` into `out`, resized to `raw_size` (validate against kMaxRawSize before
 // calling). The buffer is reused across blocks, and every string_view decoded from a block
-// borrows from it -- it must stay untouched until that block's walk is done.
+// borrows from it -- it must stay untouched until that block's walk is done. On failure, prints
+// why and returns false.
 inline bool inflate_blob(std::string_view deflated, std::size_t raw_size, std::string& out) {
     out.resize(raw_size);
     uLongf dest_len = raw_size;
     const int rc = uncompress(reinterpret_cast<Bytef*>(&out[0]), &dest_len,
                               reinterpret_cast<const Bytef*>(deflated.data()), deflated.size());
-    if (rc != Z_OK || dest_len != raw_size) {
-        std::fprintf(stderr, "osmstat: zlib inflate failed (rc=%d)\n", rc);
-        return false;
+    if (rc == Z_OK && dest_len == raw_size) {
+        return true;
     }
-    return true;
+    if (rc == Z_OK) {
+        std::fprintf(stderr, "osmstat: zlib data inflates to %lu bytes, not raw_size %zu\n",
+                     static_cast<unsigned long>(dest_len), raw_size);
+    } else if (rc == Z_BUF_ERROR) {
+        // The output is full and the stream goes on: more data, or an end that was cut off.
+        std::fprintf(stderr, "osmstat: zlib data doesn't end at raw_size %zu\n", raw_size);
+    } else {
+        std::fprintf(stderr, "osmstat: zlib inflate failed (%s)\n", zError(rc));
+    }
+    return false;
 }
 
 // Resolve a Blob's payload once a main has extracted the oneof members: raw bytes pass
 // through, zlib inflates into the caller's reused buffer. nullopt (already reported) on a bad
 // raw_size or a failed inflate.
-inline std::optional<std::string_view> blob_payload(std::string_view raw,
-                                                    std::string_view deflated,
+inline std::optional<std::string_view> blob_payload(std::string_view raw, std::string_view deflated,
                                                     std::int64_t raw_size, std::string& inflated) {
     if (deflated.empty()) {
         return raw;

@@ -79,8 +79,8 @@ int main() {
         return 1;
     }
 
-    // (3) Malformed input fails CLEANLY with a diagnostic, never UB: truncate mid-record and read
-    // the error's code and byte offset (the pattern a real consumer logs).
+    // (3) Malformed input fails CLEANLY with a diagnostic, never UB: truncate mid-record and print
+    // what went wrong (the pattern a real consumer logs).
     rapidproto::Arena scratch;
     rapidproto::ArenaDecodeError bad{};
     if (demo::Shape::decode(bytes.substr(0, 5), scratch, &bad) != nullptr ||
@@ -88,7 +88,7 @@ int main() {
         std::fprintf(stderr, "consumer: truncated input was not rejected as a wire error\n");
         return 1;
     }
-    std::printf("consumer: truncated input rejected (wire error at byte offset %zu)\n", bad.offset);
+    std::printf("consumer: truncated input rejected (%s)\n", rapidproto::to_string(bad).c_str());
 
     // Both models decoded the same bytes to the same values and agree on the shared enum.
     const bool ok = shape->name() == "hi" && shape->origin() && shape->origin()->x() == 3 &&
@@ -101,6 +101,6 @@ int main() {
         std::fprintf(stderr, "consumer: arena/streaming values disagree\n");
         return 1;
     }
-    std::puts("consumer: arena + streaming decoded demo.Shape consistently (one TU, shared Kind)");
+    std::puts("consumer: arena and streaming agree on demo.Shape (one source file, shared Kind)");
     return 0;
 }

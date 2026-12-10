@@ -42,7 +42,7 @@ int main() {
     // Deferred decode: materialize the Point only now, straight from the stored payload.
     const demo::Point* origin = demo::Point::decode(*shape->origin(), arena);
     if (origin == nullptr) {
-        std::fprintf(stderr, "lean consumer: deferred Point decode failed\n");
+        std::fprintf(stderr, "lean consumer: raw origin decode failed\n");
         return 1;
     }
 
