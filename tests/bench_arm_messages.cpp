@@ -1776,8 +1776,8 @@ int run_arm() {
         // then should cost the SCENARIOS, not the whole bench run (same rule as the upb arm).
         std::fprintf(stderr,
                      "note: cannot load '%s', skipping google_message1 and google_message2; "
-                     "python3 tests/fetch_corpus.py --only protobuf-benchmarks --force fetches "
-                     "it again\n",
+                     "python3 tests/fetch_corpus.py --only protobuf-benchmarks --force restores "
+                     "it\n",
                      gm1.empty() ? RAPIDPROTO_GM1_DATASET : RAPIDPROTO_GM2_DATASET);
         return 0;
     }

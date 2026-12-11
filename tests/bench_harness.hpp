@@ -210,8 +210,9 @@ inline int open_named_event(const char* name) {
         return open_counter(PERF_COUNT_HW_BRANCH_MISSES);
     }
     std::fprintf(stderr,
-                 "warning: unknown RAPIDPROTO_BENCH_EVENT '%s', so there are no xtra/B figures\n"
-                 "note: the events are l1d-miss, llc-miss, dtlb-miss and branch-miss\n",
+                 "warning: RAPIDPROTO_BENCH_EVENT '%s' isn't an event the harness counts; the "
+                 "run goes on without xtra/B\n"
+                 "note: set it to l1d-miss, llc-miss, dtlb-miss or branch-miss\n",
                  name);
     return -1;
 }
