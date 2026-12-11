@@ -35,6 +35,7 @@
 // the exact same core); without it the harness already prefers a performance core on its own.
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -43,6 +44,7 @@
 #include <cstring>
 #include <functional>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #if defined(__linux__)
@@ -140,15 +142,16 @@ inline void prepare_env() {
             CPU_ZERO(&set);
             CPU_SET(chosen, &set);
             const bool ok = sched_setaffinity(0, sizeof set, &set) == 0;
-            if (!json_mode()) {
-                if (ok && chosen_khz > 0) {
+            const int error = errno;
+            if (!ok) {
+                std::fprintf(stderr, "warning: cannot pin to CPU %d: %s; timings may be noisy\n",
+                             chosen, std::generic_category().message(error).c_str());
+            } else if (!json_mode()) {
+                if (chosen_khz > 0) {
                     std::printf("benchmark pinned to CPU %d (max %.0f MHz)\n", chosen,
                                 static_cast<double>(chosen_khz) / 1000.0);
-                } else if (ok) {
-                    std::printf("benchmark pinned to CPU %d\n", chosen);
                 } else {
-                    std::printf("benchmark: failed to pin to CPU %d (measurements may be noisy)\n",
-                                chosen);
+                    std::printf("benchmark pinned to CPU %d\n", chosen);
                 }
             }
         }
@@ -207,8 +210,9 @@ inline int open_named_event(const char* name) {
         return open_counter(PERF_COUNT_HW_BRANCH_MISSES);
     }
     std::fprintf(stderr,
-                 "bench: unknown RAPIDPROTO_BENCH_EVENT '%s' (l1d-miss, llc-miss, "
-                 "dtlb-miss, branch-miss)\n",
+                 "warning: RAPIDPROTO_BENCH_EVENT '%s' isn't an event the harness counts; the "
+                 "run goes on without xtra/B\n"
+                 "note: set it to l1d-miss, llc-miss, dtlb-miss or branch-miss\n",
                  name);
     return -1;
 }
@@ -234,12 +238,22 @@ inline Counters metric_fds() {
                            open_counter(PERF_COUNT_HW_INSTRUCTIONS),
                            extra ? open_named_event(extra) : -1};
 #if defined(__linux__)
-        if (got.cyc < 0 || got.instr < 0) {
+        // sample() reads the counters only when the cycle counter works, and run() takes the
+        // ratios from cycles, so losing that one costs both figures and the cycle-based ratios.
+        if (got.cyc < 0) {
             std::fprintf(stderr,
-                         "\n*** bench: hardware counters unavailable -- cyc/B and ins/B will be "
-                         "n/a,\n***       and convergence falls back to wall-clock time.\n"
-                         "***       Fix (not persistent across reboot):\n"
-                         "***         sudo sysctl -w kernel.perf_event_paranoid=2\n\n");
+                         "warning: %s unavailable, so there are no cyc/B or ins/B figures and "
+                         "the ratios use wall-clock time\n",
+                         got.instr < 0 ? "the hardware counters are" : "the cycle counter is");
+            if (got.instr < 0) {
+                std::fprintf(stderr,
+                             "note: if kernel.perf_event_paranoid is above 2, sudo sysctl -w "
+                             "kernel.perf_event_paranoid=2 allows them until the next reboot\n");
+            }
+        } else if (got.instr < 0) {
+            std::fprintf(stderr,
+                         "warning: the instruction counter is unavailable, so there are no ins/B "
+                         "figures\n");
         }
 #endif
         return got;
@@ -565,13 +579,12 @@ inline Stat stat(std::vector<double> v) {
                           band, verdict);
         }
         std::printf("  %-16s %-11s %-37s %-34s%s\n", scenario, arms[k].label, rate, cmp,
-                    ok ? "" : "  !! CHECKSUM MISMATCH");
+                    ok ? "" : "  checksum mismatch");
     }
     if (ambiguous && !json_mode()) {
         std::printf(
-            "  %-16s (!) noisy: a ratio stayed ambiguous after %.0fs. Close background load;"
-            " on a laptop use AC power + let it cool; optionally pin governor=performance /"
-            " disable turbo (root).\n",
+            "  %-16s noisy: a ratio hadn't settled after %.0f s; close other programs, plug a"
+            " laptop in and let it cool, and run tests/bench_box.sh setup\n",
             scenario, elapsed_ns / 1e9);
     }
     return bad;

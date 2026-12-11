@@ -1640,22 +1640,29 @@ int main() {
         return 0;
     }
     // pin + steady-state warmup + open the cycle/instruction counters, once
-    const bool perf = rpbench::metric_fds().cyc >= 0;
+    (void)rpbench::metric_fds();
     if (!rpbench::json_mode()) {  // human legend; JSON mode emits only NDJSON (tests/bench.py)
-#ifdef RAPIDPROTO_HAVE_PROTOZERO
         std::puts(
-            "rapidproto decode bench (generated / wire / protozero). Each arm vs the baseline:");
-#else
+            "rapidproto streaming program, where generated is the streaming decoder and wire the "
+            "hand-written loop");
         std::puts(
-            "rapidproto decode bench (generated / wire; protozero ABSENT). Each arm vs baseline:");
-#endif
-        std::printf(
-            "  metric: %s; adaptive, self-pinned. '+X%%' = arm out-throughputs baseline;"
-            " verdict SIG=real&>=0.5%% / flat=real&<0.5%% / noise=CI spans 0."
-            " ins/B is placement-invariant: differs => real code change.\n",
-            perf ? "wall-clock GB/s + CPU cycles/byte + retired instructions/byte (perf)"
-                 : "wall-clock GB/s (perf unavailable: kernel.perf_event_paranoid > 2)");
+            "  GB/s by wall clock; cyc/B and ins/B are CPU cycles and retired instructions per "
+            "byte, from hardware counters");
+        std::puts("  rounds repeat until every ratio to the baseline settles");
+        std::puts(
+            "  vs <baseline> +X% +-Y%: throughput X% above the baseline's, with a 95% interval "
+            "of Y%");
+        std::puts(
+            "  [noise] within the interval, [flat] outside it but under 0.5%, [SIG] outside it "
+            "and 0.5% or more");
+        std::puts(
+            "  ins/B hardly moves with code placement, so a different ins/B means different code");
     }
+#ifndef RAPIDPROTO_HAVE_PROTOZERO
+    std::fprintf(stderr,
+                 "note: no protozero headers found, so there are no protozero arms; "
+                 "python3 tests/fetch_corpus.py fetches them, and the next configure adds them\n");
+#endif
     int bad = 0;
     bad += scenario_varint_1byte();
     bad += scenario_varint_multibyte();

@@ -626,8 +626,9 @@ int run_arm() {
         // Degrade, don't fail: the dataset is fetched separately (tests/fetch_osm_dataset.py)
         // and its absence should cost the SCENARIOS, not the whole bench run.
         std::fprintf(stderr,
-                     "note: osm scenarios SKIPPED -- dataset not readable (run "
-                     "tests/fetch_osm_dataset.py)\n");
+                     "note: cannot load '%s', skipping osm_blocks and osm_file; run python3 "
+                     "tests/fetch_osm_dataset.py\n",
+                     RAPIDPROTO_OSM_DATASET);
         return 0;
     }
 
@@ -641,7 +642,7 @@ int run_arm() {
         for (const std::string& p : data.payloads) {
             ::OSMPBF::PrimitiveBlock pb;
             if (!pb.ParseFromArray(p.data(), static_cast<int>(p.size()))) {
-                std::fprintf(stderr, "CHECKSUM MISMATCH (osm): protoc failed to parse a block\n");
+                std::fprintf(stderr, "bench: protoc rejects an OSM block\n");
                 return -1;
             }
             c_protoc += protoc_block_sum(pb);
@@ -649,7 +650,7 @@ int run_arm() {
             const osm_a::PrimitiveBlock* block =
                 osm_a::PrimitiveBlock::decode(rapidproto::ByteView(p), arena);
             if (block == nullptr) {
-                std::fprintf(stderr, "CHECKSUM MISMATCH (osm): arena failed to decode a block\n");
+                std::fprintf(stderr, "bench: the arena decoder rejects an OSM block\n");
                 return -1;
             }
             c_arena += arena_block_sum(block);
@@ -668,11 +669,15 @@ int run_arm() {
             rp_file_sum(data.file, scratch,
                         [&](std::string_view p) { return stream_block_sum(p, s2, &s2_ok); });
         const std::uint64_t c_osmium = osmium_file_sum(data.file);
-        if (!stream_ok || !s2_ok || c_arena != c_protoc || c_arena != c_stream ||
-            c_arena != c_arena_file || c_arena != c_stream_file || c_arena != c_osmium) {
+        if (!stream_ok || !s2_ok) {
+            std::fprintf(stderr, "bench: the streaming decoder rejects an OSM block\n");
+            return -1;
+        }
+        if (c_arena != c_protoc || c_arena != c_stream || c_arena != c_arena_file ||
+            c_arena != c_stream_file || c_arena != c_osmium) {
             std::fprintf(stderr,
-                         "CHECKSUM MISMATCH (osm): arena=%llu protoc=%llu stream=%llu "
-                         "arena-file=%llu stream-file=%llu osmium=%llu\n",
+                         "bench: checksums disagree on the OSM dataset: arena=%llu protoc=%llu "
+                         "stream=%llu arena-file=%llu stream-file=%llu osmium=%llu\n",
                          static_cast<unsigned long long>(c_arena),
                          static_cast<unsigned long long>(c_protoc),
                          static_cast<unsigned long long>(c_stream),
@@ -790,7 +795,7 @@ bool dump(const char* dir) {
     const Loaded data = load_dataset(RAPIDPROTO_OSM_DATASET);
     if (!data.ok) {
         // Degrade, as run_arm() does: the scenarios are skipped, not the rest of the dump.
-        std::fprintf(stderr, "note: osm scenarios not dumped -- '%s' is not readable\n",
+        std::fprintf(stderr, "note: cannot load '%s', so osm_blocks and osm_file aren't dumped\n",
                      RAPIDPROTO_OSM_DATASET);
         return true;
     }
@@ -802,7 +807,7 @@ bool dump(const char* dir) {
         const osm_a::PrimitiveBlock* block =
             osm_a::PrimitiveBlock::decode(rapidproto::ByteView(p), arena);
         if (block == nullptr) {
-            std::fprintf(stderr, "bench: an osm block does not decode\n");
+            std::fprintf(stderr, "bench: the arena decoder rejects an OSM block\n");
             return false;
         }
         sum += arena_block_sum(block);

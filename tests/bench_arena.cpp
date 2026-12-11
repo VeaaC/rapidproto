@@ -715,6 +715,38 @@ int sweep_repeated_varint_types() {
     return bad;
 }
 
+// Notes on what this build leaves out: the parts configure skipped, named as the tables name them,
+// and the protozero arms, which need protozero's headers.
+void note_left_out() {
+    std::vector<const char*> parts;
+#ifndef RAPIDPROTO_HAVE_UPB
+    parts.push_back("the upb arms");
+#endif
+#ifndef RAPIDPROTO_BENCH_MESSAGES
+    parts.insert(parts.end(), {"google_message1", "google_message2"});
+#endif
+#ifndef RAPIDPROTO_BENCH_OSM
+    parts.insert(parts.end(), {"osm_blocks", "osm_file"});
+#endif
+#ifndef RAPIDPROTO_BENCH_COMPUTE
+    parts.push_back("compute Instance");
+#endif
+    if (!parts.empty()) {
+        std::string list;
+        for (std::size_t i = 0; i < parts.size(); ++i) {
+            list += i == 0 ? "" : i + 1 < parts.size() ? ", " : " and ";
+            list += parts[i];
+        }
+        std::fprintf(stderr, "note: this build leaves out %s; configure again to see why\n",
+                     list.c_str());
+    }
+#ifndef RAPIDPROTO_HAVE_PROTOZERO
+    std::fprintf(stderr,
+                 "note: no protozero headers found, so there are no protozero arms; "
+                 "python3 tests/fetch_corpus.py fetches them, and the next configure adds them\n");
+#endif
+}
+
 }  // namespace
 
 int main() {
@@ -792,6 +824,7 @@ int main() {
         std::printf("baseline: libprotobuf %d.%d.%d\n", GOOGLE_PROTOBUF_VERSION / 1000000,
                     GOOGLE_PROTOBUF_VERSION / 1000 % 1000, GOOGLE_PROTOBUF_VERSION % 1000);
     }
+    note_left_out();
 
     // Cross-check correctness first (Dataset, all three decoders).
     rapidproto::Arena setup_arena;
@@ -823,7 +856,9 @@ int main() {
 #endif
     if (mismatch) {
         std::fprintf(
-            stderr, "CHECKSUM MISMATCH arena=%llu protoc=%llu protoc-warm=%llu stream=%llu",
+            stderr,
+            "bench: checksums disagree on 'Dataset': arena=%llu protoc=%llu protoc-warm=%llu "
+            "stream=%llu",
             static_cast<unsigned long long>(c_arena), static_cast<unsigned long long>(c_protoc),
             static_cast<unsigned long long>(c_protoc_warm),
             static_cast<unsigned long long>(c_stream));
@@ -930,11 +965,12 @@ int main() {
                     "\n",
                     mem_a_used, mem_a_held, mem_p_used, mem_p_held);
     } else {
-        std::printf("\npeak memory of the two materializers (bytes, one parse, like-with-like):\n");
-        std::printf("  used (payload):   arena %9zu  protoc %9zu  (%.2fx)\n", mem_a_used,
-                    mem_p_used, static_cast<double>(mem_a_used) / static_cast<double>(mem_p_used));
-        std::printf("  held (reserved):  arena %9zu  protoc %9zu  (%.2fx)\n", mem_a_held,
-                    mem_p_held, static_cast<double>(mem_a_held) / static_cast<double>(mem_p_held));
+        std::printf(
+            "\npeak memory of one Dataset decode in bytes, arena decoder and protoc alike:\n");
+        std::printf("  in use:  arena %9zu  protoc %9zu  (%.2fx)\n", mem_a_used, mem_p_used,
+                    static_cast<double>(mem_a_used) / static_cast<double>(mem_p_used));
+        std::printf("  held:    arena %9zu  protoc %9zu  (%.2fx)\n", mem_a_held, mem_p_held,
+                    static_cast<double>(mem_a_held) / static_cast<double>(mem_p_held));
         std::printf("checksum %llu (all agree)\n", static_cast<unsigned long long>(c_arena));
     }
 
@@ -1065,7 +1101,7 @@ int main() {
         return 1;
     }
     if (g_sink == 0) {  // the sink is what stops the sweeps being optimized away
-        std::puts("\nFAIL: sweep sink untouched -- the measured work was optimized away");
+        std::puts("\nFAIL: every decode in the chunk-cap sweep returned a zero checksum");
         return 2;
     }
     std::puts("\nall checksums agree.");

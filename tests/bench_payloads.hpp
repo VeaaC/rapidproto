@@ -18,6 +18,7 @@
 // the C++ arms load the datasets from their own sources. The Rust runners build none of these
 // files, so they are the runners' whole contract.
 
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -40,12 +41,19 @@ inline const char* payload_dir() {
     return std::getenv("RAPIDPROTO_BENCH_DIR");
 }
 
+// ": <reason>" for a failed call that set errno, or nothing when it didn't.
+inline std::string errno_reason(int error) {
+    return error == 0 ? std::string() : ": " + std::generic_category().message(error);
+}
+
 // Read a whole payload file, fatal on a missing OR empty file (a 0-byte file would otherwise decode as
 // an empty message and silently "measure" nothing rather than erroring).
 inline std::string read_payload(const std::string& path) {
+    errno = 0;
     const std::ifstream in(path, std::ios::binary);
     if (!in) {
-        std::fprintf(stderr, "bench: cannot read '%s'\n", path.c_str());
+        std::fprintf(stderr, "bench: cannot read '%s'%s\n", path.c_str(),
+                     errno_reason(errno).c_str());
         std::exit(1);
     }
     std::ostringstream ss;
@@ -62,13 +70,18 @@ inline std::string read_payload(const std::string& path) {
 inline bool write_payload(const std::filesystem::path& path, const std::string& bytes) {
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
-    std::ofstream file(path, std::ios::binary);
-    if (!ec && file) {
-        file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        file.close();
+    if (ec) {
+        std::fprintf(stderr, "bench: cannot create directory '%s': %s\n",
+                     path.parent_path().string().c_str(), ec.message().c_str());
+        return false;
     }
-    if (ec || !file) {
-        std::fprintf(stderr, "bench: cannot write '%s'\n", path.string().c_str());
+    errno = 0;
+    std::ofstream file(path, std::ios::binary);
+    file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    file.close();  // flushes, so a full disk shows in the stream state
+    if (!file) {
+        std::fprintf(stderr, "bench: cannot write '%s'%s\n", path.string().c_str(),
+                     errno_reason(errno).c_str());
         return false;
     }
     return true;
