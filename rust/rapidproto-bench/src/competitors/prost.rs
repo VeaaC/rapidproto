@@ -16,37 +16,37 @@ pub mod pb {
 
 pub fn dataset() -> Arm {
     Arm::new("prost", |b| {
-        checksum_dataset(&pb::Dataset::decode(b).expect("prost decode"))
+        checksum_dataset(&pb::Dataset::decode(b).expect("prost accepts the payload"))
     })
 }
 
 pub fn bigset() -> Arm {
     Arm::new("prost", |b| {
-        checksum_bigset(&pb::BigSet::decode(b).expect("prost decode"))
+        checksum_bigset(&pb::BigSet::decode(b).expect("prost accepts the payload"))
     })
 }
 
 pub fn big() -> Arm {
     Arm::new("prost", |b| {
-        checksum_big(&pb::Big::decode(b).expect("prost decode"))
+        checksum_big(&pb::Big::decode(b).expect("prost accepts the payload"))
     })
 }
 
 pub fn wideset() -> Arm {
     Arm::new("prost", |b| {
-        checksum_wideset(&pb::WideSet::decode(b).expect("prost decode"))
+        checksum_wideset(&pb::WideSet::decode(b).expect("prost accepts the payload"))
     })
 }
 
 pub fn recordset() -> Arm {
     Arm::new("prost", |b| {
-        checksum_recordset(&pb::RecordSet::decode(b).expect("prost decode"))
+        checksum_recordset(&pb::RecordSet::decode(b).expect("prost accepts the payload"))
     })
 }
 
 pub fn particleset() -> Arm {
     Arm::new("prost", |b| {
-        checksum_particleset(&pb::ParticleSet::decode(b).expect("prost decode"))
+        checksum_particleset(&pb::ParticleSet::decode(b).expect("prost accepts the payload"))
     })
 }
 

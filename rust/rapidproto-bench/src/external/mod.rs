@@ -61,8 +61,8 @@ pub fn scenarios() -> Vec<Scenario> {
 fn gm_not_built() -> Vec<crate::Arm> {
     vec![crate::Arm::unsupported(
         "rapidproto",
-        "not built: build.rs found no corpus (python3 tests/fetch_corpus.py; then \
-         `cargo clean -p rapidproto-bench`)",
+        "built without the corpus; fetch it with python3 tests/fetch_corpus.py, then run \
+         cargo clean -p rapidproto-bench",
     )]
 }
 
@@ -70,6 +70,6 @@ fn gm_not_built() -> Vec<crate::Arm> {
 fn compute_not_built() -> Vec<crate::Arm> {
     vec![crate::Arm::unsupported(
         "rapidproto",
-        "not built: needs the `compute` feature (see src/main.rs)",
+        "built without --features compute",
     )]
 }

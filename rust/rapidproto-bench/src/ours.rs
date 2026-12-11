@@ -16,7 +16,7 @@ pub fn dataset() -> Vec<Arm> {
 /// `dataset`'s memory report (see [`MemFn`](crate::runner::MemFn)), the C++ arena bench's `mem` record.
 pub fn dataset_memory(b: &[u8]) -> (usize, usize) {
     let arena = Arena::new();
-    Dataset::decode(b, &arena).expect("rapidproto decode");
+    Dataset::decode(b, &arena).expect("the arena decoder accepts the payload");
     (arena.bytes_used(), arena.bytes_reserved())
 }
 
@@ -83,6 +83,6 @@ fn stream_dataset(b: &[u8]) -> u64 {
                 },
             })),
         }))
-        .expect("rapidproto stream decode");
+        .expect("the streaming decoder accepts the payload");
     sum
 }

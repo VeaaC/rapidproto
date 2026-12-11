@@ -19,37 +19,47 @@ pub mod pb {
 
 pub fn dataset() -> Arm {
     Arm::new("rust-protobuf", |b| {
-        checksum_dataset(&pb::Dataset::parse_from_bytes(b).expect("rust-protobuf decode"))
+        checksum_dataset(
+            &pb::Dataset::parse_from_bytes(b).expect("rust-protobuf accepts the payload"),
+        )
     })
 }
 
 pub fn bigset() -> Arm {
     Arm::new("rust-protobuf", |b| {
-        checksum_bigset(&pb::BigSet::parse_from_bytes(b).expect("rust-protobuf decode"))
+        checksum_bigset(
+            &pb::BigSet::parse_from_bytes(b).expect("rust-protobuf accepts the payload"),
+        )
     })
 }
 
 pub fn big() -> Arm {
     Arm::new("rust-protobuf", |b| {
-        checksum_big(&pb::Big::parse_from_bytes(b).expect("rust-protobuf decode"))
+        checksum_big(&pb::Big::parse_from_bytes(b).expect("rust-protobuf accepts the payload"))
     })
 }
 
 pub fn wideset() -> Arm {
     Arm::new("rust-protobuf", |b| {
-        checksum_wideset(&pb::WideSet::parse_from_bytes(b).expect("rust-protobuf decode"))
+        checksum_wideset(
+            &pb::WideSet::parse_from_bytes(b).expect("rust-protobuf accepts the payload"),
+        )
     })
 }
 
 pub fn recordset() -> Arm {
     Arm::new("rust-protobuf", |b| {
-        checksum_recordset(&pb::RecordSet::parse_from_bytes(b).expect("rust-protobuf decode"))
+        checksum_recordset(
+            &pb::RecordSet::parse_from_bytes(b).expect("rust-protobuf accepts the payload"),
+        )
     })
 }
 
 pub fn particleset() -> Arm {
     Arm::new("rust-protobuf", |b| {
-        checksum_particleset(&pb::ParticleSet::parse_from_bytes(b).expect("rust-protobuf decode"))
+        checksum_particleset(
+            &pb::ParticleSet::parse_from_bytes(b).expect("rust-protobuf accepts the payload"),
+        )
     })
 }
 

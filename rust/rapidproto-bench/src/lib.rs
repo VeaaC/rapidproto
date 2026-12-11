@@ -31,11 +31,11 @@ macro_rules! arena_arms {
         vec![
             $crate::Arm::new("rapidproto", |b| {
                 let arena = ::rapidproto::Arena::new();
-                $ck(<$ty>::decode(b, &arena).expect("rapidproto decode"))
+                $ck(<$ty>::decode(b, &arena).expect("the arena decoder accepts the payload"))
             }),
             $crate::Arm::new("rapidproto-warm", move |b| {
                 warm.reset();
-                $ck(<$ty>::decode(b, &warm).expect("rapidproto decode"))
+                $ck(<$ty>::decode(b, &warm).expect("the arena decoder accepts the payload"))
             }),
         ]
     }};

@@ -204,22 +204,24 @@ fn report_mem(sc: &Scenario, inputs: &Inputs, cpp: &str, json: bool, decoder: &s
 /// beside the C++ bench's `ins/B`. `ITERS` defaults to ~2 GB of input, so loading the payload stays a
 /// small share of the count.
 pub fn perf(scenarios: Vec<Scenario>, default_arm: &str) {
-    let name = std::env::var("SCENARIO").expect("set SCENARIO to a scenario name (e.g. records)");
+    let name = std::env::var("SCENARIO").unwrap_or_else(|_| {
+        panic!("SCENARIO isn't set; set it to a scenario name, such as records")
+    });
     let arm_name = std::env::var("ARM").unwrap_or_else(|_| default_arm.to_string());
     let dir = payloads::require_dir();
     let sc = scenarios
         .into_iter()
         .find(|s| s.name == name)
-        .unwrap_or_else(|| panic!("unknown SCENARIO {name:?}"));
+        .unwrap_or_else(|| panic!("no scenario named '{name}'"));
     let inputs = payloads::load(&dir, &sc.source);
     let mut arms = (sc.arms)();
     let arm = arms
         .iter_mut()
         .find(|a| a.name == arm_name)
-        .unwrap_or_else(|| panic!("scenario {name:?} has no arm {arm_name:?}"));
+        .unwrap_or_else(|| panic!("scenario '{name}' has no arm '{arm_name}'"));
     let f = arm
         .decoder()
-        .unwrap_or_else(|| panic!("arm {arm_name:?} is unsupported for {name:?}"));
+        .unwrap_or_else(|| panic!("arm '{arm_name}' can't decode scenario '{name}'"));
     let bytes = inputs.bytes;
     let bufs = &inputs.buffers;
     let passes = env_usize("ITERS")
@@ -242,9 +244,9 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
     let opts = Options::from_env();
     if !opts.check_only {
         eprintln!(
-            "\nNOTE: throughput is meaningful only pinned (taskset -c N), aligned \
-             (-Cllvm-args=-align-all-functions=6 -Cllvm-args=-align-loops=64), governor=performance, \
-             turbo/SMT off, one run at a time. ins/B via an external `perf stat -e instructions:u`.\n"
+            "\nnote: throughput means something only for an aligned build pinned with taskset, on a \
+             machine set up with tests/bench_box.sh and running nothing else (rust/README.md has the \
+             commands)\n"
         );
         if !report.legend.is_empty() {
             println!("\n{}\n", report.legend);
@@ -269,15 +271,15 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
         if let [first, ..] = arms.as_slice() {
             if !arms.iter().any(Arm::is_supported) {
                 let reason = first.unsupported_reason().unwrap_or("");
-                eprintln!("note: scenario {name} SKIPPED -- {reason}");
+                eprintln!("note: skipping {name}: {reason}");
                 skipped += 1;
                 continue;
             }
         }
         if sc.source.is_external() && !payloads::present(&opts.dir, &sc.source) {
             eprintln!(
-                "note: scenario {name} SKIPPED -- its input is not in the payload directory (dump it \
-                 from a C++ arena bench built with the dataset fetched; see payloads.rs)"
+                "note: skipping {name}: its input isn't in the payload directory, which \
+                 rapidproto_arena_bench writes only from a build that has the dataset"
             );
             skipped += 1;
             continue;
@@ -301,11 +303,13 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
         // Every arm agreeing on 0 means the input decodes to nothing: an empty or mislabelled payload
         // (a sweep pool of the wrong field), which would otherwise be timed as a skip.
         if agreed[0] == 0 {
-            eprintln!("scenario {name}: every arm's checksum is 0 -- the input decodes to nothing");
+            eprintln!(
+                "error: every arm's checksum on '{name}' is 0, so the input decodes to nothing"
+            );
             return 1;
         }
         if !agreed.iter().all(|&s| s == agreed[0]) {
-            eprintln!("CHECKSUM MISMATCH in scenario {name}:");
+            eprintln!("error: checksums disagree on '{name}':");
             for (a, s) in arms.iter().zip(&sums) {
                 match s {
                     Some(s) => eprintln!("  {:<18} {s:#018x}", a.name),
@@ -323,7 +327,7 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
             .then(|| payloads::cpp_checksum(&opts.dir, &sc.source));
         if cpp_sum.is_some_and(|c| c != agreed[0]) {
             eprintln!(
-                "CHECKSUM MISMATCH in scenario {name}: the arms agree on {:#018x}, the C++ arms on \
+                "error: checksums disagree on '{name}': the arms agree on {:#018x}, the C++ arms on \
                  {:#018x}",
                 agreed[0],
                 cpp_sum.unwrap()
@@ -350,10 +354,11 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
             report_mem(&sc, &inputs, &cpp, opts.json, report.decoder);
             continue;
         }
-        let base = arms[0].decoder().expect("baseline arm must be supported");
+        let base = arms[0].decoder().expect("the baseline arm is supported");
         let passes = calibrate(base, &inputs, opts.inner);
         let meds = measure(&mut arms, &inputs, opts.rounds, passes);
-        let base_gbs = bytes / meds[0].expect("baseline arm must be supported");
+        let base_gbs =
+            bytes / meds[0].expect("ROUNDS is at least 1, so the baseline arm has a time");
         for (i, a) in arms.iter().enumerate() {
             let ub = (report.ub)(name, a.name);
             let cpp_arm = json_str((report.cpp_arm)(a.name));

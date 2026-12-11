@@ -33,7 +33,7 @@ pub mod pb {
 }
 
 fn decode<'a, M: Message<'a>>(bytes: &'a [u8]) -> M {
-    M::decode(bytes).expect("femtopb decode")
+    M::decode(bytes).expect("femtopb accepts the payload")
 }
 
 // femtopb cannot decode `dataset`: `Person` has a `map` field (`counters`) and femtopb rejects maps,
@@ -72,23 +72,23 @@ pub fn particleset() -> Arm {
 // not silently dropped.
 fn checksum_bigset(bs: &pb::BigSet) -> u64 {
     bs.items.iter().fold(0u64, |sum, it| {
-        sum.wrapping_add(checksum_big(&it.expect("femtopb big")))
+        sum.wrapping_add(checksum_big(&it.expect("femtopb decodes BigSet.items")))
     })
 }
 
 fn checksum_big(it: &pb::Big) -> u64 {
     let mut sum = 0u64;
     for n in it.numbers.iter() {
-        sum = sum.wrapping_add(n.expect("femtopb number") as u64);
+        sum = sum.wrapping_add(n.expect("femtopb decodes Big.numbers") as u64);
     }
     for r in it.reals.iter() {
-        sum = sum.wrapping_add(r.expect("femtopb real").to_bits());
+        sum = sum.wrapping_add(r.expect("femtopb decodes Big.reals").to_bits());
     }
     for z in it.zz.iter() {
-        sum = sum.wrapping_add(z.expect("femtopb zz") as u64);
+        sum = sum.wrapping_add(z.expect("femtopb decodes Big.zz") as u64);
     }
     for k in it.kinds.iter() {
-        sum = sum.wrapping_add(k.expect("femtopb kind").to_raw() as u64);
+        sum = sum.wrapping_add(k.expect("femtopb decodes Big.kinds").to_raw() as u64);
     }
     sum
 }
@@ -96,24 +96,24 @@ fn checksum_big(it: &pb::Big) -> u64 {
 fn checksum_wideset(ws: &pb::WideSet) -> u64 {
     let mut sum = 0u64;
     for it in ws.items.iter() {
-        let it = it.expect("femtopb wide");
+        let it = it.expect("femtopb decodes WideSet.items");
         for v in it.a.iter() {
-            sum = sum.wrapping_add(u64::from(v.expect("femtopb a") as u32));
+            sum = sum.wrapping_add(u64::from(v.expect("femtopb decodes Wide.a") as u32));
         }
         for v in it.b.iter() {
-            sum = sum.wrapping_add(u64::from(v.expect("femtopb b") as u32));
+            sum = sum.wrapping_add(u64::from(v.expect("femtopb decodes Wide.b") as u32));
         }
         for v in it.c.iter() {
-            sum = sum.wrapping_add(u64::from(v.expect("femtopb c") as u32));
+            sum = sum.wrapping_add(u64::from(v.expect("femtopb decodes Wide.c") as u32));
         }
         for v in it.d.iter() {
-            sum = sum.wrapping_add(u64::from(v.expect("femtopb d") as u32));
+            sum = sum.wrapping_add(u64::from(v.expect("femtopb decodes Wide.d") as u32));
         }
         for x in it.s.iter() {
-            sum = sum.wrapping_add(x.expect("femtopb s").len() as u64);
+            sum = sum.wrapping_add(x.expect("femtopb decodes Wide.s").len() as u64);
         }
         for x in it.t.iter() {
-            sum = sum.wrapping_add(x.expect("femtopb t").len() as u64);
+            sum = sum.wrapping_add(x.expect("femtopb decodes Wide.t").len() as u64);
         }
     }
     sum
@@ -122,7 +122,7 @@ fn checksum_wideset(ws: &pb::WideSet) -> u64 {
 fn checksum_recordset(rs: &pb::RecordSet) -> u64 {
     let mut sum = 0u64;
     for r in rs.records.iter() {
-        let r = r.expect("femtopb record");
+        let r = r.expect("femtopb decodes RecordSet.records");
         sum = sum
             .wrapping_add(r.f1 as u64)
             .wrapping_add(r.f2 as u64)
@@ -158,7 +158,7 @@ fn checksum_recordset(rs: &pb::RecordSet) -> u64 {
 fn checksum_particleset(ps: &pb::ParticleSet) -> u64 {
     let mut sum = 0u64;
     for p in ps.items.iter() {
-        let p = p.expect("femtopb particle");
+        let p = p.expect("femtopb decodes ParticleSet.items");
         sum = sum
             .wrapping_add(p.id as u64)
             .wrapping_add(u64::from(p.color));
