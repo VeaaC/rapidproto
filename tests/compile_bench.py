@@ -395,14 +395,14 @@ def prepare_cases(case_filter: list[str] | None) -> tuple[list[Case], list[str]]
                     and not fetch_corpus.is_current(CORPUS, source_by_name[c.corpus_source])})
     if stale:
         raise SystemExit(f"corpus sources not at their pinned commits: {', '.join(stale)}\n"
-                         f"note: run tests/fetch_corpus.py to update them")
+                         f"note: run python3 tests/fetch_corpus.py to update them")
     skipped = [c.name for c in cases
                if c.corpus_source
                and not fetch_corpus.is_current(CORPUS, source_by_name[c.corpus_source])]
     cases = [c for c in cases if c.name not in skipped]
     if not cases:
         raise SystemExit("no cases to run, since the corpus isn't fetched\n"
-                         "note: tests/fetch_corpus.py fetches it")
+                         "note: python3 tests/fetch_corpus.py fetches it")
     if skipped:
         print(f"note: skipping {', '.join(skipped)} (corpus not fetched)", file=sys.stderr)
     return cases, skipped
