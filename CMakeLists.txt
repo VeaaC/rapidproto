@@ -617,7 +617,7 @@ if(RAPIDPROTO_BUILD_TESTS)
       target_compile_definitions(rapidproto_arena_bench PRIVATE RAPIDPROTO_HAVE_UPB)
     else()
       message(STATUS
-        "rapidproto: the corpus has no upb sources, skipping upb in the arena benchmark")
+        "rapidproto: the corpus has no upb sources, skipping upb in the arena benchmark program")
       list(APPEND _bench_fetch "python3 tests/fetch_corpus.py")
     endif()
 
@@ -765,7 +765,8 @@ if(RAPIDPROTO_BUILD_TESTS)
     set(COMPUTE_PROTO "${CORPUS_DIR}/googleapis/google/cloud/compute/v1beta/compute.proto")
     if(NOT EXISTS "${COMPUTE_PROTO}")
       message(STATUS
-        "rapidproto: compute.proto isn't in the corpus, skipping the compute Instance benchmark")
+        "rapidproto: compute.proto is missing from the corpus, skipping the compute Instance "
+        "benchmark")
       list(APPEND _bench_fetch "python3 tests/fetch_corpus.py")
     else()
       # Its OWN out-dir: the compute closure drops runtime copies and commons like any
@@ -831,8 +832,8 @@ if(RAPIDPROTO_BUILD_TESTS)
     endif()
   else()
     message(STATUS "rapidproto: protobuf not found, skipping the arena benchmark program")
-  endif()
-  else()
+  endif()  # Protobuf_FOUND
+  else()  # not Linux
     message(STATUS "rapidproto: not building for Linux, skipping the benchmark programs")
   endif()  # Linux-only benches
 endif()
