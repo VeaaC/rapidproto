@@ -300,14 +300,6 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
             .map(|a| a.decoder().map(|d| d.pass(&inputs.buffers)))
             .collect();
         let agreed: Vec<u64> = sums.iter().filter_map(|&s| s).collect();
-        // Every arm agreeing on 0 means the input decodes to nothing: an empty or mislabelled payload
-        // (a sweep pool of the wrong field), which would otherwise be timed as a skip.
-        if agreed[0] == 0 {
-            eprintln!(
-                "error: the input of '{name}' decodes to nothing (every arm's checksum is 0)"
-            );
-            return 1;
-        }
         if !agreed.iter().all(|&s| s == agreed[0]) {
             eprintln!("error: checksums disagree on '{name}':");
             for (a, s) in arms.iter().zip(&sums) {
@@ -320,6 +312,14 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
                     ),
                 }
             }
+            return 1;
+        }
+        // Every arm agreeing on 0 means the input decodes to nothing: an empty or mislabelled payload
+        // (a sweep pool of the wrong field), which would otherwise be timed as a skip.
+        if agreed[0] == 0 {
+            eprintln!(
+                "error: the input of '{name}' decodes to nothing (every arm's checksum is 0)"
+            );
             return 1;
         }
         let cpp_sum = sc
