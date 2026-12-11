@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
 #
-# Quiesce this machine for benchmarking, and put it back afterwards.
+# Set this machine up for benchmarking, and put it back afterwards.
 #
-#   tests/bench_box.sh setup     # apply, saving whatever was there before
+#   tests/bench_box.sh setup     # apply the settings, saving the values they replace
 #   tests/bench_box.sh restore   # put back exactly what setup found
-#   tests/bench_box.sh status    # show current values, no changes
+#   tests/bench_box.sh status    # show the current values without changing them
 #
 # These settings do NOT survive a reboot, which is the whole reason this exists: the bench otherwise
 # produces confident-looking numbers on a box that cannot support them. `tests/bench.py` checks the
@@ -56,7 +56,7 @@ put() {
     }
     if [[ "$(get "$path")" == "$value" ]]; then echo "  ok     $path = $value"; return 0; fi
     if ! sudo -n sh -c "echo $value > $path" 2>/dev/null && ! sudo sh -c "echo $value > $path"; then
-        echo "  FAILED $path = $value (needs root)" >&2
+        echo "  failed $path = $value (needs root)" >&2
         FAILED=$((FAILED + 1))  # accumulate: aborting here would leave the box half-configured
         return 0
     fi
@@ -75,8 +75,8 @@ case "${1:-}" in
 setup)
     mkdir -p "$(dirname "$STATE")"
     if [[ -f "$STATE" ]]; then
-        echo "note: $STATE exists -- keeping the ORIGINAL saved values, not overwriting with"
-        echo "      the current (already-quiesced) ones. Run 'restore' first to re-save."
+        echo "note: $STATE already holds the values from before the first setup," \
+             "and restore puts those back"
     else
         { echo "smt=$(get $SMT)"
           echo "turbo=$(get $TURBO)"
@@ -98,20 +98,21 @@ setup)
                || sudo sysctl -w kernel.perf_event_paranoid=2 >/dev/null; then
                 echo "  set    $PARANOID = 2"
             else
-                echo "  FAILED $PARANOID = 2 (needs root)" >&2
+                echo "  failed $PARANOID = 2 (needs root)" >&2
                 FAILED=$((FAILED + 1))
             fi
         fi
     fi
     if ((FAILED > 0)); then
-        echo "$FAILED setting(s) did not apply -- the box is PARTIALLY configured." >&2
-        echo "Run 'tests/bench_box.sh restore' to put it back, or re-run setup as root." >&2
+        echo "error: $FAILED setting(s) did not apply, so the machine is only partly set up" >&2
+        echo "note: run 'tests/bench_box.sh restore' to undo the settings that did apply," \
+             "or run setup again as root" >&2
         exit 1
     fi
-    echo "done. Restore with: tests/bench_box.sh restore"
+    echo "done; tests/bench_box.sh restore undoes it"
     ;;
 restore)
-    [[ -f "$STATE" ]] || { echo "no saved state at $STATE -- nothing to restore from." >&2; exit 1; }
+    [[ -f "$STATE" ]] || { echo "error: nothing to restore, $STATE doesn't exist" >&2; exit 1; }
     echo "restoring from $STATE:"
     # `|| [[ -n ... ]]`: read returns false on a final line with no trailing newline, which would
     # silently drop that setting -- and the file is deleted afterwards, so it would be lost for good.
@@ -124,19 +125,19 @@ restore)
                      || sudo sysctl -w "kernel.perf_event_paranoid=$value" >/dev/null; then
                       echo "  set    $PARANOID = $value"
                   else
-                      echo "  FAILED $PARANOID = $value (needs root)" >&2
+                      echo "  failed $PARANOID = $value (needs root)" >&2
                       FAILED=$((FAILED + 1))
                   fi ;;
         gov:*)    put "$value" "${key#gov:}" ;;
         esac
     done < "$STATE"
     if ((FAILED > 0 || SKIPPED > 0)); then
-        echo "$((FAILED + SKIPPED)) setting(s) were not replayed; KEEPING $STATE so a re-run can" >&2
-        echo "finish the job (deleting it would lose the original values for good)." >&2
+        echo "error: $((FAILED + SKIPPED)) setting(s) were not restored;" \
+             "$STATE stays for another restore" >&2
         exit 1
     fi
     rm -f "$STATE"
-    echo "done (saved state cleared)."
+    echo "done; the saved values are deleted"
     ;;
 status)
     status
@@ -149,7 +150,8 @@ status)
 *)
     # Print the header's usage block BY CONTENT, not by line number: a comment added above it
     # used to shift a hardcoded '5,9p' onto the wrong lines with nothing noticing.
-    sed -n '/^# Quiesce this machine/,/bench_box.sh status/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '/^# Set this machine up/,/bench_box.sh status/p' "${BASH_SOURCE[0]}" \
+        | sed 's/^# \{0,1\}//'
     echo
     echo "current:"
     status

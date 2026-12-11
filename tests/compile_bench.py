@@ -1,69 +1,72 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Measure what RapidProto's generated decoders cost to COMPILE, and how big they are.
+"""Measure what the generated decoders cost to compile: seconds, .text bytes and peak memory.
 
-Decode throughput is measured by tests/bench.py. This measures the other half of the bargain a
-code generator strikes with its user: build time, code size, and the compiler's peak memory.
-tests/bench.py embeds this sweep into its own snapshots (opt-in: `run`/`experiment` --compile)
-through collect()/render()/compare() below -- one home for the machinery -- so its `table` and
-`diff` show and gate these numbers beside the throughput; this tool stays usable standalone for
-compile-only investigation.
-All three were invisible, and all three scale with the sub-message closure -- `RP_FLATTEN` on every
-message's `rp_decode_into` transitively inlines it, bounded by `LayoutOptions::flatten_budget`. On
-gcc a 10-message nesting chain takes ~7.1s and 174 KB of `.text` (unbounded: ~65s and 599 KB,
-measured at the flatten-budget work),
-where clang takes ~1.7s and 48 KB.
-
-Methodology
------------
-Each translation unit defines **one external-linkage function per message**, taking the input
-as a parameter. That is the load-bearing part, and the reason is narrow: external linkage
-obliges the compiler to emit each body, and an opaque parameter stops it reasoning about the
-input. Measured, an earlier design that merely `#include`d the header emitted ~0 bytes.
-
-The streaming rows additionally forward each value's address to an undefined `extern` sink. Its
-effect on `.text` is NOT a simple increase: A/B'd, it ranges from -34% (gcc/proto3) to +38%
-(clang/chain10), varying by both compiler and schema. It is kept because it makes the streaming
-rows represent a consumer that actually reads the values it is handed -- not because it
-reliably enlarges the measurement.
-
-The message list comes from the ARENA header for BOTH models, so the two models always measure
-the same set. Deriving each model's list from its own header silently diverged: the streaming
-header nests sub-messages inside their parent, so a top-level scan found 23 of descriptor's 34
-messages and the alphabetical cap then sampled a different set per model.
-
-Peak RSS is reported because it is the failure that actually stops a build: one arena TU peaks
-near 1 GB on gcc, against 7 GB CI runners running parallel jobs.
-
-Caveats that the numbers do NOT capture:
-  * The streaming rows use a catch-all callback, which does not recurse into sub-messages. A
-    recursing consumer over one chain10 message costs ~4.0s/47 KB (measured at the
-    flatten-budget work) against the ~1.9s/50.8 KB reported here for all ten, so the streaming column understates a nesting-heavy consumer and
-    is flat in exactly the dimension flatten stresses. Every record carries `recurses: false`.
-  * `.text` includes shared runtime and libstdc++ COMDAT code that is not attributable to the
-    schema, and its size is COMPILER-dependent: a trivial one-message baseline measures ~10.0 KB
-    on gcc against ~4.0 KB on clang. Since the table puts the two side by side, subtract the
-    baseline before reading a gcc/clang `.text` gap as schema code.
-
-Message counts are CAPPED per case only because compiling every decoder of a large schema is
-impractical: the flatten budget (`LayoutOptions::flatten_budget`) bounds closure growth, it does
-not make a 2223-decoder schema cheap. Every record carries the cap and a digest of the exact
-decoders instantiated; `diff` refuses to compare records whose set differs, because those are not
-the same measurement.
-
-Usage:
     python3 tests/compile_bench.py run                    # measure, write a snapshot
     python3 tests/compile_bench.py run --compiler g++-13 --case chain10
-    python3 tests/compile_bench.py table SNAP [SNAP...]
-    python3 tests/compile_bench.py diff OLD NEW           # exit 1 past the threshold
+    python3 tests/compile_bench.py table <snapshot> [<snapshot> ...]
+    python3 tests/compile_bench.py diff <old> <new>       # exit 1 past a threshold
 
-Snapshots follow tests/bench.py's convention (NDJSON, a `{"rec": "snapshot", ...}` header,
-under bench_snapshots/) but carry their own record type: compile seconds and GB/s are not
-comparable quantities. Records are written as they are produced, so an interrupted or OOM-killed
-run still leaves the measurements it completed -- which matters most on the runs peak RSS exists
-to catch.
+`bench.py run --compile` adds the same sweep to a throughput snapshot. docs/benchmark-method.md
+describes the cases and what each number counts.
 """
+
+# Decode throughput is measured by tests/bench.py. This measures the other half of the bargain a
+# code generator strikes with its user: build time, code size, and the compiler's peak memory.
+# tests/bench.py embeds this sweep into its own snapshots (opt-in: `run`/`experiment` --compile)
+# through collect()/render()/compare() below -- one home for the machinery -- so its `table` and
+# `diff` show and gate these numbers beside the throughput; this tool stays usable standalone for
+# compile-only investigation.
+# All three were invisible, and all three scale with the sub-message closure -- `RP_FLATTEN` on
+# every message's `rp_decode_into` transitively inlines it, bounded by
+# `LayoutOptions::flatten_budget`. On gcc a 10-message nesting chain takes ~7.1s and 174 KB of
+# `.text` (unbounded: ~65s and 599 KB, measured at the flatten-budget work), where clang takes
+# ~1.7s and 48 KB.
+#
+# Methodology
+#
+# Each translation unit defines one external-linkage function per message, taking the input as a
+# parameter. That is the load-bearing part, and the reason is narrow: external linkage obliges the
+# compiler to emit each body, and an opaque parameter stops it reasoning about the input.
+# Measured, an earlier design that merely `#include`d the header emitted ~0 bytes.
+#
+# The streaming rows additionally forward each value's address to an undefined `extern` sink. Its
+# effect on `.text` is NOT a simple increase: A/B'd, it ranges from -34% (gcc/proto3) to +38%
+# (clang/chain10), varying by both compiler and schema. It is kept because it makes the streaming
+# rows represent a consumer that actually reads the values it is handed -- not because it
+# reliably enlarges the measurement.
+#
+# The message list comes from the ARENA header for BOTH models, so the two models always measure
+# the same set. Deriving each model's list from its own header silently diverged: the streaming
+# header nests sub-messages inside their parent, so a top-level scan found 23 of descriptor's 34
+# messages and the alphabetical cap then sampled a different set per model.
+#
+# Peak RSS is reported because it is the failure that actually stops a build: one arena TU peaks
+# near 1 GB on gcc, against 16 GB CI runners running parallel jobs.
+#
+# Caveats that the numbers do NOT capture:
+#   * The streaming rows use a catch-all callback, which does not recurse into sub-messages. A
+#     recursing consumer over one chain10 message costs ~4.0s/47 KB (measured at the
+#     flatten-budget work) against the ~1.9s/50.8 KB reported here for all ten, so the streaming
+#     column understates a nesting-heavy consumer and is flat in exactly the dimension flatten
+#     stresses. Every record carries `recurses: false`.
+#   * `.text` includes shared runtime and libstdc++ COMDAT code that is not attributable to the
+#     schema, and its size is COMPILER-dependent: a trivial one-message baseline measures ~10.0 KB
+#     on gcc against ~4.0 KB on clang. Since the table puts the two side by side, subtract the
+#     baseline before reading a gcc/clang `.text` gap as schema code.
+#
+# Message counts are CAPPED per case only because compiling every decoder of a large schema is
+# impractical: the flatten budget (`LayoutOptions::flatten_budget`) bounds closure growth, it does
+# not make a 2223-decoder schema cheap. Every record carries the cap and a digest of the exact
+# decoders instantiated; `diff` refuses to compare records whose set differs, because those are
+# not the same measurement.
+#
+# Snapshots follow tests/bench.py's convention (NDJSON, a `{"rec": "snapshot", ...}` header,
+# under bench_snapshots/) but carry their own record type: compile seconds and GB/s are not
+# comparable quantities. Records are written as they are produced, so an interrupted or
+# OOM-killed run still leaves the measurements it completed -- which matters most on the runs
+# peak RSS exists to catch.
 
 from __future__ import annotations
 
@@ -194,8 +197,8 @@ def namespace_of(header: Path) -> str:
     found = NAMESPACE.findall(header.read_text())
     if len(found) > 1:
         raise SystemExit(
-            f"{header.name} declares {len(found)} top-level namespaces ({', '.join(found)}); "
-            f"this harness assumes one and would qualify names against the wrong one."
+            f"{header.name} declares {len(found)} top-level namespaces ({', '.join(found)}), and "
+            f"the sweep handles only one"
         )
     return found[0] if found else ""
 
@@ -247,7 +250,8 @@ def measure(compiler: str, tu: Path, include: Path) -> tuple[float, int, int]:
 
 
 def emit_tu(path: Path, header: str, namespace: str, names: list[str], model: str) -> None:
-    """One external-linkage function per message (see the module docstring on why)."""
+    """One external-linkage function per message (see the Methodology comment at the top of the
+    file on why)."""
     body = [f'#include "{header}"', "#include <cstddef>", ""]
     if model == "stream":
         # Declared, never defined: with -c there is nothing to link, so the call is opaque and
@@ -282,7 +286,7 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
         else:
             include = root / case.include
         if not schema.is_file():
-            raise SystemExit(f"{case.name}: {schema} not found (moved upstream?)")
+            raise SystemExit(f"{case.name}: {schema} not found; upstream may have moved it")
 
     out = work / f"gen-{case.name}"
     # Generated once PER CASE, not per compiler: collect() calls this for every compiler with the
@@ -299,13 +303,13 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
     stem = schema.relative_to(include).with_suffix("")
     arena_header, stream_header = out / f"{stem}.rp.hpp", out / f"{stem}.rp.stream.hpp"
     if not arena_header.is_file():
-        raise SystemExit(f"{case.name}: generation succeeded but {arena_header} does not exist "
-                         f"-- a generator with a different output layout (an old ref?)")
+        raise SystemExit(f"{case.name}: rapidprotoc ran but wrote no {arena_header}; it may "
+                         f"come from a commit with another output layout")
     names = sorted(set(DECODE_DEF.findall(arena_header.read_text())))
     if not names:
         raise SystemExit(
-            f"{case.name}: found no decoders in {arena_header.name}. The generated shape no "
-            f"longer matches DECODE_DEF, so this would have measured an empty translation unit."
+            f"{case.name}: no decoders found in {arena_header.name}; the generator is from an "
+            f"older commit, or DECODE_DEF no longer matches its output"
         )
     # The per-model roots (PR #50) made the out-of-line spellings ABSOLUTE (`::rp::arena::p3::M`).
     # Strip the arena header's own namespace so `names` is model-agnostic again -- each model's TU
@@ -317,8 +321,8 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
     for name in names:
         if not name.startswith(prefix):
             raise SystemExit(
-                f"{case.name}: decoder {name} is outside {arena_header.name}'s own namespace "
-                f"({arena_ns}) -- DECODE_DEF drifted from the generator's spelling.")
+                f"{case.name}: decoder {name} in {arena_header.name} isn't qualified with "
+                f"{prefix}, which older generators left out")
         relative.append(name[len(prefix):])
     names = relative
     capped = names[: case.max_messages] if case.max_messages else names
@@ -332,9 +336,8 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
         seconds, text, rss = measure(compiler, tu, out)
         if text < MIN_TEXT_PER_DECODER * len(capped):
             raise SystemExit(
-                f"{case.name}/{model}/{compiler}: {text} bytes of .text for {len(capped)} "
-                f"decoders is implausibly small -- the TU measured nothing. Check that "
-                f"DECODE_DEF still matches the generator's output."
+                f"{case.name}/{model}/{compiler}: {text} bytes of .text is too little for "
+                f"{len(capped)} decoders, as if DECODE_DEF had matched the wrong functions"
             )
         records.append({
             "rec": "compile", "case": case.name, "model": model, "compiler": compiler,
@@ -365,9 +368,9 @@ def check_tools(compilers: list[str]) -> None:
         target = Path(resolved).resolve().name
         if target in ("sccache", "distcc", "icecc"):
             raise SystemExit(
-                f"{compiler} resolves to a {target} shim ({resolved} -> "
-                f"{Path(resolved).resolve()}); compile seconds and peak RSS would measure the "
-                f"wrapper, not the compiler. Put the real compiler first on PATH for this run.")
+                f"{compiler} resolves to {target} ({resolved} -> {Path(resolved).resolve()}), "
+                f"whose seconds and memory would be measured in place of the compiler's\n"
+                f"note: put the real compiler first on PATH")
     for binary in ("/usr/bin/time", "objdump"):
         if not shutil.which(binary):
             raise SystemExit(f"{binary} is required")
@@ -384,20 +387,22 @@ def prepare_cases(case_filter: list[str] | None) -> tuple[list[Case], list[str]]
     if case_filter:
         unknown = sorted(set(case_filter) - {c.name for c in CASES})
         if unknown:
-            raise SystemExit(f"unknown case(s): {', '.join(unknown)}")
+            raise SystemExit(f"unknown case(s): {', '.join(unknown)} "
+                             f"(known: {', '.join(c.name for c in CASES)})")
     source_by_name = {s.name: s for s in fetch_corpus.SOURCES}
     stale = sorted({c.corpus_source for c in cases
                     if c.corpus_source and (CORPUS / c.corpus_source).is_dir()
                     and not fetch_corpus.is_current(CORPUS, source_by_name[c.corpus_source])})
     if stale:
-        raise SystemExit(f"corpus sources not at their pinned refs: {', '.join(stale)} -- "
-                         f"re-run tests/fetch_corpus.py")
+        raise SystemExit(f"corpus sources not at their pinned commits: {', '.join(stale)}\n"
+                         f"note: run tests/fetch_corpus.py to update them")
     skipped = [c.name for c in cases
                if c.corpus_source
                and not fetch_corpus.is_current(CORPUS, source_by_name[c.corpus_source])]
     cases = [c for c in cases if c.name not in skipped]
     if not cases:
-        raise SystemExit("no cases to run (corpus not fetched? see tests/fetch_corpus.py)")
+        raise SystemExit("no cases to run, since the corpus isn't fetched\n"
+                         "note: tests/fetch_corpus.py fetches it")
     if skipped:
         print(f"note: skipping {', '.join(skipped)} (corpus not fetched)", file=sys.stderr)
     return cases, skipped
@@ -429,7 +434,7 @@ def progress_line(rec: dict) -> str:
 def cmd_run(args: argparse.Namespace) -> int:
     tool = REPO / "build" / "gcc" / "rapidprotoc"
     if not tool.is_file():
-        raise SystemExit(f"{tool} not found -- build it first (cmake --build --preset gcc)")
+        raise SystemExit(f"{tool} not found; build it with 'cmake --build --preset gcc'")
     compilers = args.compiler or DEFAULT_COMPILERS
     check_tools(compilers)
     cases, skipped = prepare_cases(args.case)
@@ -439,9 +444,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists() and not args.force:
         raise SystemExit(
-            f"{out} exists. Re-running would overwrite it -- and a partial snapshot from an "
-            f"interrupted or OOM-killed run is exactly what you would lose. Pass --force to "
-            f"replace it, or --out to write elsewhere."
+            f"{out} exists\nnote: pass --force to replace it, or --out to write somewhere else"
         )
     written = 0
     with out.open("w") as handle:
@@ -488,13 +491,13 @@ def key(rec: dict) -> tuple:
 def render(records: list[dict], indent: str = "") -> None:
     """The compile-record table body; shared with tests/bench.py's embedded compile section."""
     print(f"{indent}{'case':<12}{'model':<8}{'compiler':<12}{'seconds':>9}{'.text':>11}"
-          f"{'peakRSS':>10}{'msgs':>7}")
+          f"{'peak KB':>10}{'msgs':>7}")
     for rec in sorted(records, key=key):
         print(f"{indent}{rec['case']:<12}{rec['model']:<8}{rec['compiler']:<12}"
               f"{rec['seconds']:>9.2f}{rec['text_bytes']:>11}{rec['peak_rss_kb']:>10}"
               f"{rec['instantiated']:>7}")
-    print(f"{indent}  note: streaming rows use a non-recursing catch-all, so they understate a "
-          "consumer that descends into sub-messages.")
+    print(f"{indent}  note: the streaming rows decode no sub-message, so they understate code "
+          "that does")
 
 
 def cmd_table(args: argparse.Namespace) -> int:
@@ -514,6 +517,12 @@ def cmd_table(args: argparse.Namespace) -> int:
 # .text reproduced byte-identically (any real growth clears 5%), peak RSS within ~1%, and
 # seconds is wall clock, so it alone gets slack for machine load.
 METRIC_THRESHOLDS = {"text_bytes": 5.0, "peak_rss_kb": 10.0, "seconds": 20.0}
+METRIC_NAMES = {"text_bytes": ".text", "peak_rss_kb": "peak memory", "seconds": "seconds"}
+METRIC_UNITS = {"text_bytes": " bytes", "peak_rss_kb": " KB", "seconds": ""}
+
+
+def describe_thresholds(thresholds: dict[str, float]) -> str:
+    return ", ".join(f"{METRIC_NAMES[m]} {v:g}%" for m, v in thresholds.items())
 
 
 def compare(old_records: list[dict], new_records: list[dict],
@@ -544,9 +553,10 @@ def compare(old_records: list[dict], new_records: list[dict],
             checked += 1
             delta = (after - before) / before * 100.0
             if delta > thresholds[metric]:
+                unit = METRIC_UNITS[metric]
                 regressions.append(
-                    f"{'/'.join(key(rec))} {metric}: {before} -> {after}  "
-                    f"(+{delta:.1f}% > {thresholds[metric]:g}%)")
+                    f"{'/'.join(key(rec))} {METRIC_NAMES[metric]}: {before}{unit} -> {after}"
+                    f"{unit}  (+{delta:.1f}% > {thresholds[metric]:g}%)")
         # Count pairs whose metrics were actually comparable. A renamed metric key would
         # otherwise degrade diff to checking nothing while still reporting a pair count.
         if checked:
@@ -566,46 +576,47 @@ def cmd_diff(args: argparse.Namespace) -> int:
     the slack.
     """
     if args.threshold is not None and args.threshold < 0:
-        raise SystemExit("diff: --threshold must be >= 0")
+        raise SystemExit("--threshold must be at least 0")
     old_header, old_records = load(args.old)
     new_header, new_records = load(args.new)
     for name, header in (("old", old_header), ("new", new_header)):
         if header.get("kind") != "compile":
             raise SystemExit(
-                f"{name} snapshot is not a compile-bench snapshot (kind="
-                f"{header.get('kind')!r}); tests/bench.py snapshots measure a different thing."
+                f"the {name} snapshot is not from compile_bench.py\n"
+                f"note: compare bench.py snapshots with 'bench.py diff'"
             )
     if old_header.get("cxxflags") != new_header.get("cxxflags"):
         raise SystemExit(
-            f"compiler flags differ ({old_header.get('cxxflags')} vs "
-            f"{new_header.get('cxxflags')}); the delta would be real but meaningless."
+            f"the snapshots used different compiler flags "
+            f"({' '.join(old_header.get('cxxflags') or [])} and "
+            f"{' '.join(new_header.get('cxxflags') or [])})"
         )
     # An explicit --threshold applies uniformly; the default is the per-metric table.
     thresholds = ({m: args.threshold for m in METRICS} if args.threshold is not None
                   else METRIC_THRESHOLDS)
     regressions, skipped, compared, vanished = compare(old_records, new_records, thresholds)
+    gate_desc = (f"{args.threshold:g}%" if args.threshold is not None else
+                 describe_thresholds(thresholds))
     for missing in vanished:
-        print(f">> MISSING FROM NEW: {'/'.join(missing)}")
+        print(f"missing from the new snapshot: {'/'.join(missing)}")
     for line in skipped:
         print(f"skipped (not the same measurement): {line}")
     for line in regressions:
-        print(f">> REGRESSION {line}")
+        print(f"regression: {line}")
     if vanished:
-        print(f">> {len(vanished)} measurement(s) present in {args.old} are absent from "
-              f"{args.new}. A run that measured FEWER cases must not read as an improvement; "
-              f"re-run the missing cases (corpus not fetched? interrupted? --case filter?).")
+        print(f"FAIL: {len(vanished)} measurement(s) of {args.old} are missing from {args.new}\n"
+              f"note: measure the missing cases again; an unfetched corpus, an interrupted run or "
+              f"--case can leave them out")
         return 1
     if regressions:
+        print(f"FAIL: {len(regressions)} regression(s) beyond {gate_desc}")
         return 1
     # A comparison that matched nothing must never read as success -- snapshots from different
     # compilers share no keys at all, and skipped pairs are not compared pairs.
     if compared == 0:
         raise SystemExit(
-            f"diff compared 0 pairs ({len(skipped)} skipped). The snapshots share no comparable "
-            f"(case, model, compiler) records -- this is not a regression check."
+            f"the snapshots share no comparable measurement ({len(skipped)} skipped)"
         )
-    gate_desc = (f"{args.threshold:g}% (uniform)" if args.threshold is not None else
-                 ", ".join(f"{m} {v:g}%" for m, v in thresholds.items()))
     print(f"OK: {compared} pairs compared ({len(skipped)} skipped), no regression beyond "
           f"{gate_desc}")
     return 0
@@ -617,25 +628,32 @@ def main() -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     run_parser = sub.add_parser("run", help="measure and write a snapshot")
-    run_parser.add_argument("--compiler", action="append",
-                            help=f"repeatable (default: {' '.join(DEFAULT_COMPILERS)})")
-    run_parser.add_argument("--case", action="append",
-                            help=f"repeatable (default: all of {', '.join(c.name for c in CASES)})")
-    run_parser.add_argument("--out", help="snapshot path (default: bench_snapshots/compile-...)")
+    run_parser.add_argument("--compiler", metavar="<compiler>", action="append",
+                            help=f"compile with <compiler> (repeatable; default: "
+                                 f"{' and '.join(DEFAULT_COMPILERS)})")
+    run_parser.add_argument("--case", metavar="<case>", action="append",
+                            help=f"measure only <case>, one of "
+                                 f"{', '.join(c.name for c in CASES)} (repeatable)")
+    run_parser.add_argument("--out", metavar="<file>",
+                            help="write the snapshot to <file> "
+                                 "(default: bench_snapshots/compile-<compilers>-<rev>.ndjson)")
     run_parser.add_argument("--force", action="store_true",
-                            help="overwrite an existing snapshot instead of refusing")
+                            help="replace the snapshot file if it exists")
     run_parser.set_defaults(func=cmd_run)
 
-    table_parser = sub.add_parser("table", help="render one or more snapshots")
-    table_parser.add_argument("snapshots", nargs="+", type=Path)
+    table_parser = sub.add_parser("table", help="show one or more snapshots")
+    table_parser.add_argument("snapshots", metavar="<snapshot>", nargs="+", type=Path,
+                              help="a snapshot file")
     table_parser.set_defaults(func=cmd_table)
 
-    diff_parser = sub.add_parser("diff", help="regression check between two snapshots")
-    diff_parser.add_argument("old", type=Path)
-    diff_parser.add_argument("new", type=Path)
-    diff_parser.add_argument("--threshold", type=float, default=None,
-                             help="uniform percent-growth gate for every metric (default: the "
-                                  "per-metric table -- .text 5, peak RSS 10, seconds 20)")
+    diff_parser = sub.add_parser("diff", help="check a new snapshot against an old one, exit 1 "
+                                              "on a regression")
+    diff_parser.add_argument("old", metavar="<old>", type=Path,
+                             help="the snapshot to compare against")
+    diff_parser.add_argument("new", metavar="<new>", type=Path, help="the snapshot to check")
+    diff_parser.add_argument("--threshold", metavar="<percent>", type=float, default=None,
+                             help=f"fail when any metric grows by more than <percent> (default: "
+                                  f"{describe_thresholds(METRIC_THRESHOLDS).replace('%', '%%')})")
     diff_parser.set_defaults(func=cmd_diff)
 
     args = parser.parse_args()
@@ -643,4 +661,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit as exc:
+        # A refusal is raised as SystemExit(message); print it as an error. Integer exits (the
+        # verdicts, argparse) pass through.
+        if isinstance(exc.code, str):
+            sys.exit(f"error: {exc.code}")
+        raise
