@@ -826,30 +826,19 @@ if(RAPIDPROTO_BUILD_TESTS)
     message(STATUS "rapidproto: protobuf not found, skipping the arena benchmark program")
   endif()  # Protobuf_FOUND
 
-  # Without the corpus's copy, a program's protozero arms compile only if `__has_include` finds an
-  # installed protozero. The arena program also searches the include directories protobuf brings,
-  # so it gets a second check. Both run on every configure, as the corpus checks do.
+  # Without the corpus's copy, the protozero arms compile only if `__has_include` finds an
+  # installed protozero. This checks the default include path, on every configure as the corpus
+  # checks do; the arena program can still find one beside protobuf.
   unset(RAPIDPROTO_INSTALLED_PROTOZERO CACHE)
-  unset(RAPIDPROTO_PROTOBUF_PROTOZERO CACHE)
   if(NOT EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp")
     include(CheckIncludeFileCXX)
     include(CMakePushCheckState)
     cmake_push_check_state(RESET)
     set(CMAKE_REQUIRED_QUIET ON)
     check_include_file_cxx(protozero/pbf_reader.hpp RAPIDPROTO_INSTALLED_PROTOZERO)
-    if(NOT RAPIDPROTO_INSTALLED_PROTOZERO AND TARGET rapidproto_arena_bench)
-      # try_compile can't link an alias or a target built in this tree, so only a plain imported
-      # protobuf gets the check.
-      get_target_property(_protobuf_imported protobuf::libprotobuf IMPORTED)
-      get_target_property(_protobuf_aliased protobuf::libprotobuf ALIASED_TARGET)
-      if(_protobuf_imported AND NOT _protobuf_aliased)
-        set(CMAKE_REQUIRED_LIBRARIES protobuf::libprotobuf)
-        check_include_file_cxx(protozero/pbf_reader.hpp RAPIDPROTO_PROTOBUF_PROTOZERO)
-      endif()
-    endif()
     cmake_pop_check_state()
     if(NOT RAPIDPROTO_INSTALLED_PROTOZERO)
-      if(TARGET rapidproto_arena_bench AND NOT RAPIDPROTO_PROTOBUF_PROTOZERO)
+      if(TARGET rapidproto_arena_bench)
         set(_protozero_programs "both benchmark programs")
       else()
         set(_protozero_programs "the streaming benchmark program")
