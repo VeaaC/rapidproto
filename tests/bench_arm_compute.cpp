@@ -8,6 +8,7 @@
 // Instance::decode gives a different ratio -- these numbers describe this file.)
 #include "bench_arm_compute.hpp"
 
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -72,9 +73,11 @@ std::uint64_t checksum_compute(const google::cloud::compute::v1beta::Instance* i
 // Read the build-time-encoded payload. A missing file is fatal rather than a skipped arm: the
 // arm is compiled in only when CMake found the corpus, so its absence means the build lied.
 std::string read_compute_payload() {
+    errno = 0;
     std::FILE* file = std::fopen(RAPIDPROTO_COMPUTE_PAYLOAD, "rb");
     if (file == nullptr) {
-        std::fprintf(stderr, "cannot open %s\n", RAPIDPROTO_COMPUTE_PAYLOAD);
+        std::fprintf(stderr, "bench: cannot read '%s'%s\n", RAPIDPROTO_COMPUTE_PAYLOAD,
+                     rpbench::errno_reason(errno).c_str());
         std::abort();
     }
     std::string out;
@@ -84,9 +87,11 @@ std::string read_compute_payload() {
         out.append(chunk, got);
     }
     const bool bad = std::ferror(file) != 0;
+    const int error = errno;  // fclose may change it
     std::fclose(file);
     if (bad) {
-        std::fprintf(stderr, "error reading %s\n", RAPIDPROTO_COMPUTE_PAYLOAD);
+        std::fprintf(stderr, "bench: cannot read '%s'%s\n", RAPIDPROTO_COMPUTE_PAYLOAD,
+                     rpbench::errno_reason(error).c_str());
         std::abort();
     }
     return out;
@@ -112,8 +117,8 @@ bool run_arm() {
         // decode), and it catches a truncated or stale payload as a loud failure.
         if (expect == 0) {
             std::fprintf(stderr,
-                         "compute Instance decode produced an empty checksum (payload %s "
-                         "empty or stale?)\n",
+                         "bench: '%s' decodes to a zero checksum; the compute Instance payload "
+                         "may be empty or stale\n",
                          RAPIDPROTO_COMPUTE_PAYLOAD);
             return false;
         }

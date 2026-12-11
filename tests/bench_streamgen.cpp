@@ -1644,18 +1644,26 @@ int main() {
     if (!rpbench::json_mode()) {  // human legend; JSON mode emits only NDJSON (tests/bench.py)
 #ifdef RAPIDPROTO_HAVE_PROTOZERO
         std::puts(
-            "rapidproto decode bench (generated / wire / protozero). Each arm vs the baseline:");
+            "rapidproto streaming benchmark: generated decoder, hand-written wire loop and "
+            "protozero");
 #else
-        std::puts(
-            "rapidproto decode bench (generated / wire; protozero ABSENT). Each arm vs baseline:");
+        std::puts("rapidproto streaming benchmark: generated decoder and hand-written wire loop");
 #endif
-        std::printf(
-            "  metric: %s; adaptive, self-pinned. '+X%%' = arm out-throughputs baseline;"
-            " verdict SIG=real&>=0.5%% / flat=real&<0.5%% / noise=CI spans 0."
-            " ins/B is placement-invariant: differs => real code change.\n",
-            perf ? "wall-clock GB/s + CPU cycles/byte + retired instructions/byte (perf)"
-                 : "wall-clock GB/s (perf unavailable: kernel.perf_event_paranoid > 2)");
+        std::printf("  %s, sampled in rounds until every ratio to arm 0 settles\n",
+                    perf ? "GB/s by wall clock, cyc/B and ins/B by hardware counters"
+                         : "GB/s by wall clock only");
+        std::puts("  vs <arm 0> +X% +-Y%: throughput X% above arm 0's, with a 95% interval of Y%");
+        std::puts(
+            "  [noise] within the interval, [flat] outside it but under 0.5%, [SIG] outside it "
+            "and 0.5% or more");
+        std::puts(
+            "  ins/B doesn't move with code placement, so a different ins/B means different code");
     }
+#ifndef RAPIDPROTO_HAVE_PROTOZERO
+    std::fprintf(stderr,
+                 "note: protozero not found, leaving out the protozero arms; python3 "
+                 "tests/fetch_corpus.py fetches it, then configure again\n");
+#endif
     int bad = 0;
     bad += scenario_varint_1byte();
     bad += scenario_varint_multibyte();

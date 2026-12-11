@@ -1712,8 +1712,8 @@ int scenario(const char* name, const std::string& buf, ProtocFn protoc_sum, Aren
     (void)upb_timed_sum;
 #endif
     if (mismatch) {
-        std::fprintf(stderr, "CHECKSUM MISMATCH (%s): arena=%llu protoc=%llu stream=%llu", name,
-                     static_cast<unsigned long long>(c_arena),
+        std::fprintf(stderr, "bench: checksums disagree on %s: arena=%llu protoc=%llu stream=%llu",
+                     name, static_cast<unsigned long long>(c_arena),
                      static_cast<unsigned long long>(c_protoc),
                      static_cast<unsigned long long>(c_stream));
 #ifdef RAPIDPROTO_HAVE_UPB
@@ -1775,8 +1775,10 @@ int run_arm() {
         // Degrade, don't fail: the paths were baked at configure, and a corpus deleted since
         // then should cost the SCENARIOS, not the whole bench run (same rule as the upb arm).
         std::fprintf(stderr,
-                     "note: google_message scenarios SKIPPED -- dataset payloads not "
-                     "readable (corpus moved since configure?)\n");
+                     "note: cannot load '%s', skipping google_message1 and google_message2; "
+                     "python3 tests/fetch_corpus.py --only protobuf-benchmarks --force fetches "
+                     "it again\n",
+                     gm1.empty() ? RAPIDPROTO_GM1_DATASET : RAPIDPROTO_GM2_DATASET);
         return 0;
     }
     bool gm_handles_ok = false;
@@ -1830,8 +1832,7 @@ bool dump_scenario(const std::filesystem::path& out, const std::string& name, co
     const std::string payload = load_payload(dataset);
     if (payload.empty()) {
         // Degrade, as run_arm() does: the scenario is skipped, not the rest of the dump.
-        std::fprintf(stderr, "note: %s not dumped -- '%s' is not readable\n", name.c_str(),
-                     dataset);
+        std::fprintf(stderr, "note: cannot load '%s', so %s isn't dumped\n", dataset, name.c_str());
         return true;
     }
     rapidproto::Arena arena;
