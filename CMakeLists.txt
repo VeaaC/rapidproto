@@ -472,6 +472,10 @@ if(RAPIDPROTO_BUILD_TESTS)
   # reach, and loop-phase luck. Bench targets ONLY -- consumers' builds are untouched.
   set(RAPIDPROTO_BENCH_ALIGN -falign-functions=64 -falign-loops=64)
   target_compile_options(rapidproto_bench PRIVATE -O3 -DNDEBUG ${RAPIDPROTO_BENCH_ALIGN})
+
+  # The fetch scripts that would bring back a part skipped below.
+  set(_bench_fetch)
+
   # The pinned protozero when the corpus carries it, as in the arena bench below, so both benches
   # measure the same recorded version instead of whatever is installed.
   if(EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp")
@@ -540,9 +544,6 @@ if(RAPIDPROTO_BUILD_TESTS)
     target_compile_options(rapidproto_arena_bench_records_sparse PRIVATE
                            -O3 -DNDEBUG ${RAPIDPROTO_BENCH_ALIGN})
     target_link_libraries(rapidproto_arena_bench PRIVATE rapidproto_arena_bench_records_sparse)
-
-    # The fetch scripts that would bring back a part skipped below.
-    set(_bench_fetch)
 
     # ── upb baseline arm ───────────────────────────────────────────────────────────────────────
     # upb: protobuf upstream's speed-focused C parser -- the honest materializing yardstick.
@@ -821,18 +822,41 @@ if(RAPIDPROTO_BUILD_TESTS)
         RAPIDPROTO_BENCH_COMPUTE
         RAPIDPROTO_COMPUTE_PAYLOAD="${COMPUTE_PAYLOAD}")
     endif()
-
-    # The checks above run at configure time, so fetching alone doesn't bring the parts back.
-    if(_bench_fetch)
-      list(REMOVE_DUPLICATES _bench_fetch)
-      list(SORT _bench_fetch)
-      list(JOIN _bench_fetch " and " _bench_fetch_text)
-      message(STATUS
-        "rapidproto: to add the skipped benchmarks, run ${_bench_fetch_text}, then configure again")
-    endif()
   else()
     message(STATUS "rapidproto: protobuf not found, skipping the arena benchmark program")
   endif()  # Protobuf_FOUND
+
+  # Without the corpus's copy, the protozero arms compile only if `__has_include` finds an
+  # installed protozero. This checks the default include path, on every configure as the corpus
+  # checks do; the arena program can still find one beside protobuf.
+  unset(RAPIDPROTO_INSTALLED_PROTOZERO CACHE)
+  if(NOT EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp")
+    include(CheckIncludeFileCXX)
+    include(CMakePushCheckState)
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_QUIET ON)
+    check_include_file_cxx(protozero/pbf_reader.hpp RAPIDPROTO_INSTALLED_PROTOZERO)
+    cmake_pop_check_state()
+    if(NOT RAPIDPROTO_INSTALLED_PROTOZERO)
+      if(TARGET rapidproto_arena_bench)
+        set(_protozero_programs "both benchmark programs")
+      else()
+        set(_protozero_programs "the streaming benchmark program")
+      endif()
+      message(STATUS
+        "rapidproto: protozero not found, skipping protozero in ${_protozero_programs}")
+      list(APPEND _bench_fetch "python3 tests/fetch_corpus.py")
+    endif()
+  endif()
+
+  # The checks above run at configure time, so fetching alone doesn't bring the parts back.
+  if(_bench_fetch)
+    list(REMOVE_DUPLICATES _bench_fetch)
+    list(SORT _bench_fetch)
+    list(JOIN _bench_fetch " and " _bench_fetch_text)
+    message(STATUS
+      "rapidproto: to add the skipped benchmarks, run ${_bench_fetch_text}, then configure again")
+  endif()
   else()  # not Linux
     message(STATUS "rapidproto: not building for Linux, skipping the benchmark programs")
   endif()  # Linux-only benches
