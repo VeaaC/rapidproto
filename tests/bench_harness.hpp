@@ -210,8 +210,8 @@ inline int open_named_event(const char* name) {
         return open_counter(PERF_COUNT_HW_BRANCH_MISSES);
     }
     std::fprintf(stderr,
-                 "bench: unknown RAPIDPROTO_BENCH_EVENT '%s' (l1d-miss, llc-miss, "
-                 "dtlb-miss, branch-miss)\n",
+                 "warning: unknown RAPIDPROTO_BENCH_EVENT '%s', so there are no xtra/B figures\n"
+                 "note: the events are l1d-miss, llc-miss, dtlb-miss and branch-miss\n",
                  name);
     return -1;
 }
@@ -237,21 +237,22 @@ inline Counters metric_fds() {
                            open_counter(PERF_COUNT_HW_INSTRUCTIONS),
                            extra ? open_named_event(extra) : -1};
 #if defined(__linux__)
-        // run() takes the ratios from cycles when that counter works, so only losing it moves them
-        // to wall-clock time.
-        if (got.cyc < 0 && got.instr < 0) {
+        // sample() reads the counters only when the cycle counter works, and run() takes the
+        // ratios from cycles, so losing that one costs both figures and the cycle-based ratios.
+        if (got.cyc < 0) {
             std::fprintf(stderr,
-                         "warning: hardware counters unavailable, so cyc/B and ins/B are n/a and "
-                         "the ratios use wall-clock time\n"
-                         "note: if kernel.perf_event_paranoid is above 2, sudo sysctl -w "
-                         "kernel.perf_event_paranoid=2 allows them until the next reboot\n");
-        } else if (got.cyc < 0) {
-            std::fprintf(stderr,
-                         "warning: the cycle counter is unavailable, so cyc/B is n/a and the "
-                         "ratios use wall-clock time\n");
+                         "warning: %s unavailable, so there are no cyc/B or ins/B figures and "
+                         "the ratios use wall-clock time\n",
+                         got.instr < 0 ? "the hardware counters are" : "the cycle counter is");
+            if (got.instr < 0) {
+                std::fprintf(stderr,
+                             "note: if kernel.perf_event_paranoid is above 2, sudo sysctl -w "
+                             "kernel.perf_event_paranoid=2 allows them until the next reboot\n");
+            }
         } else if (got.instr < 0) {
             std::fprintf(stderr,
-                         "warning: the instruction counter is unavailable, so ins/B is n/a\n");
+                         "warning: the instruction counter is unavailable, so there are no ins/B "
+                         "figures\n");
         }
 #endif
         return got;
@@ -582,7 +583,7 @@ inline Stat stat(std::vector<double> v) {
     if (ambiguous && !json_mode()) {
         std::printf(
             "  %-16s noisy: a ratio hadn't settled after %.0f s; close other programs, plug a"
-            " laptop in and let it cool, or run tests/bench_box.sh setup\n",
+            " laptop in and let it cool, and run tests/bench_box.sh setup\n",
             scenario, elapsed_ns / 1e9);
     }
     return bad;

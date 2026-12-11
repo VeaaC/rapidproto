@@ -627,7 +627,7 @@ int run_arm() {
         // and its absence should cost the SCENARIOS, not the whole bench run.
         std::fprintf(stderr,
                      "note: cannot load '%s', skipping osm_blocks and osm_file; run python3 "
-                     "tests/fetch_osm_dataset.py to fetch it again\n",
+                     "tests/fetch_osm_dataset.py\n",
                      RAPIDPROTO_OSM_DATASET);
         return 0;
     }

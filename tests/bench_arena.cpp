@@ -742,8 +742,8 @@ void note_left_out() {
     }
 #ifndef RAPIDPROTO_HAVE_PROTOZERO
     std::fprintf(stderr,
-                 "note: no protozero headers found, so there are no protozero arms; fetch the "
-                 "corpus with python3 tests/fetch_corpus.py and configure again\n");
+                 "note: no protozero headers found, so there are no protozero arms; "
+                 "python3 tests/fetch_corpus.py fetches them, and the next configure adds them\n");
 #endif
 }
 
@@ -967,10 +967,10 @@ int main() {
     } else {
         std::printf(
             "\npeak memory of one Dataset decode in bytes, arena decoder and protoc alike:\n");
-        std::printf("  used (payload):   arena %9zu  protoc %9zu  (%.2fx)\n", mem_a_used,
-                    mem_p_used, static_cast<double>(mem_a_used) / static_cast<double>(mem_p_used));
-        std::printf("  held (reserved):  arena %9zu  protoc %9zu  (%.2fx)\n", mem_a_held,
-                    mem_p_held, static_cast<double>(mem_a_held) / static_cast<double>(mem_p_held));
+        std::printf("  in use:  arena %9zu  protoc %9zu  (%.2fx)\n", mem_a_used, mem_p_used,
+                    static_cast<double>(mem_a_used) / static_cast<double>(mem_p_used));
+        std::printf("  held:    arena %9zu  protoc %9zu  (%.2fx)\n", mem_a_held, mem_p_held,
+                    static_cast<double>(mem_a_held) / static_cast<double>(mem_p_held));
         std::printf("checksum %llu (all agree)\n", static_cast<unsigned long long>(c_arena));
     }
 
