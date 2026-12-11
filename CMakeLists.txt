@@ -415,8 +415,8 @@ if(RAPIDPROTO_BUILD_TESTS)
   # protoc's --cpp_out below does NOT create its output directory (rapidprotoc does, but the two
   # rules are independent and either can run first): make it at configure time.
   file(MAKE_DIRECTORY "${BENCH_GEN}")
-  # Matches tests/fetch_corpus.py's default. A corpus fetched with --dest elsewhere will not
-  # be found; the corpus-dependent arms below are skipped with a message rather than silently.
+  # tests/fetch_corpus.py's default. For a corpus fetched with --dest elsewhere, set CORPUS_DIR to
+  # that directory.
   set(CORPUS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/corpus"
       CACHE PATH "Fetched corpus root (tests/fetch_corpus.py)")
   # google_message1/2 datasets: generated in the SAME batch as bench.proto -- one
@@ -541,6 +541,9 @@ if(RAPIDPROTO_BUILD_TESTS)
                            -O3 -DNDEBUG ${RAPIDPROTO_BENCH_ALIGN})
     target_link_libraries(rapidproto_arena_bench PRIVATE rapidproto_arena_bench_records_sparse)
 
+    # The fetch scripts that would bring back a part skipped below.
+    set(_bench_fetch)
+
     # ── upb baseline arm ───────────────────────────────────────────────────────────────────────
     # upb: protobuf upstream's speed-focused C parser -- the honest materializing yardstick.
     # Compiled from the fetched corpus's protobuf checkout (fetch_corpus.py brings upb/ +
@@ -613,9 +616,8 @@ if(RAPIDPROTO_BUILD_TESTS)
       target_link_libraries(rapidproto_arena_bench PRIVATE rapidproto_upb_bench)
       target_compile_definitions(rapidproto_arena_bench PRIVATE RAPIDPROTO_HAVE_UPB)
     else()
-      message(STATUS
-        "arena bench: upb baseline arm SKIPPED -- corpus not fetched (or fetched before the "
-        "upb patterns landed). Run: python3 tests/fetch_corpus.py")
+      message(STATUS "rapidproto: the corpus has no upb sources, skipping the upb arm")
+      list(APPEND _bench_fetch tests/fetch_corpus.py)
     endif()
 
     # ── google_message1/2 scenarios ────────────────────────────────────────────────────────────
@@ -667,8 +669,9 @@ if(RAPIDPROTO_BUILD_TESTS)
         RAPIDPROTO_GM2_DATASET="${GM2_DIR}/dataset.google_message2.pb")
     else()
       message(STATUS
-        "arena bench: google_message1/2 scenarios SKIPPED -- protobuf-benchmarks corpus not "
-        "fetched. Run: python3 tests/fetch_corpus.py")
+        "rapidproto: google_message1 and google_message2 aren't in the corpus, skipping their "
+        "scenarios")
+      list(APPEND _bench_fetch tests/fetch_corpus.py)
     endif()
 
     # The pinned protozero, whenever the corpus carries it: the Dataset arm's protozero baseline
@@ -688,10 +691,26 @@ if(RAPIDPROTO_BUILD_TESTS)
     set(OSM_DATASET "${CORPUS_DIR}/osm/bremen-250101.osm.pbf")
     find_package(ZLIB QUIET)
     find_package(Threads QUIET)
-    if(EXISTS "${OSM_DATASET}"
-       AND EXISTS "${CORPUS_DIR}/libosmium/include/osmium/io/pbf_input.hpp"
-       AND EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp"
-       AND ZLIB_FOUND AND Threads_FOUND)
+    set(_osm_missing)
+    if(NOT EXISTS "${CORPUS_DIR}/libosmium/include/osmium/io/pbf_input.hpp")
+      list(APPEND _osm_missing libosmium)
+      list(APPEND _bench_fetch tests/fetch_corpus.py)
+    endif()
+    if(NOT EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp")
+      list(APPEND _osm_missing protozero)
+      list(APPEND _bench_fetch tests/fetch_corpus.py)
+    endif()
+    if(NOT EXISTS "${OSM_DATASET}")
+      list(APPEND _osm_missing bremen-250101.osm.pbf)
+      list(APPEND _bench_fetch tests/fetch_osm_dataset.py)
+    endif()
+    if(NOT ZLIB_FOUND)
+      list(APPEND _osm_missing zlib)
+    endif()
+    if(NOT Threads_FOUND)
+      list(APPEND _osm_missing Threads)
+    endif()
+    if(NOT _osm_missing)
       add_custom_command(
         OUTPUT "${BENCH_GEN}/osmformat.pb.cc" "${BENCH_GEN}/osmformat.pb.h"
         COMMAND ${Protobuf_PROTOC_EXECUTABLE} --cpp_out=${BENCH_GEN}
@@ -713,10 +732,12 @@ if(RAPIDPROTO_BUILD_TESTS)
         "${CORPUS_DIR}/libosmium/include")
       target_link_libraries(rapidproto_arena_bench PRIVATE ZLIB::ZLIB Threads::Threads)
     else()
-      message(STATUS
-        "arena bench: osm scenarios SKIPPED -- needs the corpus (libosmium/protozero pins: "
-        "python3 tests/fetch_corpus.py), the dataset (python3 tests/fetch_osm_dataset.py), "
-        "zlib, and Threads.")
+      list(POP_BACK _osm_missing _osm_last)
+      list(JOIN _osm_missing ", " _osm_text)
+      if(_osm_text)
+        string(APPEND _osm_text " and ")
+      endif()
+      message(STATUS "rapidproto: ${_osm_text}${_osm_last} not found, skipping the OSM scenarios")
     endif()
 
     # ── large real-world schema arm ────────────────────────────────────────────────────────────
@@ -732,13 +753,10 @@ if(RAPIDPROTO_BUILD_TESTS)
     #
     # The decoder is generated under the `rp` namespace prefix so RapidProto's
     # google::cloud::compute types cannot collide with anything protoc emits in the same TU.
-    # CORPUS_DIR: defined once, beside the upb arm above.
     set(COMPUTE_PROTO "${CORPUS_DIR}/googleapis/google/cloud/compute/v1beta/compute.proto")
     if(NOT EXISTS "${COMPUTE_PROTO}")
-      message(STATUS
-        "arena bench: large-schema (compute.proto) arm SKIPPED -- corpus not fetched. "
-        "Run python3 tests/fetch_corpus.py, then re-run cmake. Note that fetching alone does "
-        "NOT re-trigger this check: the guard is configure-time.")
+      message(STATUS "rapidproto: compute.proto not found, skipping the compute Instance scenario")
+      list(APPEND _bench_fetch tests/fetch_corpus.py)
     else()
       # Its OWN out-dir: the compute closure drops runtime copies and commons like any
       # generation, and two rapidproto_generate targets sharing one OUT_DIR is exactly the
@@ -755,8 +773,6 @@ if(RAPIDPROTO_BUILD_TESTS)
       # The entry's generated header, named for the payload rule's file-level dependency below.
       set(COMPUTE_GEN "${COMPUTE_OUT}/google/cloud/compute/v1beta/compute.rp.hpp")
 
-      # The payload: a synthesized Instance, text-format -> wire bytes via protoc at build time,
-      # so nothing derived is committed and a corpus pin bump cannot leave a stale payload.
       # The payload: a synthesized Instance encoded to wire bytes at build time, so nothing
       # derived is committed and a corpus pin bump cannot leave a stale payload. The script owns
       # the protoc call so it can write atomically (a shell `>` redirect leaves a zero-byte file
@@ -794,6 +810,17 @@ if(RAPIDPROTO_BUILD_TESTS)
         RAPIDPROTO_BENCH_COMPUTE
         RAPIDPROTO_COMPUTE_PAYLOAD="${COMPUTE_PAYLOAD}")
     endif()
+
+    # The checks above run at configure time, so fetching alone doesn't bring the parts back.
+    if(_bench_fetch)
+      list(REMOVE_DUPLICATES _bench_fetch)
+      list(JOIN _bench_fetch " and " _bench_fetch_text)
+      message(STATUS "rapidproto: run ${_bench_fetch_text}, then configure again")
+    endif()
+  else()
+    message(STATUS "rapidproto: protobuf not found, skipping the arena benchmark program")
   endif()
+  else()
+    message(STATUS "rapidproto: not building for Linux, skipping the benchmark programs")
   endif()  # Linux-only benches
 endif()
