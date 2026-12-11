@@ -88,7 +88,10 @@ fn external() {
         }
         cfg.compile(entries).unwrap_or_else(|e| {
             let names: Vec<String> = entries.iter().map(|p| p.display().to_string()).collect();
-            panic!("rapidproto-build generates {}: {e:?}", names.join(", "))
+            panic!(
+                "rapidproto-build generates decoders for {}: {e:?}",
+                names.join(", ")
+            )
         });
     };
 

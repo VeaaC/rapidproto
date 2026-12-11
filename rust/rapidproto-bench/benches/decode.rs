@@ -354,7 +354,8 @@ macro_rules! scenario {
                 let mut arena = Arena::new();
                 b.iter(|| {
                     arena.reset();
-                    let m = <$ty>::decode(black_box(payload), &arena).unwrap();
+                    let m = <$ty>::decode(black_box(payload), &arena)
+                        .expect("the arena decoder accepts the payload");
                     black_box($ck(m))
                 });
             });
@@ -362,7 +363,8 @@ macro_rules! scenario {
             $group.bench_function($name, |b| {
                 b.iter(|| {
                     let arena = Arena::new();
-                    let m = <$ty>::decode(black_box(payload), &arena).unwrap();
+                    let m = <$ty>::decode(black_box(payload), &arena)
+                        .expect("the arena decoder accepts the payload");
                     black_box($ck(m))
                 });
             });
@@ -485,7 +487,8 @@ fn sweep_bench(c: &mut Criterion) {
                 let buf = &inputs.buffers[at % inputs.buffers.len()];
                 at += 1;
                 arena.reset();
-                let m = Big::decode(black_box(buf.as_slice()), &arena).unwrap();
+                let m = Big::decode(black_box(buf.as_slice()), &arena)
+                    .expect("the arena decoder accepts the payload");
                 black_box(checksum_big(m))
             });
         });

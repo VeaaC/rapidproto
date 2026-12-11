@@ -119,8 +119,7 @@ pub fn cpp_checksum(dir: &Path, source: &Source) -> u64 {
     };
     assert!(
         path.is_file(),
-        "'{}' is missing; write the payload directory again with rapidproto_arena_bench, which \
-         now records the C++ checksums",
+        "'{}' is missing; write the payload directory again with rapidproto_arena_bench",
         path.display()
     );
     let text = String::from_utf8(read(&path)).unwrap_or_default();

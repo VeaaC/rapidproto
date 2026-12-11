@@ -6,7 +6,8 @@
 // toolchain-bearing step (see rapidproto-bench's `src/main.rs` header for the from-source protoc build).
 //
 // protoc is located via `RAPIDPROTO_UPB_PROTOC` (an absolute path to the matching protoc), falling
-// back to `protoc` on `$PATH`. A missing / wrong-version binary surfaces as the codegen's own panic.
+// back to `protoc` on `$PATH`. A missing binary fails the `expect` below; a wrong version panics
+// inside the codegen.
 use std::path::{Path, PathBuf};
 
 fn main() {
@@ -30,7 +31,8 @@ fn main() {
         .output_dir(&out)
         .generate_and_compile()
         .expect(
-            "protobuf-codegen generates bench.proto with a protoc of the crate's version, 36.2 (set \
-             RAPIDPROTO_UPB_PROTOC to one; rapidproto-bench's src/main.rs shows how to build it)",
+            "protobuf-codegen generates code for bench.proto with a protoc of the crate's version, \
+             36.2 (set RAPIDPROTO_UPB_PROTOC to one; rapidproto-bench's src/main.rs shows how to \
+             build it)",
         );
 }

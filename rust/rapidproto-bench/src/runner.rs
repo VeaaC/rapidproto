@@ -205,7 +205,7 @@ fn report_mem(sc: &Scenario, inputs: &Inputs, cpp: &str, json: bool, decoder: &s
 /// small share of the count.
 pub fn perf(scenarios: Vec<Scenario>, default_arm: &str) {
     let name = std::env::var("SCENARIO").unwrap_or_else(|_| {
-        panic!("SCENARIO isn't set; set it to a name from the runner's scenario column")
+        panic!("SCENARIO isn't set; give it a name from the runner's scenario column")
     });
     let arm_name = std::env::var("ARM").unwrap_or_else(|_| default_arm.to_string());
     let dir = payloads::require_dir();
