@@ -477,9 +477,14 @@ if(RAPIDPROTO_BUILD_TESTS)
   set(_bench_fetch)
 
   # The pinned protozero when the corpus carries it, as in the arena bench below, so both benches
-  # measure the same recorded version instead of whatever is installed. Without it, the protozero
-  # arms of both programs compile only if the compiler finds an installed protozero
-  # (`__has_include`). The check runs on every configure, as the corpus checks do.
+  # measure the same recorded version instead of whatever is installed. Without it, a program's
+  # protozero arms compile only if the compiler finds an installed protozero on that program's
+  # include path (`__has_include`), so configure checks the default path here and adds the arena
+  # program's protobuf directories below. The checks run on every configure, as the corpus checks
+  # do. _protozero_missing lists the programs left without protozero.
+  set(_protozero_missing)
+  unset(RAPIDPROTO_INSTALLED_PROTOZERO CACHE)
+  unset(RAPIDPROTO_PROTOBUF_PROTOZERO CACHE)
   if(EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp")
     target_include_directories(rapidproto_bench SYSTEM PRIVATE "${CORPUS_DIR}/protozero/include")
   else()
@@ -487,13 +492,10 @@ if(RAPIDPROTO_BUILD_TESTS)
     include(CMakePushCheckState)
     cmake_push_check_state(RESET)
     set(CMAKE_REQUIRED_QUIET ON)
-    unset(RAPIDPROTO_INSTALLED_PROTOZERO CACHE)
     check_include_file_cxx(protozero/pbf_reader.hpp RAPIDPROTO_INSTALLED_PROTOZERO)
     cmake_pop_check_state()
     if(NOT RAPIDPROTO_INSTALLED_PROTOZERO)
-      message(STATUS
-        "rapidproto: protozero not found, skipping protozero in both benchmark programs")
-      list(APPEND _bench_fetch "python3 tests/fetch_corpus.py")
+      list(APPEND _protozero_missing streaming)
     endif()
   endif()
 
@@ -697,6 +699,16 @@ if(RAPIDPROTO_BUILD_TESTS)
     if(EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp")
       target_include_directories(rapidproto_arena_bench SYSTEM PRIVATE
         "${CORPUS_DIR}/protozero/include")
+    elseif(_protozero_missing)
+      # Not on the default path, but this program also searches protobuf's include directories.
+      cmake_push_check_state(RESET)
+      set(CMAKE_REQUIRED_QUIET ON)
+      set(CMAKE_REQUIRED_LIBRARIES protobuf::libprotobuf)
+      check_include_file_cxx(protozero/pbf_reader.hpp RAPIDPROTO_PROTOBUF_PROTOZERO)
+      cmake_pop_check_state()
+      if(NOT RAPIDPROTO_PROTOBUF_PROTOZERO)
+        list(APPEND _protozero_missing arena)
+      endif()
     endif()
 
     # ── OSM PBF scenarios ──────────────────────────────────────────────────────────────────────
@@ -840,6 +852,19 @@ if(RAPIDPROTO_BUILD_TESTS)
   else()
     message(STATUS "rapidproto: protobuf not found, skipping the arena benchmark program")
   endif()  # Protobuf_FOUND
+
+  # An installed protozero can only come from the default path or protobuf's directories, so the
+  # arena program lacks it only when the streaming program does too.
+  if(_protozero_missing STREQUAL "streaming;arena")
+    message(STATUS
+      "rapidproto: protozero not found, skipping protozero in both benchmark programs")
+  elseif(_protozero_missing)
+    message(STATUS
+      "rapidproto: protozero not found, skipping protozero in the streaming benchmark program")
+  endif()
+  if(_protozero_missing)
+    list(APPEND _bench_fetch "python3 tests/fetch_corpus.py")
+  endif()
 
   # The checks above run at configure time, so fetching alone doesn't bring the parts back.
   if(_bench_fetch)
