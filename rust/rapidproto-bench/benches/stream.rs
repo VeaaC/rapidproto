@@ -19,7 +19,7 @@ use rapidproto_bench::stream;
 
 fn stream_bench(c: &mut Criterion) {
     let Some(dir) = std::env::var_os("RAPIDPROTO_BENCH_DIR") else {
-        eprintln!("stream: skipped (the payloads need RAPIDPROTO_BENCH_DIR)");
+        eprintln!("note: skipping stream: the payloads need RAPIDPROTO_BENCH_DIR");
         return;
     };
     let dir = std::path::PathBuf::from(dir);
@@ -38,13 +38,13 @@ fn stream_bench(c: &mut Criterion) {
             }
             if !payloads::present(&dir, &sc.source) {
                 eprintln!(
-                    "{group_name}: {} skipped (not in the payload directory)",
+                    "note: skipping {group_name}/{}: its input isn't in the payload directory",
                     sc.name
                 );
                 continue;
             }
             let mut arms = (sc.arms)();
-            let generated = arms[0].decoder().expect("the generated arm");
+            let generated = arms[0].decoder().expect("the generated arm is supported");
             // Loaded on first use: criterion runs only the benches its name filter selects.
             let inputs = OnceCell::new();
             group.throughput(Throughput::Bytes(

@@ -452,7 +452,7 @@ fn decode_bench(c: &mut Criterion) {
 // subset with criterion's name filter (`cargo bench .. -- "rv fx3"`).
 fn sweep_bench(c: &mut Criterion) {
     let Some(dir) = std::env::var_os("RAPIDPROTO_BENCH_DIR") else {
-        eprintln!("decode_rv: skipped (the sweep pools need RAPIDPROTO_BENCH_DIR)");
+        eprintln!("note: skipping decode_rv: the sweep pools need RAPIDPROTO_BENCH_DIR");
         return;
     };
     let dir = std::path::PathBuf::from(dir);
@@ -467,7 +467,7 @@ fn sweep_bench(c: &mut Criterion) {
         }
         if !payloads::present(&dir, &sc.source) {
             eprintln!(
-                "decode_rv: {} skipped (not in the payload directory)",
+                "note: skipping decode_rv/{}: its pool isn't in the payload directory",
                 sc.name
             );
             continue;
@@ -498,7 +498,7 @@ fn sweep_bench(c: &mut Criterion) {
 // block), so samples are few and long, like the sweeps'.
 fn external_bench(c: &mut Criterion) {
     let Some(dir) = std::env::var_os("RAPIDPROTO_BENCH_DIR") else {
-        eprintln!("decode_external: skipped (the datasets' inputs need RAPIDPROTO_BENCH_DIR)");
+        eprintln!("note: skipping decode_external: the datasets' inputs need RAPIDPROTO_BENCH_DIR");
         return;
     };
     let dir = std::path::PathBuf::from(dir);
@@ -507,7 +507,7 @@ fn external_bench(c: &mut Criterion) {
     for sc in rapidproto_bench::external::scenarios() {
         if !payloads::present(&dir, &sc.source) {
             eprintln!(
-                "decode_external: {} skipped (not in the payload directory)",
+                "note: skipping decode_external/{}: its input isn't in the payload directory",
                 sc.name
             );
             continue;
@@ -521,11 +521,11 @@ fn external_bench(c: &mut Criterion) {
         for mut arm in (sc.arms)() {
             // An unsupported arm stands for a scenario this build has no decoder for.
             if let Some(reason) = arm.unsupported_reason() {
-                eprintln!("decode_external: {} skipped ({reason})", sc.name);
+                eprintln!("note: skipping decode_external/{}: {reason}", sc.name);
                 continue;
             }
             let id = format!("{}/{}", sc.name, arm.name);
-            let f = arm.decoder().expect("a supported arm");
+            let f = arm.decoder().expect("the arm is supported");
             group.bench_function(id, |b| {
                 let inputs = inputs.get_or_init(|| payloads::load(&dir, &sc.source));
                 b.iter(|| black_box(f.decode(black_box(&inputs.buffers[0]))));

@@ -205,7 +205,7 @@ fn report_mem(sc: &Scenario, inputs: &Inputs, cpp: &str, json: bool, decoder: &s
 /// small share of the count.
 pub fn perf(scenarios: Vec<Scenario>, default_arm: &str) {
     let name = std::env::var("SCENARIO").unwrap_or_else(|_| {
-        panic!("SCENARIO isn't set; set it to a scenario name, such as records")
+        panic!("SCENARIO isn't set; set it to a name from the runner's scenario column")
     });
     let arm_name = std::env::var("ARM").unwrap_or_else(|_| default_arm.to_string());
     let dir = payloads::require_dir();
@@ -304,7 +304,7 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
         // (a sweep pool of the wrong field), which would otherwise be timed as a skip.
         if agreed[0] == 0 {
             eprintln!(
-                "error: every arm's checksum on '{name}' is 0, so the input decodes to nothing"
+                "error: the input of '{name}' decodes to nothing (every arm's checksum is 0)"
             );
             return 1;
         }
@@ -405,7 +405,7 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
         report_mem(&sc, &inputs, &cpp, opts.json, report.decoder);
     }
     if ran == 0 {
-        eprintln!("no scenario ran ({skipped} skipped)");
+        eprintln!("error: no scenario ran ({skipped} skipped)");
         return 1;
     }
     if opts.check_only {

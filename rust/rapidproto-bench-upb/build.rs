@@ -30,8 +30,7 @@ fn main() {
         .output_dir(&out)
         .generate_and_compile()
         .expect(
-            "protobuf-codegen (google-upb): codegen failed -- need a protoc whose version EXACTLY \
-             matches the crate (36.2). Set RAPIDPROTO_UPB_PROTOC to one (see rapidproto-bench \
-             src/main.rs).",
+            "protobuf-codegen generates bench.proto with a protoc of the crate's version, 36.2 (set \
+             RAPIDPROTO_UPB_PROTOC to one; rapidproto-bench's src/main.rs shows how to build it)",
         );
 }

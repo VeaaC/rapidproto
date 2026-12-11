@@ -61,7 +61,7 @@ pub fn scenarios() -> Vec<Scenario> {
 fn gm_not_built() -> Vec<crate::Arm> {
     vec![crate::Arm::unsupported(
         "rapidproto",
-        "built without the corpus; fetch it with python3 tests/fetch_corpus.py, then run \
+        "built without the fetched corpus; fetch it with python3 tests/fetch_corpus.py, then run \
          cargo clean -p rapidproto-bench",
     )]
 }

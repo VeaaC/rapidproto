@@ -84,7 +84,7 @@ pub fn require_dir() -> PathBuf {
             eprintln!(
                 "error: RAPIDPROTO_BENCH_DIR isn't set\nnote: point it at the payload directory \
                  that rapidproto_arena_bench and rapidproto_bench write when run with \
-                 RAPIDPROTO_BENCH_DUMP_DIR=<dir> (rust/README.md has the commands)"
+                 RAPIDPROTO_BENCH_DUMP_DIR=<dir>, as rust/README.md shows"
             );
             std::process::exit(2);
         }
@@ -119,8 +119,8 @@ pub fn cpp_checksum(dir: &Path, source: &Source) -> u64 {
     };
     assert!(
         path.is_file(),
-        "'{}' is missing, so the payload directory predates the recorded C++ checksums; write it \
-         again with rapidproto_arena_bench",
+        "'{}' is missing; write the payload directory again with rapidproto_arena_bench, which \
+         now records the C++ checksums",
         path.display()
     );
     let text = String::from_utf8(read(&path)).unwrap_or_default();

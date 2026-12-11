@@ -26,7 +26,7 @@ mod generated {
 use generated::*;
 
 pub fn dataset(bytes: &[u8]) -> u64 {
-    let m = Dataset::parse(bytes).expect("google-upb decode");
+    let m = Dataset::parse(bytes).expect("google-upb accepts the payload");
     let v = m.as_view();
     let mut sum = (v.version() as u64).wrapping_add(v.name().as_bytes().len() as u64);
     for p in v.people().iter() {
@@ -64,7 +64,7 @@ pub fn dataset(bytes: &[u8]) -> u64 {
 }
 
 pub fn bigset(bytes: &[u8]) -> u64 {
-    let m = BigSet::parse(bytes).expect("google-upb decode");
+    let m = BigSet::parse(bytes).expect("google-upb accepts the payload");
     let v = m.as_view();
     v.items()
         .iter()
@@ -73,7 +73,7 @@ pub fn bigset(bytes: &[u8]) -> u64 {
 
 /// One `Big` alone -- a varint-sweep payload.
 pub fn big(bytes: &[u8]) -> u64 {
-    let m = Big::parse(bytes).expect("google-upb decode");
+    let m = Big::parse(bytes).expect("google-upb accepts the payload");
     sum_big(m.as_view())
 }
 
@@ -95,7 +95,7 @@ fn sum_big(it: BigView<'_>) -> u64 {
 }
 
 pub fn wideset(bytes: &[u8]) -> u64 {
-    let m = WideSet::parse(bytes).expect("google-upb decode");
+    let m = WideSet::parse(bytes).expect("google-upb accepts the payload");
     let v = m.as_view();
     let mut sum = 0u64;
     for it in v.items().iter() {
@@ -122,7 +122,7 @@ pub fn wideset(bytes: &[u8]) -> u64 {
 }
 
 pub fn recordset(bytes: &[u8]) -> u64 {
-    let m = RecordSet::parse(bytes).expect("google-upb decode");
+    let m = RecordSet::parse(bytes).expect("google-upb accepts the payload");
     let v = m.as_view();
     let mut sum = 0u64;
     for r in v.records().iter() {
@@ -159,7 +159,7 @@ pub fn recordset(bytes: &[u8]) -> u64 {
 }
 
 pub fn particleset(bytes: &[u8]) -> u64 {
-    let m = ParticleSet::parse(bytes).expect("google-upb decode");
+    let m = ParticleSet::parse(bytes).expect("google-upb accepts the payload");
     let v = m.as_view();
     let mut sum = 0u64;
     for p in v.items().iter() {
