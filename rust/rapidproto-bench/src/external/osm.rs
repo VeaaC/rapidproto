@@ -74,7 +74,7 @@ pub fn file_arms() -> Vec<Arm> {
 }
 
 fn decode_block<'a>(payload: &'a [u8], arena: &'a Arena<'a>) -> &'a PrimitiveBlock<'a> {
-    PrimitiveBlock::decode(payload, arena).expect("rapidproto decode")
+    PrimitiveBlock::decode(payload, arena).expect("the arena decoder accepts the block")
 }
 
 // --- the checksum, one spec for every arm (bench_arm_osm.hpp) -------------------------------------
@@ -283,7 +283,7 @@ fn stream_block_sum<'a>(payload: &'a [u8], strings: &mut Vec<&'a [u8]>) -> u64 {
             lon_offset => |v| lon_off = v,
             date_granularity => |v| date_gran = i64::from(v),
         })
-        .expect("rapidproto stream decode");
+        .expect("the streaming decoder accepts the block");
 
     let mut w = Walk {
         strings,
@@ -392,7 +392,7 @@ fn stream_block_sum<'a>(payload: &'a [u8], strings: &mut Vec<&'a [u8]>) -> u64 {
                 }))
             },
         }))
-        .expect("rapidproto stream decode");
+        .expect("the streaming decoder accepts the block");
     w.h
 }
 

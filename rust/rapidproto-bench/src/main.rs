@@ -39,11 +39,11 @@ fn main() {
     let report = Report {
         decoder: "rust-ecosystem",
         ub: has_unaligned_fixed_slice_ub,
-        legend: "‡ = the arm's decoder for this message has UNDEFINED BEHAVIOUR: it reads the packed \
-                 fixed-width float field `Big.reals` (`repeated double`) as an unaligned borrowed \
-                 slice, on any payload that carries it (only `big` and `big_fixed` do). It happens to \
-                 work on x86, but the decoder is unsound -- flag it in any table built from these \
-                 numbers. (`ub_unaligned_fixed_slice` in the ndjson.)",
+        legend: "‡ = the arm's decoder for this message has undefined behaviour: it reads the packed \
+                 `repeated double`\n  field `Big.reals` as an unaligned borrowed slice on any payload \
+                 that carries it, which only `big`\n  and `big_fixed` do. It happens to work on x86, \
+                 but the decoder is unsound. Flag it in any table\n  built from these numbers \
+                 (`ub_unaligned_fixed_slice` in the NDJSON).",
         // RapidProto's arms are the C++ bench's under Rust names; google-upb runs the upb kernel the
         // C++ `upb` arm does. The other competitors are Rust-only.
         cpp_arm: |arm| match arm {

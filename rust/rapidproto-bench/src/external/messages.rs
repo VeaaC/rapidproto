@@ -187,7 +187,7 @@ fn gm1_stream(b: &[u8]) -> u64 {
             field129 => |s, v| add(s, len(v)),
             field131 => |s, v| add(s, i32w(v)),
         }))
-        .expect("rapidproto stream decode");
+        .expect("the streaming decoder accepts the payload");
     s
 }
 
@@ -342,6 +342,6 @@ fn gm2_stream(b: &[u8]) -> u64 {
             field205 => |s, v| add(s, u64::from(v)),
             field206 => |s, v| add(s, u64::from(v)),
         }))
-        .expect("rapidproto stream decode");
+        .expect("the streaming decoder accepts the payload");
     s
 }

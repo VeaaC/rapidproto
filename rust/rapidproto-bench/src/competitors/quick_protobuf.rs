@@ -44,7 +44,7 @@ pub mod pb {
 // Top-level decode: wrap the bytes in a reader and read the message to EOF (no length prefix).
 fn decode<'a, M: MessageRead<'a>>(bytes: &'a [u8]) -> M {
     let mut reader = BytesReader::from_bytes(bytes);
-    M::from_reader(&mut reader, bytes).expect("quick-protobuf decode")
+    M::from_reader(&mut reader, bytes).expect("quick-protobuf accepts the payload")
 }
 
 pub fn dataset() -> Arm {

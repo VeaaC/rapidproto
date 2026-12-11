@@ -82,9 +82,9 @@ pub fn require_dir() -> PathBuf {
         Some(d) => PathBuf::from(d),
         None => {
             eprintln!(
-                "RAPIDPROTO_BENCH_DIR is required: the shared payload directory. Produce it with \
-                 both C++ benches:\n  RAPIDPROTO_BENCH_DUMP_DIR=<dir> ./build/<cfg>/rapidproto_arena_bench\n  \
-                 RAPIDPROTO_BENCH_DUMP_DIR=<dir> ./build/<cfg>/rapidproto_bench"
+                "error: RAPIDPROTO_BENCH_DIR isn't set\nnote: point it at the payload directory \
+                 that rapidproto_arena_bench and rapidproto_bench write when run with \
+                 RAPIDPROTO_BENCH_DUMP_DIR=<dir>, as rust/README.md shows"
             );
             std::process::exit(2);
         }
@@ -94,8 +94,9 @@ pub fn require_dir() -> PathBuf {
 /// Read one payload file, failing loudly on a missing or empty one (a 0-byte file would decode as an
 /// empty message and silently "measure" nothing).
 pub fn read(path: &Path) -> Vec<u8> {
-    let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("cannot read payload {path:?}: {e}"));
-    assert!(!bytes.is_empty(), "payload {path:?} is empty");
+    let bytes =
+        std::fs::read(path).unwrap_or_else(|e| panic!("cannot read '{}': {e}", path.display()));
+    assert!(!bytes.is_empty(), "'{}' is empty", path.display());
     bytes
 }
 
@@ -118,13 +119,13 @@ pub fn cpp_checksum(dir: &Path, source: &Source) -> u64 {
     };
     assert!(
         path.is_file(),
-        "{path:?} is missing: the payload directory predates the recorded C++ checksums -- re-dump \
-         it with the C++ arena bench"
+        "'{}' is missing; write the payload directory again with rapidproto_arena_bench",
+        path.display()
     );
     let text = String::from_utf8(read(&path)).unwrap_or_default();
     text.trim()
         .parse()
-        .unwrap_or_else(|_| panic!("bad checksum in {path:?}"))
+        .unwrap_or_else(|_| panic!("'{}' doesn't hold a checksum", path.display()))
 }
 
 /// Load a scenario's input from the payload directory `dir`.
@@ -155,7 +156,7 @@ pub fn load(dir: &Path, source: &Source) -> Inputs {
 pub fn batch(buffers: &[Vec<u8>]) -> Vec<u8> {
     let mut out = Vec::with_capacity(buffers.iter().map(|b| 4 + b.len()).sum());
     for b in buffers {
-        let len = u32::try_from(b.len()).expect("a pool buffer over 4 GiB");
+        let len = u32::try_from(b.len()).expect("every pool buffer is under 4 GiB");
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(b);
     }
@@ -171,10 +172,10 @@ pub fn frames(mut batch: &[u8]) -> impl Iterator<Item = &[u8]> {
         }
         let (len, rest) = batch
             .split_first_chunk::<4>()
-            .expect("not a pool: a truncated buffer length");
+            .expect("the pool's last buffer length is whole");
         let (frame, rest) = rest
             .split_at_checked(u32::from_le_bytes(*len) as usize)
-            .expect("not a pool: a buffer past the end");
+            .expect("the pool holds each buffer its length names");
         batch = rest;
         Some(frame)
     })
@@ -187,17 +188,25 @@ fn pool_size(path: &Path, mut pool: impl Read + Seek, size: u64) -> (usize, u64)
     let (mut n, mut at) = (0, 0);
     while at < size {
         let mut len = [0u8; 4];
-        pool.read_exact(&mut len)
-            .unwrap_or_else(|e| panic!("{path:?} is not a pool: a truncated buffer length ({e})"));
+        pool.read_exact(&mut len).unwrap_or_else(|e| {
+            panic!(
+                "'{}' isn't a pool: its last buffer length is cut off ({e})",
+                path.display()
+            )
+        });
         let len = u32::from_le_bytes(len);
-        assert!(len > 0, "{path:?} has an empty buffer");
+        assert!(len > 0, "'{}' has an empty buffer", path.display());
         pool.seek_relative(i64::from(len))
-            .unwrap_or_else(|e| panic!("cannot read pool {path:?}: {e}"));
+            .unwrap_or_else(|e| panic!("cannot read '{}': {e}", path.display()));
         at += 4 + u64::from(len);
         n += 1;
     }
-    assert!(at == size, "{path:?} is not a pool: a buffer past the end");
-    assert!(n > 0, "{path:?} is empty");
+    assert!(
+        at == size,
+        "'{}' isn't a pool: its last buffer runs past the end",
+        path.display()
+    );
+    assert!(n > 0, "'{}' is empty", path.display());
     (n, size - 4 * n as u64)
 }
 
@@ -207,14 +216,14 @@ pub fn bytes_per_call(dir: &Path, source: &Source) -> f64 {
     let path = source.path(dir);
     if !source.is_pool() {
         return std::fs::metadata(&path)
-            .unwrap_or_else(|e| panic!("cannot stat payload {path:?}: {e}"))
+            .unwrap_or_else(|e| panic!("cannot read '{}': {e}", path.display()))
             .len() as f64;
     }
-    let file =
-        std::fs::File::open(&path).unwrap_or_else(|e| panic!("cannot read payload {path:?}: {e}"));
+    let file = std::fs::File::open(&path)
+        .unwrap_or_else(|e| panic!("cannot read '{}': {e}", path.display()));
     let size = file
         .metadata()
-        .unwrap_or_else(|e| panic!("cannot stat payload {path:?}: {e}"))
+        .unwrap_or_else(|e| panic!("cannot read '{}': {e}", path.display()))
         .len();
     let (n, total) = pool_size(&path, BufReader::new(file), size);
     match source {
@@ -306,7 +315,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a buffer past the end")]
+    #[should_panic(expected = "its last buffer runs past the end")]
     fn rejects_a_truncated_buffer() {
         let mut pool = batch(&[vec![1, 2, 3]]);
         pool.pop();
@@ -314,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a truncated buffer length")]
+    #[should_panic(expected = "its last buffer length is cut off")]
     fn rejects_a_truncated_length() {
         let mut pool = batch(&[vec![1]]);
         pool.extend_from_slice(&[2, 0]);
