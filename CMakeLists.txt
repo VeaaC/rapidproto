@@ -670,8 +670,8 @@ if(RAPIDPROTO_BUILD_TESTS)
         RAPIDPROTO_GM2_DATASET="${GM2_DIR}/dataset.google_message2.pb")
     else()
       message(STATUS
-        "rapidproto: Google's benchmark payloads aren't in the corpus, skipping google_message1 "
-        "and google_message2")
+        "rapidproto: Google's payloads aren't in the corpus, skipping google_message1 and "
+        "google_message2")
       list(APPEND _bench_fetch "python3 tests/fetch_corpus.py")
     endif()
 
