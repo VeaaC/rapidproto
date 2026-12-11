@@ -737,13 +737,13 @@ void note_left_out() {
             list += i == 0 ? "" : i + 1 < parts.size() ? ", " : " and ";
             list += parts[i];
         }
-        std::fprintf(stderr, "note: this build leaves out %s, as configure reported\n",
+        std::fprintf(stderr, "note: this build leaves out %s; configure again to see why\n",
                      list.c_str());
     }
 #ifndef RAPIDPROTO_HAVE_PROTOZERO
     std::fprintf(stderr,
-                 "note: protozero not found, leaving out the protozero arms; python3 "
-                 "tests/fetch_corpus.py fetches it, then configure again\n");
+                 "note: no protozero headers found, so there are no protozero arms; fetch the "
+                 "corpus with python3 tests/fetch_corpus.py and configure again\n");
 #endif
 }
 
@@ -857,7 +857,7 @@ int main() {
     if (mismatch) {
         std::fprintf(
             stderr,
-            "bench: checksums disagree on Dataset: arena=%llu protoc=%llu protoc-warm=%llu "
+            "bench: checksums disagree on 'Dataset': arena=%llu protoc=%llu protoc-warm=%llu "
             "stream=%llu",
             static_cast<unsigned long long>(c_arena), static_cast<unsigned long long>(c_protoc),
             static_cast<unsigned long long>(c_protoc_warm),

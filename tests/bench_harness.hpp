@@ -143,16 +143,15 @@ inline void prepare_env() {
             CPU_SET(chosen, &set);
             const bool ok = sched_setaffinity(0, sizeof set, &set) == 0;
             const int error = errno;
-            if (!json_mode()) {
-                if (ok && chosen_khz > 0) {
+            if (!ok) {
+                std::fprintf(stderr, "warning: cannot pin to CPU %d: %s; timings may be noisy\n",
+                             chosen, std::generic_category().message(error).c_str());
+            } else if (!json_mode()) {
+                if (chosen_khz > 0) {
                     std::printf("benchmark pinned to CPU %d (max %.0f MHz)\n", chosen,
                                 static_cast<double>(chosen_khz) / 1000.0);
-                } else if (ok) {
-                    std::printf("benchmark pinned to CPU %d\n", chosen);
                 } else {
-                    std::fprintf(stderr,
-                                 "warning: cannot pin to CPU %d: %s; timings may be noisy\n",
-                                 chosen, std::generic_category().message(error).c_str());
+                    std::printf("benchmark pinned to CPU %d\n", chosen);
                 }
             }
         }
@@ -238,12 +237,21 @@ inline Counters metric_fds() {
                            open_counter(PERF_COUNT_HW_INSTRUCTIONS),
                            extra ? open_named_event(extra) : -1};
 #if defined(__linux__)
-        if (got.cyc < 0 || got.instr < 0) {
+        // run() takes the ratios from cycles when that counter works, so only losing it moves them
+        // to wall-clock time.
+        if (got.cyc < 0 && got.instr < 0) {
             std::fprintf(stderr,
                          "warning: hardware counters unavailable, so cyc/B and ins/B are n/a and "
-                         "convergence uses wall-clock time\n"
+                         "the ratios use wall-clock time\n"
                          "note: if kernel.perf_event_paranoid is above 2, sudo sysctl -w "
                          "kernel.perf_event_paranoid=2 allows them until the next reboot\n");
+        } else if (got.cyc < 0) {
+            std::fprintf(stderr,
+                         "warning: the cycle counter is unavailable, so cyc/B is n/a and the "
+                         "ratios use wall-clock time\n");
+        } else if (got.instr < 0) {
+            std::fprintf(stderr,
+                         "warning: the instruction counter is unavailable, so ins/B is n/a\n");
         }
 #endif
         return got;

@@ -669,8 +669,12 @@ int run_arm() {
             rp_file_sum(data.file, scratch,
                         [&](std::string_view p) { return stream_block_sum(p, s2, &s2_ok); });
         const std::uint64_t c_osmium = osmium_file_sum(data.file);
-        if (!stream_ok || !s2_ok || c_arena != c_protoc || c_arena != c_stream ||
-            c_arena != c_arena_file || c_arena != c_stream_file || c_arena != c_osmium) {
+        if (!stream_ok || !s2_ok) {
+            std::fprintf(stderr, "bench: the streaming decoder rejects an OSM block\n");
+            return -1;
+        }
+        if (c_arena != c_protoc || c_arena != c_stream || c_arena != c_arena_file ||
+            c_arena != c_stream_file || c_arena != c_osmium) {
             std::fprintf(stderr,
                          "bench: checksums disagree on the OSM dataset: arena=%llu protoc=%llu "
                          "stream=%llu arena-file=%llu stream-file=%llu osmium=%llu\n",

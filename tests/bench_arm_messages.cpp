@@ -1712,10 +1712,10 @@ int scenario(const char* name, const std::string& buf, ProtocFn protoc_sum, Aren
     (void)upb_timed_sum;
 #endif
     if (mismatch) {
-        std::fprintf(stderr, "bench: checksums disagree on %s: arena=%llu protoc=%llu stream=%llu",
-                     name, static_cast<unsigned long long>(c_arena),
-                     static_cast<unsigned long long>(c_protoc),
-                     static_cast<unsigned long long>(c_stream));
+        std::fprintf(
+            stderr, "bench: checksums disagree on '%s': arena=%llu protoc=%llu stream=%llu", name,
+            static_cast<unsigned long long>(c_arena), static_cast<unsigned long long>(c_protoc),
+            static_cast<unsigned long long>(c_stream));
 #ifdef RAPIDPROTO_HAVE_UPB
         if (upb_ready) {
             std::fprintf(stderr, " upb=%llu", static_cast<unsigned long long>(c_upb));

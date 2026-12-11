@@ -1640,19 +1640,24 @@ int main() {
         return 0;
     }
     // pin + steady-state warmup + open the cycle/instruction counters, once
-    const bool perf = rpbench::metric_fds().cyc >= 0;
+    (void)rpbench::metric_fds();
     if (!rpbench::json_mode()) {  // human legend; JSON mode emits only NDJSON (tests/bench.py)
 #ifdef RAPIDPROTO_HAVE_PROTOZERO
         std::puts(
-            "rapidproto streaming benchmark: generated decoder, hand-written wire loop and "
-            "protozero");
+            "rapidproto streaming program: generated (the streaming decoder), wire (the "
+            "hand-written loop) and protozero");
 #else
-        std::puts("rapidproto streaming benchmark: generated decoder and hand-written wire loop");
+        std::puts(
+            "rapidproto streaming program: generated (the streaming decoder) and wire (the "
+            "hand-written loop)");
 #endif
-        std::printf("  %s, sampled in rounds until every ratio to arm 0 settles\n",
-                    perf ? "GB/s by wall clock, cyc/B and ins/B by hardware counters"
-                         : "GB/s by wall clock only");
-        std::puts("  vs <arm 0> +X% +-Y%: throughput X% above arm 0's, with a 95% interval of Y%");
+        std::puts(
+            "  GB/s by wall clock; cyc/B and ins/B are CPU cycles and retired instructions per "
+            "byte, from hardware counters");
+        std::puts("  rounds repeat until every ratio to the baseline settles");
+        std::puts(
+            "  vs <baseline> +X% +-Y%: throughput X% above the baseline's, with a 95% interval "
+            "of Y%");
         std::puts(
             "  [noise] within the interval, [flat] outside it but under 0.5%, [SIG] outside it "
             "and 0.5% or more");
@@ -1661,8 +1666,8 @@ int main() {
     }
 #ifndef RAPIDPROTO_HAVE_PROTOZERO
     std::fprintf(stderr,
-                 "note: protozero not found, leaving out the protozero arms; python3 "
-                 "tests/fetch_corpus.py fetches it, then configure again\n");
+                 "note: no protozero headers found, so there are no protozero arms; fetch the "
+                 "corpus with python3 tests/fetch_corpus.py and configure again\n");
 #endif
     int bad = 0;
     bad += scenario_varint_1byte();
