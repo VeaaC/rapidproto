@@ -173,7 +173,7 @@ would copy every sub-message's decoder into its parent's, and the parent's into 
 The generator counts a message's fields together with those of the sub-messages it pulls in. A
 message that pulls in at least one and counts more than four stays a call in its parent.
 RapidProto's design notes call this the
-[flatten budget](https://github.com/VeaaC/rapidproto/blob/main/architecture.md#tuning-benchmark-driven-knobs).
+[flatten budget](https://github.com/VeaaC/rapidproto/blob/main/architecture.md#tuned-constants).
 
 `rv fx1` became 3.0 times as fast with flatten, running 11.75 instructions per byte of input instead
 of 25.75. `osm_blocks` gained 33% and `Dataset` 22%.

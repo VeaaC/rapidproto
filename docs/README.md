@@ -42,7 +42,8 @@ The C++ examples are [a starter CMake project](../examples/consumer/) and the
 Elsewhere in the repository:
 
 - [architecture.md](https://github.com/VeaaC/rapidproto/blob/main/architecture.md): how the schema
-  reader, the C++ generators and the runtime work, what they guarantee, and the known limitations
+  reader, the C++ and Rust generators and the runtimes work, what they guarantee, and the known
+  limitations
 - [CONTRIBUTING.md](https://github.com/VeaaC/rapidproto/blob/main/CONTRIBUTING.md): building,
   testing and submitting a change
 - [SECURITY.md](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md): the threat model and
