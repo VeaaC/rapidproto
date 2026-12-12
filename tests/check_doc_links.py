@@ -134,12 +134,13 @@ def main():
                 errors += 1
     if errors:
         return 1
-    # A LINK floor, not only the file floor above: the docs cross-link heavily today (~150
-    # relative links), and a migration to reference-style links -- which the inline `](...)`
-    # pattern does not match -- would leave this green having validated nothing. 100, not a
-    # comfortable 50: architecture.md alone carries ~50, so a lower floor tolerated losing every
-    # OTHER page's links. (A per-file floor would be stronger still, but two pages --
-    # SECURITY.md, THIRD_PARTY_NOTICES.md -- legitimately carry zero relative links.)
+    # A LINK floor, not only the file floor above: the docs cross-link heavily (hundreds of
+    # links), and a migration to reference-style links -- which the inline `](...)` pattern does
+    # not match -- would leave this green having validated nothing. 100, not a comfortable 50:
+    # architecture.md alone carries more than 50, so a lower floor tolerated losing every OTHER
+    # page's links. (A per-file floor would be stronger still, but some files --
+    # THIRD_PARTY_NOTICES.md, the published crates' READMEs -- legitimately carry no links this
+    # check sees.)
     if checked < 100:
         print(f">> only {checked} relative links matched the inline pattern -- the docs' link "
               "style changed, and this check no longer sees them")
