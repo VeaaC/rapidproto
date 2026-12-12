@@ -105,8 +105,8 @@ bool run_arm() {
     // itself: does the flattened decoder's ~4x code size cost throughput? Compare this arm
     // between a normal build and one built with -DRP_FLATTEN=, which empties the flatten attribute
     // the generated decoders carry; that experiment is still open. The baselines are split out so
-    // the control is valid, but every RapidProto arm still shares this TU, so a delta under ~5%
-    // here is layout noise (docs/benchmark-method.md#code-placement).
+    // the control is valid, but every RapidProto arm still shares this TU, so a delta under about
+    // 6.5% here is layout noise (docs/benchmark-method.md#code-placement).
     {
         const std::string cbuf = read_compute_payload();
         const rapidproto::ByteView cview(cbuf);

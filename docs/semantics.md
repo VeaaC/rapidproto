@@ -48,8 +48,9 @@ message Report {
 A decode fails on bytes that break the wire format, for example a tag with field number 0, a varint
 longer than ten bytes or a length that runs past the end of the input. A varint can take more bytes
 than its value needs and still be valid, as long as it stays within ten bytes. A value of 1 sent as
-`0x81 0x00` instead of `0x01` reads as 1, and over-long tags and lengths read like their short forms
-too. Protobuf reads them the same way.
+`0x81 0x00` instead of `0x01` reads as 1, as it does in protobuf. Tags and lengths are varints too,
+and RapidProto reads an over-long one of up to ten bytes like its short form, where protobuf stops
+at five.
 
 The arena decoder reads the whole input and fails on malformed bytes anywhere in it, in
 sub-messages, packed fields and map entries as well. It only steps over the contents of fields that
@@ -323,9 +324,6 @@ even where protobuf would decode it through a registered extension. Since a Mess
 (`option message_set_wire_format = true`) holds nothing but extensions, all of it decodes as unknown
 fields. `rapidprotoc` and `rapidproto-rust` print a warning for each MessageSet they generate, and
 `Config::compile` passes it to cargo as a warning.
-
-RapidProto doesn't support gRPC. The generator skips `service` and `rpc` definitions and generates
-decoders for the schema's messages as usual, the requests and responses included.
 
 ## Well-known types
 

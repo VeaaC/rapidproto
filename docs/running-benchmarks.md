@@ -124,8 +124,9 @@ A change smaller than the [placement noise](benchmark-method.md#code-placement) 
 doesn't show up when you compare their snapshots. To measure it, keep the old version of the code
 under another name in the same program and time it as a second arm of the same scenario, beside the
 new one. The two still sit at different addresses, and that alone can make one of them faster, so
-build the program a second time with the two versions swapped in the source. Trust a difference only
-if it follows the new version in both builds.
+build the program a second time with the two versions swapped in the source, and check with
+`nm -n` that their addresses swapped too, since the compiler may reorder functions. Trust a
+difference only if it follows the new version in both builds.
 
 ## Environment variables
 

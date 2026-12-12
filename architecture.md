@@ -70,9 +70,9 @@ Naming is kept consistent across the code and docs:
 - **decoder.** The generated type a user calls (`rp::arena::pkg::Msg`, `rp::stream::pkg::Msg`).
   "Parser" is reserved for the schema front-end.
 
-[docs/dumper.md](docs/dumper.md) describes the debug dumper, and
-[docs/integration.md](docs/integration.md#the-output-directory) the common header and the other
-generated files.
+[docs/dumper.md](docs/dumper.md) describes the debug dumper, docs/integration.md the
+[generated files](docs/integration.md#file-names) and the
+[common header](docs/integration.md#the-output-directory).
 
 ## Orientation
 
@@ -266,7 +266,9 @@ output directory.
   field number) enters a **field-order-threaded** label chain, an `if constexpr` filter, and
   `static_assert`s that evaporate. There is no allocation, no `std::function`, and no virtual
   calls. See
-  [Field-order threading](#field-order-threading) for the loop shape both models share.
+  [Field-order threading](#field-order-threading) for the loop shape both models share. After a
+  change to this dispatch machinery, run `tests/streamgen_compile_bench.sh` by hand to see what it
+  costs in compile time; the gate runs only its `--check` mode.
 - **`decode()` is out-of-line.** The templated definition follows all struct shells, so a message-typed
   field (including forward and mutually-cyclic references) is a complete type where its decode
   compiles.
@@ -290,10 +292,13 @@ in [`layout.hpp`](include/rapidproto/arenagen/layout.hpp).
 
 ### Inside the emitter (`generator.cpp`)
 
-The emitter (`generator.cpp`, the project's largest file) is a flat collection of small free `emit_*`
-functions, each threaded with an `Emit` bundle - references to the `Printer`, the `CppNameTable`, the
-`LayoutSet`, a per-message `SynthNames`, and the `SymbolTable`. How `CppNameTable` and `SynthNames`
-divide the naming is described in [`arenagen/generator.hpp`](include/rapidproto/arenagen/generator.hpp).
+The emitter (`generator.cpp`, the project's largest file) is a flat collection of small free
+`emit_*` functions, each threaded with an `Emit` bundle - references to the `Printer`, the
+`CppNameTable`, the `LayoutSet`, a per-message `SynthNames`, and the `SymbolTable`. How
+`CppNameTable` and `SynthNames` divide the naming is described in
+[`arenagen/generator.hpp`](include/rapidproto/arenagen/generator.hpp), and
+[`codegen/naming.hpp`](include/rapidproto/codegen/naming.hpp) has the rule for names synthesized
+from a proto name.
 
 - **Shells first, then decode bodies.** All struct shells are emitted before any out-of-line
   **`rp_decode_into`** body (so forward and cyclic references are complete types). Each body is assembled from
@@ -309,6 +314,9 @@ single constant with a rationale comment:
 
 - **Repeated strategy: single-pass growable.** A two-pass exact-size variant (pre-count, then fill)
   cut memory to ≈ 0.35× protoc's but cost ≈ +65 % decode time, so it was rejected.
+- An if-chain in place of the dispatch `switch`, and a `memcpy` for a single fixed-width field,
+  both looked faster and turned out to be [placement](docs/benchmark-method.md#code-placement)
+  artifacts; neither was adopted.
 - The arena chunk cap (`kMaxChunk`, 96 KiB) and the inline-sub-message cutoff (16 bytes) were swept
   with [`tests/bench_arena.cpp`](tests/bench_arena.cpp), whose knob-tuning comment gives the
   measurements.
@@ -319,8 +327,8 @@ single constant with a rationale comment:
   messages, with every decoder instantiated in one TU
   (`google/{ads/googleads/v21/services/reach_plan_service, cloud/dialogflow/v2/session,
   cloud/aiplatform/v1/prediction_service, container/v1beta1/cluster_service, rpc/status,
-  type/datetime, longrunning/operations, api/httpbody}.proto`, g++-13 `-O3 -DNDEBUG`). Two of them
-  are censored, at different caps, so they bound the trend rather than measure it: at budget 32 one
+  type/datetime, longrunning/operations, api/httpbody}.proto`, g++-13 `-O3 -DNDEBUG`). Two of the
+  totals are censored, at different caps, so they bound the trend rather than measure it: at budget 32 one
   schema hadn't finished after 240 s, and unbounded the total passed 430 s with two schemas stopped
   at 120 s, one of which alone needs more than 280 s. On throughput no decode regression was found.
   The arms that read lower decode leaf messages whose code is identical at every budget, and a
@@ -465,8 +473,8 @@ reflected (a documented simplification; decoders accept both wire forms).
 - A duplicate singular sub-message fails the arena decode instead of being
   [merged](docs/semantics.md#fields-that-appear-more-than-once). Merging was prototyped and declined
   because it added `.text` to every decoder with such a field.
-- gRPC is out of scope; the parser [skips](docs/semantics.md#unknown-fields) `service` and `rpc`
-  definitions.
+- gRPC is [out of scope](README.md#when-not-to-use-rapidproto); the parser skips `service` and
+  `rpc` definitions.
 - **`extend` / extension fields are retained but not emitted.** The AST keeps the extension registry
   (for a future typed-extension consumer), but no emitter emits typed extension accessors today: an
   extension is "a field not in your schema", so streamgen surfaces it via the untyped unknown-field
@@ -486,7 +494,8 @@ reflected (a documented simplification; decoders accept both wire forms).
 - Type resolution uses progressive scope search rather than protobuf's first-component-binds rule; for
   valid input the result is identical (shadowing edge cases `protoc` rejects are not diagnosed).
 - The parser is over-permissive where `protoc` would reject (`optional`/`required` in editions, `extend` in
-  proto3, `import option` in any syntax), which is harmless under trust-protoc. The same applies to
+  proto3, `import option` in any syntax, `export` and `local` under any edition), which is harmless
+  under trust-protoc. The same applies to
   `group`: the cardinality is optional where the spec makes it mandatory, the name is not required
   to start uppercase, groups are not gated to proto2, and a `group G` beside a field `g` is deduped
   rather than refused. A oneof body is the one position that matches the spec exactly, since
