@@ -1,8 +1,8 @@
 # Changelog
 
-Each C++ release of RapidProto gets a section below with the changes users will notice. They
-cover `rapidprotoc` and the code it generates, the CMake package and the runtime headers, and the
-release downloads, the Conan recipe and the vcpkg port. The Rust crates have their own version
+Each C++ release of RapidProto gets a section below with the changes users will notice. That
+takes in `rapidprotoc`, the code it generates, the runtime headers, the CMake package, the release
+downloads, the Conan recipe and the vcpkg port. The Rust crates have their own version
 numbers and aren't listed here; Rust users can start from the README's
 [Rust quick start](README.md#rust).
 
@@ -25,7 +25,7 @@ line and your schemas.
   `--depfile=$DEP`, leave the flag out when the variable is empty.
 - `rapidprotoc` refuses a schema on the command line that isn't a regular file. A directory or
   `/dev/null` used to be read as an empty schema, and a pipe such as `<(cat x.proto)` was read in
-  full. Pass the `.proto` file itself.
+  full. Pass the `.proto` file itself, writing a generated schema to a file first.
 - `rapidprotoc` used to skip a schema path on the command line that it couldn't read when a file
   of the same name had already been read or imported. It now reports that path as an error.
   Correct the path.
@@ -42,21 +42,22 @@ line and your schemas.
 ### Changed
 
 - `--field-modes`, `--drop`, `--raw` and `--unknown` now take their value as the next argument too,
-  like the other flags (`--drop shop.Order.placed_at`). `-I=<dir>` searches `<dir>`, as protoc
-  does.
+  like the other flags (`--drop shop.Order.placed_at`). `-I=<dir>` now searches `<dir>` instead of
+  a directory named `=<dir>`.
 - `rapidprotoc --help` groups the flags under headings, and a usage error prints one `error:` line
   with the one-line usage instead of the whole flag list. When a file can't be read or written, the
   error gives the system's reason, as in `error: cannot write 'ro/order.rp.hpp': Permission denied`.
-- Schema errors and warnings put the location first, the way compiler messages do, and name an
-  entry file as it was given, without making it absolute:
+- Schema errors and warnings put the location first, the way compiler messages do, and name a
+  schema from the command line as you gave it, not by its absolute path:
   `shop.proto:6:9: error: unknown type 'Money' in message 'shop.Order'`. Import errors point at
   the `import` line, a duplicate type at its second definition and a parse error at the furthest
   token the parser reached, often with a `note:` that says what to change.
 - Decode profile errors give the column and use the same location-first layout
   (`lean.modes:3:6: error: no field or type named 'Person.email'`). Some end with a `note:` that
-  points at a conflicting line or suggests a fix, and so does an invalid `--namespace-prefix`.
+  points at a conflicting line or suggests a fix, and so does a `--namespace-prefix` that isn't
+  C++ identifiers joined by dots.
 - Every `rapidproto_generate()` error starts with `rapidproto_generate(<target>):`. When
-  `rapidprotoc` fails at configure time, its output appears unchanged, only indented, instead of
+  `rapidprotoc` fails at configure time, its output appears line for line, indented, instead of
   rewrapped by CMake. A cross build without a `rapidproto::rapidprotoc` target no longer shows
   CMake's own `get_target_property()` error before RapidProto's.
 - With 30 `rapidproto_generate()` targets of 300 schemas each, generating only the arena decoder,
@@ -68,19 +69,21 @@ line and your schemas.
 - Compile errors for handler mistakes say "handler" instead of "callback" and spell types as you'd
   write them in code:
   `a handler for field 'Person::id' has the wrong value type (expected Person::id::Value)`. The
-  error for a partly generic streaming handler gives the exact parameters and suggests the
-  catch-all `(auto, const auto&...) -> void`, which receives map fields too.
-- The `static_assert`s in `Arena::create` and `Arena::allocate_array` now say what each call
-  takes.
+  `static_assert`s in `Arena::create` and `Arena::allocate_array` say that the call takes only
+  trivially destructible types, where they used to say that arena objects are never destructed.
 
 ### Fixed
 
 - `rapidprotoc` no longer aborts when the import search meets an `-I` directory it may not search, a
   symlink loop or an over-long path. The first is an error that gives the system's reason
   (`Permission denied`), and the other two are passed over for the next `-I` directory.
-- When an `-I` directory holds a directory with the imported file's name, the search moves on to the
-  next `-I` directory, as protoc does. Before, the directory was read as an empty schema and the
+- When an `-I` directory holds a directory with the imported file's name, the search moves on to
+  the next `-I` directory. Before, the directory was read as an empty schema and the
   importing file failed with an unresolved type.
+- The compile error for a partly generic streaming handler used to suggest an `(auto, auto)`
+  catch-all, which never receives map fields. It now gives the handler's exact parameters, or the
+  catch-all `(auto, const auto&...) -> void`. If a message has map fields, give a two-parameter
+  catch-all a `const auto&...` pack.
 - A decode profile that starts with a UTF-8 byte order mark no longer fails on line 1 with
   `unknown directive`.
 - The warning that headers aren't regenerated when an imported `.proto` changes (Makefile generators
