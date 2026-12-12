@@ -2,16 +2,16 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// Header-only support for the generated `*.rp.dump.hpp` dumpers: a writer per value category
-// (`bool`, integers, `float`/`double`, JSON-escaped strings, `bytes` as lowercase hex), a small
-// indenting Writer wrapping an std::ostream, and a DumpOptions bag (width / start-indent /
-// skip-paths). Dependency-light so a dump header pulls in nothing heavy.
+// The runtime of the debug dumpers that `rapidprotoc --dump` generates. rapidproto::dump prints a
+// decoded arena message as JSON-like text, returned as a std::string or written to a std::ostream,
+// with DumpOptions for the line width, the starting indent and fields to leave out. The generated
+// dumpers build on dump_detail: a writer per kind of value (bool, integers, float and double,
+// escaped strings, bytes as lowercase hex) and Writer, which lays the text out to the line width.
 //
-// Every value is formatted HERE and handed to the stream as characters, never via `operator<<` on
-// the value itself. That keeps the dump text identical whatever locale and format flags the
-// caller's stream carries, without the dumper reaching in to change them -- it writes to that
-// stream, it does not reconfigure it, and it must not, since a stream being read concurrently
-// cannot be re-imbued without a data race.
+// Each value is formatted here and written to the stream as characters, never with `operator<<` on
+// the value, so the caller's locale and format flags don't change the text. dump(os, ...) clears a
+// pending std::setw and changes nothing else on the stream, since reconfiguring a stream that
+// another thread uses would be a data race.
 
 #include <array>
 #include <climits>
@@ -29,19 +29,18 @@
 
 namespace rapidproto::dump_detail {
 
-// Internals, all of them: nothing in `dump_detail` is a consumer's supported surface -- that is
-// `rapidproto::dump` and `rapidproto::DumpOptions`, at the bottom of this file. A generated
-// dumper reaches in here (Writer, the write_* helpers, is_positive_zero, and the value-name
-// tables dumpgen emits into this namespace), so everything below may change with the generator
-// that calls it.
+// Everything in dump_detail is internal; the supported API is rapidproto::dump and
+// rapidproto::DumpOptions, at the end of this file. Generated dumpers call into dump_detail
+// (Writer, the write_* functions, is_positive_zero, and the enum-name tables the generator puts in
+// this namespace), so it changes along with the generator.
 namespace detail {
 
-// The 16 lowercase hex digits. std::string_view (not a C array) so it is a plain object, not a
-// decayable array the strict checks flag; indexing a nibble [0,15] stays in bounds.
+// The 16 lowercase hex digits, as a std::string_view, since the strict checks flag a C array. A
+// nibble, 0 to 15, always indexes within it.
 inline constexpr std::string_view kHexDigits = "0123456789abcdef";
 inline constexpr unsigned kNibbleBits = 4;         // bits per hex digit
 inline constexpr unsigned kNibbleMask = 0xF;       // low nibble
-inline constexpr unsigned kFirstPrintable = 0x20;  // < this is a JSON control char needing \u00XX
+inline constexpr unsigned kFirstPrintable = 0x20;  // below this, JSON needs a \u00XX escape
 
 // The two lowercase-hex chars of one byte, high nibble first.
 inline char hex_high(unsigned char uc) noexcept {
@@ -68,14 +67,13 @@ FloatBits<T> float_bits(T value) {
 
 enum class FloatClass : std::uint8_t { Finite, Nan, Inf, NegInf };
 
-// Classify a float/double from its EXPONENT BITS rather than with std::isnan/std::isinf. Those two
-// fold to a constant `false` under -ffast-math / -ffinite-math-only, and a generated dump header is
-// compiled by the CONSUMER, who chooses those flags -- under which a bare `nan` or `inf` would reach
-// the output and the text would no longer be JSON. Reading the bits is immune to the flag.
+// Classifies a float or double by its exponent bits, not with std::isnan and std::isinf, which fold
+// to `false` under -ffast-math or -ffinite-math-only. A generated dump header is compiled with the
+// user's flags, and a bare `nan` or `inf` in the output would not be JSON.
 template <class T>
 FloatClass classify(T value) {
-    // Ahead of the widths below, so an unsupported type (long double) reports THIS rather than a
-    // shift-count overflow from computing its exponent width.
+    // First, so an unsupported type such as long double fails here and not with a shift-count
+    // overflow below.
     static_assert(sizeof(T) == sizeof(std::uint32_t) || sizeof(T) == sizeof(std::uint64_t),
                   "float/double only");
     using Bits = FloatBits<T>;
@@ -93,47 +91,25 @@ FloatClass classify(T value) {
     return (bits >> (kWidth - 1)) != 0 ? FloatClass::NegInf : FloatClass::Inf;
 }
 
-// A rendering of `value` that parses back to the IDENTICAL value, in as few digits as this search
-// finds. Starts at digits10 -- the width at which a decimal literal survives a trip through the type,
-// so a good first guess -- and widens only when the parse-back differs, so 0.1 stays "0.1" while
-// 3.141592653589793 keeps all 16 digits it needs. max_digits10 always round-trips, which is what
-// bounds the loop.
+// A finite `value` as text that reads back to the same bits, in as few digits as this search finds.
+// It starts at digits10, so 0.1 stays "0.1", and adds a digit until the text reads back unchanged,
+// which it always does by max_digits10; 3.141592653589793 keeps all 16 digits. The text isn't
+// always the shortest possible: the search never goes below digits10 and only produces the
+// correctly rounded form at each width, so a subnormal or an exact power of two can come out wider,
+// such as 4.94065645841247e-324 for 5e-324.
 //
-// NOT guaranteed minimal: the search never goes BELOW digits10, and it can only produce the
-// correctly rounded form at each width. So a subnormal (which carries far less precision than
-// digits10) and an exact power of two (whose round-trip interval is lopsided, admitting a shorter
-// decimal that is not the correctly rounded one) both come out a little wider than necessary --
-// 4.94065645841247e-324 where the minimum is 5e-324. Every such rendering still reads back exactly.
-// Reaching the true minimum means starting the search at one digit, paying up to 17 parse-backs per
-// value to shorten the rare case; <charconv>'s shortest-round-trip overload would be the real answer,
-// but its floating-point half is too recent to rely on (libstdc++ needs GCC 11, libc++ far later),
-// and feature-detecting it would make the dump text differ by toolchain.
+// Both the rendering and the read-back use the classic locale, since an imbued one could write ','
+// as the decimal separator. The read-back's failbit differs between standard libraries, so the loop
+// compares the value read back: libc++ sets failbit for a subnormal it reads correctly. The one
+// failbit state it does heed is libstdc++ reading the 15-digit text of a double's +/-max(), which
+// rounds past the largest double, as +/-max(); other readers take that text as infinity.
 //
-// Rendered through its own classic-locale stream rather than the caller's: a dump has to stay
-// machine-parseable, and an imbued locale would render the decimal separator as ','. The
-// parse-back below is a classic-locale stream too -- and that IS locale-proof: both libstdc++ and
-// libc++ implement num_get's float conversion via strtod_l with their cached C locale, so no
-// host setlocale can reach it. What is NOT portable is the stream's failbit; only finite values
-// arrive (write_float routes NaN/Inf away), and exactly TWO failures are reachable:
-// - libc++ raises failbit whenever strtod sets ERANGE, which glibc/BSD do for representable
-//   SUBNORMALS too -- while the correctly rounded value is stored. Consulting fail() for these
-//   widened every subnormal to max_digits10 on macOS while Linux printed the narrow form, so
-//   the check below reads the VALUE.
-// - A rendering of +/-max() at 15 digits rounds past the overflow threshold; libstdc++ then
-//   STORES +/-max() with failbit (its LWG-23 resolution; libc++ stores inf). That clamp equals
-//   the wanted bits exactly when value == +/-max(), so the flag must veto that one state or the
-//   loop accepts text every reader parses as Infinity.
-//
-// One caveat this does not cover: -ffast-math (and -Ofast) link a startup object that sets FTZ/DAZ
-// process-wide, under which the float->double widening `out << value` performs reads a SUBNORMAL
-// float as zero -- so a subnormal float dumps as 0 in such a program, however this header itself was
-// compiled. That is the flag doing what it is asked to; doubles are unaffected, as their formatting
-// performs no arithmetic.
+// A program linked with -ffast-math or -Ofast flushes subnormals to zero, and there a subnormal
+// float prints as 0; doubles are unaffected.
 template <class T>
 std::string round_trip_text(T value) {
     static_assert(std::is_floating_point_v<T>, "float/double only");
-    // The round-trip is checked on the BIT PATTERN, not with ==, which would accept a rendering
-    // that turned -0.0 into 0.0. Held as an integer so the comparison is a plain integer compare.
+    // Compared as bits rather than with ==, which would accept text that turned -0.0 into 0.0.
     using Bits = FloatBits<T>;
     const Bits want = float_bits(value);
 
@@ -152,7 +128,7 @@ std::string round_trip_text(T value) {
         T parsed{};
         parse >> parsed;
         const Bits parsed_bits = float_bits(parsed);
-        // The one flag state that lies about the value: libstdc++'s overflow clamp (see above).
+        // libstdc++'s clamp of an overflowing +/-max() (see above).
         const bool overflow_clamp =
             parse.fail() && (parsed_bits == float_bits(std::numeric_limits<T>::max()) ||
                              parsed_bits == float_bits(-std::numeric_limits<T>::max()));
@@ -165,32 +141,26 @@ std::string round_trip_text(T value) {
 
 }  // namespace detail
 
-// Whether a float/double is POSITIVE zero, tested on the bit pattern so -0.0 is not. At the
-// dump_detail level, not in detail:: -- generated dumpers call it directly, like the write_*
-// helpers (it used to be the one generated call that reached a level deeper).
-//
-// This is what an implicit-presence field's "equals its default, so omit it" test must ask. Asking
-// it with `==` gets -0.0 wrong: `-0.0 == 0.0` is true, so the field is dropped even though protobuf
-// treats -0.0 as non-default -- it serializes the field and its JSON keeps `-0.0`. Omitting it would
-// report a value the sender never wrote, and lose the sign write_float otherwise takes care to print.
+// Whether a float or double is +0.0, tested on its bits so that -0.0 isn't. Generated dumpers leave
+// out a field without presence when it holds its default, and they ask this rather than `== 0.0`,
+// which is true for -0.0 too. Protobuf treats -0.0 as set: it serializes the field and its JSON
+// keeps the sign.
 template <class T>
 bool is_positive_zero(T value) {
     static_assert(std::is_floating_point_v<T>, "float/double only");
     return detail::float_bits(value) == 0;
 }
 
-// Write a bool as the JSON literal `true`/`false`. Written out rather than streamed, so the result
-// does not depend on the sink's `boolalpha` flag -- the Writer renders a group into a scratch buffer
-// before splicing it, and flags set on the caller's stream do not reach that buffer.
+// Writes `true` or `false`. It writes a string literal, so the stream's boolalpha flag doesn't
+// matter. Relying on the caller's flags wouldn't work anyway: Writer renders a group into a scratch
+// buffer first, which doesn't have them.
 inline void write_bool(std::ostream& os, bool value) {
     os << (value ? "true" : "false");
 }
 
-// Write an integer as base-10 JSON digits. The digits are formed here and emitted with an
-// UNFORMATTED write, so the result depends on nothing the sink carries: `operator<<` would take the
-// base from the stream's flags (`std::hex` -> `ff`, and `std::hex` is both sticky and common in the
-// debugging sessions this dumper serves), a sign from `showpos`, and digit grouping from its locale
-// ("1.234.567.890" under a German one) -- none of which is JSON.
+// Writes an integer in decimal. The digits are formed here and written unformatted, so nothing set
+// on the stream applies. `operator<<` would honor std::hex, which sticks to the stream once set,
+// std::showpos and the locale's digit grouping ("1.234.567.890" under a German one).
 template <class T>
 void write_int(std::ostream& os, T value) {
     static_assert(std::is_integral_v<T>, "write_int renders the integral types");
@@ -201,7 +171,7 @@ void write_int(std::ostream& os, T value) {
     auto magnitude = static_cast<Unsigned>(value);
     const bool negative = std::is_signed_v<T> && value < 0;
     if (negative) {
-        // Negated in the UNSIGNED type: `-value` overflows at the most negative value of T.
+        // Negated as unsigned, since `-value` overflows for the most negative T.
         magnitude = static_cast<Unsigned>(Unsigned{0} - magnitude);
     }
     // Filled back to front, so `cursor` ends at the first character written.
@@ -218,11 +188,10 @@ void write_int(std::ostream& os, T value) {
     os.write(&chars.at(cursor), static_cast<std::streamsize>(chars.size() - cursor));
 }
 
-// Write a float/double as JSON. Finite values print with enough digits to read back exactly, so the
-// dump neither truncates (the stream default of 6 significant digits loses a double) nor pads every
-// value out to max_digits10 -- though not always in the fewest digits possible (see round_trip_text).
-// Non-finite values have no JSON number form and take protobuf's JSON convention: the quoted strings
-// "NaN" / "Infinity" / "-Infinity".
+// Writes a float or double as JSON. A finite value gets enough digits to read back exactly, where
+// the stream's default of 6 would lose precision, though not always the fewest possible (see
+// round_trip_text). NaN and the infinities have no JSON number form and print as protobuf's JSON
+// does: "NaN", "Infinity" and "-Infinity", in quotes.
 template <class T>
 void write_float(std::ostream& os, T value) {
     static_assert(std::is_floating_point_v<T>, "write_float renders float/double");
@@ -242,8 +211,9 @@ void write_float(std::ostream& os, T value) {
     }
 }
 
-// Write `s` as a JSON string body (no surrounding quotes): escape the mandatory control/quote/backslash
-// characters, pass everything else (incl. UTF-8) through verbatim.
+// Writes `s` as the body of a JSON string, without the quotes. Escapes the quote, the backslash and
+// control characters, and copies every other byte as it is. Valid UTF-8 passes through, and so does
+// invalid UTF-8, which leaves the text invalid JSON.
 inline void write_json_escaped(std::ostream& os, std::string_view s) {
     for (const char ch : s) {
         const auto uc = static_cast<unsigned char>(ch);
@@ -264,7 +234,7 @@ inline void write_json_escaped(std::ostream& os, std::string_view s) {
                 os << "\\t";
                 break;
             default:
-                if (uc < detail::kFirstPrintable) {  // other control char -> \u00XX
+                if (uc < detail::kFirstPrintable) {  // another control character: \u00XX
                     os << "\\u00" << detail::hex_high(uc) << detail::hex_low(uc);
                 } else {
                     os << ch;
@@ -273,7 +243,7 @@ inline void write_json_escaped(std::ostream& os, std::string_view s) {
     }
 }
 
-// Write `s` (raw bytes) as lowercase hex, two chars per byte, unbounded.
+// Writes `s` as lowercase hex, two characters per byte.
 inline void write_hex(std::ostream& os, std::string_view s) {
     for (const char ch : s) {
         const auto uc = static_cast<unsigned char>(ch);
@@ -281,29 +251,28 @@ inline void write_hex(std::ostream& os, std::string_view s) {
     }
 }
 
-// A width-adaptive JSON-like writer. Each object/array is a `group(...)`: the writer first renders it
-// COMPACT (single line) into a scratch buffer and, if that fits the remaining width budget, splices it
-// verbatim; otherwise it re-emits the group MULTI-LINE (one entry per line, 2-space indent) and each
-// child independently retries compact. So a group is multi-line only if it (or a descendant) can't fit
-// -- which forces every ancestor multi-line too, while siblings/children stay free to be compact.
-// An ARRAY gets one tier in between: before falling back to one entry per line it tries a GRID of
-// aligned columns (see try_grid), which keeps a long list of scalars readable in a few lines.
+// Lays the JSON-like text out to a line width. Each object or array is a group(): the Writer first
+// renders it on one line into a scratch buffer, a probe, and splices that in if it fits in what is
+// left of the line. Otherwise it writes the group one entry per line, two spaces deeper, and each
+// entry makes its own one-line attempt. So a group breaks only when it, or something inside it,
+// doesn't fit, and its ancestors break with it. An array tries a grid of aligned columns (try_grid)
+// before one entry per line.
 //
-// Cost stays ~linear: a group that fits is rendered once (its buffer is reused as output); a group that
-// doesn't wastes at most `width` chars on the failed compact probe -- `overflowed()` lets generated
-// loops bail the moment the buffer exceeds the budget, so a too-wide array isn't rendered in full.
+// A probe stops at its budget. Once it has failed, a nested group writes only its brackets,
+// string() and bytes() write only enough to fail it, and generated loops over repeated fields stop
+// when overflowed() is true. That keeps the total work linear in the size of the output.
 class Writer {
 public:
-    static constexpr std::size_t kDefaultWidth = 120;  // the default line-width budget
+    static constexpr std::size_t kDefaultWidth = 120;  // the default line width
 
-    // width/indent order is stable and documented; DumpOptions (the recommended entry) names them.
+    // `width` is the line width, `start_indent` the nesting level the text starts at, and `skip`
+    // the paths to leave out (DumpOptions::skip), or null.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
     explicit Writer(std::ostream& os, std::size_t width = kDefaultWidth,
                     std::size_t start_indent = 0,
                     const std::vector<std::string_view>* skip = nullptr)
-        // A deeper start indent raises m_column, which shrinks the width budget accordingly. Clamp an
-        // absurd caller value to kMaxIndent so the size_t->int cast stays well-defined and newline()
-        // can't spin printing billions of spaces (no real dump nests anywhere near this deep).
+        // A deeper start indent leaves less of the width. The indent is clamped to kMaxIndent, so
+        // the cast to int is defined and newline() can't print billions of spaces.
         : m_out(os),
           m_sink(&os),
           m_width(width),
@@ -319,14 +288,14 @@ public:
     Writer(Writer&&) = delete;
     Writer& operator=(Writer&&) = delete;
 
-    // The active sink the generated value-writers stream into: the scratch buffer during a compact
-    // probe, the real output otherwise.
+    // Where generated code writes a value: the scratch buffer during a probe, the caller's stream
+    // otherwise.
     std::ostream& os() noexcept { return *m_sink; }
 
-    // True once the in-progress compact probe has exceeded its width budget. Generated loops check it
-    // and `break` -- the group is going multi-line anyway, so there is no point rendering the rest.
-    // While collecting grid cells the budget is instead the collection cap: one cell is small, but a
-    // huge array would otherwise materialize every element before we learn the grid can't work.
+    // True once the current probe has passed its budget. Generated loops over repeated fields check
+    // it and stop, since the group will break anyway. While try_grid collects cells, the budget is
+    // its collection cap instead: a cell is small, but a huge array would otherwise be rendered in
+    // full before the grid is rejected.
     bool overflowed() noexcept {
         if (m_collecting) {
             return grid_capped();
@@ -334,8 +303,8 @@ public:
         return m_compact && static_cast<std::size_t>(m_buf.tellp()) > m_avail;
     }
 
-    // A string value, quoted and escaped. A probe that the whole string would take past its budget
-    // gets only enough of it to fail, so a long string isn't rendered once per enclosing group.
+    // Writes a string value, quoted and escaped. In a probe the whole string would overflow, it
+    // writes only enough to fail it, so a long string isn't rendered once per enclosing group.
     void string(std::string_view s) {
         const std::size_t room = probe_room();
         if (s.size() + 2 > room) {
@@ -346,7 +315,7 @@ public:
         *m_sink << '"';
     }
 
-    // A bytes value as quoted hex, cut short in a failing probe like string().
+    // Writes a bytes value as quoted hex, cut short in a probe like string().
     void bytes(std::string_view s) {
         const std::size_t room = probe_room();
         if (2 * s.size() + 2 > room) {
@@ -357,7 +326,7 @@ public:
         *m_sink << '"';
     }
 
-    // The `"key": ` prefix before an object entry's value.
+    // Writes the `"key": ` before an object entry's value.
     void key(std::string_view name) {
         *m_sink << '"' << name << "\": ";
         if (!m_compact) {
@@ -365,13 +334,14 @@ public:
         }
     }
 
-    // The separator before an entry: `, ` inline, or `,` + newline + indent when multi-line. `first`
-    // is a per-group flag the caller flips (no separator before the first entry).
+    // Writes the separator before an entry: `, ` on one line, or `,`, a newline and the indent when
+    // broken into lines. `first` is the group's own flag, which this clears; the first entry gets
+    // no separator.
     void entry_sep(bool& first) {
         if (m_compact) {
-            // Collecting grid cells: an entry boundary CLOSES the cell being built instead of writing
-            // a separator (the grid renderer supplies its own). The final cell is closed by try_grid
-            // once body() returns.
+            // Collecting grid cells: an entry boundary closes the cell being built instead of
+            // writing a separator, which render_grid supplies. try_grid closes the last cell once
+            // body() returns.
             if (m_collect) {
                 if (!first) {
                     push_cell();
@@ -393,13 +363,13 @@ public:
         m_column = static_cast<std::size_t>(m_indent) * kIndentWidth;
     }
 
-    // ── skip support (dynamic, by qualified field path) ──────────────────────────────────────────
-    // The generated dumper calls begin_field() for every field. A field whose dotted path (e.g.
-    // "people.address.city") is in the caller's skip list is omitted entirely -- no separator, no key,
-    // no value. push_path()/pop_path() maintain the path prefix as the dumper recurses into
-    // message / repeated-message / map fields (leaf and repeated-scalar fields need no push).
+    // ── Leaving fields out by path ───────────────────────────────────────────────────────────────
+    // Generated dumpers call begin_field() for every field except the has_unknown_fields entry. A
+    // field whose dotted path from the dumped message, such as "people.address.city", is in the
+    // skip list is left out, with no separator, key or value. push_path() and pop_path() track the
+    // path through message, repeated-message and map fields; other fields need no push.
 
-    // The field's full path is the current prefix + `leaf`; return true if the caller listed it to skip.
+    // Whether the caller listed the current path plus `leaf` to skip.
     bool skipped(std::string_view leaf) {
         if (m_skip == nullptr || m_skip->empty()) {
             return false;
@@ -420,8 +390,8 @@ public:
         return hit;
     }
 
-    // Begin one object entry: skip it (return false, emit nothing) if its path is listed, else write the
-    // separator and the `"key": ` prefix and return true so the caller emits the value.
+    // Starts an object entry. Returns false and writes nothing if its path is listed to skip;
+    // otherwise writes the separator and the `"key": ` and returns true for the caller's value.
     bool begin_field(bool& first, std::string_view name) {
         if (skipped(name)) {
             return false;
@@ -443,21 +413,22 @@ public:
         m_path_stack.pop_back();
     }
 
-    // Emit an object/array whose entries are produced by `body` (a re-runnable callable). Compact-first,
-    // multi-line on overflow. Nested inside an ongoing compact probe, render straight into the buffer.
-    // `body` is taken by const-ref (not a forwarding reference): it is invoked up to twice -- once for
-    // the compact probe, once for the multi-line re-emit -- so it can never be forwarded/moved-from.
+    // Writes an object or array whose entries `body` writes: on one line if it fits, broken into
+    // lines if not. Inside a probe it renders straight into the scratch buffer. `body` can run
+    // three times, for the probe, for try_grid's collection and for the broken-up text, so it is
+    // taken by const reference and never moved from.
     template <class Body>
     void group(char open_ch, char close_ch, const Body& body) {
         if (m_compact) {
             if (overflowed()) {
-                // This probe has already failed, so the body would only be discarded. The brackets
-                // keep the buffer non-empty, which tells the caller the enclosing group isn't empty.
+                // This probe has already failed, so the body would only be thrown away. The
+                // brackets keep the buffer non-empty, which tells the caller the enclosing group
+                // has an entry.
                 *m_sink << open_ch << close_ch;
                 return;
             }
-            // A nested group's own entries are not cells of the array being collected -- suspend
-            // collection so only the collecting body's entry_sep calls close a cell.
+            // A nested group's entries aren't cells of the array being collected. Suspend
+            // collection, so only the collecting body's entry_sep calls close a cell.
             const bool outer_collect = m_collect;
             m_collect = false;
             *m_sink << open_ch;
@@ -478,19 +449,17 @@ public:
         m_compact = false;
         m_sink = &m_out;
         const std::string s = m_buf.str();
-        if (s.size() <= avail) {  // the compact form fits -> splice it verbatim
+        if (s.size() <= avail) {  // the one-line form fits: splice it in
             m_out << s;
             m_column += s.size();
             return;
         }
-        // Too wide: re-emit multi-line. The compact form's length tells us whether the group is empty
-        // (just the two brackets) so an empty group still closes on the same line.
+        // Too wide: break it into lines. The one-line form's length says whether the group is empty
+        // (just the two brackets), so an empty group still closes on the same line.
         const bool any = s.size() > kEmptyGroupChars;
-        // An ARRAY gets one more chance before one-entry-per-line: lay the entries out in as many
-        // aligned columns as fit. An OBJECT never grids -- packing its OWN `"key": value` entries
-        // into columns reads worse than one per line (aligning on the colon would be a different
-        // feature). An array whose ELEMENTS are objects does still grid: each element is one
-        // complete, self-contained cell, which is exactly what a column should hold.
+        // An array gets one more try before one entry per line: as many aligned columns as fit. An
+        // object never does, since its `"key": value` entries read worse in columns. An array of
+        // objects still can, as each element is one whole cell.
         if (open_ch == '[' && any && try_grid(body)) {
             return;
         }
@@ -513,14 +482,14 @@ public:
     }
 
 private:
-    // ── grid layout (arrays only) ────────────────────────────────────────────────────────────────
-    // When an array is too wide for one line, render it as aligned COLUMNS rather than one entry per
-    // line: collect each entry as its own cell (entry_sep marks the boundaries), then pick the widest
-    // column count that fits. Falls back to one-per-line whenever a grid can't work -- a multi-line
-    // cell, an array past the collection cap, or not even two columns fitting.
+    // ── Grid layout (arrays only) ────────────────────────────────────────────────────────────────
+    // An array too wide for one line can go in aligned columns instead of one entry per line:
+    // collect each entry as a cell (entry_sep marks where one ends), then use the most columns that
+    // fit. A cell that spans lines, an array past a collection cap, or room for fewer than two
+    // columns means one entry per line after all.
 
-    // How many more characters the current probe takes before it fails: the width budget, or the
-    // grid collection's byte cap. Unlimited outside a probe.
+    // How many more characters make the current probe fail: what is left of the width budget, or of
+    // the grid collection's byte cap, plus one. Unlimited outside a probe.
     std::size_t probe_room() noexcept {
         if (!m_compact) {
             return std::numeric_limits<std::size_t>::max();
@@ -534,10 +503,10 @@ private:
         return used <= limit ? limit - used + 1 : 0;
     }
 
-    // Has collection hit a cap? Counts the cell still being built, so no single cell can grow
-    // unbounded either. Both the generated loops (to bail early) and try_grid's post-check consult
-    // this, and it only ever grows -- so a loop that bailed is guaranteed to be rejected afterwards,
-    // and a truncated cell set can never reach the renderer.
+    // Whether collection has passed a cap, counting the cell still being built, so no one cell
+    // grows without bound either. Generated loops ask it to stop early and try_grid to reject the
+    // grid. The count never goes down while collecting, so a loop that stopped always gets its grid
+    // rejected, and a cut-short set of cells never reaches render_grid.
     bool grid_capped() noexcept {
         return m_cells.size() > kMaxGridCells ||
                m_cell_bytes + static_cast<std::size_t>(m_buf.tellp()) > kMaxGridBytes;
@@ -552,19 +521,19 @@ private:
         m_buf.clear();
     }
 
-    // Does a cell look like a number? Numeric columns are RIGHT-aligned so digits line up by place
-    // value; anything else (strings, bools, nested objects) is left-aligned.
+    // Whether a cell looks like a number. Numeric columns are right-aligned so digits line up by
+    // place value; anything else (strings, bools, nested objects) is left-aligned.
     static bool numeric_cell(std::string_view s) noexcept {
         if (s.empty() || (s.front() != '-' && (s.front() < '0' || s.front() > '9'))) {
             return false;
         }
-        // Covers ints, decimals and scientific notation; a bool or a quoted string fails the leading
-        // check above. Character-set based so this header stays free of <algorithm>.
+        // Covers ints, decimals and scientific notation; a bool or a quoted string fails the
+        // leading check above. Character-set based so this header stays free of <algorithm>.
         return s.find_first_not_of("0123456789+-.eE") == std::string_view::npos;
     }
 
-    // Collect the array's entries, then render them as a grid. Returns false (having emitted nothing)
-    // if a grid isn't possible, leaving the caller to fall back -- safe because `body` is re-runnable.
+    // Collects the array's entries and writes them as a grid. Returns false, having written
+    // nothing, if a grid won't work; the caller then runs `body` again for one entry per line.
     template <class Body>
     bool try_grid(const Body& body) {
         m_cells.clear();
@@ -574,24 +543,24 @@ private:
         m_sink = &m_buf;
         m_compact = true;
         m_collect = true;
-        m_collecting = true;  // unlike m_collect, stays set inside nested groups: while collecting,
-                              // overflowed() means "capped", so no cell is ever truncated on width
+        // Unlike m_collect, this stays set inside nested groups. While it is set, overflowed()
+        // means the collection cap, so the width never cuts a cell short.
+        m_collecting = true;
         body();
         m_collecting = false;
         m_collect = false;
         m_compact = false;
         m_sink = &m_out;
         push_cell();  // body() returning ends the last entry
-        // A cap stopped the collection mid-array, so the cells are incomplete and rendering them
+        // A cap stopped the collection part-way, so the cells are incomplete, and rendering them
         // would silently drop elements.
         if (grid_capped()) {
             return false;
         }
         bool all_numeric = true;
         for (const std::string& cell : m_cells) {
-            // Values are escaped (a newline becomes \n) and nested groups render compact here, so a
-            // cell should never span lines -- but a grid of multi-line cells would be unreadable, so
-            // verify rather than assume.
+            // Values are escaped (a newline becomes \n) and nested groups stay on one line here, so
+            // no cell should span lines. One that did would make the grid unreadable, so check.
             if (cell.find('\n') != std::string::npos) {
                 return false;
             }
@@ -599,8 +568,8 @@ private:
         }
         const std::size_t n = m_cells.size();
         const std::size_t inner = static_cast<std::size_t>(m_indent + 1) * kIndentWidth;
-        // A column costs its widest cell plus that cell's ',', and columns are separated by one
-        // further space -- so each costs at least kCellPunctWidth + 1, capping how many could fit.
+        // A column takes its widest cell plus that cell's ',', and one space separates columns, so
+        // each takes at least kCellPunctWidth + 1, which caps how many could fit.
         std::size_t cols = (m_width > inner ? m_width - inner + 1 : 0) / (kCellPunctWidth + 1);
         cols = cols < n ? cols : n;
         std::vector<std::size_t> widths;
@@ -620,14 +589,14 @@ private:
             }
         }
         if (cols < kMinGridColumns) {
-            return false;  // not even two columns fit -> one entry per line reads better
+            return false;  // not even two columns fit: one entry per line reads better
         }
         render_grid(cols, widths, all_numeric);
         return true;
     }
 
-    // Emit the collected cells as `cols` aligned columns, row-major so index order still reads
-    // left-to-right. Padding is only ever written BEFORE a cell, so no line gains trailing spaces.
+    // Writes the collected cells in `cols` aligned columns, row by row, so the elements still read
+    // left to right. Padding only ever goes before a cell, so no line ends in spaces.
     void render_grid(std::size_t cols, const std::vector<std::size_t>& widths, bool all_numeric) {
         const std::size_t n = m_cells.size();
         m_out << '[';
@@ -649,8 +618,8 @@ private:
             }
             const std::string& cell = m_cells[i];
             if (all_numeric) {
-                // Right-align on width+comma uniformly, so the final cell (which has no comma) still
-                // lines its digits up with the column above it.
+                // Right-align every cell as if a comma followed it, so the last cell, which has
+                // none, still lines its digits up with the column above it.
                 for (std::size_t s = cell.size() + kCellPunctWidth; s < widths[col]; ++s) {
                     m_out << ' ';
                     ++pos;
@@ -671,33 +640,29 @@ private:
         m_cells.shrink_to_fit();  // don't retain a large array's cells for the Writer's lifetime
     }
 
-    static constexpr std::size_t kIndentWidth = 2;   // columns per nesting level (a 2-space indent)
+    static constexpr std::size_t kIndentWidth = 2;   // columns per nesting level
     static constexpr std::size_t kMaxIndent = 1024;  // clamp for DumpOptions::indent (see the ctor)
     static constexpr std::size_t kCellPunctWidth = 1;  // a grid cell's trailing ','
-    static constexpr std::size_t kMinGridColumns =
-        2;  // below this, one entry per line reads better
-    static constexpr std::size_t kMaxGridCells =
-        4096;  // collection caps -- an array past either of
-    static constexpr std::size_t kMaxGridBytes =
-        std::size_t{64} * 1024;                       // these stays one-per-line
-    static constexpr std::size_t kKeyPunctWidth = 4;  // a `"key": `'s two quotes + colon + space
-    static constexpr std::size_t kEmptyGroupChars =
-        2;  // an empty group's compact form is just `[]`/`{}`
+    static constexpr std::size_t kMinGridColumns = 2;  // fewer read worse than one per line
+    // The collection caps: an array with more cells or bytes than this stays one entry per line.
+    static constexpr std::size_t kMaxGridCells = 4096;
+    static constexpr std::size_t kMaxGridBytes = std::size_t{64} * 1024;
+    static constexpr std::size_t kKeyPunctWidth = 4;    // the quotes, colon and space of `"key": `
+    static constexpr std::size_t kEmptyGroupChars = 2;  // an empty group on one line: `[]` or `{}`
 
-    // A Writer wraps a caller-owned ostream for its lifetime (like a stream manipulator); the
-    // reference is the point of the type.
+    // The caller's stream, held for the Writer's lifetime.
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
-    std::ostream& m_out;       // the real output
-    std::ostream* m_sink;      // where os()/emit go now: &m_out, or &m_buf during a compact probe
-    std::ostringstream m_buf;  // scratch for the compact probe
-    std::size_t m_width;       // line-width budget
+    std::ostream& m_out;
+    std::ostream* m_sink;      // where values go now: &m_out, or &m_buf during a probe
+    std::ostringstream m_buf;  // the scratch buffer for a probe
+    std::size_t m_width;       // the line width
     const std::vector<std::string_view>*
-        m_skip;               // caller's skip paths (DumpOptions::skip), or null
-    std::size_t m_avail = 0;  // remaining width for the current compact probe
-    std::size_t m_column;  // current column on the real output's line (set from the start indent)
-    int m_indent;          // current nesting depth (starts at DumpOptions::indent)
-    bool m_compact = false;
-    bool m_collect = false;     // at a cell boundary: entry_sep closes a cell instead of separating
+        m_skip;               // the caller's skip paths (DumpOptions::skip), or null
+    std::size_t m_avail = 0;  // the width budget of the current probe
+    std::size_t m_column;     // current column on the caller's stream (starts at the start indent)
+    int m_indent;             // current nesting depth (starts at DumpOptions::indent)
+    bool m_compact = false;   // rendering a probe into m_buf
+    bool m_collect = false;   // at a cell boundary: entry_sep closes a cell instead of separating
     bool m_collecting = false;  // anywhere inside a grid collection, nested groups included
     std::string m_path;         // current dotted path prefix (no trailing dot)
     std::vector<std::size_t> m_path_stack;  // saved m_path lengths, for pop_path()
@@ -705,9 +670,9 @@ private:
     std::size_t m_cell_bytes = 0;           // their total size, against kMaxGridBytes
 };
 
-// The extension point the generated headers specialize, one per message type. DEFINED, not merely
-// declared, so a user who forgot the `--dump` header or passed a streaming type reads a sentence
-// instead of "incomplete type 'dumper<...>' used in nested name specifier".
+// What the generated dump headers specialize, once per message type. It is defined rather than only
+// declared, so dumping a type without its `--dump` header, or a streaming type, fails with the
+// message below instead of "incomplete type 'dumper<...>' used in nested name specifier".
 template <class T>
 struct dumper {
     static_assert(
@@ -720,12 +685,15 @@ struct dumper {
 
 namespace rapidproto {
 
-// Options for rapidproto::dump. An integer converts, so `dump(m, 120)` sets the width only.
+// Options for rapidproto::dump. An integer converts to options with that width, so `dump(m, 120)`
+// sets the width alone.
 struct DumpOptions {
-    std::size_t width = dump_detail::Writer::kDefaultWidth;  // line-width budget
-    std::size_t indent = 0;  // nesting level to start at (each level = 2 columns)
-    // Qualified field paths to omit, e.g. {"people.email"}. A path names a message/container field to
-    // drop its whole subtree. Views must outlive the dump call.
+    std::size_t width = dump_detail::Writer::kDefaultWidth;  // the line width, 120 by default
+    std::size_t indent = 0;  // the nesting level the text starts at, 2 columns per level
+    // Fields to leave out, by dotted path from the dumped message, such as "people.email". Naming a
+    // message, repeated or map field leaves all of it out. A bare name matches a top-level field
+    // only. A oneof's name, a map key or a path that names no field matches nothing and is ignored.
+    // The views must stay valid until dump returns.
     std::vector<std::string_view> skip;
 
     DumpOptions() = default;
@@ -733,9 +701,8 @@ struct DumpOptions {
     DumpOptions(std::size_t width_) : width(width_) {}
 };
 
-// Dump a decoded arena message as JSON-like debug text. Needs the schema's `--dump` header included;
-// see docs/dumper.md. No stream setup: every value is formatted into characters by the runtime, so
-// the text is identical whatever locale or format flags the caller's stream carries.
+// Returns a decoded arena message as JSON-like text for debugging. Needs the schema's `--dump`
+// header; see docs/dumper.md.
 template <class T>
 [[nodiscard]] std::string dump(const T& m, const DumpOptions& opts = {}) {
     std::ostringstream ss;
@@ -744,6 +711,8 @@ template <class T>
     return ss.str();
 }
 
+// Writes the same text to `os`. It clears a pending std::setw first. The stream's locale and format
+// flags don't affect the text, and the dump leaves them as they were.
 template <class T>
 void dump(std::ostream& os, const T& m, const DumpOptions& opts = {}) {
     os.width(0);

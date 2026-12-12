@@ -2,46 +2,11 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// rapidproto runtime: the single, std-library-only header that generated streaming decoders depend
-// on. It amalgamates the wire-format reader and the decode-dispatch machinery into one
-// self-contained file with no rapidproto-internal includes, so the generator can drop a copy beside
-// its output (<out-dir>/rapidproto/runtime.hpp) and every generated header just does
-// `#include "rapidproto/runtime.hpp"`. This is also the runtime the schema library and its tests
-// use directly (there is exactly one definition of the wire readers / DecodeStatus, so a TU that
-// pulls in both a generated header and the library never sees an ODR clash).
-//
-// ── Wire reader ────────────────────────────────────────────────────────────────────────────────
-// Type-agnostic protobuf binary wire-format reader: it reads the ordered (field_number, wire_type,
-// raw_value) records straight from a byte buffer with no dependency on the schema/AST. Interpreting
-// a value as a particular protobuf type (zigzag, float bit-cast, packed-array splitting) is the
-// caller's job, via the free helpers below. Wire input is UNTRUSTED, so the reader is fully
-// validating: every varint-overflow, truncation, length-overrun, reserved-wire-type, and
-// group-mismatch case is detected (see WireError). The reader is a set of VALUE-THREADED free
-// functions in `namespace wire` (read_varint / read_tag / read_tag_or_end / read_fixed32 /
-// read_fixed64 / read_length_delimited / skip_value / read_group / ...): each takes the byte cursor
-// as a (cur, end, begin) pointer triple and returns the advanced cursor -- nullptr on failure, with
-// the WireError written to a caller-owned slot -- so the cursor stays in registers across reads with
-// no escaping `this` (measurably fewer retired instructions than a stateful member cursor that would
-// spill). All are inline and allocation-free; the generated arena and streaming decoders drive their
-// loops with them. `begin` anchors the absolute fail offset a group walk reports. The input
-// ByteView's char bytes are read through a uint8_t*, well-defined because uint8_t is unsigned char
-// (the static_assert below pins it).
-//
-// ── Decode dispatch ────────────────────────────────────────────────────────────────────────────
-// The small support a generated `MyMessage::decode(callbacks...)` is written against:
-//   - build the overload set:            auto d = rapidproto::combine(callbacks...);
-//   - per schema field, at compile time: if some callback exactly handles (Tag, Value) -- an
-//                                        exact-typed callback or a generic catch-all (see
-//                                        handles_one / specifically_handles below) -- decode the
-//                                        value and rapidproto::invoke_field(d, Tag{}, v);
-//                                        else  reader.skip(...)   // no matching callback -> skip
-//   - a field number not in the schema goes to an explicit [](UnknownField){} handler if one was
-//     passed (see specifically_handles_unknown / invoke_unknown below), otherwise it is skipped.
-//   - a callback with the wrong value type, or a duplicate, is a compile error (not a silent skip).
-//   - propagate the first non-ok DecodeStatus (wire error or callback abort).
-// Callbacks fire in wire order as fields decode, repeated/packed fields once per element. On a
-// non-ok status mid-stream, callbacks already fired for earlier fields/elements are not
-// rolled back; check the returned status and discard partial results on failure.
+// The runtime that generated decoders depend on: the wire-format readers, the packed-varint
+// decoder, and the handler dispatch of the streaming decoders. A streaming header includes it
+// directly, an arena header through arena_runtime.hpp. It needs only the standard library and
+// includes nothing else from RapidProto, so rapidprotoc can copy it beside its output as
+// <out-dir>/rapidproto/runtime.hpp.
 
 #include <cassert>
 #include <cstddef>
@@ -54,15 +19,11 @@
 #include <type_traits>
 #include <utility>
 
-// Flatten a generated decode(), portably: inline all of its callees (the wire primitives, dispatch
-// helpers, sub-message decodes) into one function. In a large translation unit GCC's inliner is far
-// more conservative than Clang's and leaves those out-of-line, so its decode loops call per element/
-// field where Clang inlines -- ~30% more retired instructions on message/skip-heavy shapes. Flattening
-// closes that gap (and Clang, already inlining, is ~neutral). Recognized compilers get the attribute;
-// others get nothing (their default inlining, still correct). Generated decoders use RP_FLATTEN, so
-// (unlike a purely-internal macro) it stays defined after this header -- an RP_-prefixed part of the
-// runtime's surface, not undefined at end. The #ifndef lets a consumer TU pre-define RP_FLATTEN (e.g.
-// to empty, or to a stronger attribute) without a redefinition error when it later includes a header.
+// The `flatten` attribute on GCC and Clang, and nothing on other compilers. Generated decode
+// functions carry it, so the wire readers and helpers they call compile into the decode loop
+// instead of staying calls. GCC also inlines the calls inside those, to any depth; Clang leaves the
+// deeper calls to its own heuristics. Generated headers use the macro, so it stays defined after
+// this header. To replace it, define RP_FLATTEN before including a RapidProto header.
 #ifndef RP_FLATTEN
 #if defined(__GNUC__) || defined(__clang__)
 #define RP_FLATTEN __attribute__((flatten))
@@ -71,15 +32,12 @@
 #endif
 #endif
 
-// Force a function OUT of line -- the deliberate counterpart to RP_FLATTEN. Because the generated
-// decode() is RP_FLATTEN (which overrides the compiler's inlining heuristics and pulls in every callee
-// transitively, regardless of size), a large packed-varint SWAR kernel called from decode() would be
-// duplicated at every packed field: code that grows linearly with the field count (a large schema's
-// decode() balloons) and, on gcc, degrades register allocation of the surrounding tail. RP_NOINLINE is
-// the "flatten everything EXCEPT this" carve-out, so the kernel stays one shared out-of-line copy. gcc's
-// flatten obeys it (without it decode() re-inlines the kernel); clang's flatten spares the big callee on
-// its own, so there it is belt-and-suspenders. Uniform on both compilers, so it is not compiler-gating.
-// Same #ifndef/consumer-override rationale as RP_FLATTEN above.
+// The `noinline` attribute on GCC and Clang, and nothing on other compilers. It keeps a function
+// out of the flattened decode functions. arena_detail::decode_packed_varints_large carries it, so
+// one copy of the packed-varint kernel serves every packed field; with GCC, flatten would otherwise
+// copy the kernel into each. So do the decoders of the messages that the generator's flatten budget
+// marks, which bounds how much of a large schema ends up in one decode function. Override it like
+// RP_FLATTEN.
 #ifndef RP_NOINLINE
 #if defined(__GNUC__) || defined(__clang__)
 #define RP_NOINLINE __attribute__((noinline))
@@ -90,11 +48,11 @@
 
 namespace rapidproto {
 
-// Borrowed raw bytes (not text); the caller owns the underlying buffer's lifetime.
+// Raw bytes borrowed from a buffer the caller keeps alive. They need not be text.
 using ByteView = std::string_view;
 
-// The reader reads the ByteView's char bytes through a const std::uint8_t* cursor. That aliasing is
-// well-defined only when uint8_t is a character type; pin it (holds on every supported platform).
+// The wire readers read a ByteView's chars through a `const std::uint8_t*`, which is well-defined
+// only when uint8_t is a character type. It is on every supported platform; this pins it.
 static_assert(std::is_same_v<std::uint8_t, unsigned char>,
               "rapidproto reads wire bytes through uint8_t*; uint8_t must be unsigned char");
 
@@ -102,7 +60,7 @@ enum class WireType : std::uint8_t {
     Varint = 0,  // int32/64, uint32/64, sint32/64, bool, enum
     I64 = 1,     // fixed64, sfixed64, double
     Len = 2,     // string, bytes, embedded message, packed repeated
-    SGroup = 3,  // start group (deprecated, retained)
+    SGroup = 3,  // start group (groups are deprecated in protobuf, and still decoded)
     EGroup = 4,  // end group
     I32 = 5,     // fixed32, sfixed32, float
 };
@@ -164,44 +122,46 @@ enum class WireError : std::uint8_t {
     return "unknown wire error";
 }
 
-// The whole wire tag for a (field, wire type) as one integer: (field_number << 3) | wire_type. For
-// field numbers 1..15 this is a single byte, so generated decoders use it as a switch case label to
-// dispatch the common 1-byte-tag fields without splitting field/wire.
+// A field's wire tag as one integer, `(field_number << 3) | wire_type`. For field numbers 1 to 15
+// it is a single byte, and generated decoders switch on that byte without splitting it.
 constexpr std::uint32_t raw_tag(std::uint32_t field_number, WireType wire_type) noexcept {
     return (field_number << 3U) | static_cast<std::uint32_t>(wire_type);
 }
 
-// Largest field number (2^29 - 1) and the cap on group nesting depth for untrusted input.
+// The largest field number, 2^29 - 1, and how deep groups may nest directly inside one another.
 inline constexpr std::uint32_t kMaxFieldNumber = (std::uint32_t{1} << 29U) - 1U;
 inline constexpr int kMaxGroupDepth = 100;
 
-// Build a ByteView from a raw byte array (for tests/embedders holding uint8_t buffers).
+// A ByteView over a uint8_t buffer.
 inline ByteView byte_view(const std::uint8_t* data, std::size_t size) noexcept {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): bytes -> char view, no aliasing
     return {reinterpret_cast<const char*>(data), size};
 }
 
-// The value-threaded wire readers: free functions that thread the byte cursor as a (cur, end, begin)
-// pointer triple and return the advanced cursor, so it stays in registers with no escaping `this`.
-// These are the hot path for the generated arena/streaming decoders.
+// The wire readers, which both decoders call for every value. Each is an inline, allocation-free
+// function that takes the cursor and the end of the input and returns the cursor past what it read.
+// On malformed input it returns nullptr and writes the WireError to `*err`; the failure is at the
+// cursor the caller passed in. read_tag_or_end reports through `*state` instead. The group readers
+// can fail deep inside nested groups, so they also take `begin` and write the fail offset from it
+// to `*fail_off`. Passing the cursor by value keeps it in a register between reads.
+//
+// The readers check everything listed in WireError and know nothing of the schema. Turning a value
+// into a protobuf type (zigzag, a float's bits) is up to the caller, with the conversions below.
 namespace wire {
 
-// The byte cursor over a ByteView's storage (the char* read through a uint8_t*, sound because uint8_t
-// is unsigned char -- the static_assert above pins it). For generated hot loops that thread the cursor
-// as a value rather than through a member (keeps it in a register across reads).
+// The ByteView's bytes as the `const std::uint8_t*` cursor the readers take.
 inline const std::uint8_t* byte_ptr(ByteView v) noexcept {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): char view -> byte cursor, no aliasing
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): read the chars as uint8_t
     return reinterpret_cast<const std::uint8_t*>(v.data());
 }
 
 // NOLINTBEGIN(bugprone-easily-swappable-parameters, cppcoreguidelines-avoid-magic-numbers,
-// readability-magic-numbers, cppcoreguidelines-pro-bounds-pointer-arithmetic): every wire:: reader takes
-// the wire-reading triple (cursor, end, begin) then typed out-params (a fixed, deliberate convention),
-// and reads the byte buffer with wire-format masks/shifts + cursor arithmetic.
-// Varint read for generated hot loops: the cursor is passed in and returned BY VALUE (stays in a
-// register across the call, with no escaping `this` that would force it to memory). Writes the raw
-// varint to *out and returns the advanced cursor; on a truncated or overflowing varint returns nullptr
-// and writes the WireError to *err. The caller derives the fail offset from the cursor it passed in.
+// readability-magic-numbers, cppcoreguidelines-pro-bounds-pointer-arithmetic): every reader takes
+// the cursor and the end first, then out-parameters, and decodes with the wire format's masks,
+// shifts and cursor arithmetic.
+
+// Reads a varint into `*out`. Fails on a varint that is cut short, longer than ten bytes, or above
+// 64 bits.
 inline const std::uint8_t* read_varint(const std::uint8_t* p, const std::uint8_t* end,
                                        std::uint64_t* out, WireError* err) noexcept {
     if (p < end && (*p & 0x80U) == 0U) {  // 1-byte fast path
@@ -230,34 +190,29 @@ inline const std::uint8_t* read_varint(const std::uint8_t* p, const std::uint8_t
     return nullptr;
 }
 
-// THE byte-order probe: swar_detail::load64's #if repeats the identical condition (a constexpr
-// bool cannot steer a preprocessor branch, so the textual pair lives some fifty lines apart in
-// this file), and arena_runtime.hpp's kFixedIsNativeLE derives from this constant -- the two files can
-// never answer the endianness question differently.
+// Whether the host is little-endian, like protobuf's fixed-width values. The one byte-order test:
+// arena_runtime.hpp's kFixedIsNativeLE is this constant, and swar_detail::load64 repeats the
+// condition in an #if, since a constexpr can't steer the preprocessor. Keep the two in step.
 inline constexpr bool kIsLittleEndian =
 #if (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) || defined(_WIN32)
     true;
 #else
-    false;  // big-endian, or an unknown toolchain: take the safe byte-reversing/per-element paths
+    false;  // big-endian, or a toolchain that doesn't say: take the byte-by-byte paths
 #endif
 
-// ── SWAR packed-varint decode (word-at-a-time, branchless) ─────────────────────────────────────────
-// Decodes one varint by inspecting a whole 8-byte word at once, so the per-byte continuation-bit branch
-// that mispredicts on mixed-width data does not exist. Portable: no PEXT/SIMD -- the byte-mask is a
-// multiply, the 7-bit gather is shift/mask. Used ONLY for packed repeated varints: the 8-byte word read
-// is issued only with >= 8 in-span bytes remaining, so the load stays INSIDE the span (never past `end`);
-// the caller scalar-decodes the last < 8 bytes. There is no reliance on readable slack past the span.
+// ── SWAR packed-varint decode ────────────────────────────────────────────────────────────────────
+// These kernels decode varints a 64-bit word at a time, without the per-byte continuation branch
+// that mispredicts on mixed widths, and with only multiplies, shifts and masks (no SIMD). They
+// serve packed repeated varints only. Each checks that enough of the span is left before it loads,
+// so no load reads past `end`; the scalar loop decodes the last few bytes.
 
 namespace swar_detail {
 inline constexpr std::uint64_t kMSB = 0x8080808080808080ULL;   // MSB of each byte
 inline constexpr std::uint64_t kLow7 = 0x7F7F7F7F7F7F7F7FULL;  // low 7 bits of each byte
 
-// All bits of the low N bytes of a uint64 (N == 8 -> every bit).
-//
-// `if constexpr` rather than a ternary: at N == 8 the shift `1 << 64` is out of range, and while a
-// ternary with a constant condition never EVALUATES that branch, the branch is still part of the
-// program and some compilers diagnose it (-Wshift-count-overflow) when the N == 8 specialization is
-// instantiated. Discarding it outright leaves nothing to warn about on any compiler.
+// All bits of the low N bytes of a uint64 (every bit for N == 8). `if constexpr` keeps the
+// out-of-range `1 << 64` out of the N == 8 instantiation, where some compilers warn about it
+// (-Wshift-count-overflow) even in a branch that never runs.
 template <int N>
 constexpr std::uint64_t low_byte_mask() noexcept {
     static_assert(N >= 1 && N <= 8, "N is a byte count within a uint64");
@@ -267,7 +222,7 @@ constexpr std::uint64_t low_byte_mask() noexcept {
         return (std::uint64_t{1} << (8U * static_cast<unsigned>(N))) - 1U;
     }
 }
-// Pins every width the kernels use, so a rewrite of the above cannot silently change a mask.
+// Pins the mask for every N, so a rewrite above can't change one unnoticed.
 static_assert(low_byte_mask<1>() == 0xFFULL);
 static_assert(low_byte_mask<2>() == 0xFFFFULL);
 static_assert(low_byte_mask<3>() == 0xFFFFFFULL);
@@ -277,23 +232,17 @@ static_assert(low_byte_mask<6>() == 0xFFFFFFFFFFFFULL);
 static_assert(low_byte_mask<7>() == 0xFFFFFFFFFFFFFFULL);
 static_assert(low_byte_mask<8>() == ~std::uint64_t{0});
 
-// 8 bytes as a uint64 in little-endian logical order (byte i in bits 8i..8i+7). memcpy is a single
-// aligned-agnostic load; on a big-endian host it is byte-reversed back to that logical order. The
-// reverse prefers the compiler intrinsic (gcc/clang -> a `rev`/`bswap` instruction) but falls back to
-// portable shifts for any other compiler, so no supported build is left without a definition.
-// (The #if condition is wire::kIsLittleEndian's probe, repeated textually -- see there.)
+// The 8 bytes at p as a uint64 in little-endian order (byte i in bits 8i..8i+7), with no alignment
+// needed. The #if is wire::kIsLittleEndian's condition.
 inline std::uint64_t load64(const std::uint8_t* p) noexcept {
 #if (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) || defined(_WIN32)
-    // Known little-endian: the raw 8-byte load IS the logical value. One `mov` on x86/ARM64.
     std::uint64_t w = 0;
     std::memcpy(&w, p, sizeof w);
     return w;
 #else
-    // Big-endian OR unknown endianness (a non-gcc/clang/MSVC toolchain that doesn't define __BYTE_ORDER__):
-    // assemble the little-endian value from the bytes EXPLICITLY. Correct on any host regardless of its
-    // native order -- unlike a memcpy, which would silently misread on an unknown-endianness host. gcc/clang
-    // recognize this byte-gather idiom and fold it to a single load (+ bswap on BE), so the BE fast path is
-    // unchanged; an unknown toolchain gets correct (if unoptimized) results rather than wrong ones.
+    // Big-endian, or a toolchain that doesn't define __BYTE_ORDER__: assemble the value from its
+    // bytes, which is right on any host. GCC and Clang fold this to one load (plus a byte swap on a
+    // big-endian host); other compilers get slower code that is still correct.
     return static_cast<std::uint64_t>(p[0]) | (static_cast<std::uint64_t>(p[1]) << 8U) |
            (static_cast<std::uint64_t>(p[2]) << 16U) | (static_cast<std::uint64_t>(p[3]) << 24U) |
            (static_cast<std::uint64_t>(p[4]) << 32U) | (static_cast<std::uint64_t>(p[5]) << 40U) |
@@ -324,7 +273,7 @@ inline std::uint64_t compact7(std::uint64_t x) noexcept {
 inline std::uint64_t bytemask8(std::uint64_t w) noexcept {
     return ((w & kMSB) * 0x0002040810204081ULL) >> 56U;
 }
-// 64-bit terminator mask over the 64 bytes at p (bit i set = byte i terminates a varint). Reads 64 bytes.
+// Reads the 64 bytes at p and returns a mask with bit i set where byte i ends a varint.
 inline std::uint64_t stopmask64(const std::uint8_t* p) noexcept {
     std::uint64_t m = 0;
     for (int j = 0; j < 8; ++j) {
@@ -338,46 +287,41 @@ inline std::uint64_t stopmask64(const std::uint8_t* p) noexcept {
 inline const std::uint8_t* read_varint_packed(const std::uint8_t* p, const std::uint8_t* end,
                                               std::uint64_t* out, WireError* err) noexcept;
 
-// Which kernel to decode a packed-varint span with. Chosen once per field from the first 64-byte
-// window; a wrong guess is only slower, never incorrect (every kernel decodes identically).
+// The kernel for a packed-varint span. packed_strategy picks one from a 64-byte window at the start
+// of the span, and again where a kernel stopped after a long run. A wrong pick only costs speed;
+// every kernel decodes the same values.
 enum class PackedKernel : std::uint8_t {
-    ByteLoop,  // wide/predictable widths, or a small span: the branch-predicted scalar loop wins
-    Swar,    // wide-mixed / 1-byte-dominant: branchless word-at-a-time (its 1-byte fast path wins)
-    Struct,  // NARROW-mixed (max width <= 5): one stopmask per block, then independent compact7s
-    Bulk1,   // homogeneous 1-byte: widen 64 bytes at once (auto-vectorizes)
-    Bulk2,   // homogeneous 2-byte: four varints per 8-byte word
-    Fixed,   // homogeneous 3..10-byte: fixed-stride decode, no boundary find (beats the byte loop)
+    ByteLoop,  // the validating scalar loop: short spans, or a window of varints over 10 bytes
+    Swar,      // mixed widths, some over 5 bytes: one varint per 8-byte word, without branches
+    Struct,    // mixed widths up to 5 bytes: one stop mask per 64-byte block, then compact7 each
+    Bulk1,     // all 1 byte: widen 64 bytes at once (auto-vectorizes)
+    Bulk2,     // all 2 bytes: four varints per 8-byte word
+    Fixed,     // all one width of 3 to 10 bytes: fixed stride, no search for where each one ends
 };
 
-// Classify the width regime from the first 64-byte window. Reads 64 bytes at p, so is only entered when
-// span is comfortably above that. Homogeneous width == equal gaps between terminators. For a Fixed
-// (homogeneous 3..10-byte) result, `*width` is that width; it is unspecified otherwise.
-// The span floor below which the packed-varint KERNELS never engage: the classify scan and the
-// kernel dispatch are not amortized under it, so tiny spans take the plain byte loop. One
-// constant, three former spellings: packed_strategy, decode_packed_varints' inline guard, and the
-// literal the arena generator prints into every decoder's packed arm.
+// Spans shorter than this skip the kernels and take the byte loop, since classifying the span and
+// dispatching to a kernel would cost more than the kernel saves. packed_strategy,
+// decode_packed_varints and the generated arena decoders' packed-field code all use this constant.
 inline constexpr std::size_t kPackedKernelMinSpan = 256;
 
+// Picks the kernel for a span of `span` bytes at p from its first 64 bytes, or ByteLoop without
+// reading anything when the span is under kPackedKernelMinSpan. Sets `*width` to the varint width
+// for Fixed and to 0 otherwise. A window is homogeneous when all its varints have the same width.
 inline PackedKernel packed_strategy(const std::uint8_t* p, std::size_t span, int* width) noexcept {
-    *width =
-        0;  // defined for every return; only a Fixed result overwrites it (localizes the contract)
+    *width = 0;
     if (span < kPackedKernelMinSpan) {
-        // Only tiny spans skip the kernels: below this the classify scan and kernel-switch aren't
-        // amortized. (This floor is about dispatch cost, NOT branch prediction -- a real decode sees each
-        // buffer once, so the byte loop mispredicts at its steady-state rate at any element count; the
-        // kernels' branch-free win therefore holds down to very small arrays, per the multi-seed probe.)
         return PackedKernel::ByteLoop;
     }
     const std::uint64_t stop =
         swar_detail::stopmask64(p);  // bit i set = byte i terminates a varint
     if (stop == 0) {
-        // No terminator in 64 bytes: a single varint longer than the window (malformed/overlong, since a
-        // valid varint is <= 10 bytes) -> the validating byte loop rejects it.
+        // No varint ends in the first 64 bytes, so the first one is longer than any valid varint
+        // (10 bytes); the validating byte loop rejects it.
         return PackedKernel::ByteLoop;
     }
-    // Scan EVERY terminator: track the first varint's width (for the homogeneity test) and the MAX
-    // width. A skewed array is mostly 1-byte with an occasional wide value, so a short scan would miss
-    // the width change; and the max width separates narrow-mixed (Struct) from wide-mixed (Swar).
+    // Visit every terminator, tracking the first varint's width (for the homogeneity test) and the
+    // largest. A mostly 1-byte array with an occasional wide value would look homogeneous to a
+    // shorter scan. The largest width decides between Struct and Swar.
     std::uint64_t m = stop;
     int last = -1;  // previous terminator position (-1 => this varint starts at byte 0)
     int g0 = -1;
@@ -398,10 +342,8 @@ inline PackedKernel packed_strategy(const std::uint8_t* p, std::size_t span, int
         }
     }
     if (!homo) {
-        // Narrow-mixed (small, dense widths) amortizes one stopmask over the whole block; wide-mixed or
-        // 1-byte-dominant is better served by per-element SWAR (its scalar 1-byte fast path). The <= 5
-        // boundary is where the structural kernel stops beating SWAR (measured). Both beat the byte loop
-        // at every element count on fresh data -- there is no count gate; see the span floor above.
+        // Narrow mixed widths share one stop mask per block; wider ones decode one varint per word.
+        // Above 5 bytes, Struct no longer beats Swar.
         return (maxw <= 5) ? PackedKernel::Struct : PackedKernel::Swar;
     }
     if (g0 == 1) {
@@ -412,23 +354,19 @@ inline PackedKernel packed_strategy(const std::uint8_t* p, std::size_t span, int
     }
     if (g0 >= 3 && g0 <= 10) {
         *width = g0;
-        return PackedKernel::Fixed;  // homogeneous 3..10-byte: fixed stride beats the byte loop
+        return PackedKernel::Fixed;  // homogeneous 3..10-byte
     }
-    return PackedKernel::
-        ByteLoop;  // g0 > 10: an overlong (malformed) varint -> the validating byte loop
+    return PackedKernel::ByteLoop;  // g0 > 10: malformed, and the validating byte loop reports it
 }
 
-// ── Packed-varint output sinks ──────────────────────────────────────────────────────────────────
-// decode_packed_varints is the SWAR packed-varint kernel, templated on a SINK. The arena decoder drives it
-// with array_sink, which stores conv(raw) into its pre-allocated array (the streaming decoder does NOT use
-// the kernel -- a streaming callback can't vectorize its per-element store, so SWAR is arena-only; see
-// docs/benchmarks.md). A sink exposes put(index, raw) for one element and put2(index, r0, r1) for
-// two adjacent ones (the fixed 2-per-load kernel -- its own method so the two array stores fold to a
-// base+offset pair, which they don't through two separate put() calls). Both are void: the kernel never
-// aborts mid-span, so the bulk stores stay vectorizable / fused.
+// ── Packed-varint output sinks ───────────────────────────────────────────────────────────────────
+// decode_packed_varints hands each element to a sink: put(i, raw) for one, and put2(i, r0, r1) for
+// two adjacent ones from a single load, so the two stores share one address computation. Both
+// return void, since the kernel never stops part-way through a span, which leaves the stores free
+// to vectorize. The arena decoder uses array_sink. The streaming decoder doesn't use the kernels:
+// it calls a handler per element, which can't vectorize.
 
-// Arena sink: store conv(raw) into a pre-allocated array (base `out`). void put (never aborts), so the
-// bulk stores stay vectorizable / fused.
+// Stores conv(raw) into the arena array at `out`.
 template <class Elem, class Conv>
 struct array_sink {
     Elem* out;
@@ -439,11 +377,11 @@ struct array_sink {
     }
 };
 
-// Fixed-stride decode of homogeneous W-byte varints (W a COMPILE-TIME constant, so the mask/stride/
-// guard specialize). Guards each element with a FULL W-byte continuation-pattern compare -- bytes 0..W-2
-// must all continue and byte W-1 must terminate (i.e. EXACTLY one W-byte varint); checking only the last
-// two bytes would accept a shorter varint followed by others merged into the window. Stops on the first
-// width change, leaving the rest to the caller's byte-loop tail. Advances `*np`.
+// Decodes a run of W-byte varints at a fixed stride into `sink`, from index `*np` on. W is a
+// template argument, so the masks and the stride specialize. Each element must match the whole
+// W-byte pattern (bytes 0..W-2 continue, byte W-1 ends the varint), so a shorter varint followed by
+// another can't pass as one. Stops at the first varint of another width and returns the cursor
+// there, for the caller's byte loop; `*np` is advanced past the elements decoded.
 template <int W, class Sink>
 inline const std::uint8_t* fixed_fill(const std::uint8_t* q, const std::uint8_t* end,
                                       std::size_t* np, Sink& sink) noexcept {
@@ -454,8 +392,7 @@ inline const std::uint8_t* fixed_fill(const std::uint8_t* q, const std::uint8_t*
         kMsbW ^ (std::uint64_t{0x80} << (8U * static_cast<unsigned>(W - 1)));
     std::size_t n = *np;
     if constexpr (W <= 4) {
-        // Two W-byte varints (2W <= 8 bytes) fit in one 8-byte load, so decode both per load with a
-        // full 2W-byte pattern compare -- ~1.2-1.3x over one-per-load on fx3/fx4 (common id/count widths).
+        // Two W-byte varints fit in one 8-byte load: check the 2W-byte pattern, decode both.
         constexpr std::uint64_t kMsb2 = kMsbW | (kMsbW << (8U * static_cast<unsigned>(W)));
         constexpr std::uint64_t kTwoVarints =
             kOneVarint | (kOneVarint << (8U * static_cast<unsigned>(W)));
@@ -479,7 +416,7 @@ inline const std::uint8_t* fixed_fill(const std::uint8_t* q, const std::uint8_t*
         while (static_cast<std::size_t>(end - q) >= 8) {
             const std::uint64_t w = swar_detail::load64(q);
             if ((w & kMsbW) != kOneVarint) {
-                break;  // not exactly one W-byte varint (wider, narrower, or an interior terminator)
+                break;  // not one whole W-byte varint (wider, narrower, or an interior terminator)
             }
             sink.put(n, swar_detail::compact7(w & kLenMask & swar_detail::kLow7));
             ++n;
@@ -490,11 +427,10 @@ inline const std::uint8_t* fixed_fill(const std::uint8_t* q, const std::uint8_t*
     return q;
 }
 
-// Fixed-stride decode of homogeneous 9/10-byte varints (W a COMPILE-TIME 9 or 10). These span more than
-// one word, so the value is assembled in two parts: compact7 of the low 8 bytes (bits 0..55) plus the
-// high byte(s). Matches read_varint's overflow rule -- a 10-byte varint's last byte may only be 0 or 1
-// (bit 63) -- by bailing anything else to the validating byte-loop tail, which reports the overflow.
-// Guards each element's exact width and stops on the first width change (rest -> caller's tail).
+// fixed_fill for 9- and 10-byte varints, which span more than one word: compact7 of the first 8
+// bytes gives bits 0..55 and the last one or two bytes the rest. A 10th byte above 1 would set bits
+// past 63, which read_varint rejects; such a varint ends the run, and the caller's byte loop
+// reports the overflow. Like fixed_fill, checks each element's width and stops at the first change.
 template <int W, class Sink>
 inline const std::uint8_t* fixed_fill_wide(const std::uint8_t* q, const std::uint8_t* end,
                                            std::size_t* np, Sink& sink) noexcept {
@@ -504,22 +440,22 @@ inline const std::uint8_t* fixed_fill_wide(const std::uint8_t* q, const std::uin
         const std::uint64_t w0 =
             swar_detail::load64(q);  // bytes 0..7 (all continue for a >= 9-byte one)
         if ((w0 & swar_detail::kMSB) != swar_detail::kMSB) {
-            break;  // a byte in 0..7 terminates -> narrower than W
+            break;  // a byte in 0..7 ends it: narrower than W
         }
         std::uint64_t value = swar_detail::compact7(w0 & swar_detail::kLow7);  // bits 0..55
         const std::uint8_t b8 = q[8];
         if constexpr (W == 9) {
             if ((b8 & 0x80U) != 0U) {
-                break;  // byte 8 continues -> wider than 9
+                break;  // byte 8 continues: wider than 9
             }
             value |= static_cast<std::uint64_t>(b8 & 0x7FU) << 56U;  // bits 56..62
         } else {                                                     // W == 10
             const std::uint8_t b9 = q[9];
             if ((b8 & 0x80U) == 0U || (b9 & 0x80U) != 0U) {
-                break;  // not exactly 10 bytes (byte 8 must continue, byte 9 must terminate)
+                break;  // not 10 bytes long (byte 8 must continue, byte 9 must terminate)
             }
             if (b9 > 1U) {
-                break;  // 10th byte > 1 encodes bits above 63 -> overflow; let the tail report it
+                break;  // a 10th byte > 1 sets bits above 63: the byte loop reports it
             }
             value |= static_cast<std::uint64_t>(b8 & 0x7FU) << 56U;  // bits 56..62
             value |= static_cast<std::uint64_t>(b9) << 63U;          // bit 63
@@ -532,20 +468,17 @@ inline const std::uint8_t* fixed_fill_wide(const std::uint8_t* q, const std::uin
     return q;
 }
 
-// Decode a whole packed-varint span, delivering each element to `sink` (see the sink docs above:
-// array_sink stores to the arena array). Returns the element count, or SIZE_MAX on a MALFORMED varint
-// (with *err/*fail_off set). The sink's put is void -- the kernel never aborts mid-span -- so the bulk
-// stores stay vectorizable / fused.
+// Decodes the packed-varint span [p, end) and hands each element to `sink`. Returns the element
+// count, or SIZE_MAX on a malformed varint, with `*err` set and its offset from `begin` in
+// `*fail_off`. The arena decoder passes the start of the span as `begin`.
 template <class Sink>
 RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const std::uint8_t* end,
                                                     const std::uint8_t* begin, WireError* err,
                                                     std::size_t* fail_off, Sink sink) noexcept {
     std::size_t n = 0;
     const std::uint8_t* q = p;
-    // Tiny spans skip the classifier/dispatch scaffold entirely and go straight to the byte-loop tail: a
-    // field of a few packed elements (a small repeated-int array in a record-heavy payload) must cost no
-    // more than the plain per-element loop, not a classify + 5-way kernel dispatch. packed_strategy would
-    // return ByteLoop here anyway; the guard just elides the scaffold that a tiny array can't amortize.
+    // A span under kPackedKernelMinSpan goes straight to the byte loop below, without the kernel
+    // dispatch, so a packed field of a few elements costs no more than the plain loop.
     if (static_cast<std::size_t>(end - p) >= kPackedKernelMinSpan) {
         for (;;) {
             const std::uint8_t* const q_start = q;
@@ -557,21 +490,20 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
                     for (int j = 0; j < 8; ++j) {
                         any |= swar_detail::load64(q + (8 * j)) & swar_detail::kMSB;
                     }
-                    if (any == 0) {  // all 64 bytes are 1-byte varints -> plain widen (vectorizes)
+                    if (any == 0) {  // all 64 bytes are 1-byte varints: widen them (vectorizes)
                         for (int i = 0; i < 64; ++i) {
                             sink.put(n + static_cast<std::size_t>(i), q[i]);
                         }
                         q += 64;
                         n += 64;
                     } else {
-                        break;  // not all 1-byte after all (unrepresentative first window) -> byte-loop tail
+                        break;  // not all 1-byte after all: leave the rest to the byte loop
                     }
                 }
             } else if (kern == PackedKernel::Bulk2) {
                 while (static_cast<std::size_t>(end - q) >= 8) {
                     const std::uint64_t w = swar_detail::load64(q);
-                    if ((w & swar_detail::kMSB) ==
-                        0x0080008000800080ULL) {  // exactly four 2-byte varints
+                    if ((w & swar_detail::kMSB) == 0x0080008000800080ULL) {  // four 2-byte varints
                         const std::uint64_t x = w & swar_detail::kLow7;
                         const std::uint64_t y =
                             (x & 0x007F007F007F007FULL) | ((x & 0x7F007F007F007F00ULL) >> 1U);
@@ -582,14 +514,13 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
                         q += 8;
                         n += 4;
                     } else {
-                        break;  // not four 2-byte varints (unrepresentative first window) -> byte-loop tail
+                        break;  // not four 2-byte varints: leave the rest to the byte loop
                     }
                 }
             } else if (kern == PackedKernel::Fixed) {
-                // Homogeneous 3..10-byte: fixed stride, no per-element boundary find. Dispatched on a COMPILE-TIME
-                // width so the mask/shifts specialize (a runtime width was much slower for the narrow cases). 9/10
-                // byte varints span > 1 word (fixed_fill_wide). The guard bails to the byte-loop tail on any width
-                // change, so it is correct on any data.
+                // One width of 3 to 10 bytes. Switching to a compile-time width lets the masks and
+                // shifts specialize. 9 and 10 bytes span two words (fixed_fill_wide). Both stop at
+                // a width change and leave the rest to the byte loop, so this is right on any data.
                 switch (width) {
                     case 3:
                         q = fixed_fill<3>(q, end, &n, sink);
@@ -617,15 +548,15 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
                         break;
                 }
             } else if (kern == PackedKernel::Struct) {
-                // Narrow-mixed: one stopmask per 64-byte block finds every terminator, then each varint is an
-                // independent compact7 (no per-element stop compute) in a single fused pass over the mask. The
-                // 8-byte load past byte `start` needs slack, so process while >= 72 in-span bytes remain (the
-                // byte-loop tail finishes the last < 72). A > 8-byte varint in the block is decoded in place by
-                // the scalar reader -- NOT bailed on -- so a lone outlier can't drop the whole span to the tail.
+                // Mixed widths of at most 5 bytes: one stop mask per 64-byte block finds every
+                // terminator, then each varint is an independent compact7, in one pass over the
+                // mask. The 8-byte load at `start` (byte 63 at most) needs 72 bytes left in the
+                // span; the byte loop finishes the rest. The scalar reader decodes a varint over 8
+                // bytes in place, so one outlier doesn't send the whole span to the byte loop.
                 while (static_cast<std::size_t>(end - q) >= 72) {
                     std::uint64_t t = swar_detail::stopmask64(q);
                     if (t == 0U) {
-                        break;  // all-continuation (a varint spanning the block) -> byte-loop tail
+                        break;  // no varint ends in this block: leave the rest to the byte loop
                     }
                     int start = 0;
                     do {
@@ -641,7 +572,7 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
                             sink.put(n, swar_detail::compact7(swar_detail::load64(q + start) &
                                                               lenmask & swar_detail::kLow7));
                             ++n;
-                        } else {  // 9/10-byte varint: > 1 word, so decode (and validate) with the scalar reader
+                        } else {  // 9 or 10 bytes: decode and validate with the scalar reader
                             std::uint64_t raw = 0;
                             const std::uint8_t* const np =
                                 read_varint_packed(q + start, end, &raw, err);
@@ -671,15 +602,15 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
                 }
             }
             if (static_cast<std::size_t>(end - q) < 512U) {
-                break;  // little left -> the scalar tail finishes it
+                break;  // little left: the byte loop finishes it
             }
             if (static_cast<std::size_t>(q - q_start) < 4096U) {
-                break;  // kernel got no traction (churny data, or a ByteLoop pick) -> byte-loop the rest
+                break;  // little progress (mixed data, or ByteLoop): the byte loop takes the rest
             }
-            // a homogeneous kernel ran a long stretch then hit a width change: re-classify the remainder
+            // a kernel ran a long stretch, then met a width change: classify the rest again
         }
     }
-    while (q < end) {  // validating scalar tail (the whole span for ByteLoop)
+    while (q < end) {  // the validating byte loop (the whole span for ByteLoop)
         std::uint64_t raw = 0;
         const std::uint8_t* const np = read_varint(q, end, &raw, err);
         if (np == nullptr) {
@@ -693,10 +624,10 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
     return n;
 }
 
-// One packed-varint element via SWAR. PRECONDITION: >= 8 readable bytes at `p` (packed-span caller
-// guarantees it). A 1-byte value takes a straight-line fast path; a 2..8-byte value is decoded
-// branchlessly; a 9/10-byte value (all 8 low bytes continue) falls to the validating byte reader --
-// which also anchors overflow/truncation checks, so a <=8-byte value here never needs them.
+// Reads one varint of a packed span a word at a time. Precondition: at least 8 readable bytes at
+// `p`. A 1-byte value takes a fast path and a 2- to 8-byte value is decoded without branches; with
+// 8 bytes readable, such a value can't be cut short or overflow, so it needs no checks. A 9- or
+// 10-byte value goes to read_varint, which validates it.
 inline const std::uint8_t* read_varint_packed(const std::uint8_t* p, const std::uint8_t* end,
                                               std::uint64_t* out, WireError* err) noexcept {
     if (*p < 0x80U) {  // 1-byte fast path (the common case)
@@ -715,10 +646,9 @@ inline const std::uint8_t* read_varint_packed(const std::uint8_t* p, const std::
     return p + len;
 }
 
-// Tag read: fused 1-byte fast path, with InvalidFieldNumber / FieldNumberRange / ReservedWireType
-// rejects. Returns the advanced cursor and writes *out; on a malformed tag returns nullptr and writes
-// *err. The fail position is the passed-in cursor, so the caller reports offset = (entry cursor -
-// buffer begin).
+// Reads a tag into `*out`, with a fast path for 1-byte tags. Fails on a malformed varint, field
+// number 0 (InvalidFieldNumber), a field number above kMaxFieldNumber (FieldNumberRange), or wire
+// type 6 or 7 (ReservedWireType).
 inline const std::uint8_t* read_tag(const std::uint8_t* p, const std::uint8_t* end, Tag* out,
                                     WireError* err) noexcept {
     if (p < end && (*p & 0x80U) == 0U) {  // fused 1-byte tag
@@ -757,10 +687,9 @@ inline const std::uint8_t* read_tag(const std::uint8_t* p, const std::uint8_t* e
 // Outcome of read_tag_or_end: a decoded tag, a clean end-of-buffer, or a malformed tag.
 enum class TagState : std::uint8_t { Tag, End, Error };
 
-// Fused tag/end read: ONE bounds check distinguishes clean end / tag / error, so the decode loop
-// drops the separate `p < end` the loop condition would otherwise duplicate against read_tag's own
-// fast-path check. Writes *state;
-// on Tag returns the advanced cursor (and writes *out), otherwise returns the passed-in cursor.
+// read_tag for the decode loop: it also detects the end of the input, so the loop needs no
+// `p < end` test of its own. Sets `*state` to End, Tag or Error. On Tag it writes `*out` and
+// returns the cursor past the tag; otherwise it returns `p` unchanged, with `*err` set on Error.
 inline const std::uint8_t* read_tag_or_end(const std::uint8_t* p, const std::uint8_t* end, Tag* out,
                                            WireError* err, TagState* state) noexcept {
     if (p >= end) {
@@ -778,12 +707,10 @@ inline const std::uint8_t* read_tag_or_end(const std::uint8_t* p, const std::uin
         }
     } else if (static_cast<std::size_t>(end - p) >= 2U &&
                static_cast<std::uint8_t>(p[1] - 1U) < 0x7FU) {
-        // Fused 2-byte tag (field 16..2047, the common >15-field case). Reached via `else`, so p[0]
-        // continues; p[1]-1 < 0x7F means the second byte terminates and is nonzero (p[1] in 1..127 ->
-        // value >= 128 -> field 16..2047, never 0 and within kMaxFieldNumber). Decoding it here, inline
-        // in the loop driver, avoids the read_tag path clang compiles poorly for multibyte tags
-        // (measured -31% on a >15-field decode). Only a reserved wire type can still reject; a 3+ byte,
-        // non-canonical, or invalid tag falls through to the general read_tag below.
+        // A 2-byte tag, for fields 16 to 2047. p[0] continues (this is the `else`), and
+        // `p[1] - 1 < 0x7F` means p[1] is in 1..127, so it ends the varint and the value is at
+        // least 128: the field is 16..2047, never 0 and in range. Only a reserved wire type can
+        // still fail. Longer, non-canonical and invalid tags fall through to read_tag below.
         const std::uint32_t value =
             (static_cast<std::uint32_t>(p[0]) & 0x7FU) | (static_cast<std::uint32_t>(p[1]) << 7U);
         const std::uint32_t wire = value & 0x07U;
@@ -802,7 +729,8 @@ inline const std::uint8_t* read_tag_or_end(const std::uint8_t* p, const std::uin
     return np;
 }
 
-// fixed32/fixed64: little-endian load, truncation reject. Fail position is the passed-in cursor.
+// read_fixed32 and read_fixed64 read a little-endian value and fail when fewer than 4 or 8 bytes
+// are left.
 inline const std::uint8_t* read_fixed32(const std::uint8_t* p, const std::uint8_t* end,
                                         std::uint32_t* out, WireError* err) noexcept {
     if (static_cast<std::size_t>(end - p) < 4U) {
@@ -827,8 +755,8 @@ inline const std::uint8_t* read_fixed64(const std::uint8_t* p, const std::uint8_
     return p + 8;
 }
 
-// Length-delimited read: reads the length varint, bounds-checks the payload, returns the payload span
-// in *out and the cursor past it. Fail position is the passed-in cursor (the length varint start).
+// Reads a length prefix and returns the payload in `*out` and the cursor past it. Fails if the
+// length is malformed, runs past `end`, or doesn't fit in a size_t.
 inline const std::uint8_t* read_length_delimited(const std::uint8_t* p, const std::uint8_t* end,
                                                  ByteView* out, WireError* err) noexcept {
     std::uint64_t len = 0;
@@ -852,15 +780,21 @@ inline const std::uint8_t* read_length_delimited(const std::uint8_t* p, const st
     return np + n;
 }
 
-// Field skip. `begin` is the buffer start: leaf failures happen at the passed-in cursor, but a nested
-// group walk fails deep inside the recursion, so on ANY failure these write the absolute fail offset
-// (fail position - begin) to *fail_off and the caller reports (*err, *fail_off). Cold path
-// (unknown/group fields); the extra params never touch the hot cursor.
+// The group readers: skip_value, scan_group_end and read_group. A failure can come from deep inside
+// nested groups, so on any failure they write `*err` and the fail offset, counted from `begin`, to
+// `*fail_off`. Generated decoders pass the start of the current message's body as `begin`. These
+// are off the hot path, so the extra parameters cost the common reads nothing.
+
+// Finds the end of a group for `field_number` whose start-group tag is already read, and returns
+// the cursor past its end-group tag. If `egroup_tag` isn't null, it gets the position of that tag.
+// `depth` is the group's nesting level; above kMaxGroupDepth it fails with GroupTooDeep.
 inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint8_t* end,
                                           const std::uint8_t* begin, std::uint32_t field_number,
                                           int depth, WireError* err, std::size_t* fail_off,
                                           const std::uint8_t** egroup_tag = nullptr) noexcept;
 
+// Skips the value after `tag`, which is already read; a group value is at depth + 1. An end-group
+// tag here has no group to close and fails with UnexpectedEndGroup.
 inline const std::uint8_t* skip_value(const std::uint8_t* p, const std::uint8_t* end,
                                       const std::uint8_t* begin, Tag tag, int depth, WireError* err,
                                       std::size_t* fail_off) noexcept {
@@ -937,9 +871,9 @@ inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint
                 return nullptr;
             }
             if (egroup_tag != nullptr) {
-                *egroup_tag = tag_start;  // caller bounds the group body at the EGROUP tag
+                *egroup_tag = tag_start;  // the caller's group body ends at this tag
             }
-            return p;  // cursor just past the matching EGROUP tag
+            return p;  // the cursor just past the matching end-group tag
         }
         const std::uint8_t* const sp = skip_value(p, end, begin, tag, depth, err, fail_off);
         if (sp == nullptr) {
@@ -949,10 +883,8 @@ inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint
     }
 }
 
-// Group-body read: the SGROUP tag is already consumed; returns the body span (bytes up to the
-// matching EGROUP tag, exclusive) in *body and
-// the cursor just past the EGROUP. On a malformed/unterminated group returns nullptr and writes
-// (*err, *fail_off) at the deep failure position.
+// Reads a group whose start-group tag is already read: returns its body, up to the matching
+// end-group tag, in `*body` and the cursor past that tag. The group is at depth 1.
 inline const std::uint8_t* read_group(const std::uint8_t* p, const std::uint8_t* end,
                                       const std::uint8_t* begin, std::uint32_t field_number,
                                       ByteView* body, WireError* err,
@@ -971,7 +903,7 @@ inline const std::uint8_t* read_group(const std::uint8_t* p, const std::uint8_t*
 
 }  // namespace wire
 
-// --- caller-applied interpretation helpers (cannot fail; pure bit ops) ------
+// Conversions from raw wire values to protobuf types. None of them can fail.
 
 constexpr std::int32_t zigzag_decode_32(std::uint32_t v) noexcept {
     return static_cast<std::int32_t>((v >> 1U) ^ (0U - (v & 1U)));
@@ -1001,12 +933,10 @@ constexpr std::int64_t varint_to_int64(std::uint64_t v) noexcept {
 
 namespace wire {
 
-// Named per-proto-type conversions for the packed-varint decode. decode_packed_varints is templated on
-// the raw-varint -> element conversion; passing a NAMED functor type (one of these) instead of a fresh
-// per-field lambda means the template -- and the whole kernel set it flattens in -- instantiates ONCE
-// per proto scalar type, shared across every field of that type and de-duplicated across translation
-// units (COMDAT-folded), rather than once per packed field. The generator selects one via
-// codegen::ScalarWire::packed_conv.
+// The conversion decode_packed_varints applies to each raw varint, one functor per protobuf scalar
+// type. A named type, where a lambda would be new for every field, makes the kernel instantiate
+// once per element type, shared by every field of that type and merged across translation units.
+// The arena generator picks one through codegen::ScalarWire::packed_conv.
 struct conv_int32 {
     std::int32_t operator()(std::uint64_t r) const noexcept { return varint_to_int32(r); }
 };
@@ -1032,9 +962,8 @@ struct conv_sint64 {
 struct conv_bool {
     bool operator()(std::uint64_t r) const noexcept { return varint_to_bool(r); }
 };
-// Packed enum element: cast the raw varint (low 32 bits) to the generated enum type, matching the
-// per-element read. Open-enum semantics -- every int32 value is stored as-is, no filtering. Templated
-// on the enum type, so decode_packed_varints instantiates once per enum type (shared across its fields).
+// A packed enum element: the raw varint's low 32 bits as the enum type, as for a single enum field.
+// Enums are open, so every value is kept. One instantiation per enum type serves all its fields.
 template <class E>
 struct conv_enum {
     E operator()(std::uint64_t r) const noexcept { return static_cast<E>(varint_to_int32(r)); }
@@ -1042,16 +971,31 @@ struct conv_enum {
 
 }  // namespace wire
 
-// === Decode dispatch =======================================================
+// ── Handler dispatch ─────────────────────────────────────────────────────────────────────────────
+// A generated streaming `decode(handlers...)` puts its handlers into one overload set with combine.
+// For each field of the schema it decides at compile time, with the traits below, whether some
+// handler takes the field. If one does, the decoder reads the value and calls invoke_field;
+// otherwise it skips the value. A field number the schema doesn't declare goes to an UnknownField
+// handler if there is one and is skipped if not. The first status that isn't ok, from the input or
+// from a handler, ends the decode, and decode returns it.
+//
+// Handlers run in wire order as the fields are read, once per element of a repeated field. A
+// failure doesn't undo the calls made before it, so on a failed status, discard partial results.
+// An arena message's oneof reader picks its handler with the same traits and calls it through
+// invoke_handler.
 
-// Outcome of a decode. Default-constructed == success. Lean: a WireError + offset for a wire-level
-// failure, or the `aborted` flag for a callback that returned an error. No allocation.
-// Invariant: at most one of {wire != None, aborted} is set — the factories below are mutually
-// exclusive. A generated decoder builds a wire-level failure directly ({wire, false, offset}).
+// The result of a streaming decode, and what a handler may return instead of void. A
+// default-constructed status is success. Malformed input sets `wire` and `offset`; a handler that
+// wants to stop returns a status whose ok() is false, usually abort(), and decode passes it on
+// unchanged. No allocation.
+//
+// Generated decoders build a wire failure as {wire, false, offset}, so keep the member order.
 struct [[nodiscard]] DecodeStatus {
-    WireError wire = WireError::None;  // wire-level failure (None when ok or aborted)
-    bool aborted = false;              // a callback returned an error
-    std::size_t offset = 0;            // byte offset of a wire-level failure
+    WireError wire = WireError::None;  // what was malformed, or None
+    bool aborted = false;              // set by abort(): a handler stopped the decode
+    // Where `wire` went wrong, counted from the start of the message, sub-message, packed field or
+    // map entry it is in.
+    std::size_t offset = 0;
 
     [[nodiscard]] constexpr bool ok() const noexcept { return wire == WireError::None && !aborted; }
     explicit constexpr operator bool() const noexcept { return ok(); }
@@ -1072,8 +1016,9 @@ struct [[nodiscard]] DecodeStatus {
     return status.aborted ? "aborted by a handler" : "no error";
 }
 
-// The overload-set pattern: inherit every callback's operator() so the right one is selected by
-// the (Tag, Value...) arguments. `combine` builds it from a callback pack (decayed, owned).
+// An overload set of handlers: it inherits each one's operator(), so a call with a field's
+// (Tag, Value...) picks the handler that takes it. combine builds one from copies of the handlers,
+// or moves for rvalues.
 template <class... Fs>
 struct overloaded : Fs... {
     using Fs::operator()...;
@@ -1084,52 +1029,41 @@ constexpr overloaded<std::decay_t<Fs>...> combine(Fs&&... fs) {
     return overloaded<std::decay_t<Fs>...>{std::forward<Fs>(fs)...};
 }
 
-// The callback dispatch gate (compile-time only). A callback claims a field only when its parameter
-// types are exactly the field's (Tag, Value...) — not merely convertible.
-// `is_invocable`-with-probes would accept any convertible parameter (a `(Tag, float)` lambda
-// silently narrowing a `double` field, or a `(Tag, std::optional<int32_t>)` lambda wrapping an
-// int32 field), so instead the gate compares the callback's actual parameter types against the
-// expected ones. A generic `[](auto, const auto&...)` catch-all (a templated operator()) has no
-// fixed parameter list and matches every field; `[](auto, auto)` matches every field but a map.
-//
-// A callback must be either fully concrete `(Tag, Value...)` or a fully generic `(auto, auto...)`
-// catch-all. A partially-generic callback (`(auto, int32_t)` or `(Foo::id, auto)`) is rejected by a
-// generated static_assert (it would silently convert or pin a value); only those two shapes reach
-// this gate.
+// Which handler takes which field. A handler takes a field when its parameter types, decayed, are
+// the field's (Tag, Value...). Convertible types aren't enough, so a `(Tag, float)` handler can't
+// silently narrow a double field, and a `(Tag, std::optional<int32_t>)` one doesn't take an int32
+// field. A catch-all has a templated operator() and no fixed parameters: `[](auto, const auto&...)`
+// takes every field, and `[](auto, auto)` every field but a map. A handler that is generic in only
+// some parameters, such as `(auto, int32_t)` or `(Foo::id, auto)`, fails a generated static_assert.
 
-// The value-slot probe: `generic_probe` converts to no protobuf value type, so only a generic
-// (templated) value parameter accepts it. This distinguishes a true catch-all (`(auto, auto)`, which
-// accepts it) from a partially-generic callback (`(auto, int32_t)`, which does not). That is a
-// distinction a permissive "convertible to anything" probe could not make.
+// Converts to no protobuf value type, so only a templated value parameter accepts it. Probing with
+// it tells a catch-all `(auto, auto)`, which accepts it, from a partial generic `(auto, int32_t)`.
 struct generic_probe {};
 template <class>
 using as_generic_probe = generic_probe;  // map each value slot to a probe (preserves arity)
 
-// The tag-slot probe: a stand-in for a generated field tag that mirrors its compile-time identity
-// surface (kNumber / kName). A fixed-arity catch-all may read these off its `auto tag` parameter (the
-// documented `tag.kName` / `tag.kNumber` logging pattern); probing the tag slot with a tag-shaped
-// type (rather than the empty generic_probe) lets such a catch-all instantiate cleanly during
-// classification, so it is recognized as a catch-all instead of being mis-flagged partially-generic.
-// It declares no value conversions, so value-slot strictness (partial-generic rejection) is intact.
+// Stands in for a field tag type in the tag slot of a probe. It has a tag's kNumber and kName, so a
+// catch-all that reads `tag.kName` or `tag.kNumber` (the logging pattern in docs/streaming.md)
+// still compiles when probed; with generic_probe there, one with a deduced return type would not.
+// It converts to nothing, so a handler that pins the tag type doesn't accept it.
 struct tag_probe {
     static constexpr std::uint32_t kNumber = 0;
     static constexpr std::string_view kName = {};
 };
 
-// Supported callback forms: a lambda, or a functor with a single, non-ref-qualified operator()
-// (const or mutable). A functor with a ref-qualified or overloaded operator() cannot be
-// introspected (call_params falls back to generic_params) and is reported as partially-generic --
-// use separate lambdas instead. The catch-all/partial distinction also assumes a field Value type
-// is not implicitly constructible from an unrelated empty struct (generic_probe); every generated
-// Value type holds this (scalars, string_view, open enums, and sub-decoders whose only ctor is
-// explicit ByteView).
+// A handler is a lambda, or a functor with one operator() that isn't ref-qualified (const or not).
+// A ref-qualified or overloaded operator() can't be introspected: call_params treats it as generic,
+// and it is rejected as partially generic, so pass separate lambdas instead. The probes also assume
+// that no field Value type converts implicitly from an empty struct. Every generated one holds to
+// it: scalars, string_view, open enums, and sub-message decoders, whose one constructor is an
+// explicit one from ByteView.
 
-// Sentinel for a callable with a templated/`auto` operator() (a catch-all) — no fixed parameters.
+// Marks a handler whose operator() is a template, or can't be introspected: it has no fixed
+// parameters.
 struct generic_params {};
 
-// The decayed parameter types of a callable's lone operator(), as a tuple. (Callbacks are functors
-// or lambdas; a raw function pointer cannot be a callback since `overloaded` inherits from each, so
-// no function-pointer overload is needed.)
+// The decayed parameter types of a handler's operator(), as a tuple. Handlers are classes, since
+// `overloaded` inherits from each, so there is no overload for function pointers.
 template <class R, class C, class... A>
 std::tuple<std::decay_t<A>...> param_tuple_of(R (C::*)(A...));
 template <class R, class C, class... A>
@@ -1139,10 +1073,10 @@ std::tuple<std::decay_t<A>...> param_tuple_of(R (C::*)(A...) noexcept);
 template <class R, class C, class... A>
 std::tuple<std::decay_t<A>...> param_tuple_of(R (C::*)(A...) const noexcept);
 
-// `generic_params` when the operator() is a template (a catch-all) or otherwise not extractable
-// (e.g. a ref-qualified or overloaded operator()). The SFINAE probe is on the whole
-// `param_tuple_of(...)` call, so an operator() that exists but no overload matches falls back to
-// `generic_params` rather than hard-erroring.
+// The handler's parameter tuple, or generic_params when its operator() is a template or can't be
+// introspected (ref-qualified or overloaded). The SFINAE test covers the whole
+// `param_tuple_of(...)` call, so an operator() that matches no overload above gives generic_params,
+// not a hard error.
 template <class F, class = void>
 struct call_params {
     using type = generic_params;
@@ -1152,43 +1086,40 @@ struct call_params<F, std::void_t<decltype(param_tuple_of(&F::operator()))>> {
     using type = decltype(param_tuple_of(&F::operator()));
 };
 
-// True when `Cb` is a generic callback: its operator() is a template (or otherwise not
-// introspectable) — a catch-all or a partial generic, distinguished by the traits below.
+// True when the handler's operator() is a template or can't be introspected: a catch-all or a
+// partial generic, which the traits below tell apart.
 template <class Cb>
 inline constexpr bool is_generic_callback =
     std::is_same_v<typename call_params<std::decay_t<Cb>>::type, generic_params>;
 
-// True when a single callback `Cb` specifically accepts (Tag, Vs...): its parameter types decay to
-// exactly (Tag, Vs...). Folded over the callback pack to count specific handlers, so duplicates are
-// a compile error — and a `(Tag, std::optional<V>)`-style wrapper is NOT counted as handling.
+// True when the handler's parameter types decay to (Tag, Vs...). Generated code counts these over
+// the handlers, so two handlers for one field are a compile error. A handler that takes a wrapper,
+// such as `(Tag, std::optional<V>)`, doesn't count.
 template <class Cb, class Tag, class... Vs>
 inline constexpr bool specifically_handles =
     std::is_same_v<typename call_params<std::decay_t<Cb>>::type, std::tuple<Tag, Vs...>>;
 
-// True when `Cb` is a generic catch-all at the right arity: a templated operator() that accepts a
-// generic argument in every position. The tag slot is probed with `tag_probe` (so a catch-all may
-// introspect the tag's kName/kNumber), each value slot with the empty `generic_probe` (so a callback
-// that pins a value type — a partial generic — is rejected). A callback that pins the tag is
-// concrete there, so its operator() is not a template and it never reaches this trait (call_params
-// extracts a real tuple, routing it through specifically_handles / targets instead).
+// True when the handler is a catch-all for this field's arity: a templated operator() that accepts
+// a generic argument in every position. The tag slot is probed with tag_probe, so a catch-all may
+// read the tag's kName and kNumber, and each value slot with generic_probe, so a handler that pins
+// a value type isn't a catch-all. Neither is one that pins the tag type, such as `(Foo::id, auto)`,
+// since it doesn't accept tag_probe.
 template <class Cb, class Tag, class... Vs>
 inline constexpr bool is_catch_all =
     is_generic_callback<Cb> &&
     std::is_invocable_v<std::decay_t<Cb>&, tag_probe, as_generic_probe<Vs>...>;
 
-// True when `Cb` handles this field: exact-typed or a viable catch-all. Folded over the pack, it
-// drives the decode-vs-skip choice.
+// True when the handler takes this field, with exact types or as a catch-all. Folded over the
+// handlers, it decides whether the decoder reads the field or skips it.
 template <class Cb, class Tag, class... Vs>
 inline constexpr bool handles_one =
     specifically_handles<Cb, Tag, Vs...> || is_catch_all<Cb, Tag, Vs...>;
 
-// True when `Cb` is a partially-generic callback that applies to this field: a templated operator()
-// invocable with the field's (Tag, Vs...) but NOT a full catch-all (it pins the tag or a value
-// type, e.g. `(auto, int32_t)` or `(Foo::id, auto)`). Folded per callback into a generated
-// static_assert. Such a callback would silently convert or pin a value, so it is a compile error.
-// The invocability check covers both prvalue and lvalue value arguments, so a generic callback with
-// a non-const lvalue-ref value (`(auto, auto&)`, which a catch-all probe rejects because the
-// decoded value is a prvalue) is reported here rather than silently skipped.
+// True when a generic handler accepts this field's (Tag, Vs...) but is no catch-all, because it
+// pins the tag or a value type, such as `(auto, int32_t)` or `(Foo::id, auto)`. A generated
+// static_assert rejects it for each handler, since it could silently convert a value. The test
+// tries lvalue value arguments as well, so `(auto, auto&)`, which the catch-all probe rejects
+// because a decoded value is a prvalue, is reported here instead of being skipped silently.
 template <class Cb, class Tag, class... Vs>
 inline constexpr bool is_partial_generic =
     is_generic_callback<Cb> &&
@@ -1196,7 +1127,7 @@ inline constexpr bool is_partial_generic =
      std::is_invocable_v<std::decay_t<Cb>&, Tag, std::add_lvalue_reference_t<Vs>...>) &&
     !is_catch_all<Cb, Tag, Vs...>;
 
-// The first parameter type of a callable (void for a catch-all / non-tuple).
+// The first type of a call_params result, or void for a generic handler.
 template <class T>
 struct first_param {
     using type = void;
@@ -1206,16 +1137,16 @@ struct first_param<std::tuple<First, Rest...>> {
     using type = First;
 };
 
-// True when a single callback `Cb` names this Tag — its first parameter is exactly the Tag,
-// whatever the value parameters. Folded over the pack: a field named by a callback that does not
-// handle it (wrong value type or wrong arity, e.g. a map callback missing its value) becomes a
-// compile error instead of a silent skip. Per-callback (not a check on the combined dispatcher).
+// True when the handler's first parameter is this Tag, whatever its value parameters. Generated
+// code checks each handler, not the combined set: one that names a field but doesn't take it,
+// through a wrong value type or arity such as a map handler missing its value, is a compile error
+// instead of a silent skip.
 template <class Cb, class Tag, class... Vs>
 inline constexpr bool targets =
     std::is_same_v<typename first_param<typename call_params<std::decay_t<Cb>>::type>::type, Tag>;
 
-// Invoke the dispatcher for one field occurrence, normalizing a void or DecodeStatus return into a
-// DecodeStatus. Precondition: some callback handles_one<Cb, Tag, Vs...> (the caller checked).
+// Calls the handler that takes this field value and returns its DecodeStatus, or success for a void
+// handler. Precondition: some handler handles_one this field, which the caller checked.
 template <class D, class Tag, class... Vs>
 constexpr DecodeStatus invoke_field(D& dispatcher, Tag tag, Vs&&... vs) {
     using Ret = std::invoke_result_t<D&, Tag, Vs...>;
@@ -1229,9 +1160,9 @@ constexpr DecodeStatus invoke_field(D& dispatcher, Tag tag, Vs&&... vs) {
     }
 }
 
-// Invoke the dispatcher for a decoded oneof member (the arena model's reader). Unlike a streaming
-// field callback, a oneof handler cannot abort — the message is already decoded — so a returned
-// DecodeStatus (or anything else) would be silently discarded; require void instead of discarding.
+// Calls the handler for a oneof member in an arena message's oneof reader. The message is already
+// decoded, so a handler has nothing to stop; it must return void, since a returned status would be
+// ignored.
 template <class D, class Tag, class... Vs>
 constexpr void invoke_handler(D& dispatcher, Tag tag, Vs&&... vs) {
     static_assert(std::is_void_v<std::invoke_result_t<D&, Tag, Vs...>>,
@@ -1239,61 +1170,54 @@ constexpr void invoke_handler(D& dispatcher, Tag tag, Vs&&... vs) {
     dispatcher(tag, std::forward<Vs>(vs)...);
 }
 
-// A field whose number is not in the schema (it hit the generated switch's `default`). If `decode()`
-// is given a callback that takes a single UnknownField (a concrete
-// `[](rapidproto::UnknownField){}` or a 1-arg generic `[](auto){}`), each such field is delivered
-// to it (otherwise it is skipped). `bytes` is the raw value bytes after the tag, exactly as they
-// appear on the wire: for a LEN field that includes the length prefix, and for a group it is the
-// body plus the trailing EGROUP marker; the tag is `varint((field_number << 3) | wire_type)`. (See
-// docs/streaming.md for the re-serialize / logging patterns.) Known schema fields you simply did
-// not give a callback for are NOT "unknown"; use a generic `[](auto, const auto&...)` catch-all to
-// receive those, typed.
+// A field whose number the schema doesn't declare. decode() passes each one to a handler that takes
+// a lone UnknownField, `[](rapidproto::UnknownField)` or a one-parameter `[](auto)`, and skips it
+// when there is none. `bytes` is the value as it follows the tag: a length-delimited value with its
+// length prefix, a group as its body plus the end-group tag. The tag itself is the varint
+// `(field_number << 3) | wire_type`. A declared field never comes here: without a handler, or with
+// the wrong wire type, it is skipped. A catch-all `[](auto, const auto&...)` receives the declared
+// fields that have no handler of their own.
 struct UnknownField {
     std::uint32_t field_number;
     WireType wire_type;
     ByteView bytes;
 };
 
-// True when a single callback `Cb` is specifically an unknown-field handler: invocable with one
-// UnknownField but NOT as a (Tag, Value...) field handler. A variadic field catch-all
-// (`(auto, const auto&...)` / `(auto, auto&&...)`) also accepts a lone UnknownField, but it is a
-// field handler (known fields only) and is excluded here, so unknown fields require an explicit
-// `[](UnknownField)` (or 1-arg generic) handler. Folded over the callback pack by the generated
-// `default` arm. std::conjunction short-circuits: the second probe is not instantiated unless the
-// callback accepts a lone UnknownField, so a fixed-arity field catch-all (which does not) is never
-// instantiated against UnknownField, which matters when its body introspects the tag (UnknownField
-// has no kName/kNumber).
+// True when the handler takes a lone UnknownField and isn't a field handler. A variadic catch-all,
+// `(auto, const auto&...)` or `(auto, auto&&...)`, accepts a lone UnknownField too, but it is for
+// declared fields and doesn't count, so unknown fields need an explicit `[](UnknownField)` or
+// one-parameter generic handler. std::conjunction skips the second probe for a handler that fails
+// the first, such as a fixed-arity catch-all, so its body is never instantiated with an
+// UnknownField; that matters when the body reads `tag.kName`, which UnknownField lacks.
 template <class Cb>
 inline constexpr bool specifically_handles_unknown = std::conjunction_v<
     std::is_invocable<std::decay_t<Cb>&, UnknownField>,
     std::negation<std::is_invocable<std::decay_t<Cb>&, UnknownField, generic_probe>>>;
 
-// True when `Cb` names one of `Tags` as its first parameter, whatever the rest of its signature
-// (the per-tag guards then enforce the exact shape). False for a generic callback (no fixed first
-// parameter) and over an empty tag list.
+// True when the handler's first parameter is one of `Tags`, whatever the rest of its signature; the
+// per-tag checks then enforce the exact shape. False for a generic handler, which has no fixed
+// first parameter, and for an empty tag list.
 template <class Cb, class... Tags>
 inline constexpr bool names_some_tag =
     (... || std::is_same_v<typename first_param<typename call_params<std::decay_t<Cb>>::type>::type,
                            Tags>);
 
-// True when `Cb` can never fire in the arena model's oneof reader, whose tag types are `Tags` (the
-// member tags plus the std::monostate unset state): it is concrete and names none of them. Folded
-// per callback into a generated static_assert — the classic mistake is a callback pasted from
-// ANOTHER oneof's reader (that tag type exists, so no other guard fires), which would otherwise
-// compile and silently never be called.
+// True when a handler could never run in an arena oneof reader whose tag types are `Tags`, the
+// member tags plus std::monostate for the unset case: it is concrete and names none of them. A
+// generated static_assert rejects it. The usual cause is a handler copied from a different oneof's
+// reader: its tag type exists, so no other check fires, and it would compile and never be called.
 template <class Cb, class... Tags>
 inline constexpr bool is_stray_handler = !is_generic_callback<Cb> && !names_some_tag<Cb, Tags...>;
 
-// The streaming decode() analog: same rule, except decode() additionally accepts the unknown-field
-// handler (which names no tag).
+// The same check for a streaming decode(), which also accepts the unknown-field handler, though it
+// names no tag.
 template <class Cb, class... Tags>
 inline constexpr bool is_stray_callback =
     is_stray_handler<Cb, Tags...> && !specifically_handles_unknown<Cb>;
 
-// Invoke the unknown-field handler, normalizing a void or DecodeStatus return. Precondition: some
-// callback specifically_handles_unknown (the generated `default` arm checks the pack with
-// `if constexpr`); the combined dispatcher's `[](UnknownField)` overload wins by overload
-// resolution.
+// Calls the unknown-field handler and returns its DecodeStatus, or success for a void handler.
+// Precondition: some handler specifically_handles_unknown, which the generated decoder checks with
+// `if constexpr`; overload resolution then picks that handler from the combined set.
 template <class D>
 constexpr DecodeStatus invoke_unknown(D& dispatcher, UnknownField field) {
     using Ret = std::invoke_result_t<D&, UnknownField>;
