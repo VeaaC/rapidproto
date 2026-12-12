@@ -70,9 +70,9 @@ Naming is kept consistent across the code and docs:
 - **decoder.** The generated type a user calls (`rp::arena::pkg::Msg`, `rp::stream::pkg::Msg`).
   "Parser" is reserved for the schema front-end.
 
-[docs/dumper.md](docs/dumper.md) describes the debug dumper. The generated files are listed under
-[file names](docs/integration.md#file-names) in docs/integration.md, which also describes the
-[common header](docs/integration.md#the-output-directory).
+[docs/dumper.md](docs/dumper.md) describes the debug dumper.
+[docs/integration.md](docs/integration.md#file-names) explains the generated file names and
+describes the [common header](docs/integration.md#the-output-directory).
 
 ## Orientation
 
@@ -189,7 +189,8 @@ return `Result<T>` and stop at the first error.
 The lexer, the AST, the parser and the import resolver are described in the comments of their
 headers and sources: [`lexer.hpp`](include/rapidproto/lexer.hpp),
 [`ast.hpp`](include/rapidproto/ast.hpp), [`parser.hpp`](include/rapidproto/parser.hpp) and
-`src/parser.cpp`, [`resolver.hpp`](include/rapidproto/resolver.hpp) and `src/resolver.cpp`. The
+[`src/parser.cpp`](src/parser.cpp), and [`resolver.hpp`](include/rapidproto/resolver.hpp) and
+[`src/resolver.cpp`](src/resolver.cpp). The
 embedded well-known types are described in
 [`wellknown/embed_wellknown.py`](wellknown/embed_wellknown.py).
 
@@ -279,7 +280,9 @@ output directory.
 [docs/arena.md](docs/arena.md) describes the generated API and the arena, and
 [`arena_runtime.hpp`](include/rapidproto/arena_runtime.hpp) documents the runtime types in its
 comments. Decode profiles are covered in [docs/profiles.md](docs/profiles.md) and, for how the
-generator resolves and applies them, in [`modes.hpp`](include/rapidproto/arenagen/modes.hpp).
+generator resolves and applies them, in [`modes.hpp`](include/rapidproto/arenagen/modes.hpp). The
+common header, which holds the shared enums, stays outside a profile's inline namespace, so a
+profiled arena header still works beside the streaming header.
 
 ### The layout planner (`arenagen/layout.{hpp,cpp}`)
 
@@ -301,8 +304,7 @@ from a proto name.
 
 - **Shells first, then decode bodies.** All struct shells are emitted before any out-of-line
   **`rp_decode_into`** body (so forward and cyclic references are complete types). Each body is
-  assembled from
-  per-field *arms* (`emit_singular_arm` / `emit_repeated_arm` / `emit_map_arm`; `emit_oneof_arm`
+  assembled from per-field *arms* (`emit_singular_arm` / `emit_repeated_arm` / `emit_map_arm`; `emit_oneof_arm`
   remains only for unthreadable oneof members - groups and numbers past the 2-byte tag range),
   wrapped by growable-array setup/finalize and the transient required-field bitmask.
 
@@ -326,8 +328,8 @@ single constant with a rationale comment:
   cloud/aiplatform/v1/prediction_service, container/v1beta1/cluster_service, rpc/status,
   type/datetime, longrunning/operations, api/httpbody}.proto`, g++-13 `-O3 -DNDEBUG`). Two of the
   totals are censored, at different caps, so they bound the trend rather than measure it: at budget
-  32 one schema hadn't finished after 240 s, and unbounded the total passed 430 s with two schemas stopped
-  at 120 s, one of which alone needs more than 280 s. On throughput no decode regression was found.
+  32 one schema hadn't finished after 240 s, and unbounded the total passed 430 s with two schemas
+  stopped at 120 s, one of which alone needs more than 280 s. On throughput no decode regression was found.
   The arms that read lower decode leaf messages whose code is identical at every budget, and a
   cross-build comparison carries too much [placement noise](docs/benchmark-method.md#code-placement)
   to give a figure. Adding `|| own_arms > budget` to the mark condition would close the known gap,
@@ -338,7 +340,8 @@ single constant with a rationale comment:
 
 The output format is described in [docs/dumper.md](docs/dumper.md), and the generator and its
 runtime in the comments of [`dumpgen/generator.hpp`](include/rapidproto/dumpgen/generator.hpp),
-`src/dumpgen/generator.cpp` and [`dump_runtime.hpp`](include/rapidproto/dump_runtime.hpp).
+[`src/dumpgen/generator.cpp`](src/dumpgen/generator.cpp) and
+[`dump_runtime.hpp`](include/rapidproto/dump_runtime.hpp).
 
 ## Shared emitter infrastructure
 
