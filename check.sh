@@ -445,8 +445,9 @@ if [[ "${1:-}" == "deep" ]]; then
   for f in wire arena stream parser; do
     extra_tus=()
     [[ "$f" == parser ]] && extra_tus=("${parser_tus[@]}")
+    # Without -fno-sanitize-recover, UBSan prints its report and carries on, and the run exits 0.
     if "$CXX" -std=c++17 -O1 -g -Iinclude -Itests -fsanitize=fuzzer,address,undefined \
-         "tests/fuzz/fuzz_$f.cpp" "${extra_tus[@]}" -o "build/fuzz/fuzz_$f" 2>/dev/null; then
+         -fno-sanitize-recover=all "tests/fuzz/fuzz_$f.cpp" "${extra_tus[@]}" -o "build/fuzz/fuzz_$f" 2>/dev/null; then
       # The corpus directory persists across runs (build/ is gitignored), so each run starts from
       # what earlier runs discovered instead of rediscovering the same coverage from scratch.
       mkdir -p "build/fuzz/corpus/$f"

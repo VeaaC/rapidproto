@@ -295,7 +295,7 @@ python3 tests/differential.py --write-seeds build/fuzz/payload-seeds
 FUZZ_TIME=300 ./check.sh deep
 ```
 
-A crash fails `deep`. libFuzzer saves the input under `build/fuzz/` and the log goes to
+A crash or a UBSan report fails `deep`. libFuzzer saves the input under `build/fuzz/` and the log goes to
 `build/fuzz/log_<name>`. To reproduce the crash:
 
 ```sh
@@ -306,7 +306,7 @@ If your change makes an input in a fuzz corpus crash, every later run fails on i
 fixed. When CI's deep job fails, it uploads `build/fuzz/` as the artifact `fuzz-artifacts`, with
 the crashing input inside.
 
-The generated Rust decoders have cargo-fuzz targets of their own in
+The generated Rust arena decoders have a cargo-fuzz target of their own, `fuzz_arena`, in
 [`rust/rustgen-golden/fuzz/`](rust/rustgen-golden/fuzz/), a separate workspace on nightly.
 [Its README](rust/rustgen-golden/fuzz/README.md) has the commands.
 
