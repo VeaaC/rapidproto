@@ -4,9 +4,9 @@ The `rapidproto-fuzz` crate holds the [cargo-fuzz](https://github.com/rust-fuzz/
 target [`fuzz_arena`](fuzz_targets/fuzz_arena.rs). It feeds each input to several generated arena
 decoders built with AddressSanitizer. After each successful decode it reads every field by
 formatting the message with `Debug` into a byte-counting sink. The decoders are the committed
-goldens in `rust/rustgen-golden/goldens/`, pulled in by the `rustgen-golden` crate with
-`include!`. They're the same code the generator writes for these schemas in a user's build. The
-target is part of the testing behind
+goldens in [`rust/rustgen-golden/goldens/`](../goldens/), pulled in by the `rustgen-golden`
+crate with `include!`. They're the same code the generator writes for these schemas in a user's
+build. The target is part of the testing behind
 [the security promise for malformed input](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md#testing).
 The decoded messages cover:
 
@@ -28,9 +28,9 @@ cargo +nightly fuzz run fuzz_arena fuzz/corpus/fuzz_arena fuzz/seeds/fuzz_arena
 
 [libFuzzer](https://llvm.org/docs/LibFuzzer.html) adds the inputs it finds to the corpus in
 `fuzz/corpus/`, which is gitignored and kept between runs, so a new run picks up the coverage
-earlier runs reached. `fuzz/seeds/` holds four encoded messages copied from
-`tests/wire_fixtures/`, which libFuzzer only reads. They give it well-formed messages to mutate;
-random bytes seldom get a tag and its length right.
+earlier runs reached. libFuzzer only reads `fuzz/seeds/`, which holds four encoded messages
+copied from [`tests/wire_fixtures/`](../../../tests/wire_fixtures/). They give it well-formed
+messages to mutate; random bytes seldom get a tag and its length right.
 
 A run goes on until it crashes or you stop it. To bound it, pass libFuzzer flags after `--`, such
 as `-- -max_total_time=300` for five minutes or `-- -runs=N` for N inputs.
@@ -53,5 +53,6 @@ cargo +nightly fuzz run fuzz_arena fuzz/artifacts/fuzz_arena/<file>
 
 The `fuzz` job in [`rust-ci.yml`](../../../.github/workflows/rust-ci.yml) runs on every pull
 request and every push to main, with the latest nightly and a prebuilt cargo-fuzz. It builds the
-target, then fuzzes from the seeds for 30 seconds, and an input that takes over ten seconds fails
-the job like a crash. Longer runs happen locally, as they do for the C++ fuzzers.
+target, then fuzzes from the seeds for 30 seconds. An input that takes more than ten seconds fails
+the job, as a crash does. Longer runs happen locally, as they do for the
+[C++ fuzzers](../../../CONTRIBUTING.md#fuzzing).
