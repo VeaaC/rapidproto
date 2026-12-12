@@ -142,9 +142,9 @@ them.
 - The choice a grammar loop repeats, such as `message_element` or `file_element`, is a plain
   function shaped `Range<I> -> Result<Parsed<O, I>>`. Where the choice stays an `auto`
   combinator, as the lexer's `token_stream()` does, its alternatives built from many nested
-  combinators are plain functions instead: `string_literal`, `comment` and `numeric_literal`. Written as an `auto`
-  combinator, such a rule would have its type spelled into the name of every template
-  instantiation around it, giving megabyte symbols and gigabytes of `.debug_str`. The comments in
+  combinators are plain functions instead: `string_literal`, `comment` and `numeric_literal`.
+  Written as an `auto` combinator, such a rule would have its type spelled into the name of every
+  template instantiation around it, giving megabyte symbols and gigabytes of `.debug_str`. The comments in
   [src/parser.cpp](src/parser.cpp) and [src/lexer.cpp](src/lexer.cpp) give the details.
   `MessageElement` is a wrapper struct for the same reason.
 - Everything in an arena is trivially destructible, so `reset()` only rewinds a pointer. Each
