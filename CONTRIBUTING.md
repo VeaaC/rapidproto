@@ -3,8 +3,9 @@
 The generator and the C++ runtime are written in C++17. To get a change in, you build it with two
 pinned compilers, run `./check.sh` until every check passes, then open a pull request against
 `main`, where CI runs those checks and more on other platforms. Read Part I of
-[architecture.md](architecture.md) before you change any code. It takes about ten minutes and covers the terms, the core model and
-the subsystem map. Part II is reference for one subsystem at a time. If you're planning a feature,
+[architecture.md](architecture.md) before you change any code. It takes about ten minutes and
+covers the terms, the source layout, the rules and invariants a change must keep, and the
+subsystem map. Part II is reference for one subsystem at a time. If you're planning a feature,
 check [Known limitations and non-goals](architecture.md#known-limitations-and-non-goals) first.
 The README's [When not to use RapidProto](README.md#when-not-to-use-rapidproto) lists what it
 doesn't do.
