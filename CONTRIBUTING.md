@@ -279,9 +279,9 @@ accepted, when `rapidproto_diffgen` fails, or when a harness doesn't compile.
 - `fuzz_stream`, three streaming decoders, one of them decoded recursively
 - `fuzz_parser`, the lexer, parser and semantic passes, without import resolution or file I/O
 
-The default gate only compiles them. `./check.sh deep` builds them with clang++-20 and
-`-fsanitize=fuzzer,address,undefined` and runs each for `FUZZ_TIME` seconds, 30 unless you set
-another positive integer, with a 10-second limit per input.
+The default gate only compiles them. `./check.sh deep` builds them with clang++-20,
+`-fsanitize=fuzzer,address,undefined` and `-fno-sanitize-recover=all`, and runs each for
+`FUZZ_TIME` seconds, 30 unless you set another positive integer, with a 10-second limit per input.
 
 Each fuzzer keeps the inputs it has found in its fuzz corpus, `build/fuzz/corpus/<name>`, where
 `<name>` is `wire`, `arena`, `stream` or `parser`. Locally, a fuzz corpus keeps growing from run to

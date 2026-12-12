@@ -1,7 +1,7 @@
 # Security policy
 
 You can decode untrusted input with RapidProto's generated decoders, as long as you do your part.
-Here's what they promise, and how to report input that breaks the promise.
+Here's what they promise and how to report input that breaks the promise.
 
 ## Threat model
 
@@ -13,15 +13,16 @@ No input, well-formed or not, can make a decoder crash, hang, read or write out 
 without bound or reach undefined behavior. CI fuzzes every decoder but the Rust streaming one under
 sanitizers to check it. In Rust a panic counts as a crash. The promise covers the C++ decoders, the
 C++ runtime headers, the generated Rust code and the `rapidproto` crate. The crate's docs have a
-section on [untrusted input](https://docs.rs/rapidproto/latest/rapidproto/#untrusted-input). It
-also covers the code you run on a decoded message: the accessors, `rapidproto::dump` from the C++
+section on [untrusted input](https://docs.rs/rapidproto/latest/rapidproto/#untrusted-input). The
+promise also covers the code you run on a decoded message: the accessors, `rapidproto::dump` from
+the C++
 [debug dumper](https://github.com/VeaaC/rapidproto/blob/main/docs/dumper.md), and the generated
 Rust `Debug` impls and opt-in serde `Serialize` impls.
 
 When a decoder reads
 [malformed input](https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md#malformed-input),
-the decode fails with an error. Not every decode reads every byte, and damage in bytes a decode
-skips doesn't fail it. The streaming decoder doesn't look inside a sub-message that no handler
+the decode fails with an error. Not every decode reads every byte. Malformed bytes in parts a
+decode skips don't fail it. The streaming decoder doesn't look inside a sub-message that no handler
 decodes, for example, and a
 [decode profile](https://github.com/VeaaC/rapidproto/blob/main/docs/profiles.md) skips the fields
 it drops.
@@ -29,19 +30,22 @@ it drops.
 The arena decoder's
 [depth limit](https://github.com/VeaaC/rapidproto/blob/main/docs/arena.md#depth-limits) makes a
 decode fail once sub-messages and groups are nested over 100 levels. The guarantee assumes the
-thread has stack enough for those 100 levels. Optimized code fits in a small stack, while
-unoptimized code can overflow a Windows program's 1 MB or a spawned Rust thread's 2 MiB.
+thread has stack enough for those 100 levels. How much that takes depends on the build and the
+schema. Unoptimized code or a large recursive message can outgrow the stack of a spawned Rust
+thread, or the 1 MB a Windows program gets unless you
+[link it with a bigger stack](https://github.com/VeaaC/rapidproto/blob/main/README.md#compatibility).
 
 The streaming decoder has no depth limit for sub-messages, because your handler decodes them by
-calling `decode`. If your schema is recursive, your handlers decide how deep to go, and they need
+calling `decode`. If your schema is recursive, your handlers decide how deep to go and need
 [a limit of their own](https://github.com/VeaaC/rapidproto/blob/main/docs/streaming.md#sub-messages).
 
-In the arena, a decoded message can be many times larger than its input. An arena grows as needed
-until you set a
+In the arena, a decoded message can be many times larger than its input. An arena keeps growing
+unless you give it a
 [capacity limit](https://github.com/VeaaC/rapidproto/blob/main/docs/arena.md#limiting-memory)
-with `Arena::set_capacity_limit`, and a decode that would pass the limit fails. `decode_owned` creates an arena of its own, which you
-can't limit, so with untrusted input you create and limit the arena yourself and call `decode`.
-The streaming decoder makes no allocations of its own; only your handlers can use memory there.
+with `Arena::set_capacity_limit`. Then a decode that would pass the limit fails. `decode_owned`
+creates an arena of its own, which you can't limit, so with untrusted input you create and limit
+the arena yourself and call `decode`. The streaming decoder doesn't allocate. Any allocation during
+a streaming decode comes from your handlers.
 
 ## In scope
 
@@ -52,6 +56,8 @@ The streaming decoder makes no allocations of its own; only your handlers can us
 
 ## Out of scope
 
+- A decode that returns a wrong value or accepts malformed input, with none of the effects above.
+  Report it as an ordinary bug in a public issue.
 - Out-of-range values. An `int32` sent a wider varint keeps its low 32 bits and a `bool` sent 2
   reads as true, as in protobuf.
 - Enum numbers the schema doesn't list. Every enum is open, in proto2 as well.
@@ -60,8 +66,8 @@ The streaming decoder makes no allocations of its own; only your handlers can us
 - Arena growth with no capacity limit set.
 - A stack overflow from streaming handlers that recurse without counting levels, or from a stack
   too small for the depth limit.
-- A malicious schema. If the schema reader crashes on a malformed one, that's an ordinary bug for
-  a public issue.
+- A malicious schema. If the schema reader crashes on a malformed one, report that in a public
+  issue too.
 - Benchmarks, tests and examples.
 
 ## Reporting a vulnerability
