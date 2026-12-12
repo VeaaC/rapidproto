@@ -55,5 +55,5 @@ holds the counters both programs fill and prints them. The schema files,
 and
 [`proto/osmformat.proto`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/proto/osmformat.proto),
 are copied unchanged from [OSM-binary](https://github.com/openstreetmap/OSM-binary) v1.7.0 and
-listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Each file's header carries its MIT license
-text and the copyright, 2010 Scott A. Crosby.
+listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Each file's header carries its
+MIT license text and the copyright, 2010 Scott A. Crosby.
