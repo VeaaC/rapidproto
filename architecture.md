@@ -1,12 +1,10 @@
-# Part I: Overview
+# RapidProto architecture
 
-RapidProto generates Protobuf decoders for C++ and Rust from `.proto` schemas. The C++ output is a
-set of headers that needs nothing linked, only the output directory on the include path
-([docs/integration.md](docs/integration.md#the-output-directory)). The Rust output is one `.rs`
-file, written during the build and included into a module. Before your first change to the code
-that produces them, read Part I of this page in order: the terms, where the code lives, and the
-rules and invariants every change has to keep. When you change a subsystem, read its section in
-Part II, then the source comments that section points to. How to use RapidProto is in the
+RapidProto's generators turn `.proto` schemas into decoders. For C++ they write headers that need
+nothing linked, only the output directory on the include path
+([docs/integration.md](docs/integration.md#the-output-directory)). For Rust they write one `.rs`
+file during the build, and a module includes it. Read Part I before a first change, and a
+subsystem's section in Part II before changing that subsystem. How to use RapidProto is in the
 [README](README.md) and the [manual](docs/README.md).
 
 Each language gets two decoders from one schema. The [streaming decoder](docs/streaming.md) walks
@@ -37,6 +35,8 @@ ResolvedFileSet + SymbolTable       the analyzed AST
           runtime: the rapidproto crate
 ```
 
+# Part I: Overview
+
 ## Terms
 
 The schema reader is the lexer, the parser, the import resolver and the semantic passes. It turns
@@ -63,8 +63,9 @@ the benchmarks in [docs/running-benchmarks.md](docs/running-benchmarks.md).
   the command and [`main.cpp`](src/main.cpp) for the `rapidproto_cli` schema summary.
 - [`tests/`](tests/): the Catch2 suite, goldens, fixtures, fuzzers, the
   [differential test](tests/differential.py), the benchmarks and their scripts.
-- [`rust/`](rust/README.md): the Cargo workspace with the `rapidproto` runtime crate,
-  `rapidproto-build` and the Rust golden tests.
+- [`rust/`](rust/README.md): the Cargo workspace with the `rapidproto` runtime crate, whose wire
+  reader is [`rapidproto/src/wire.rs`](rust/rapidproto/src/wire.rs), `rapidproto-build` and the
+  Rust golden tests.
 - [`examples/`](examples/): a C++ starter project in `consumer/`, which the gate builds and runs,
   and two OSM programs in `osm-pbf/`.
 - [`docs/`](docs/README.md): the user manual, published to GitHub Pages.
@@ -84,14 +85,13 @@ the benchmarks in [docs/running-benchmarks.md](docs/running-benchmarks.md).
 
 ## Rules
 
-RapidProto only decodes. There's no encoder or JSON codec, and a decoded message is read-only
+RapidProto only decodes. It has no encoder or JSON codec, and decoded messages are read-only
 ([README](README.md#when-not-to-use-rapidproto)). The only generated code that writes a message out
 is the C++ debug dumper and, in Rust, the `Debug` impls and the opt-in serde `Serialize`.
 
-The schema is trusted. Output is promised correct only for schemas that protoc accepts
-([SECURITY.md](SECURITY.md#threat-model)). The schema reader leaves protoc's own checks to protoc,
-such as duplicate field numbers, range violations and a first enum value other than zero. It does
-refuse what it couldn't generate correct code for:
+The schema reader assumes protoc would accept the schema ([SECURITY.md](SECURITY.md#threat-model)).
+It leaves protoc's own checks to protoc, such as duplicate field numbers, range violations and a
+first enum value other than zero. It refuses only what it couldn't generate correct code for:
 
 - a name defined twice
 - an extension number used twice for one extendee
@@ -101,30 +101,26 @@ refuse what it couldn't generate correct code for:
 - an unknown edition
 - a missing import or an import cycle
 
-Numeric literals are trusted to be in range, and interpreting one never fails. An integer past 64
-bits becomes a double, and a float that overflows saturates. Options are interpreted without
-reading `descriptor.proto`. It ships among the embedded well-known types only so that schemas
-importing it resolve.
+Interpreting a numeric literal never fails, because literals are trusted to be in range. An integer
+past 64 bits becomes a double, and float overflow saturates. Options are interpreted without
+reading `descriptor.proto`, which is embedded only so that schemas importing it resolve.
 
-Trusting the schema still doesn't allow a crash. The schema reader answers every malformed schema
-with a diagnostic, and the `fuzz_parser` fuzzer tests that. Declarations and option literals nest
-at most 50 deep, the limit `kMaxParseDepth` sets. Import chains stop at 100 (`kMaxImportDepth`).
+Trusting the schema doesn't excuse a crash. Every malformed schema must get a diagnostic, which the
+`fuzz_parser` fuzzer tests. Declarations and option literals nest at most 50 deep
+(`kMaxParseDepth`). Import chains stop at 100 (`kMaxImportDepth`).
 
-Decoders treat their input as untrusted. A decode checks what it reads and fails with an error on
-malformed input, but not every decode reads every byte. The streaming decoder skips the bytes of a
-packed field or map entry that has no handler, and of a sub-message that no handler decodes,
-without looking inside them. The arena decoder reads every field except those a
-[profile](docs/profiles.md) drops or keeps raw, which it steps over. Given enough stack (see
-[docs/semantics.md](docs/semantics.md#malformed-input) for how much), malformed input never causes
-undefined behavior. The C++ decoders are fuzzed under ASan and UBSan and the Rust arena decoder
-under ASan. The Rust streaming decoder isn't fuzzed.
+The input isn't trusted. A decode fails on [malformed input](docs/semantics.md#malformed-input) in
+any byte it reads, though some bytes go unread. The streaming decoder passes over packed fields and
+map entries without a handler, and sub-messages no handler decodes. The arena decoder steps over
+the fields a [profile](docs/profiles.md) drops or keeps raw. Given enough stack (the same section
+says how much), malformed input must never cause undefined behavior. CI fuzzes the C++ decoders
+under ASan and UBSan and the Rust arena decoder under ASan. The Rust streaming decoder has no fuzz
+target.
 
-The arena decoder fails past 100 nested sub-messages and groups, a limit named `kMaxDecodeDepth` in
-C++ and `MAX_DECODE_DEPTH` in Rust. The wire reader fails past 100 nested groups
-(`kMaxGroupDepth`). Streaming sub-messages have no limit, and a handler that recurses has to count
-the depth itself. Values aren't range-checked. An `int32` keeps the low 32 bits of what it reads,
-and a `bool` sent as 2 is true. An over-long varint of up to ten bytes decodes like the short
-form.
+The arena decoder fails once sub-messages and groups nest past 100 levels (`kMaxDecodeDepth`,
+`MAX_DECODE_DEPTH` in Rust). The wire reader has the same limit for groups (`kMaxGroupDepth`).
+Streaming sub-messages have no limit, and a recursive handler must count the depth itself. Values
+aren't range-checked. An over-long varint of up to ten bytes decodes like the short form.
 
 ## Invariants
 
@@ -132,42 +128,47 @@ A change has to keep each of these true. Where a test or a compile-time check en
 item names it.
 
 - AST nodes are plain copyable, movable structs whose copies are deep, recursive option values
-  included ([ast.hpp](include/rapidproto/ast.hpp)).
+  included ([ast.hpp](include/rapidproto/ast.hpp)). [tests/test_ast.cpp](tests/test_ast.cpp)
+  checks it.
 - AST offsets are bytes, while parser errors carry token indices. `parse_source` in
   [src/resolver.cpp](src/resolver.cpp) turns an error's token index into a byte offset.
 - The `SymbolTable`'s `messages`, `enums` and `extensions` point into the node vectors of
   `file_set`. A pass after `resolve_types` may edit nodes in place but must never reallocate a
   node vector. Moving `file_set` keeps the pointers valid, which is how `cli::resolve_and_analyze`
   returns the set and the table together by value.
-- A grammar rule that loops over a choice of large alternatives, such as `message_element` or
-  `file_element`, is a plain function `Range<I> -> Result<Parsed<O, I>>`. So is any alternative
-  built from many nested combinators that feeds one, such as the lexer's `string_literal`,
-  `comment` and `numeric_literal`. Written as an `auto` combinator, a rule like that would have its
-  type spelled into the name of every template instantiation around it, giving megabyte symbols
-  and gigabytes of `.debug_str`. The comments in [src/parser.cpp](src/parser.cpp) and
-  [src/lexer.cpp](src/lexer.cpp) give the details. `MessageElement` is a wrapper struct for the
-  same reason.
+- The choice a grammar loop repeats, such as `message_element` or `file_element`, is a plain
+  function `Range<I> -> Result<Parsed<O, I>>`. Where the choice stays an `auto` combinator, as the
+  lexer's `token_stream()` does, its alternatives built from many nested combinators are plain
+  functions instead: `string_literal`, `comment` and `numeric_literal`. Written as an `auto`
+  combinator, such a rule would have its type spelled into the name of every template
+  instantiation around it, giving megabyte symbols and gigabytes of `.debug_str`. The comments in
+  [src/parser.cpp](src/parser.cpp) and [src/lexer.cpp](src/lexer.cpp) give the details.
+  `MessageElement` is a wrapper struct for the same reason.
 - Everything in an arena is trivially destructible, so `reset()` only rewinds a pointer. Each
   generated header `static_assert`s it for every top-level message, and `Arena::create` rejects
   other types at compile time. `ArenaString` qualifies because it borrows from the input
   ([arena_runtime.hpp](include/rapidproto/arena_runtime.hpp)).
 - An active [decode profile](docs/profiles.md#several-profiles-in-one-program) wraps every arena
   class in `inline namespace rp_modes_<id>`, with an id that
-  [modes.hpp](include/rapidproto/arenagen/modes.hpp) computes from the profile's entries. Passing
-  a generated type between code built with different profiles then fails to link instead of
-  breaking the one-definition rule. The common header stays outside that namespace, which lets a
-  profiled arena header work beside the streaming header.
+  [modes.hpp](include/rapidproto/arenagen/modes.hpp) computes from the profile's name and entries.
+  Passing a generated type between code built with different profiles then fails to link instead
+  of breaking the one-definition rule. [tests/arena_modes_link.sh](tests/arena_modes_link.sh)
+  links code built with two profiles and checks that it fails. The
+  [common header](docs/integration.md#the-output-directory) stays outside that namespace, which
+  lets a profiled arena header work beside the streaming header.
 - A model's output is the same bytes whether it's generated alone or beside the other.
   [tests/test_coexistence.cpp](tests/test_coexistence.cpp) and
   [tests/test_common_header.cpp](tests/test_common_header.cpp) check it.
 - Because [cmake/embed_runtime.cmake](cmake/embed_runtime.cmake) embeds each runtime header as text
   in its generator library, the copy a run writes to `<out-dir>/rapidproto/` always matches the
-  source. A file there that already holds the same bytes is left alone, modification time
-  included.
-- [`rust/rapidproto-build/cpp/`](rust/rapidproto-build/cpp/) and
-  [`rust/rapidproto-build/wasm/rustgen.wasm`](rust/rapidproto-build/wasm/rustgen.wasm) are
-  committed copies of the generator and must match the sources. `check-wasm.sh` fails CI when they
-  don't.
+  source.
+- [`rust/rapidproto-build/cpp/`](rust/rapidproto-build/cpp/) is a committed copy of the Rust
+  generator's C++ sources, among them the schema reader and the layout planner, and of every
+  header they include. [`wasm/rustgen.wasm`](rust/rapidproto-build/wasm/rustgen.wasm) is the same
+  generator compiled to WebAssembly. After a change to any of those sources, rebuild both with
+  [`build-wasm.sh`](rust/rapidproto-build/wasm/build-wasm.sh)
+  ([CONTRIBUTING.md](CONTRIBUTING.md#rust)).
+  [`check-wasm.sh`](rust/rapidproto-build/wasm/check-wasm.sh) fails CI when either doesn't match.
 
 ## Subsystem map
 
@@ -185,11 +186,9 @@ item names it.
 - [Debug dumper](#debug-dumper), `dumpgen/`: writes `<stem>.rp.dump.hpp` over the arena
   accessors. `--dump` implies `--arena`.
 - [Rust generator](#rust-generator), `rustgen/` and `rust/rapidproto-build/`: writes the Rust
-  decoders, run natively or as WebAssembly.
-- [Coexistence](#coexistence): a root namespace per model and one common header let both C++
-  decoders of a schema share a translation unit.
-- The runtimes: three C++ headers, each described with the subsystem that uses it, and the
-  `rapidproto` crate.
+  decoders. It runs as native code, or as WebAssembly when the native build fails.
+- [Coexistence](#coexistence): a [root namespace](docs/integration.md#the-root-namespace) per
+  model and one common header let both C++ decoders of a schema share a translation unit.
 
 # Part II: Reference
 
@@ -215,8 +214,8 @@ Each stage is documented in its header: [lexer.hpp](include/rapidproto/lexer.hpp
 resolver.hpp, resolve.hpp, [features.hpp](include/rapidproto/features.hpp) and
 [interpret.hpp](include/rapidproto/interpret.hpp). The comments in
 [result.hpp](include/rapidproto/result.hpp) and [range.hpp](include/rapidproto/range.hpp) explain
-the combinator idiom, and [combinators.hpp](include/rapidproto/combinators.hpp) describes each
-combinator. Every parser built from them returns a `Result<T>`.
+the combinator idiom. [combinators.hpp](include/rapidproto/combinators.hpp) describes each
+combinator.
 
 Type resolution in [src/resolve.cpp](src/resolve.cpp) looks a name up from the innermost scope
 outward, and a leading dot makes it absolute. A file sees its own types, those of its direct
@@ -235,8 +234,8 @@ prints statistics. It's built with the strict warnings and formatted, but clang-
 ### Presence, encoding and enum openness
 
 The parser sets presence and repeated encoding for proto2 and proto3, and the feature pass sets
-them for editions. The type-resolution fixup has the last word on message fields. A singular
-field's presence:
+them for editions. The type-resolution fixup has the last word on message fields. The first
+table gives a singular field's presence.
 
 | Syntax | Unlabeled scalar or enum | `optional` | Unlabeled message | `required` | Oneof member |
 |---|---|---|---|---|---|
@@ -246,7 +245,9 @@ field's presence:
 
 Where protoc rejects a label, or requires one as proto2 does, the parser accepts the field anyway.
 In proto3 `required` gives Required. In editions the feature overwrites the label, and Required
-comes only from `field_presence = LEGACY_REQUIRED`. A repeated field's encoding:
+comes only from `field_presence = LEGACY_REQUIRED`.
+
+The second table gives a repeated field's encoding.
 
 | Element type | proto2 | proto3 | editions |
 |---|---|---|---|
@@ -311,14 +312,13 @@ don't depend on each other, but the debug dumper and the Rust generator link the
   `resolve_and_analyze`, output planning and file writing.
 
 Both C++ decoders run one decode loop, which emit.hpp writes around each generator's per-field
-body. The loop uses [field-order threading](docs/optimizations.md#field-order-threading). After
-each field it checks whether the next tag belongs to one of the next two fields in number order.
-When that probe misses, it falls back to the hub, a `switch` on the first tag byte. The comments
-in emit.hpp give the probe order and the fields that can't be threaded. The Rust generator writes
-its own form of the loop.
+body. Its comments there give the probe order and the fields that can't be threaded. The loop uses
+[field-order threading](docs/optimizations.md#field-order-threading). After each field it checks
+whether the next tag belongs to one of the next two fields in number order. When that probe
+misses, it falls back to the hub, a `switch` on the first tag byte.
 
 The generators take no symbol table. They reach other types through the name table and the
-layouts, and the `SymbolTable`'s index serves the layout planner and the profile resolver.
+layouts. The `SymbolTable`'s index serves the layout planner and the profile resolver.
 
 ### Build targets
 
@@ -331,13 +331,12 @@ layouts, and the `SymbolTable`'s index serves the layout planner and the profile
 | `rapidproto_codegen_lib` | `naming.cpp` and the embedded `runtime.hpp` | `rapidproto` |
 | `rapidproto_streamgen_lib` | the streaming generator | `rapidproto_lib`, `rapidproto_codegen_lib` |
 | `rapidproto_arenagen_lib` | layout planner, profiles, arena generator, embedded `arena_runtime.hpp` | `rapidproto_lib`, `rapidproto_codegen_lib` |
-| `rapidproto_dumpgen_lib` | the dumper and the embedded `dump_runtime.hpp` | `rapidproto_lib`, `rapidproto_codegen_lib`, `rapidproto_arenagen_lib` (public) |
+| `rapidproto_dumpgen_lib` | the dumper and the embedded `dump_runtime.hpp` | `rapidproto_lib`, `rapidproto_codegen_lib`, `rapidproto_arenagen_lib` |
 | `rapidprotoc`, installed as `rapidproto::rapidprotoc` | `src/rapidprotoc/main.cpp` | the streamgen, arenagen and dumpgen libraries |
 | `rapidproto_rustgen_lib`, tests only | the Rust generator's `generator.cpp` and `frame.cpp` | `rapidproto_lib`, `rapidproto_codegen_lib`, `rapidproto_arenagen_lib` |
 
-The wire reader is header-only, in the interface targets. The dumper links the arena generator
-publicly because its public header takes a `LayoutSet`. Only the test executables link
-`rapidproto_rustgen_lib`.
+The dumper links the arena generator because its public header takes a `LayoutSet`. Only the test
+executables link `rapidproto_rustgen_lib`.
 
 ## Streaming generator
 
@@ -346,7 +345,7 @@ publicly because its public header takes a `LayoutSet`. Only the test executable
 [compile errors](docs/streaming.md#compile-errors) a wrong handler gets. Dispatch is settled at
 compile time, through the decode loop, an `if constexpr` filter and `static_assert`s, with no
 allocation, `std::function` or virtual call. The support code is in
-[runtime.hpp](include/rapidproto/runtime.hpp), and `emit_dispatch_guards` writes the guards.
+[runtime.hpp](include/rapidproto/runtime.hpp). `emit_dispatch_guards` writes the guards.
 After a change to dispatch, run [tests/streamgen_compile_bench.sh](tests/streamgen_compile_bench.sh)
 by hand to see its compile-time cost. The gate runs the script only with `--check`.
 
@@ -356,10 +355,10 @@ types form a cycle.
 
 ## Arena generator
 
-[src/arenagen/](src/arenagen/) writes `<stem>.rp.hpp`. Its user API is in
-[docs/arena.md](docs/arena.md), the runtime types are documented in
-[arena_runtime.hpp](include/rapidproto/arena_runtime.hpp), and users' profiles are described in
-[docs/profiles.md](docs/profiles.md).
+The arena header, `<stem>.rp.hpp`, comes from [src/arenagen/](src/arenagen/). Users read about
+its API in [docs/arena.md](docs/arena.md) and about the profile format in
+[docs/profiles.md](docs/profiles.md). The runtime types are documented in
+[arena_runtime.hpp](include/rapidproto/arena_runtime.hpp).
 
 ### Layout planner
 
@@ -369,15 +368,14 @@ code. A `MessageLayout` holds each field's kind (`InlineScalar` through `Raw`), 
 the presence and bool mask, the fixed-size analysis that decides which sub-messages are stored
 inline, and the flatten-budget mark. Tests print the plans as text and compare them with the
 goldens in [tests/arena_layout_golden/](tests/arena_layout_golden/). Every decision can be
-reviewed there before any C++ is written. The debug dumper and the Rust generator use the same
-plan.
+reviewed there before any C++ is written.
 
 ### Decode bodies
 
 [src/arenagen/generator.cpp](src/arenagen/generator.cpp) is a flat set of small free `emit_*`
 functions. Each takes an `Emit` bundle with the `Printer`, `CppNameTable`, `LayoutSet` and
-`SynthNames`. `SynthNames`, whose split with `CppNameTable` is explained in
-[arenagen/generator.hpp](include/rapidproto/arenagen/generator.hpp), holds the names the generator
+`SynthNames`. [arenagen/generator.hpp](include/rapidproto/arenagen/generator.hpp) explains how
+`SynthNames` and `CppNameTable` divide the naming. `SynthNames` holds the names the generator
 invents for each file, such as `<Map>Entry` and the oneof visit-tag struct.
 
 Every message gets a private `rp_decode_into`, the wire loop that fills a message already
@@ -402,16 +400,16 @@ presence mask.
 
 ### Tuned constants
 
-The arena's chunk cap, `kMaxChunk` in arena_runtime.hpp, is 96 KiB. A sub-message is stored inline
-up to 16 bytes, a limit set in layout.hpp. Both were swept with
-[tests/bench_arena.cpp](tests/bench_arena.cpp), whose comment has the numbers.
+Sweeps with [tests/bench_arena.cpp](tests/bench_arena.cpp), whose comment has the numbers, set
+two values. The arena's chunk cap `kMaxChunk`, in arena_runtime.hpp, is 96 KiB. A sub-message is
+stored inline up to 16 bytes, a limit set in layout.hpp.
 
 The flatten budget, `LayoutOptions::flatten_budget` in layout.hpp, is 4 decode arms. A decode arm
 is the code one field, map field or oneof member adds to a decode body. The budget decides which
 message decoders the layout planner marks to stay out of line rather than be inlined into their
 callers. A smaller budget means less forced inlining and shorter compiles. The comment beside the
-budget explains the mechanism, the totals and the known gap. layout.cpp applies the budget and
-also marks one message in every cycle, whatever the budget.
+budget explains the mechanism, the totals and the known gap. layout.cpp applies the budget.
+Unless the budget is 0, it also marks one message in every cycle.
 
 The budget comes from a sample of eight googleapis schemas with 1 to 288 messages each,
 `google/{ads/googleads/v21/services/reach_plan_service, cloud/dialogflow/v2/session,
@@ -427,33 +425,34 @@ Comparisons across builds carry too much
 
 ## Debug dumper
 
-[src/dumpgen/generator.cpp](src/dumpgen/generator.cpp) writes `<stem>.rp.dump.hpp`, and
-[docs/dumper.md](docs/dumper.md) describes the output. The generator takes the arena header's
-`CppNameTable` and `LayoutSet` and derives `SynthNames` from them to use the arena header's
-identifiers. It reads through the arena accessors and changes nothing in the arena runtime. Its
-internals sit in an `rp_dump_detail` namespace per file. `rapidproto::dump` dispatches through
-`dumper<T>` specializations, and recursive calls are fully qualified because argument-dependent
-lookup doesn't search a sub-namespace. [dump_runtime.hpp](include/rapidproto/dump_runtime.hpp)
+To write `<stem>.rp.dump.hpp`, [src/dumpgen/generator.cpp](src/dumpgen/generator.cpp) takes the
+arena header's `CppNameTable` and `LayoutSet` and derives `SynthNames` from them, which gives it
+the arena header's identifiers. [docs/dumper.md](docs/dumper.md) describes the output. The dumper
+reads through the arena accessors and changes nothing in the arena runtime. Its internals sit in
+an `rp_dump_detail` namespace per file. `rapidproto::dump` dispatches through `dumper<T>`
+specializations, and recursive calls are fully qualified because argument-dependent lookup doesn't
+search a sub-namespace. [dump_runtime.hpp](include/rapidproto/dump_runtime.hpp)
 formats every value itself, so the output doesn't depend on the stream's locale or flags.
 
 ## Rust generator
 
 The Rust generator lives in [src/rustgen/](src/rustgen/), with headers in
-[include/rapidproto/rustgen/](include/rapidproto/rustgen/), and the code it writes depends only on
-the `rapidproto` crate. The golden tests and the build both go through
-[pipeline.hpp](include/rapidproto/rustgen/pipeline.hpp). It plans layouts with the arena layout
-planner and writes the whole import closure as one `.rs` module tree with `common`, `arena` and
-`stream` trees. [generator.hpp](include/rapidproto/rustgen/generator.hpp) describes the tree,
-including the `rp_check` module that fails the build on a runtime version mismatch.
+[include/rapidproto/rustgen/](include/rapidproto/rustgen/). The golden tests and the build both
+call the pipeline in [pipeline.hpp](include/rapidproto/rustgen/pipeline.hpp), which plans layouts
+with the arena layout planner. The pipeline writes the whole import closure as one `.rs` module
+tree, with a `common` tree and the `arena` and `stream` trees the build selects. A private
+`rp_check` module, described with the rest of the tree in
+[generator.hpp](include/rapidproto/rustgen/generator.hpp), fails the build on a runtime version
+mismatch.
 
-A per-run `NameTable`, separate from `CppNameTable`, holds every module path and deduped
-identifier, and a definition and every reference to it read from there.
+A per-run `NameTable`, separate from `CppNameTable`, holds the module path and name of every
+message and enum. A type's definition and every reference to it take them from there.
 [names.hpp](include/rapidproto/rustgen/names.hpp) escapes Rust keywords. From codegen the
 generator takes the `Printer`, the enum prefix rule and the threading constants. Because Rust has
 no `goto`, threading becomes a straight-line prologue that checks the threadable fields in number
 order before the general loop; the comments in [generator.cpp](src/rustgen/generator.cpp) list the
-fields it covers. Profiles go through the arena generator's `resolve_field_modes`, and a decoder
-with the flatten-budget mark gets `#[inline(never)]`.
+fields it covers. Profiles go through the arena generator's `resolve_field_modes`. A decoder with
+the flatten-budget mark gets `#[inline(never)]`.
 
 [rapidproto-build](rust/rapidproto-build/) sends the generator a request frame with the sources,
 profiles and flags, laid out in [frame.hpp](include/rapidproto/rustgen/frame.hpp), and gets back a
@@ -461,10 +460,10 @@ status, warnings and code. Its [build.rs](rust/rapidproto-build/build.rs) compil
 C++ copy in `cpp/`, and the crate calls that copy through
 [native_entry.cpp](src/rustgen/native_entry.cpp) when it generates code. If the native build
 fails and the default `wasm` feature is on, the crate warns and runs `wasm/rustgen.wasm`, built
-from [wasm_entry.cpp](src/rustgen/wasm_entry.cpp), in wasmi. Both copies must write the same bytes
-for the same frame, which [tests/goldens.rs](rust/rapidproto-build/tests/goldens.rs) checks.
-`build-wasm.sh` refreshes them after a generator change, as
-[CONTRIBUTING.md](CONTRIBUTING.md#rust) describes.
+from [wasm_entry.cpp](src/rustgen/wasm_entry.cpp), in wasmi. After a change to the generator's
+sources, [`build-wasm.sh`](rust/rapidproto-build/wasm/build-wasm.sh) rebuilds both copies. They
+must write the same bytes for the same frame, which
+[tests/goldens.rs](rust/rapidproto-build/tests/goldens.rs) checks.
 
 [tests/test_rustgen.cpp](tests/test_rustgen.cpp) pins the Rust goldens in
 [rust/rustgen-golden/goldens/](rust/rustgen-golden/goldens/), which the `rustgen-golden` crate
@@ -474,7 +473,7 @@ installed. A change to the C++ code can break either.
 ## Coexistence
 
 `rapidprotoc` can write both C++ decoders for one schema into headers that compile together in one
-translation unit. [docs/using-both-models.md](docs/using-both-models.md) is the user's guide, and
+translation unit. [docs/using-both-models.md](docs/using-both-models.md) is the user's guide.
 [examples/consumer/main.cpp](examples/consumer/main.cpp), which the gate runs, decodes the same
 bytes with both.
 
@@ -495,7 +494,7 @@ from it.
 
 ## Known limitations and non-goals
 
-These are out of scope, or behave differently from protobuf.
+Some features are out of scope, and some behavior differs from protobuf.
 
 - Serialization and JSON are out of scope ([Rules](#rules)). `json_format` and `json_name` are
   never read.
@@ -511,19 +510,19 @@ These are out of scope, or behave differently from protobuf.
   nothing more ([docs/profiles.md](docs/profiles.md#unknown-fields)).
 - The dumper prints well-known types as plain fields and shows only whether a message had unknown
   fields ([what it prints](docs/dumper.md#what-it-prints)).
-- A singular sub-message that appears twice fails the arena decode, where protobuf merges the two
+- The arena decoder rejects a second copy of a singular sub-message that protobuf would merge
   ([docs/semantics.md](docs/semantics.md#fields-that-appear-more-than-once)).
 - Closed enums decode as open. The schema reader resolves `EnumOpenness`, but no generator reads
   it ([enums](docs/semantics.md#enums)).
 - Type resolution searches scopes progressively, where protobuf binds the first name component.
   Valid input resolves the same way, and the shadowing cases protoc rejects go undiagnosed.
-- The parser accepts more than protoc. It takes `optional` and `required` in editions, `extend` of
-  any message in proto3, where protoc allows only the descriptor options, and `import option`,
-  `export` and `local` in any syntax. A `group` needs no label, its name needn't start with a
-  capital, and it isn't limited to proto2. A `group G` beside a field `g`, which protoc refuses,
-  is deduped to `g` and `g_`. An empty oneof passes too.
+- The parser accepts more than protoc. It takes `optional` and `required` in editions, and
+  `import option`, `export` and `local` in any syntax. In proto3 it lets `extend` name any message,
+  where protoc allows only the descriptor options. A `group` needs no label, its name needn't start
+  with a capital, and it isn't limited to proto2. A `group G` beside a field `g`, which protoc
+  refuses, is deduped to `g` and `g_`. An empty oneof passes too.
 
-These are worth fixing if the schema reader ever stops trusting protoc.
+If the schema reader ever stops trusting protoc, these are worth fixing.
 
 - A missing `weak` import is an error. protoc treats it as optional.
 - A hex or octal integer literal past `uint64` becomes the wrong float. It goes through the float
@@ -533,7 +532,7 @@ These are worth fixing if the schema reader ever stops trusting protoc.
 - The checks the schema reader leaves to protoc would go in a `validate(FileSet)` pass. No such
   pass exists yet.
 
-These were tried and declined.
+Each of these designs was tried and declined.
 
 - Sizing repeated fields in two passes. It brought memory down to about 35% of protoc's, but
   decoding took about 65% longer.
