@@ -17,6 +17,7 @@ pub mod arena {
 
   /// The `au` package.
   pub mod au {
+    /// A `au.Flag` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Flag<'a> {
       rp_presence: u8,
       rp_unknown: bool,
@@ -24,6 +25,7 @@ pub mod arena {
     }
 
     impl<'a> Flag<'a> {
+      /// Returns `value`, which is `false` when it is absent.
       pub fn value(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
       }
@@ -67,6 +69,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Flag);
 
+    /// A `au.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
       flag: crate::arena_unknown_tracked::arena::au::Flag<'a>,
       n: i32,
@@ -75,9 +78,11 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
+      /// Returns the `flag` message, or `None` when it is absent.
       pub fn flag(&self) -> ::core::option::Option<&crate::arena_unknown_tracked::arena::au::Flag<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.flag)
       }
+      /// Returns `n`, which is 0 when it is absent.
       pub fn n(&self) -> i32 {
         self.n
       }

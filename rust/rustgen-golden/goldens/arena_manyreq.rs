@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `mr` package.
   pub mod mr {
+    /// A `mr.Small` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Small<'a> {
       x: i32,
       y: i32,
@@ -22,9 +23,11 @@ pub mod arena {
     }
 
     impl<'a> Small<'a> {
+      /// Returns `x`, or `None` when it is absent.
       pub fn x(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
       }
+      /// Returns `y`, or `None` when it is absent.
       pub fn y(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.y)
       }
@@ -70,6 +73,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Small);
 
+    /// A `mr.ReqInline` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ReqInline<'a> {
       s: crate::arena_manyreq::arena::mr::Small<'a>,
       tag: i32,
@@ -77,9 +81,11 @@ pub mod arena {
     }
 
     impl<'a> ReqInline<'a> {
+      /// Returns the `s` message, which is required, so always `Some`.
       pub fn s(&self) -> ::core::option::Option<&crate::arena_manyreq::arena::mr::Small<'a>> {
         ::core::option::Option::Some(&self.s)
       }
+      /// Returns `tag`, or `None` when it is absent.
       pub fn tag(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.tag)
       }
@@ -125,6 +131,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(ReqInline);
 
+    /// A `mr.ManyRequired` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ManyRequired<'a> {
       f1: i32,
       f2: i32,
@@ -195,198 +202,263 @@ pub mod arena {
     }
 
     impl<'a> ManyRequired<'a> {
+      /// Returns `f1`, which a decoded message always has.
       pub fn f1(&self) -> i32 {
         self.f1
       }
+      /// Returns `f2`, which a decoded message always has.
       pub fn f2(&self) -> i32 {
         self.f2
       }
+      /// Returns `f3`, which a decoded message always has.
       pub fn f3(&self) -> i32 {
         self.f3
       }
+      /// Returns `f4`, which a decoded message always has.
       pub fn f4(&self) -> i32 {
         self.f4
       }
+      /// Returns `f5`, which a decoded message always has.
       pub fn f5(&self) -> i32 {
         self.f5
       }
+      /// Returns `f6`, which a decoded message always has.
       pub fn f6(&self) -> i32 {
         self.f6
       }
+      /// Returns `f7`, which a decoded message always has.
       pub fn f7(&self) -> i32 {
         self.f7
       }
+      /// Returns `f8`, which a decoded message always has.
       pub fn f8(&self) -> i32 {
         self.f8
       }
+      /// Returns `f9`, which a decoded message always has.
       pub fn f9(&self) -> i32 {
         self.f9
       }
+      /// Returns `f10`, which a decoded message always has.
       pub fn f10(&self) -> i32 {
         self.f10
       }
+      /// Returns `f11`, which a decoded message always has.
       pub fn f11(&self) -> i32 {
         self.f11
       }
+      /// Returns `f12`, which a decoded message always has.
       pub fn f12(&self) -> i32 {
         self.f12
       }
+      /// Returns `f13`, which a decoded message always has.
       pub fn f13(&self) -> i32 {
         self.f13
       }
+      /// Returns `f14`, which a decoded message always has.
       pub fn f14(&self) -> i32 {
         self.f14
       }
+      /// Returns `f15`, which a decoded message always has.
       pub fn f15(&self) -> i32 {
         self.f15
       }
+      /// Returns `f16`, which a decoded message always has.
       pub fn f16(&self) -> i32 {
         self.f16
       }
+      /// Returns `f17`, which a decoded message always has.
       pub fn f17(&self) -> i32 {
         self.f17
       }
+      /// Returns `f18`, which a decoded message always has.
       pub fn f18(&self) -> i32 {
         self.f18
       }
+      /// Returns `f19`, which a decoded message always has.
       pub fn f19(&self) -> i32 {
         self.f19
       }
+      /// Returns `f20`, which a decoded message always has.
       pub fn f20(&self) -> i32 {
         self.f20
       }
+      /// Returns `f21`, which a decoded message always has.
       pub fn f21(&self) -> i32 {
         self.f21
       }
+      /// Returns `f22`, which a decoded message always has.
       pub fn f22(&self) -> i32 {
         self.f22
       }
+      /// Returns `f23`, which a decoded message always has.
       pub fn f23(&self) -> i32 {
         self.f23
       }
+      /// Returns `f24`, which a decoded message always has.
       pub fn f24(&self) -> i32 {
         self.f24
       }
+      /// Returns `f25`, which a decoded message always has.
       pub fn f25(&self) -> i32 {
         self.f25
       }
+      /// Returns `f26`, which a decoded message always has.
       pub fn f26(&self) -> i32 {
         self.f26
       }
+      /// Returns `f27`, which a decoded message always has.
       pub fn f27(&self) -> i32 {
         self.f27
       }
+      /// Returns `f28`, which a decoded message always has.
       pub fn f28(&self) -> i32 {
         self.f28
       }
+      /// Returns `f29`, which a decoded message always has.
       pub fn f29(&self) -> i32 {
         self.f29
       }
+      /// Returns `f30`, which a decoded message always has.
       pub fn f30(&self) -> i32 {
         self.f30
       }
+      /// Returns `f31`, which a decoded message always has.
       pub fn f31(&self) -> i32 {
         self.f31
       }
+      /// Returns `f32`, which a decoded message always has.
       pub fn f32(&self) -> i32 {
         self.f32
       }
+      /// Returns `f33`, which a decoded message always has.
       pub fn f33(&self) -> i32 {
         self.f33
       }
+      /// Returns `f34`, which a decoded message always has.
       pub fn f34(&self) -> i32 {
         self.f34
       }
+      /// Returns `f35`, which a decoded message always has.
       pub fn f35(&self) -> i32 {
         self.f35
       }
+      /// Returns `f36`, which a decoded message always has.
       pub fn f36(&self) -> i32 {
         self.f36
       }
+      /// Returns `f37`, which a decoded message always has.
       pub fn f37(&self) -> i32 {
         self.f37
       }
+      /// Returns `f38`, which a decoded message always has.
       pub fn f38(&self) -> i32 {
         self.f38
       }
+      /// Returns `f39`, which a decoded message always has.
       pub fn f39(&self) -> i32 {
         self.f39
       }
+      /// Returns `f40`, which a decoded message always has.
       pub fn f40(&self) -> i32 {
         self.f40
       }
+      /// Returns `f41`, which a decoded message always has.
       pub fn f41(&self) -> i32 {
         self.f41
       }
+      /// Returns `f42`, which a decoded message always has.
       pub fn f42(&self) -> i32 {
         self.f42
       }
+      /// Returns `f43`, which a decoded message always has.
       pub fn f43(&self) -> i32 {
         self.f43
       }
+      /// Returns `f44`, which a decoded message always has.
       pub fn f44(&self) -> i32 {
         self.f44
       }
+      /// Returns `f45`, which a decoded message always has.
       pub fn f45(&self) -> i32 {
         self.f45
       }
+      /// Returns `f46`, which a decoded message always has.
       pub fn f46(&self) -> i32 {
         self.f46
       }
+      /// Returns `f47`, which a decoded message always has.
       pub fn f47(&self) -> i32 {
         self.f47
       }
+      /// Returns `f48`, which a decoded message always has.
       pub fn f48(&self) -> i32 {
         self.f48
       }
+      /// Returns `f49`, which a decoded message always has.
       pub fn f49(&self) -> i32 {
         self.f49
       }
+      /// Returns `f50`, which a decoded message always has.
       pub fn f50(&self) -> i32 {
         self.f50
       }
+      /// Returns `f51`, which a decoded message always has.
       pub fn f51(&self) -> i32 {
         self.f51
       }
+      /// Returns `f52`, which a decoded message always has.
       pub fn f52(&self) -> i32 {
         self.f52
       }
+      /// Returns `f53`, which a decoded message always has.
       pub fn f53(&self) -> i32 {
         self.f53
       }
+      /// Returns `f54`, which a decoded message always has.
       pub fn f54(&self) -> i32 {
         self.f54
       }
+      /// Returns `f55`, which a decoded message always has.
       pub fn f55(&self) -> i32 {
         self.f55
       }
+      /// Returns `f56`, which a decoded message always has.
       pub fn f56(&self) -> i32 {
         self.f56
       }
+      /// Returns `f57`, which a decoded message always has.
       pub fn f57(&self) -> i32 {
         self.f57
       }
+      /// Returns `f58`, which a decoded message always has.
       pub fn f58(&self) -> i32 {
         self.f58
       }
+      /// Returns `f59`, which a decoded message always has.
       pub fn f59(&self) -> i32 {
         self.f59
       }
+      /// Returns `f60`, which a decoded message always has.
       pub fn f60(&self) -> i32 {
         self.f60
       }
+      /// Returns `f61`, which a decoded message always has.
       pub fn f61(&self) -> i32 {
         self.f61
       }
+      /// Returns `f62`, which a decoded message always has.
       pub fn f62(&self) -> i32 {
         self.f62
       }
+      /// Returns `f63`, which a decoded message always has.
       pub fn f63(&self) -> i32 {
         self.f63
       }
+      /// Returns `f64`, which a decoded message always has.
       pub fn f64(&self) -> i32 {
         self.f64
       }
+      /// Returns `f65`, which a decoded message always has.
       pub fn f65(&self) -> i32 {
         self.f65
       }

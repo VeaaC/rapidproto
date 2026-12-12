@@ -125,6 +125,7 @@ pub mod arena {
 
   /// The `ne` package.
   pub mod ne {
+    /// A `ne.Outer` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Outer<'a> {
       k: crate::nestenum::common::ne::outer::Kind,
       i: crate::nestenum::arena::ne::outer::Inner<'a>,
@@ -132,9 +133,11 @@ pub mod arena {
     }
 
     impl<'a> Outer<'a> {
+      /// Returns `k`, which is 0 when it is absent.
       pub fn k(&self) -> crate::nestenum::common::ne::outer::Kind {
         self.k
       }
+      /// Returns the `i` message, or `None` when it is absent.
       pub fn i(&self) -> ::core::option::Option<&crate::nestenum::arena::ne::outer::Inner<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.i)
       }
@@ -184,12 +187,14 @@ pub mod arena {
 
     /// Types declared in `ne.Outer`.
     pub mod outer {
+      /// A `ne.Outer.Inner` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Inner<'a> {
         d: crate::nestenum::common::ne::outer::inner::Deep,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> Inner<'a> {
+        /// Returns `d`, which is 0 when it is absent.
         pub fn d(&self) -> crate::nestenum::common::ne::outer::inner::Deep {
           self.d
         }

@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `ed24` package.
   pub mod ed24 {
+    /// A `ed24.M` message, decoded into an arena by [`decode`](Self::decode).
     pub struct M<'a> {
       a: i32,
       b: ::rapidproto::PackedSlice<'a, i32>,
@@ -21,9 +22,11 @@ pub mod arena {
     }
 
     impl<'a> M<'a> {
+      /// Returns `a`, or `None` when it is absent.
       pub fn a(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.a)
       }
+      /// Returns the elements of `b`, in input order.
       pub fn b(&self) -> &'a [i32] {
         self.b.as_slice()
       }

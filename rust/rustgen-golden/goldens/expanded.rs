@@ -78,6 +78,7 @@ pub mod arena {
 
   /// The `xp` package.
   pub mod xp {
+    /// A `xp.Expanded` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Expanded<'a> {
       uzz: ::rapidproto::PackedSlice<'a, i64>,
       ub: ::rapidproto::PackedSlice<'a, bool>,
@@ -87,18 +88,23 @@ pub mod arena {
     }
 
     impl<'a> Expanded<'a> {
+      /// Returns the elements of `uzz`, in input order.
       pub fn uzz(&self) -> &'a [i64] {
         self.uzz.as_slice()
       }
+      /// Returns the elements of `ub`, in input order.
       pub fn ub(&self) -> &'a [bool] {
         self.ub.as_slice()
       }
+      /// Returns the elements of `uk`, in input order.
       pub fn uk(&self) -> &'a [crate::expanded::common::xp::expanded::Kind] {
         self.uk.as_slice()
       }
+      /// Returns the elements of `ufx`, in input order.
       pub fn ufx(&self) -> &'a [u64] {
         self.ufx.as_slice()
       }
+      /// Returns the elements of `usf`, in input order.
       pub fn usf(&self) -> &'a [i32] {
         self.usf.as_slice()
       }

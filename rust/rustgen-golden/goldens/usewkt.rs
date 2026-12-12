@@ -239,6 +239,7 @@ pub mod arena {
 
     /// The `google.protobuf` package.
     pub mod protobuf {
+      /// A `google.protobuf.Timestamp` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Timestamp<'a> {
         seconds: i64,
         nanos: i32,
@@ -246,9 +247,11 @@ pub mod arena {
       }
 
       impl<'a> Timestamp<'a> {
+        /// Returns `seconds`, which is 0 when it is absent.
         pub fn seconds(&self) -> i64 {
           self.seconds
         }
+        /// Returns `nanos`, which is 0 when it is absent.
         pub fn nanos(&self) -> i32 {
           self.nanos
         }
@@ -298,6 +301,7 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(Timestamp);
 
+      /// A `google.protobuf.Duration` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Duration<'a> {
         seconds: i64,
         nanos: i32,
@@ -305,9 +309,11 @@ pub mod arena {
       }
 
       impl<'a> Duration<'a> {
+        /// Returns `seconds`, which is 0 when it is absent.
         pub fn seconds(&self) -> i64 {
           self.seconds
         }
+        /// Returns `nanos`, which is 0 when it is absent.
         pub fn nanos(&self) -> i32 {
           self.nanos
         }
@@ -357,15 +363,18 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(Duration);
 
+      /// A `google.protobuf.Any` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Any<'a> {
         type_url: ::rapidproto::ProtoStr<'a>,
         value: ::rapidproto::ProtoBytes<'a>,
       }
 
       impl<'a> Any<'a> {
+        /// Returns `type_url`, which is empty when it is absent.
         pub fn type_url(&self) -> ::rapidproto::ProtoStr<'a> {
           self.type_url
         }
+        /// Returns `value`, which is empty when it is absent.
         pub fn value(&self) -> ::rapidproto::ProtoBytes<'a> {
           self.value
         }
@@ -415,11 +424,13 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(Any);
 
+      /// A `google.protobuf.SourceContext` message, decoded into an arena by [`decode`](Self::decode).
       pub struct SourceContext<'a> {
         file_name: ::rapidproto::ProtoStr<'a>,
       }
 
       impl<'a> SourceContext<'a> {
+        /// Returns `file_name`, which is empty when it is absent.
         pub fn file_name(&self) -> ::rapidproto::ProtoStr<'a> {
           self.file_name
         }
@@ -457,6 +468,7 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(SourceContext);
 
+      /// A `google.protobuf.Type` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Type<'a> {
         name: ::rapidproto::ProtoStr<'a>,
         fields: ::rapidproto::PackedSlice<'a, crate::usewkt::arena::google::protobuf::Field<'a>>,
@@ -467,21 +479,27 @@ pub mod arena {
       }
 
       impl<'a> Type<'a> {
+        /// Returns `name`, which is empty when it is absent.
         pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
           self.name
         }
+        /// Returns the elements of `fields`, in input order.
         pub fn fields(&self) -> &'a [crate::usewkt::arena::google::protobuf::Field<'a>] {
           self.fields.as_slice()
         }
+        /// Returns the elements of `oneofs`, in input order.
         pub fn oneofs(&self) -> &'a [::rapidproto::ProtoStr<'a>] {
           self.oneofs.as_slice()
         }
+        /// Returns the elements of `options`, in input order.
         pub fn options(&self) -> &'a [crate::usewkt::arena::google::protobuf::Option<'a>] {
           self.options.as_slice()
         }
+        /// Returns the `source_context` message, or `None` when it is absent.
         pub fn source_context(&self) -> ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::SourceContext<'a>> {
           self.source_context
         }
+        /// Returns `syntax`, which is 0 when it is absent.
         pub fn syntax(&self) -> crate::usewkt::common::google::protobuf::Syntax {
           self.syntax
         }
@@ -577,6 +595,7 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(Type);
 
+      /// A `google.protobuf.Field` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Field<'a> {
         kind: crate::usewkt::common::google::protobuf::field::Kind,
         cardinality: crate::usewkt::common::google::protobuf::field::Cardinality,
@@ -591,33 +610,43 @@ pub mod arena {
       }
 
       impl<'a> Field<'a> {
+        /// Returns `kind`, which is 0 when it is absent.
         pub fn kind(&self) -> crate::usewkt::common::google::protobuf::field::Kind {
           self.kind
         }
+        /// Returns `cardinality`, which is 0 when it is absent.
         pub fn cardinality(&self) -> crate::usewkt::common::google::protobuf::field::Cardinality {
           self.cardinality
         }
+        /// Returns `number`, which is 0 when it is absent.
         pub fn number(&self) -> i32 {
           self.number
         }
+        /// Returns `name`, which is empty when it is absent.
         pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
           self.name
         }
+        /// Returns `type_url`, which is empty when it is absent.
         pub fn type_url(&self) -> ::rapidproto::ProtoStr<'a> {
           self.type_url
         }
+        /// Returns `oneof_index`, which is 0 when it is absent.
         pub fn oneof_index(&self) -> i32 {
           self.oneof_index
         }
+        /// Returns `packed`, which is `false` when it is absent.
         pub fn packed(&self) -> bool {
           (self.rp_presence & (1 << 0)) != 0
         }
+        /// Returns the elements of `options`, in input order.
         pub fn options(&self) -> &'a [crate::usewkt::arena::google::protobuf::Option<'a>] {
           self.options.as_slice()
         }
+        /// Returns `json_name`, which is empty when it is absent.
         pub fn json_name(&self) -> ::rapidproto::ProtoStr<'a> {
           self.json_name
         }
+        /// Returns `default_value`, which is empty when it is absent.
         pub fn default_value(&self) -> ::rapidproto::ProtoStr<'a> {
           self.default_value
         }
@@ -763,6 +792,7 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(Field);
 
+      /// A `google.protobuf.Enum` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Enum<'a> {
         name: ::rapidproto::ProtoStr<'a>,
         enumvalue: ::rapidproto::PackedSlice<'a, crate::usewkt::arena::google::protobuf::EnumValue<'a>>,
@@ -772,18 +802,23 @@ pub mod arena {
       }
 
       impl<'a> Enum<'a> {
+        /// Returns `name`, which is empty when it is absent.
         pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
           self.name
         }
+        /// Returns the elements of `enumvalue`, in input order.
         pub fn enumvalue(&self) -> &'a [crate::usewkt::arena::google::protobuf::EnumValue<'a>] {
           self.enumvalue.as_slice()
         }
+        /// Returns the elements of `options`, in input order.
         pub fn options(&self) -> &'a [crate::usewkt::arena::google::protobuf::Option<'a>] {
           self.options.as_slice()
         }
+        /// Returns the `source_context` message, or `None` when it is absent.
         pub fn source_context(&self) -> ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::SourceContext<'a>> {
           self.source_context
         }
+        /// Returns `syntax`, which is 0 when it is absent.
         pub fn syntax(&self) -> crate::usewkt::common::google::protobuf::Syntax {
           self.syntax
         }
@@ -867,6 +902,7 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(Enum);
 
+      /// A `google.protobuf.EnumValue` message, decoded into an arena by [`decode`](Self::decode).
       pub struct EnumValue<'a> {
         name: ::rapidproto::ProtoStr<'a>,
         number: i32,
@@ -874,12 +910,15 @@ pub mod arena {
       }
 
       impl<'a> EnumValue<'a> {
+        /// Returns `name`, which is empty when it is absent.
         pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
           self.name
         }
+        /// Returns `number`, which is 0 when it is absent.
         pub fn number(&self) -> i32 {
           self.number
         }
+        /// Returns the elements of `options`, in input order.
         pub fn options(&self) -> &'a [crate::usewkt::arena::google::protobuf::Option<'a>] {
           self.options.as_slice()
         }
@@ -941,15 +980,18 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(EnumValue);
 
+      /// A `google.protobuf.Option` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Option<'a> {
         name: ::rapidproto::ProtoStr<'a>,
         value: ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Any<'a>>,
       }
 
       impl<'a> Option<'a> {
+        /// Returns `name`, which is empty when it is absent.
         pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
           self.name
         }
+        /// Returns the `value` message, or `None` when it is absent.
         pub fn value(&self) -> ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Any<'a>> {
           self.value
         }
@@ -2097,6 +2139,7 @@ pub mod arena {
 
   /// The `uw` package.
   pub mod uw {
+    /// A `uw.Event` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Event<'a> {
       at: crate::usewkt::arena::google::protobuf::Timestamp<'a>,
       took: crate::usewkt::arena::google::protobuf::Duration<'a>,
@@ -2105,12 +2148,15 @@ pub mod arena {
     }
 
     impl<'a> Event<'a> {
+      /// Returns the `at` message, or `None` when it is absent.
       pub fn at(&self) -> ::core::option::Option<&crate::usewkt::arena::google::protobuf::Timestamp<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.at)
       }
+      /// Returns the `took` message, or `None` when it is absent.
       pub fn took(&self) -> ::core::option::Option<&crate::usewkt::arena::google::protobuf::Duration<'a>> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(&self.took)
       }
+      /// Returns the `shape` message, or `None` when it is absent.
       pub fn shape(&self) -> ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Type<'a>> {
         self.shape
       }

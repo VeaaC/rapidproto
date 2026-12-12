@@ -381,6 +381,7 @@ pub mod arena {
 
   /// The `nm` package.
   pub mod nm {
+    /// A `nm.M` message, decoded into an arena by [`decode`](Self::decode).
     pub struct M<'a> {
       decode_: i32,
       decode__: i32,
@@ -392,21 +393,28 @@ pub mod arena {
     }
 
     impl<'a> M<'a> {
+      /// Returns `decode`, or `None` when it is absent.
       pub fn decode_(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.decode_)
       }
+      /// Returns `decode_`, or `None` when it is absent.
       pub fn decode__(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.decode__)
       }
+      /// Returns the `int_field` message, or `None` when it is absent.
       pub fn int_field(&self) -> ::core::option::Option<&crate::naming::arena::nm::m::int<'a>> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(&self.int_field)
       }
+      /// Returns `int_`, or `None` when it is absent.
       pub fn int_(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 3)) != 0).then_some(self.int_)
       }
+      /// Returns `e`, or `None` when it is absent.
       pub fn e(&self) -> ::core::option::Option<crate::naming::common::nm::E> {
         ((self.rp_presence & (1 << 4)) != 0).then_some(self.e)
       }
+      /// Returns the member of the `pick` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn pick(&self) -> ::core::option::Option<&crate::naming::arena::nm::m::Pick> {
         self.pick.as_ref()
       }
@@ -499,9 +507,11 @@ pub mod arena {
       /// The `pick` oneof of `nm.M`.
       #[derive(Debug)]
       pub enum Pick {
+        /// The `decode__` field.
         Decode(i32),
       }
 
+      /// A `nm.M.int` message, decoded into an arena by [`decode`](Self::decode).
       pub struct int<'a> {
         x: i32,
         rp_presence: u8,
@@ -509,6 +519,7 @@ pub mod arena {
       }
 
       impl<'a> int<'a> {
+        /// Returns `x`, or `None` when it is absent.
         pub fn x(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
         }
@@ -625,12 +636,14 @@ pub mod arena {
       }
     }
 
+    /// A `nm.Outer` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Outer<'a> {
       inner: crate::naming::arena::nm::outer::Outer<'a>,
       rp_presence: u8,
     }
 
     impl<'a> Outer<'a> {
+      /// Returns the `inner` message, or `None` when it is absent.
       pub fn inner(&self) -> ::core::option::Option<&crate::naming::arena::nm::outer::Outer<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
       }
@@ -668,6 +681,7 @@ pub mod arena {
 
     /// Types declared in `nm.Outer`.
     pub mod outer {
+      /// A `nm.Outer.Outer` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Outer<'a> {
         v: i32,
         k: crate::naming::common::nm::outer::outer::K,
@@ -676,9 +690,11 @@ pub mod arena {
       }
 
       impl<'a> Outer<'a> {
+        /// Returns `v`, or `None` when it is absent.
         pub fn v(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
         }
+        /// Returns `k`, or `None` when it is absent.
         pub fn k(&self) -> ::core::option::Option<crate::naming::common::nm::outer::outer::K> {
           ((self.rp_presence & (1 << 1)) != 0).then_some(self.k)
         }
@@ -827,6 +843,7 @@ pub mod arena {
       }
     }
 
+    /// A `nm.Gnu` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Gnu<'a> {
       l: crate::naming::arena::nm::gnu::linux<'a>,
       unix: i32,
@@ -834,9 +851,11 @@ pub mod arena {
     }
 
     impl<'a> Gnu<'a> {
+      /// Returns the `l` message, or `None` when it is absent.
       pub fn l(&self) -> ::core::option::Option<&crate::naming::arena::nm::gnu::linux<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.l)
       }
+      /// Returns `unix`, or `None` when it is absent.
       pub fn unix(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.unix)
       }
@@ -884,6 +903,7 @@ pub mod arena {
 
     /// Types declared in `nm.Gnu`.
     pub mod gnu {
+      /// A `nm.Gnu.linux` message, decoded into an arena by [`decode`](Self::decode).
       pub struct linux<'a> {
         a: i32,
         rp_presence: u8,
@@ -891,6 +911,7 @@ pub mod arena {
       }
 
       impl<'a> linux<'a> {
+        /// Returns `a`, or `None` when it is absent.
         pub fn a(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.a)
         }
@@ -1007,6 +1028,7 @@ pub mod arena {
       }
     }
 
+    /// A `nm.Stdint` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Stdint<'a> {
       INT32_MAX: i32,
       INT8_C: i32,
@@ -1015,9 +1037,11 @@ pub mod arena {
     }
 
     impl<'a> Stdint<'a> {
+      /// Returns `INT32_MAX`, or `None` when it is absent.
       pub fn INT32_MAX(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.INT32_MAX)
       }
+      /// Returns `INT8_C`, or `None` when it is absent.
       pub fn INT8_C(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.INT8_C)
       }
@@ -1063,6 +1087,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Stdint);
 
+    /// A `nm.unix` message, decoded into an arena by [`decode`](Self::decode).
     pub struct unix<'a> {
       a: i32,
       rp_presence: u8,
@@ -1070,6 +1095,7 @@ pub mod arena {
     }
 
     impl<'a> unix<'a> {
+      /// Returns `a`, or `None` when it is absent.
       pub fn a(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.a)
       }
@@ -1105,6 +1131,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(unix);
 
+    /// A `nm.m_bytes` message, decoded into an arena by [`decode`](Self::decode).
     pub struct m_bytes<'a> {
       v: i32,
       rp_presence: u8,
@@ -1112,6 +1139,7 @@ pub mod arena {
     }
 
     impl<'a> m_bytes<'a> {
+      /// Returns `v`, or `None` when it is absent.
       pub fn v(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
       }
@@ -1147,6 +1175,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(m_bytes);
 
+    /// A `nm.UsesMBytes` message, decoded into an arena by [`decode`](Self::decode).
     pub struct UsesMBytes<'a> {
       m_bytes: i32,
       other: ::rapidproto::ProtoStr<'a>,
@@ -1154,9 +1183,11 @@ pub mod arena {
     }
 
     impl<'a> UsesMBytes<'a> {
+      /// Returns `m_bytes`, or `None` when it is absent.
       pub fn m_bytes(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.m_bytes)
       }
+      /// Returns `other`, or `None` when it is absent.
       pub fn other(&self) -> ::core::option::Option<::rapidproto::ProtoStr<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoStr::new_truncating(self.other.as_bytes()));
         if (self.rp_presence & (1 << 1)) == 0 {
@@ -1206,12 +1237,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(UsesMBytes);
 
+    /// A `nm.Shadow` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Shadow<'a> {
       inner: crate::naming::arena::nm::shadow::Inner<'a>,
       rp_presence: u8,
     }
 
     impl<'a> Shadow<'a> {
+      /// Returns the `inner` message, or `None` when it is absent.
       pub fn inner(&self) -> ::core::option::Option<&crate::naming::arena::nm::shadow::Inner<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
       }
@@ -1249,6 +1282,7 @@ pub mod arena {
 
     /// Types declared in `nm.Shadow`.
     pub mod shadow {
+      /// A `nm.Shadow.Inner` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Inner<'a> {
         e: crate::naming::common::nm::shadow::inner::Shadow,
         rp_presence: u8,
@@ -1256,6 +1290,7 @@ pub mod arena {
       }
 
       impl<'a> Inner<'a> {
+        /// Returns `e`, or `None` when it is absent.
         pub fn e(&self) -> ::core::option::Option<crate::naming::common::nm::shadow::inner::Shadow> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.e)
         }
@@ -1372,12 +1407,14 @@ pub mod arena {
       }
     }
 
+    /// A `nm.Deep` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Deep<'a> {
       mid: crate::naming::arena::nm::deep::Deep<'a>,
       rp_presence: u8,
     }
 
     impl<'a> Deep<'a> {
+      /// Returns the `mid` message, or `None` when it is absent.
       pub fn mid(&self) -> ::core::option::Option<&crate::naming::arena::nm::deep::Deep<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.mid)
       }
@@ -1415,12 +1452,14 @@ pub mod arena {
 
     /// Types declared in `nm.Deep`.
     pub mod deep {
+      /// A `nm.Deep.Deep` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Deep<'a> {
         inner: crate::naming::arena::nm::deep::deep::Deep<'a>,
         rp_presence: u8,
       }
 
       impl<'a> Deep<'a> {
+        /// Returns the `inner` message, or `None` when it is absent.
         pub fn inner(&self) -> ::core::option::Option<&crate::naming::arena::nm::deep::deep::Deep<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
         }
@@ -1458,6 +1497,7 @@ pub mod arena {
 
       /// Types declared in `nm.Deep.Deep`.
       pub mod deep {
+        /// A `nm.Deep.Deep.Deep` message, decoded into an arena by [`decode`](Self::decode).
         pub struct Deep<'a> {
           x: i32,
           rp_presence: u8,
@@ -1465,6 +1505,7 @@ pub mod arena {
         }
 
         impl<'a> Deep<'a> {
+          /// Returns `x`, or `None` when it is absent.
           pub fn x(&self) -> ::core::option::Option<i32> {
             ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
           }
@@ -1666,12 +1707,14 @@ pub mod arena {
       }
     }
 
+    /// A `nm.Std` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Std<'a> {
       s: crate::naming::arena::nm::std::std<'a>,
       rp_presence: u8,
     }
 
     impl<'a> Std<'a> {
+      /// Returns the `s` message, or `None` when it is absent.
       pub fn s(&self) -> ::core::option::Option<&crate::naming::arena::nm::std::std<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.s)
       }
@@ -1709,6 +1752,7 @@ pub mod arena {
 
     /// Types declared in `nm.Std`.
     pub mod std {
+      /// A `nm.Std.std` message, decoded into an arena by [`decode`](Self::decode).
       pub struct std<'a> {
         a: i32,
         rp_presence: u8,
@@ -1716,6 +1760,7 @@ pub mod arena {
       }
 
       impl<'a> std<'a> {
+        /// Returns `a`, or `None` when it is absent.
         pub fn a(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.a)
         }
@@ -1832,6 +1877,7 @@ pub mod arena {
       }
     }
 
+    /// A `nm.StdEnum` message, decoded into an arena by [`decode`](Self::decode).
     pub struct StdEnum<'a> {
       e: crate::naming::common::nm::std_enum::std,
       rp_presence: u8,
@@ -1839,6 +1885,7 @@ pub mod arena {
     }
 
     impl<'a> StdEnum<'a> {
+      /// Returns `e`, or `None` when it is absent.
       pub fn e(&self) -> ::core::option::Option<crate::naming::common::nm::std_enum::std> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.e)
       }
@@ -1874,6 +1921,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(StdEnum);
 
+    /// A `nm.StdField` message, decoded into an arena by [`decode`](Self::decode).
     pub struct StdField<'a> {
       std: i32,
       rp_presence: u8,
@@ -1881,6 +1929,7 @@ pub mod arena {
     }
 
     impl<'a> StdField<'a> {
+      /// Returns `std`, or `None` when it is absent.
       pub fn std(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.std)
       }
@@ -1916,11 +1965,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(StdField);
 
+    /// A `nm.StdMap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct StdMap<'a> {
       std: ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32>,
     }
 
     impl<'a> StdMap<'a> {
+      /// Returns the entries of the `std` map.
       pub fn std(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32> {
         self.std
       }
@@ -1958,6 +2009,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(StdMap);
 
+    /// A `nm.Macros` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Macros<'a> {
       m: crate::naming::arena::nm::macros::RP_FLATTEN<'a>,
       RP_NOINLINE: i32,
@@ -1966,12 +2018,15 @@ pub mod arena {
     }
 
     impl<'a> Macros<'a> {
+      /// Returns the `m` message, or `None` when it is absent.
       pub fn m(&self) -> ::core::option::Option<&crate::naming::arena::nm::macros::RP_FLATTEN<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.m)
       }
+      /// Returns `RP_NOINLINE`, or `None` when it is absent.
       pub fn RP_NOINLINE(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.RP_NOINLINE)
       }
+      /// Returns the entries of the `rP_x` map.
       pub fn rP_x(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32> {
         self.rP_x
       }
@@ -2031,6 +2086,7 @@ pub mod arena {
 
     /// Types declared in `nm.Macros`.
     pub mod macros {
+      /// A `nm.Macros.RP_FLATTEN` message, decoded into an arena by [`decode`](Self::decode).
       pub struct RP_FLATTEN<'a> {
         a: i32,
         rp_presence: u8,
@@ -2038,6 +2094,7 @@ pub mod arena {
       }
 
       impl<'a> RP_FLATTEN<'a> {
+        /// Returns `a`, or `None` when it is absent.
         pub fn a(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.a)
         }
@@ -2154,6 +2211,7 @@ pub mod arena {
       }
     }
 
+    /// A `nm.OneofTags` message, decoded into an arena by [`decode`](Self::decode).
     pub struct OneofTags<'a> {
       EOF: ::core::option::Option<crate::naming::arena::nm::oneof_tags::Eof>,
       value: ::core::option::Option<crate::naming::arena::nm::oneof_tags::Value>,
@@ -2162,12 +2220,18 @@ pub mod arena {
     }
 
     impl<'a> OneofTags<'a> {
+      /// Returns the member of the `EOF` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn EOF(&self) -> ::core::option::Option<&crate::naming::arena::nm::oneof_tags::Eof> {
         self.EOF.as_ref()
       }
+      /// Returns the member of the `value` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn value(&self) -> ::core::option::Option<&crate::naming::arena::nm::oneof_tags::Value> {
         self.value.as_ref()
       }
+      /// Returns the member of the `RP_FLATTEN` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn RP_FLATTEN(&self) -> ::core::option::Option<&crate::naming::arena::nm::oneof_tags::RpFlatten> {
         self.RP_FLATTEN.as_ref()
       }
@@ -2234,22 +2298,26 @@ pub mod arena {
       /// The `EOF` oneof of `nm.OneofTags`.
       #[derive(Debug)]
       pub enum Eof {
+        /// The `a` field.
         A(i32),
       }
 
       /// The `value` oneof of `nm.OneofTags`.
       #[derive(Debug)]
       pub enum Value {
+        /// The `b` field.
         B(i32),
       }
 
       /// The `RP_FLATTEN` oneof of `nm.OneofTags`.
       #[derive(Debug)]
       pub enum RpFlatten {
+        /// The `c` field.
         C(i32),
       }
     }
 
+    /// A `nm.UsesStream` message, decoded into an arena by [`decode`](Self::decode).
     pub struct UsesStream<'a> {
       stream: i32,
       rp_presence: u8,
@@ -2257,6 +2325,7 @@ pub mod arena {
     }
 
     impl<'a> UsesStream<'a> {
+      /// Returns `stream`, or `None` when it is absent.
       pub fn stream(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.stream)
       }
@@ -2292,6 +2361,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(UsesStream);
 
+    /// A `nm.Freed` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Freed<'a> {
       Callbacks: i32,
       RpFs: i32,
@@ -2303,18 +2373,24 @@ pub mod arena {
     }
 
     impl<'a> Freed<'a> {
+      /// Returns `Callbacks`, or `None` when it is absent.
       pub fn Callbacks(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.Callbacks)
       }
+      /// Returns `RpFs`, or `None` when it is absent.
       pub fn RpFs(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.RpFs)
       }
+      /// Returns `RpT`, or `None` when it is absent.
       pub fn RpT(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(self.RpT)
       }
+      /// Returns `RpTag`, or `None` when it is absent.
       pub fn RpTag(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 3)) != 0).then_some(self.RpTag)
       }
+      /// Returns the member of the `RpFs_oneof` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn RpFs_oneof(&self) -> ::core::option::Option<&crate::naming::arena::nm::freed::RpfsOneof> {
         self.RpFs_oneof.as_ref()
       }
@@ -2397,16 +2473,20 @@ pub mod arena {
       /// The `RpFs_oneof` oneof of `nm.Freed`.
       #[derive(Debug)]
       pub enum RpfsOneof {
+        /// The `x` field.
         X(i32),
       }
     }
 
+    /// A `nm.FreedOneof` message, decoded into an arena by [`decode`](Self::decode).
     pub struct FreedOneof<'a> {
       RpFs: ::core::option::Option<crate::naming::arena::nm::freed_oneof::Rpfs>,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> FreedOneof<'a> {
+      /// Returns the member of the `RpFs` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn RpFs(&self) -> ::core::option::Option<&crate::naming::arena::nm::freed_oneof::Rpfs> {
         self.RpFs.as_ref()
       }
@@ -2449,6 +2529,7 @@ pub mod arena {
       /// The `RpFs` oneof of `nm.FreedOneof`.
       #[derive(Debug)]
       pub enum Rpfs {
+        /// The `a` field.
         A(i32),
       }
     }

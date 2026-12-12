@@ -17,12 +17,14 @@ pub mod arena {
 
     /// The `po.linux` package.
     pub mod linux {
+      /// A `po.linux.Sub` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Sub<'a> {
         v: i32,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> Sub<'a> {
+        /// Returns `v`, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
         }

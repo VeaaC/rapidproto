@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `wire` package.
   pub mod wire {
+    /// A `wire.AllWire` message, decoded into an arena by [`decode`](Self::decode).
     pub struct AllWire<'a> {
       zz: i64,
       db: f64,
@@ -28,15 +29,19 @@ pub mod arena {
     }
 
     impl<'a> AllWire<'a> {
+      /// Returns `zz`, or `None` when it is absent.
       pub fn zz(&self) -> ::core::option::Option<i64> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.zz)
       }
+      /// Returns `db`, or `None` when it is absent.
       pub fn db(&self) -> ::core::option::Option<f64> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.db)
       }
+      /// Returns `fx`, or `None` when it is absent.
       pub fn fx(&self) -> ::core::option::Option<u32> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(self.fx)
       }
+      /// Returns `s`, or `None` when it is absent.
       pub fn s(&self) -> ::core::option::Option<::rapidproto::ProtoStr<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoStr::new_truncating(self.s.as_bytes()));
         if (self.rp_presence & (1 << 3)) == 0 {
@@ -44,6 +49,7 @@ pub mod arena {
         }
         rp_v
       }
+      /// Returns `by`, or `None` when it is absent.
       pub fn by(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoBytes::new_truncating(self.by.as_slice()));
         if (self.rp_presence & (1 << 4)) == 0 {
@@ -51,15 +57,20 @@ pub mod arena {
         }
         rp_v
       }
+      /// Returns the `nested` message, or `None` when it is absent.
       pub fn nested(&self) -> ::core::option::Option<&'a crate::wire_all::arena::wire::AllWire<'a>> {
         self.nested
       }
+      /// Returns the elements of `packed`, in input order.
       pub fn packed(&self) -> &'a [i32] {
         self.packed.as_slice()
       }
+      /// Returns the `g` message, or `None` when it is absent.
       pub fn g(&self) -> ::core::option::Option<&crate::wire_all::arena::wire::all_wire::G<'a>> {
         ((self.rp_presence & (1 << 5)) != 0).then_some(&self.g)
       }
+      /// Returns the member of the `pick` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn pick(&self) -> ::core::option::Option<&crate::wire_all::arena::wire::all_wire::Pick<'a>> {
         self.pick.as_ref()
       }
@@ -188,10 +199,13 @@ pub mod arena {
       /// The `pick` oneof of `wire.AllWire`.
       #[derive(Debug)]
       pub enum Pick<'a> {
+        /// The `oi` field.
         Oi(i32),
+        /// The `os` field.
         Os(::rapidproto::ProtoStr<'a>),
       }
 
+      /// A `wire.AllWire.G` message, decoded into an arena by [`decode`](Self::decode).
       pub struct G<'a> {
         a: i32,
         rp_presence: u8,
@@ -199,6 +213,7 @@ pub mod arena {
       }
 
       impl<'a> G<'a> {
+        /// Returns `a`, or `None` when it is absent.
         pub fn a(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.a)
         }

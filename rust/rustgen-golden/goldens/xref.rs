@@ -283,15 +283,18 @@ pub mod arena {
 
   /// The `xr` package.
   pub mod xr {
+    /// A `xr.A` message, decoded into an arena by [`decode`](Self::decode).
     pub struct A<'a> {
       b: ::core::option::Option<&'a crate::xref::arena::xr::B<'a>>,
       id: i32,
     }
 
     impl<'a> A<'a> {
+      /// Returns the `b` message, or `None` when it is absent.
       pub fn b(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::B<'a>> {
         self.b
       }
+      /// Returns `id`, which is 0 when it is absent.
       pub fn id(&self) -> i32 {
         self.id
       }
@@ -339,11 +342,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(A);
 
+    /// A `xr.B` message, decoded into an arena by [`decode`](Self::decode).
     pub struct B<'a> {
       a: ::core::option::Option<&'a crate::xref::arena::xr::A<'a>>,
     }
 
     impl<'a> B<'a> {
+      /// Returns the `a` message, or `None` when it is absent.
       pub fn a(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::A<'a>> {
         self.a
       }
@@ -379,6 +384,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(B);
 
+    /// A `xr.Nested` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Nested<'a> {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
@@ -405,6 +411,7 @@ pub mod arena {
 
     /// Types declared in `xr.Nested`.
     pub mod nested {
+      /// A `xr.Nested.User` message, decoded into an arena by [`decode`](Self::decode).
       pub struct User<'a> {
         single: ::core::option::Option<&'a crate::xref::arena::xr::nested::Def<'a>>,
         many: ::rapidproto::PackedSlice<'a, crate::xref::arena::xr::nested::Def<'a>>,
@@ -418,30 +425,40 @@ pub mod arena {
       }
 
       impl<'a> User<'a> {
+        /// Returns the `single` message, or `None` when it is absent.
         pub fn single(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::nested::Def<'a>> {
           self.single
         }
+        /// Returns the elements of `many`, in input order.
         pub fn many(&self) -> &'a [crate::xref::arena::xr::nested::Def<'a>] {
           self.many.as_slice()
         }
+        /// Returns `kind`, which is 0 when it is absent.
         pub fn kind(&self) -> crate::xref::common::xr::nested::def::Kind {
           self.kind
         }
+        /// Returns the elements of `kinds`, in input order.
         pub fn kinds(&self) -> &'a [crate::xref::common::xr::nested::def::Kind] {
           self.kinds.as_slice()
         }
+        /// Returns the `inner` message, or `None` when it is absent.
         pub fn inner(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::nested::def::Inner<'a>> {
           self.inner
         }
+        /// Returns the elements of `inners`, in input order.
         pub fn inners(&self) -> &'a [crate::xref::arena::xr::nested::def::Inner<'a>] {
           self.inners.as_slice()
         }
+        /// Returns the entries of the `by_name` map.
         pub fn by_name(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, crate::xref::arena::xr::nested::Def<'a>> {
           self.by_name
         }
+        /// Returns the entries of the `ranked` map.
         pub fn ranked(&self) -> ::rapidproto::MapView<'a, i32, crate::xref::common::xr::nested::def::Kind> {
           self.ranked
         }
+        /// Returns the member of the `pick` oneof that the input set last, or `None` if it set
+        /// none.
         pub fn pick(&self) -> ::core::option::Option<&crate::xref::arena::xr::nested::user::Pick<'a>> {
           self.pick.as_ref()
         }
@@ -580,20 +597,25 @@ pub mod arena {
         /// The `pick` oneof of `xr.Nested.User`.
         #[derive(Debug)]
         pub enum Pick<'a> {
+          /// The `chosen` field.
           Chosen(&'a crate::xref::arena::xr::nested::Def<'a>),
+          /// The `tagged` field.
           Tagged(crate::xref::common::xr::nested::def::Kind),
         }
       }
 
+      /// A `xr.Nested.Def` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Def<'a> {
         s: ::rapidproto::ProtoStr<'a>,
         n: i32,
       }
 
       impl<'a> Def<'a> {
+        /// Returns `s`, which is empty when it is absent.
         pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
           self.s
         }
+        /// Returns `n`, which is 0 when it is absent.
         pub fn n(&self) -> i32 {
           self.n
         }
@@ -645,11 +667,13 @@ pub mod arena {
 
       /// Types declared in `xr.Nested.Def`.
       pub mod def {
+        /// A `xr.Nested.Def.Inner` message, decoded into an arena by [`decode`](Self::decode).
         pub struct Inner<'a> {
           s: ::rapidproto::ProtoStr<'a>,
         }
 
         impl<'a> Inner<'a> {
+          /// Returns `s`, which is empty when it is absent.
           pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
             self.s
           }
@@ -754,11 +778,13 @@ pub mod arena {
         }
       }
 
+      /// A `xr.Nested.P` message, decoded into an arena by [`decode`](Self::decode).
       pub struct P<'a> {
         q: ::core::option::Option<&'a crate::xref::arena::xr::nested::Q<'a>>,
       }
 
       impl<'a> P<'a> {
+        /// Returns the `q` message, or `None` when it is absent.
         pub fn q(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::nested::Q<'a>> {
           self.q
         }
@@ -794,11 +820,13 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(P);
 
+      /// A `xr.Nested.Q` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Q<'a> {
         p: ::core::option::Option<&'a crate::xref::arena::xr::nested::P<'a>>,
       }
 
       impl<'a> Q<'a> {
+        /// Returns the `p` message, or `None` when it is absent.
         pub fn p(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::nested::P<'a>> {
           self.p
         }
@@ -1530,6 +1558,7 @@ pub mod arena {
       }
     }
 
+    /// A `xr.FwdMsg` message, decoded into an arena by [`decode`](Self::decode).
     pub struct FwdMsg<'a> {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
@@ -1556,6 +1585,7 @@ pub mod arena {
 
     /// Types declared in `xr.FwdMsg`.
     pub mod fwd_msg {
+      /// A `xr.FwdMsg.Ref` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Ref<'a> {
         one: ::core::option::Option<&'a crate::xref::arena::xr::fwd_msg::Target<'a>>,
         many: ::rapidproto::PackedSlice<'a, crate::xref::arena::xr::fwd_msg::Target<'a>>,
@@ -1564,15 +1594,20 @@ pub mod arena {
       }
 
       impl<'a> Ref<'a> {
+        /// Returns the `one` message, or `None` when it is absent.
         pub fn one(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::fwd_msg::Target<'a>> {
           self.one
         }
+        /// Returns the elements of `many`, in input order.
         pub fn many(&self) -> &'a [crate::xref::arena::xr::fwd_msg::Target<'a>] {
           self.many.as_slice()
         }
+        /// Returns the entries of the `by_id` map.
         pub fn by_id(&self) -> ::rapidproto::MapView<'a, i32, crate::xref::arena::xr::fwd_msg::Target<'a>> {
           self.by_id
         }
+        /// Returns the member of the `pick` oneof that the input set last, or `None` if it set
+        /// none.
         pub fn pick(&self) -> ::core::option::Option<&crate::xref::arena::xr::fwd_msg::r#ref::Pick<'a>> {
           self.pick.as_ref()
         }
@@ -1649,19 +1684,23 @@ pub mod arena {
         /// The `pick` oneof of `xr.FwdMsg.Ref`.
         #[derive(Debug)]
         pub enum Pick<'a> {
+          /// The `chosen` field.
           Chosen(&'a crate::xref::arena::xr::fwd_msg::Target<'a>),
         }
       }
 
+      /// A `xr.FwdMsg.Target` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Target<'a> {
         s: ::rapidproto::ProtoStr<'a>,
         n: i32,
       }
 
       impl<'a> Target<'a> {
+        /// Returns `s`, which is empty when it is absent.
         pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
           self.s
         }
+        /// Returns `n`, which is 0 when it is absent.
         pub fn n(&self) -> i32 {
           self.n
         }
@@ -2038,6 +2077,7 @@ pub mod arena {
       }
     }
 
+    /// A `xr.CousinA` message, decoded into an arena by [`decode`](Self::decode).
     pub struct CousinA<'a> {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
@@ -2064,6 +2104,7 @@ pub mod arena {
 
     /// Types declared in `xr.CousinA`.
     pub mod cousin_a {
+      /// A `xr.CousinA.Use` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Use<'a> {
         thing: ::core::option::Option<&'a crate::xref::arena::xr::cousin_b::Thing<'a>>,
         things: ::rapidproto::PackedSlice<'a, crate::xref::arena::xr::cousin_b::Thing<'a>>,
@@ -2071,12 +2112,15 @@ pub mod arena {
       }
 
       impl<'a> Use<'a> {
+        /// Returns the `thing` message, or `None` when it is absent.
         pub fn thing(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::cousin_b::Thing<'a>> {
           self.thing
         }
+        /// Returns the elements of `things`, in input order.
         pub fn things(&self) -> &'a [crate::xref::arena::xr::cousin_b::Thing<'a>] {
           self.things.as_slice()
         }
+        /// Returns `tag`, which is 0 when it is absent.
         pub fn tag(&self) -> crate::xref::common::xr::cousin_b::Tag {
           self.tag
         }
@@ -2247,6 +2291,7 @@ pub mod arena {
       }
     }
 
+    /// A `xr.CousinB` message, decoded into an arena by [`decode`](Self::decode).
     pub struct CousinB<'a> {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
@@ -2273,11 +2318,13 @@ pub mod arena {
 
     /// Types declared in `xr.CousinB`.
     pub mod cousin_b {
+      /// A `xr.CousinB.Thing` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Thing<'a> {
         s: ::rapidproto::ProtoStr<'a>,
       }
 
       impl<'a> Thing<'a> {
+        /// Returns `s`, which is empty when it is absent.
         pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
           self.s
         }
@@ -2382,6 +2429,7 @@ pub mod arena {
       }
     }
 
+    /// A `xr.ReservedNames` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ReservedNames<'a> {
       value: i32,
       tag: i32,
@@ -2394,24 +2442,31 @@ pub mod arena {
     }
 
     impl<'a> ReservedNames<'a> {
+      /// Returns `value`, which is 0 when it is absent.
       pub fn value(&self) -> i32 {
         self.value
       }
+      /// Returns `tag`, which is 0 when it is absent.
       pub fn tag(&self) -> i32 {
         self.tag
       }
+      /// Returns `status`, which is 0 when it is absent.
       pub fn status(&self) -> i32 {
         self.status
       }
+      /// Returns `reader`, which is 0 when it is absent.
       pub fn reader(&self) -> i32 {
         self.reader
       }
+      /// Returns `dispatch`, which is 0 when it is absent.
       pub fn dispatch(&self) -> i32 {
         self.dispatch
       }
+      /// Returns `callbacks`, which is 0 when it is absent.
       pub fn callbacks(&self) -> i32 {
         self.callbacks
       }
+      /// Returns `read`, which is 0 when it is absent.
       pub fn read(&self) -> i32 {
         self.read
       }
@@ -2521,12 +2576,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(ReservedNames);
 
+    /// A `xr.IntWrap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct IntWrap<'a> {
       value: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> IntWrap<'a> {
+      /// Returns `value`, which is 0 when it is absent.
       pub fn value(&self) -> i32 {
         self.value
       }
@@ -2564,12 +2621,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(IntWrap);
 
+    /// A `xr.BoolWrap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct BoolWrap<'a> {
       rp_presence: u8,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> BoolWrap<'a> {
+      /// Returns `value`, which is `false` when it is absent.
       pub fn value(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
       }
@@ -2607,11 +2666,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(BoolWrap);
 
+    /// A `xr.BytesWrap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct BytesWrap<'a> {
       value: ::rapidproto::ProtoBytes<'a>,
     }
 
     impl<'a> BytesWrap<'a> {
+      /// Returns `value`, which is empty when it is absent.
       pub fn value(&self) -> ::rapidproto::ProtoBytes<'a> {
         self.value
       }

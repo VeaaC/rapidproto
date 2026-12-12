@@ -131,6 +131,7 @@ pub mod arena {
 
   /// The `fm` package.
   pub mod fm {
+    /// A `fm.Blob` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Blob<'a> {
       payload: ::rapidproto::ProtoBytes<'a>,
       kind: crate::arena_modes_lean::common::fm::blob::Kind,
@@ -138,6 +139,7 @@ pub mod arena {
     }
 
     impl<'a> Blob<'a> {
+      /// Returns `payload`, or `None` when it is absent.
       pub fn payload(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoBytes::new_truncating(self.payload.as_slice()));
         if (self.rp_presence & (1 << 0)) == 0 {
@@ -145,6 +147,7 @@ pub mod arena {
         }
         rp_v
       }
+      /// Returns `kind`, or `None` when it is absent.
       pub fn kind(&self) -> ::core::option::Option<crate::arena_modes_lean::common::fm::blob::Kind> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.kind)
       }
@@ -190,6 +193,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Blob);
 
+    /// A `fm.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
       keep: i32,
       must: i32,
@@ -206,36 +210,47 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
+      /// Returns `keep`, or `None` when it is absent.
       pub fn keep(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.keep)
       }
+      /// Returns `must`, which a decoded message always has.
       pub fn must(&self) -> i32 {
         self.must
       }
+      /// Returns `big_num`, or `None` when it is absent.
       pub fn big_num(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.big_num)
       }
+      /// Returns the encoded `blob` message, or `None` when it is absent.
       pub fn blob(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {
         self.blob
       }
+      /// Returns the encoded `blobs` messages.
       pub fn blobs(&self) -> &'a [::rapidproto::ProtoBytes<'a>] {
         self.blobs.as_slice()
       }
+      /// Returns the elements of `samples`, in input order.
       pub fn samples(&self) -> &'a [i32] {
         self.samples.as_slice()
       }
+      /// Returns the elements of `spread`, in input order.
       pub fn spread(&self) -> &'a [i32] {
         self.spread.as_slice()
       }
+      /// Returns `level`, or `None` when it is absent.
       pub fn level(&self) -> ::core::option::Option<crate::arena_modes_lean::common::fm::Level> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(self.level)
       }
+      /// Returns the encoded `req_blob` message, or `None` when it is absent.
       pub fn req_blob(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {
         self.req_blob
       }
+      /// Returns the encoded `grp` message, or `None` when it is absent.
       pub fn grp(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {
         self.grp
       }
+      /// Returns the entries of the `by_name` map.
       pub fn by_name(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, crate::arena_modes_lean::arena::fm::Blob<'a>> {
         self.by_name
       }
@@ -379,6 +394,7 @@ pub mod arena {
 
     /// Types declared in `fm.Holder`.
     pub mod holder {
+      /// A `fm.Holder.Grp` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Grp<'a> {
         g: i32,
         rp_presence: u8,
@@ -386,6 +402,7 @@ pub mod arena {
       }
 
       impl<'a> Grp<'a> {
+        /// Returns `g`, or `None` when it is absent.
         pub fn g(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.g)
         }

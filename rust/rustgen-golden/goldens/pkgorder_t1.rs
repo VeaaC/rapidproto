@@ -14,12 +14,14 @@ pub mod arena {
 
   /// The `po` package.
   pub mod po {
+    /// A `po.linux_` message, decoded into an arena by [`decode`](Self::decode).
     pub struct linux_<'a> {
       v: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> linux_<'a> {
+      /// Returns `v`, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
       }

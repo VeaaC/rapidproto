@@ -165,6 +165,7 @@ pub mod arena {
 
   /// The `re` package.
   pub mod re {
+    /// A `re.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
       s: crate::rootenum::common::re::stream,
       a: crate::rootenum::common::re::arena,
@@ -173,12 +174,15 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
+      /// Returns `s`, which is 0 when it is absent.
       pub fn s(&self) -> crate::rootenum::common::re::stream {
         self.s
       }
+      /// Returns `a`, which is 0 when it is absent.
       pub fn a(&self) -> crate::rootenum::common::re::arena {
         self.a
       }
+      /// Returns `c`, which is 0 when it is absent.
       pub fn c(&self) -> crate::rootenum::common::re::common {
         self.c
       }

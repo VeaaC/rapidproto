@@ -14,12 +14,14 @@ pub mod arena {
 
   /// The `po` package.
   pub mod po {
+    /// A `po.linux_` message, decoded into an arena by [`decode`](Self::decode).
     pub struct linux_<'a> {
       v: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> linux_<'a> {
+      /// Returns `v`, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
       }
@@ -57,12 +59,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(linux_);
 
+    /// A `po.linux` message, decoded into an arena by [`decode`](Self::decode).
     pub struct linux__<'a> {
       v: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> linux__<'a> {
+      /// Returns `v`, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
       }
@@ -252,12 +256,14 @@ pub mod arena {
 
     /// The `po.linux` package.
     pub mod linux {
+      /// A `po.linux.Sub` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Sub<'a> {
         v: i32,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> Sub<'a> {
+        /// Returns `v`, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
         }

@@ -72,6 +72,7 @@ pub mod arena {
 
   /// The `bench` package.
   pub mod bench {
+    /// A `bench.Address` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Address<'a> {
       street: ::rapidproto::ProtoStr<'a>,
       city: ::rapidproto::ProtoStr<'a>,
@@ -79,12 +80,15 @@ pub mod arena {
     }
 
     impl<'a> Address<'a> {
+      /// Returns `street`, which is empty when it is absent.
       pub fn street(&self) -> ::rapidproto::ProtoStr<'a> {
         self.street
       }
+      /// Returns `city`, which is empty when it is absent.
       pub fn city(&self) -> ::rapidproto::ProtoStr<'a> {
         self.city
       }
+      /// Returns `zip`, which is 0 when it is absent.
       pub fn zip(&self) -> u32 {
         self.zip
       }
@@ -146,15 +150,18 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Address);
 
+    /// A `bench.Attribute` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Attribute<'a> {
       key: ::rapidproto::ProtoStr<'a>,
       value: ::rapidproto::ProtoStr<'a>,
     }
 
     impl<'a> Attribute<'a> {
+      /// Returns `key`, which is empty when it is absent.
       pub fn key(&self) -> ::rapidproto::ProtoStr<'a> {
         self.key
       }
+      /// Returns `value`, which is empty when it is absent.
       pub fn value(&self) -> ::rapidproto::ProtoStr<'a> {
         self.value
       }
@@ -204,6 +211,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Attribute);
 
+    /// A `bench.Person` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Person<'a> {
       id: i64,
       name: ::rapidproto::ProtoStr<'a>,
@@ -219,36 +227,47 @@ pub mod arena {
     }
 
     impl<'a> Person<'a> {
+      /// Returns `id`, which is 0 when it is absent.
       pub fn id(&self) -> i64 {
         self.id
       }
+      /// Returns `name`, which is empty when it is absent.
       pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
         self.name
       }
+      /// Returns `email`, which is empty when it is absent.
       pub fn email(&self) -> ::rapidproto::ProtoStr<'a> {
         self.email
       }
+      /// Returns `active`, which is `false` when it is absent.
       pub fn active(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
       }
+      /// Returns `score`, which is 0 when it is absent.
       pub fn score(&self) -> f64 {
         self.score
       }
+      /// Returns `created`, which is 0 when it is absent.
       pub fn created(&self) -> u64 {
         self.created
       }
+      /// Returns the `address` message, or `None` when it is absent.
       pub fn address(&self) -> ::core::option::Option<&'a crate::bench::arena::bench::Address<'a>> {
         self.address
       }
+      /// Returns the elements of `tags`, in input order.
       pub fn tags(&self) -> &'a [::rapidproto::ProtoStr<'a>] {
         self.tags.as_slice()
       }
+      /// Returns the elements of `history`, in input order.
       pub fn history(&self) -> &'a [i32] {
         self.history.as_slice()
       }
+      /// Returns the elements of `attributes`, in input order.
       pub fn attributes(&self) -> &'a [crate::bench::arena::bench::Attribute<'a>] {
         self.attributes.as_slice()
       }
+      /// Returns the entries of the `counters` map.
       pub fn counters(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32> {
         self.counters
       }
@@ -404,6 +423,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Person);
 
+    /// A `bench.Dataset` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Dataset<'a> {
       name: ::rapidproto::ProtoStr<'a>,
       version: i64,
@@ -411,12 +431,15 @@ pub mod arena {
     }
 
     impl<'a> Dataset<'a> {
+      /// Returns `name`, which is empty when it is absent.
       pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
         self.name
       }
+      /// Returns `version`, which is 0 when it is absent.
       pub fn version(&self) -> i64 {
         self.version
       }
+      /// Returns the elements of `people`, in input order.
       pub fn people(&self) -> &'a [crate::bench::arena::bench::Person<'a>] {
         self.people.as_slice()
       }
@@ -478,6 +501,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Dataset);
 
+    /// A `bench.Wide` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Wide<'a> {
       a: ::rapidproto::PackedSlice<'a, i32>,
       b: ::rapidproto::PackedSlice<'a, i32>,
@@ -488,21 +512,27 @@ pub mod arena {
     }
 
     impl<'a> Wide<'a> {
+      /// Returns the elements of `a`, in input order.
       pub fn a(&self) -> &'a [i32] {
         self.a.as_slice()
       }
+      /// Returns the elements of `b`, in input order.
       pub fn b(&self) -> &'a [i32] {
         self.b.as_slice()
       }
+      /// Returns the elements of `c`, in input order.
       pub fn c(&self) -> &'a [i32] {
         self.c.as_slice()
       }
+      /// Returns the elements of `d`, in input order.
       pub fn d(&self) -> &'a [i32] {
         self.d.as_slice()
       }
+      /// Returns the elements of `s`, in input order.
       pub fn s(&self) -> &'a [::rapidproto::ProtoStr<'a>] {
         self.s.as_slice()
       }
+      /// Returns the elements of `t`, in input order.
       pub fn t(&self) -> &'a [::rapidproto::ProtoStr<'a>] {
         self.t.as_slice()
       }
@@ -600,11 +630,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Wide);
 
+    /// A `bench.WideSet` message, decoded into an arena by [`decode`](Self::decode).
     pub struct WideSet<'a> {
       items: ::rapidproto::PackedSlice<'a, crate::bench::arena::bench::Wide<'a>>,
     }
 
     impl<'a> WideSet<'a> {
+      /// Returns the elements of `items`, in input order.
       pub fn items(&self) -> &'a [crate::bench::arena::bench::Wide<'a>] {
         self.items.as_slice()
       }
@@ -642,6 +674,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(WideSet);
 
+    /// A `bench.Big` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Big<'a> {
       numbers: ::rapidproto::PackedSlice<'a, i64>,
       reals: ::rapidproto::PackedSlice<'a, f64>,
@@ -650,15 +683,19 @@ pub mod arena {
     }
 
     impl<'a> Big<'a> {
+      /// Returns the elements of `numbers`, in input order.
       pub fn numbers(&self) -> &'a [i64] {
         self.numbers.as_slice()
       }
+      /// Returns the elements of `reals`, in input order.
       pub fn reals(&self) -> &'a [f64] {
         self.reals.as_slice()
       }
+      /// Returns the elements of `zz`, in input order.
       pub fn zz(&self) -> &'a [i64] {
         self.zz.as_slice()
       }
+      /// Returns the elements of `kinds`, in input order.
       pub fn kinds(&self) -> &'a [crate::bench::common::bench::Kind] {
         self.kinds.as_slice()
       }
@@ -732,11 +769,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Big);
 
+    /// A `bench.BigSet` message, decoded into an arena by [`decode`](Self::decode).
     pub struct BigSet<'a> {
       items: ::rapidproto::PackedSlice<'a, crate::bench::arena::bench::Big<'a>>,
     }
 
     impl<'a> BigSet<'a> {
+      /// Returns the elements of `items`, in input order.
       pub fn items(&self) -> &'a [crate::bench::arena::bench::Big<'a>] {
         self.items.as_slice()
       }
@@ -774,6 +813,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(BigSet);
 
+    /// A `bench.Vec3` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Vec3<'a> {
       x: f64,
       y: f64,
@@ -782,12 +822,15 @@ pub mod arena {
     }
 
     impl<'a> Vec3<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> f64 {
         self.x
       }
+      /// Returns `y`, which is 0 when it is absent.
       pub fn y(&self) -> f64 {
         self.y
       }
+      /// Returns `z`, which is 0 when it is absent.
       pub fn z(&self) -> f64 {
         self.z
       }
@@ -849,6 +892,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Vec3);
 
+    /// A `bench.Particle` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Particle<'a> {
       id: i64,
       position: ::core::option::Option<&'a crate::bench::arena::bench::Vec3<'a>>,
@@ -857,15 +901,19 @@ pub mod arena {
     }
 
     impl<'a> Particle<'a> {
+      /// Returns `id`, which is 0 when it is absent.
       pub fn id(&self) -> i64 {
         self.id
       }
+      /// Returns the `position` message, or `None` when it is absent.
       pub fn position(&self) -> ::core::option::Option<&'a crate::bench::arena::bench::Vec3<'a>> {
         self.position
       }
+      /// Returns the `velocity` message, or `None` when it is absent.
       pub fn velocity(&self) -> ::core::option::Option<&'a crate::bench::arena::bench::Vec3<'a>> {
         self.velocity
       }
+      /// Returns `color`, which is 0 when it is absent.
       pub fn color(&self) -> u32 {
         self.color
       }
@@ -935,11 +983,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Particle);
 
+    /// A `bench.ParticleSet` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ParticleSet<'a> {
       items: ::rapidproto::PackedSlice<'a, crate::bench::arena::bench::Particle<'a>>,
     }
 
     impl<'a> ParticleSet<'a> {
+      /// Returns the elements of `items`, in input order.
       pub fn items(&self) -> &'a [crate::bench::arena::bench::Particle<'a>] {
         self.items.as_slice()
       }
@@ -977,6 +1027,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(ParticleSet);
 
+    /// A `bench.Sample` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Sample<'a> {
       a: i32,
       b: i32,
@@ -988,21 +1039,27 @@ pub mod arena {
     }
 
     impl<'a> Sample<'a> {
+      /// Returns `a`, which is 0 when it is absent.
       pub fn a(&self) -> i32 {
         self.a
       }
+      /// Returns `b`, which is 0 when it is absent.
       pub fn b(&self) -> i32 {
         self.b
       }
+      /// Returns `c`, which is 0 when it is absent.
       pub fn c(&self) -> i64 {
         self.c
       }
+      /// Returns `d`, which is 0 when it is absent.
       pub fn d(&self) -> i32 {
         self.d
       }
+      /// Returns `e`, which is `false` when it is absent.
       pub fn e(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
       }
+      /// Returns `f`, which is 0 when it is absent.
       pub fn f(&self) -> u32 {
         self.f
       }
@@ -1100,6 +1157,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Sample);
 
+    /// A `bench.Record` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Record<'a> {
       f1: i32,
       f2: i32,
@@ -1124,63 +1182,83 @@ pub mod arena {
     }
 
     impl<'a> Record<'a> {
+      /// Returns `f1`, which is 0 when it is absent.
       pub fn f1(&self) -> i32 {
         self.f1
       }
+      /// Returns `f2`, which is 0 when it is absent.
       pub fn f2(&self) -> i32 {
         self.f2
       }
+      /// Returns `f3`, which is 0 when it is absent.
       pub fn f3(&self) -> i32 {
         self.f3
       }
+      /// Returns `f4`, which is 0 when it is absent.
       pub fn f4(&self) -> i64 {
         self.f4
       }
+      /// Returns `f5`, which is 0 when it is absent.
       pub fn f5(&self) -> u32 {
         self.f5
       }
+      /// Returns `f6`, which is 0 when it is absent.
       pub fn f6(&self) -> i32 {
         self.f6
       }
+      /// Returns `f7`, which is `false` when it is absent.
       pub fn f7(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
       }
+      /// Returns `f8`, which is 0 when it is absent.
       pub fn f8(&self) -> u64 {
         self.f8
       }
+      /// Returns `f9`, which is 0 when it is absent.
       pub fn f9(&self) -> i32 {
         self.f9
       }
+      /// Returns `f10`, which is 0 when it is absent.
       pub fn f10(&self) -> i32 {
         self.f10
       }
+      /// Returns `f11`, which is 0 when it is absent.
       pub fn f11(&self) -> i32 {
         self.f11
       }
+      /// Returns `f12`, which is 0 when it is absent.
       pub fn f12(&self) -> i32 {
         self.f12
       }
+      /// Returns `f13`, which is 0 when it is absent.
       pub fn f13(&self) -> i32 {
         self.f13
       }
+      /// Returns `f14`, which is 0 when it is absent.
       pub fn f14(&self) -> i32 {
         self.f14
       }
+      /// Returns `f15`, which is 0 when it is absent.
       pub fn f15(&self) -> i32 {
         self.f15
       }
+      /// Returns the `s1` message, or `None` when it is absent.
       pub fn s1(&self) -> ::core::option::Option<&'a crate::bench::arena::bench::Sample<'a>> {
         self.s1
       }
+      /// Returns the `s2` message, or `None` when it is absent.
       pub fn s2(&self) -> ::core::option::Option<&'a crate::bench::arena::bench::Sample<'a>> {
         self.s2
       }
+      /// Returns `f18`, which is 0 when it is absent.
       pub fn f18(&self) -> i32 {
         self.f18
       }
+      /// Returns `f19`, which is 0 when it is absent.
       pub fn f19(&self) -> i32 {
         self.f19
       }
+      /// Returns `f20`, which is 0 when it is absent.
       pub fn f20(&self) -> i32 {
         self.f20
       }
@@ -1442,11 +1520,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Record);
 
+    /// A `bench.RecordSet` message, decoded into an arena by [`decode`](Self::decode).
     pub struct RecordSet<'a> {
       records: ::rapidproto::PackedSlice<'a, crate::bench::arena::bench::Record<'a>>,
     }
 
     impl<'a> RecordSet<'a> {
+      /// Returns the elements of `records`, in input order.
       pub fn records(&self) -> &'a [crate::bench::arena::bench::Record<'a>] {
         self.records.as_slice()
       }

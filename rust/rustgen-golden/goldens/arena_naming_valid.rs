@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `anv` package.
   pub mod anv {
+    /// A `anv.Collide` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Collide<'a> {
       x: i32,
       has_x: i32,
@@ -25,21 +26,28 @@ pub mod arena {
     }
 
     impl<'a> Collide<'a> {
+      /// Returns `x`, or `None` when it is absent.
       pub fn x(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
       }
+      /// Returns `has_x`, which is 0 when it is absent.
       pub fn has_x(&self) -> i32 {
         self.has_x
       }
+      /// Returns `pick_case`, which is 0 when it is absent.
       pub fn pick_case(&self) -> i32 {
         self.pick_case
       }
+      /// Returns `decode`, which is 0 when it is absent.
       pub fn decode_(&self) -> i32 {
         self.decode_
       }
+      /// Returns the entries of the `foo` map.
       pub fn foo(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32> {
         self.foo
       }
+      /// Returns the member of the `pick` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn pick(&self) -> ::core::option::Option<&crate::arena_naming_valid::arena::anv::collide::Pick> {
         self.pick.as_ref()
       }
@@ -144,20 +152,26 @@ pub mod arena {
       /// The `pick` oneof of `anv.Collide`.
       #[derive(Debug)]
       pub enum Pick {
+        /// The `p1` field.
         P1(i32),
+        /// The `p2` field.
         P2(i32),
       }
     }
 
+    /// A `anv.Callback` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Callback<'a> {
       rp_presence: u8,
       callback: ::core::option::Option<crate::arena_naming_valid::arena::anv::callback::Callback<'a>>,
     }
 
     impl<'a> Callback<'a> {
+      /// Returns `disabled`, which is `false` when it is absent.
       pub fn disabled(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
       }
+      /// Returns the member of the `callback` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn callback(&self) -> ::core::option::Option<&crate::arena_naming_valid::arena::anv::callback::Callback<'a>> {
         self.callback.as_ref()
       }
@@ -212,15 +226,18 @@ pub mod arena {
       /// The `callback` oneof of `anv.Callback`.
       #[derive(Debug)]
       pub enum Callback<'a> {
+        /// The `python_code` field.
         PythonCode(::rapidproto::ProtoStr<'a>),
       }
     }
 
+    /// A `anv.FooEntry` message, decoded into an arena by [`decode`](Self::decode).
     pub struct FooEntry<'a> {
       foo: ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32>,
     }
 
     impl<'a> FooEntry<'a> {
+      /// Returns the entries of the `foo` map.
       pub fn foo(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32> {
         self.foo
       }
@@ -258,12 +275,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(FooEntry);
 
+    /// A `anv.Outer` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Outer<'a> {
       inner: crate::arena_naming_valid::arena::anv::outer::Outer<'a>,
       rp_presence: u8,
     }
 
     impl<'a> Outer<'a> {
+      /// Returns the `inner` message, or `None` when it is absent.
       pub fn inner(&self) -> ::core::option::Option<&crate::arena_naming_valid::arena::anv::outer::Outer<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
       }
@@ -301,12 +320,14 @@ pub mod arena {
 
     /// Types declared in `anv.Outer`.
     pub mod outer {
+      /// A `anv.Outer.Outer` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Outer<'a> {
         v: i32,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> Outer<'a> {
+        /// Returns `v`, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
         }
@@ -420,12 +441,14 @@ pub mod arena {
       }
     }
 
+    /// A `anv.m_x` message, decoded into an arena by [`decode`](Self::decode).
     pub struct m_x<'a> {
       x: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> m_x<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }
@@ -463,6 +486,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(m_x);
 
+    /// A `anv.Sibling` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Sibling<'a> {
       foo: i32,
       m_foo: i32,
@@ -470,9 +494,11 @@ pub mod arena {
     }
 
     impl<'a> Sibling<'a> {
+      /// Returns `foo`, which is 0 when it is absent.
       pub fn foo(&self) -> i32 {
         self.foo
       }
+      /// Returns `m_foo`, which is 0 when it is absent.
       pub fn m_foo(&self) -> i32 {
         self.m_foo
       }
@@ -522,11 +548,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Sibling);
 
+    /// A `anv.config` message, decoded into an arena by [`decode`](Self::decode).
     pub struct config_<'a> {
       config: ::core::option::Option<crate::arena_naming_valid::arena::anv::config::Config<'a>>,
     }
 
     impl<'a> config_<'a> {
+      /// Returns the member of the `config` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn config(&self) -> ::core::option::Option<&crate::arena_naming_valid::arena::anv::config::Config<'a>> {
         self.config.as_ref()
       }
@@ -569,10 +598,12 @@ pub mod arena {
       /// The `config` oneof of `anv.config`.
       #[derive(Debug)]
       pub enum Config<'a> {
+        /// The `a` field.
         A(::rapidproto::ProtoStr<'a>),
       }
     }
 
+    /// A `anv.MaskOneof` message, decoded into an arena by [`decode`](Self::decode).
     pub struct MaskOneof<'a> {
       present: i32,
       rp_presence: u8,
@@ -581,9 +612,12 @@ pub mod arena {
     }
 
     impl<'a> MaskOneof<'a> {
+      /// Returns `present`, or `None` when it is absent.
       pub fn present(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.present)
       }
+      /// Returns the member of the `mask` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn mask(&self) -> ::core::option::Option<&crate::arena_naming_valid::arena::anv::mask_oneof::Mask> {
         self.mask.as_ref()
       }
@@ -636,19 +670,23 @@ pub mod arena {
       /// The `mask` oneof of `anv.MaskOneof`.
       #[derive(Debug)]
       pub enum Mask {
+        /// The `a` field.
         A(i32),
       }
     }
 
+    /// A `anv.Bytes` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Bytes<'a> {
       bytes: ::rapidproto::ProtoBytes<'a>,
       m_bytes: i32,
     }
 
     impl<'a> Bytes<'a> {
+      /// Returns `bytes`, which is empty when it is absent.
       pub fn bytes(&self) -> ::rapidproto::ProtoBytes<'a> {
         self.bytes
       }
+      /// Returns `m_bytes`, which is 0 when it is absent.
       pub fn m_bytes(&self) -> i32 {
         self.m_bytes
       }
@@ -698,6 +736,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Bytes);
 
+    /// A `anv.Keywords` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Keywords<'a> {
       static_cast: i32,
       const_cast: i32,
@@ -716,42 +755,55 @@ pub mod arena {
     }
 
     impl<'a> Keywords<'a> {
+      /// Returns `static_cast`, which is 0 when it is absent.
       pub fn static_cast(&self) -> i32 {
         self.static_cast
       }
+      /// Returns `const_cast`, which is 0 when it is absent.
       pub fn const_cast(&self) -> i32 {
         self.const_cast
       }
+      /// Returns `dynamic_cast`, which is 0 when it is absent.
       pub fn dynamic_cast(&self) -> i32 {
         self.dynamic_cast
       }
+      /// Returns `reinterpret_cast`, which is 0 when it is absent.
       pub fn reinterpret_cast(&self) -> i32 {
         self.reinterpret_cast
       }
+      /// Returns `static_assert`, which is 0 when it is absent.
       pub fn static_assert(&self) -> i32 {
         self.static_assert
       }
+      /// Returns `concept`, which is 0 when it is absent.
       pub fn concept(&self) -> i32 {
         self.concept
       }
+      /// Returns `requires`, which is 0 when it is absent.
       pub fn requires(&self) -> i32 {
         self.requires
       }
+      /// Returns `consteval`, which is 0 when it is absent.
       pub fn consteval(&self) -> i32 {
         self.consteval
       }
+      /// Returns `constinit`, which is 0 when it is absent.
       pub fn constinit(&self) -> i32 {
         self.constinit
       }
+      /// Returns `co_await`, which is 0 when it is absent.
       pub fn co_await(&self) -> i32 {
         self.co_await
       }
+      /// Returns `co_return`, which is 0 when it is absent.
       pub fn co_return(&self) -> i32 {
         self.co_return
       }
+      /// Returns `co_yield`, which is 0 when it is absent.
       pub fn co_yield(&self) -> i32 {
         self.co_yield
       }
+      /// Returns `char8_t`, which is 0 when it is absent.
       pub fn char8_t(&self) -> i32 {
         self.char8_t
       }

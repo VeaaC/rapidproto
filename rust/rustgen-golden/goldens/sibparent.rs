@@ -14,12 +14,14 @@ pub mod arena {
 
   /// The `sib` package.
   pub mod sib {
+    /// A `sib.logging` message, decoded into an arena by [`decode`](Self::decode).
     pub struct logging<'a> {
       x: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> logging<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }

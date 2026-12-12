@@ -122,6 +122,7 @@ pub mod arena {
 
   /// The `ed23` package.
   pub mod ed23 {
+    /// A `ed23.M` message, decoded into an arena by [`decode`](Self::decode).
     pub struct M<'a> {
       implicit_scalar: i32,
       explicit_scalar: i32,
@@ -133,21 +134,27 @@ pub mod arena {
     }
 
     impl<'a> M<'a> {
+      /// Returns `implicit_scalar`, which is 0 when it is absent.
       pub fn implicit_scalar(&self) -> i32 {
         self.implicit_scalar
       }
+      /// Returns `explicit_scalar`, or `None` when it is absent.
       pub fn explicit_scalar(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.explicit_scalar)
       }
+      /// Returns the `child` message, or `None` when it is absent.
       pub fn child(&self) -> ::core::option::Option<&'a crate::editions2023::arena::ed23::M<'a>> {
         self.child
       }
+      /// Returns the elements of `packed_nums`, in input order.
       pub fn packed_nums(&self) -> &'a [i32] {
         self.packed_nums.as_slice()
       }
+      /// Returns the elements of `expanded_nums`, in input order.
       pub fn expanded_nums(&self) -> &'a [i32] {
         self.expanded_nums.as_slice()
       }
+      /// Returns the `delim` message, or `None` when it is absent.
       pub fn delim(&self) -> ::core::option::Option<&'a crate::editions2023::arena::ed23::M<'a>> {
         self.delim
       }

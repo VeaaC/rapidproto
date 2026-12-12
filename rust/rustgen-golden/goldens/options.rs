@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `opt` package.
   pub mod opt {
+    /// A `opt.M` message, decoded into an arena by [`decode`](Self::decode).
     pub struct M<'a> {
       f: i32,
       special: f64,
@@ -24,15 +25,19 @@ pub mod arena {
     }
 
     impl<'a> M<'a> {
+      /// Returns `f`, or `None` when it is absent.
       pub fn f(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.f)
       }
+      /// Returns `special`, or `None` when it is absent.
       pub fn special(&self) -> ::core::option::Option<f64> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.special)
       }
+      /// Returns `special2`, or `None` when it is absent.
       pub fn special2(&self) -> ::core::option::Option<f64> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(self.special2)
       }
+      /// Returns `special3`, or `None` when it is absent.
       pub fn special3(&self) -> ::core::option::Option<f64> {
         ((self.rp_presence & (1 << 3)) != 0).then_some(self.special3)
       }

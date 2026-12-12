@@ -11,6 +11,7 @@ mod rp_check {
 /// Arena decoders, which decode a whole message into an arena.
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 pub mod arena {
+  /// A `Root` message, decoded into an arena by [`decode`](Self::decode).
   pub struct Root<'a> {
     sub: crate::nopkg::arena::root::Sub<'a>,
     self_: ::core::option::Option<&'a crate::nopkg::arena::Root<'a>>,
@@ -18,9 +19,11 @@ pub mod arena {
   }
 
   impl<'a> Root<'a> {
+    /// Returns the `sub` message, or `None` when it is absent.
     pub fn sub(&self) -> ::core::option::Option<&crate::nopkg::arena::root::Sub<'a>> {
       ((self.rp_presence & (1 << 0)) != 0).then_some(&self.sub)
     }
+    /// Returns the `self` message, or `None` when it is absent.
     pub fn self_(&self) -> ::core::option::Option<&'a crate::nopkg::arena::Root<'a>> {
       self.self_
     }
@@ -68,12 +71,14 @@ pub mod arena {
 
   /// Types declared in `Root`.
   pub mod root {
+    /// A `Root.Sub` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Sub<'a> {
       y: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> Sub<'a> {
+      /// Returns `y`, which is 0 when it is absent.
       pub fn y(&self) -> i32 {
         self.y
       }

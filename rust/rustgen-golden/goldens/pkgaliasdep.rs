@@ -75,12 +75,14 @@ pub mod arena {
 
     /// The `pa.linux` package.
     pub mod linux {
+      /// A `pa.linux.Sub` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Sub<'a> {
         f: crate::pkgaliasdep::common::pa::linux::E,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> Sub<'a> {
+        /// Returns `f`, which is 0 when it is absent.
         pub fn f(&self) -> crate::pkgaliasdep::common::pa::linux::E {
           self.f
         }

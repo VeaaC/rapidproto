@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `samepkg` package.
   pub mod samepkg {
+    /// A `samepkg.SecondB` message, decoded into an arena by [`decode`](Self::decode).
     pub struct SecondB<'a> {
       v: i32,
       rp_presence: u8,
@@ -21,6 +22,7 @@ pub mod arena {
     }
 
     impl<'a> SecondB<'a> {
+      /// Returns `v`, or `None` when it is absent.
       pub fn v(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
       }
@@ -56,12 +58,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(SecondB);
 
+    /// A `samepkg.FirstA` message, decoded into an arena by [`decode`](Self::decode).
     pub struct FirstA<'a> {
       b: crate::samepkg_a::arena::samepkg::SecondB<'a>,
       rp_presence: u8,
     }
 
     impl<'a> FirstA<'a> {
+      /// Returns the `b` message, or `None` when it is absent.
       pub fn b(&self) -> ::core::option::Option<&crate::samepkg_a::arena::samepkg::SecondB<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.b)
       }

@@ -122,6 +122,7 @@ pub mod arena {
 
   /// The `pa` package.
   pub mod pa {
+    /// A `pa.linux_` message, decoded into an arena by [`decode`](Self::decode).
     pub struct linux__<'a> {
       e: crate::pkgalias::common::pa::linux_::E,
       sub: crate::pkgalias::arena::pa::linux::Sub<'a>,
@@ -130,12 +131,15 @@ pub mod arena {
     }
 
     impl<'a> linux__<'a> {
+      /// Returns `e`, which is 0 when it is absent.
       pub fn e(&self) -> crate::pkgalias::common::pa::linux_::E {
         self.e
       }
+      /// Returns the `sub` message, or `None` when it is absent.
       pub fn sub(&self) -> ::core::option::Option<&crate::pkgalias::arena::pa::linux::Sub<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.sub)
       }
+      /// Returns `f`, which is 0 when it is absent.
       pub fn f(&self) -> crate::pkgalias::common::pa::linux::E {
         self.f
       }
@@ -321,12 +325,14 @@ pub mod arena {
 
     /// The `pa.linux` package.
     pub mod linux {
+      /// A `pa.linux.Sub` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Sub<'a> {
         f: crate::pkgalias::common::pa::linux::E,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> Sub<'a> {
+        /// Returns `f`, which is 0 when it is absent.
         pub fn f(&self) -> crate::pkgalias::common::pa::linux::E {
           self.f
         }

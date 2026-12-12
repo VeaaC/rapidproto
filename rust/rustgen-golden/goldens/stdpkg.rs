@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `std` package.
   pub mod std {
+    /// A `std.Types` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Types<'a> {
       n: i32,
       s: ::rapidproto::ProtoStr<'a>,
@@ -21,12 +22,15 @@ pub mod arena {
     }
 
     impl<'a> Types<'a> {
+      /// Returns `n`, which is 0 when it is absent.
       pub fn n(&self) -> i32 {
         self.n
       }
+      /// Returns `s`, which is empty when it is absent.
       pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
         self.s
       }
+      /// Returns the elements of `many`, in input order.
       pub fn many(&self) -> &'a [i64] {
         self.many.as_slice()
       }

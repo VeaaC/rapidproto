@@ -117,12 +117,14 @@ pub mod arena {
 
   /// The `rapidproto` package.
   pub mod rapidproto {
+    /// A `rapidproto.wire` message, decoded into an arena by [`decode`](Self::decode).
     pub struct wire<'a> {
       x: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> wire<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }
@@ -160,12 +162,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(wire);
 
+    /// A `rapidproto.Arena` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Arena<'a> {
       y: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> Arena<'a> {
+      /// Returns `y`, which is 0 when it is absent.
       pub fn y(&self) -> i32 {
         self.y
       }
@@ -203,11 +207,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Arena);
 
+    /// A `rapidproto.Tag` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Tag<'a> {
       s: ::rapidproto::ProtoStr<'a>,
     }
 
     impl<'a> Tag<'a> {
+      /// Returns `s`, which is empty when it is absent.
       pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
         self.s
       }
@@ -245,11 +251,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Tag);
 
+    /// A `rapidproto.ByteView` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ByteView<'a> {
       b: ::rapidproto::ProtoBytes<'a>,
     }
 
     impl<'a> ByteView<'a> {
+      /// Returns `b`, which is empty when it is absent.
       pub fn b(&self) -> ::rapidproto::ProtoBytes<'a> {
         self.b
       }

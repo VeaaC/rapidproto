@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `pk` package.
   pub mod pk {
+    /// A `pk.Packed` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Packed<'a> {
       pd: ::rapidproto::PackedSlice<'a, f64>,
       psf: ::rapidproto::PackedSlice<'a, i32>,
@@ -21,12 +22,15 @@ pub mod arena {
     }
 
     impl<'a> Packed<'a> {
+      /// Returns the elements of `pd`, in input order.
       pub fn pd(&self) -> &'a [f64] {
         self.pd.as_slice()
       }
+      /// Returns the elements of `psf`, in input order.
       pub fn psf(&self) -> &'a [i32] {
         self.psf.as_slice()
       }
+      /// Returns the elements of `pf`, in input order.
       pub fn pf(&self) -> &'a [f32] {
         self.pf.as_slice()
       }

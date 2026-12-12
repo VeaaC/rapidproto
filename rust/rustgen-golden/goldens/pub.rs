@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `pub` package.
   pub mod r#pub {
+    /// A `pub.Pub` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Pub<'a> {
       w: i32,
       rp_presence: u8,
@@ -21,6 +22,7 @@ pub mod arena {
     }
 
     impl<'a> Pub<'a> {
+      /// Returns `w`, or `None` when it is absent.
       pub fn w(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.w)
       }

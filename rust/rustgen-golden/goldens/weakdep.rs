@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `wd` package.
   pub mod wd {
+    /// A `wd.WDep` message, decoded into an arena by [`decode`](Self::decode).
     pub struct WDep<'a> {
       v: i32,
       rp_presence: u8,
@@ -21,6 +22,7 @@ pub mod arena {
     }
 
     impl<'a> WDep<'a> {
+      /// Returns `v`, or `None` when it is absent.
       pub fn v(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
       }

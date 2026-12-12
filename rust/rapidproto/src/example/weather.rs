@@ -66,6 +66,7 @@ pub mod arena {
 
   /// The `weather` package.
   pub mod weather {
+    /// A `weather.Location` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Location<'a> {
       latitude: f64,
       longitude: f64,
@@ -73,9 +74,11 @@ pub mod arena {
     }
 
     impl<'a> Location<'a> {
+      /// Returns `latitude`, which is 0 when it is absent.
       pub fn latitude(&self) -> f64 {
         self.latitude
       }
+      /// Returns `longitude`, which is 0 when it is absent.
       pub fn longitude(&self) -> f64 {
         self.longitude
       }
@@ -102,6 +105,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Location);
 
+    /// A `weather.Station` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Station<'a> {
       name: ::rapidproto::ProtoStr<'a>,
       location: crate::example::arena::weather::Location<'a>,
@@ -114,18 +118,23 @@ pub mod arena {
     }
 
     impl<'a> Station<'a> {
+      /// Returns `name`, which is empty when it is absent.
       pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
         self.name
       }
+      /// Returns the `location` message, or `None` when it is absent.
       pub fn location(&self) -> ::core::option::Option<&crate::example::arena::weather::Location<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.location)
       }
+      /// Returns `unit`, which is 0 when it is absent.
       pub fn unit(&self) -> crate::example::common::weather::Unit {
         self.unit
       }
+      /// Returns the elements of `temperatures`, in input order.
       pub fn temperatures(&self) -> &'a [f32] {
         self.temperatures.as_slice()
       }
+      /// Returns `note`, or `None` when it is absent.
       pub fn note(&self) -> ::core::option::Option<::rapidproto::ProtoStr<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoStr::new_truncating(self.note.as_bytes()));
         if (self.rp_presence & (1 << 1)) == 0 {
@@ -133,9 +142,12 @@ pub mod arena {
         }
         rp_v
       }
+      /// Returns the entries of the `labels` map.
       pub fn labels(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, ::rapidproto::ProtoStr<'a>> {
         self.labels
       }
+      /// Returns the member of the `status` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn status(&self) -> ::core::option::Option<&crate::example::arena::weather::station::Status<'a>> {
         self.status.as_ref()
       }
@@ -199,16 +211,20 @@ pub mod arena {
       /// The `status` oneof of `weather.Station`.
       #[derive(Debug)]
       pub enum Status<'a> {
+        /// The `error` field.
         Error(::rapidproto::ProtoStr<'a>),
+        /// The `uptime_seconds` field.
         UptimeSeconds(u64),
       }
     }
 
+    /// A `weather.Report` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Report<'a> {
       stations: ::rapidproto::PackedSlice<'a, crate::example::arena::weather::Station<'a>>,
     }
 
     impl<'a> Report<'a> {
+      /// Returns the elements of `stations`, in input order.
       pub fn stations(&self) -> &'a [crate::example::arena::weather::Station<'a>] {
         self.stations.as_slice()
       }

@@ -72,12 +72,14 @@ pub mod arena {
 
   /// The `escdedup` package.
   pub mod escdedup {
+    /// A `escdedup.decode_` message, decoded into an arena by [`decode`](Self::decode).
     pub struct decode_<'a> {
       x: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> decode_<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }
@@ -115,6 +117,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(decode_);
 
+    /// A `escdedup.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
       r#ref: crate::escdedup_a::arena::escdedup::decode_<'a>,
       kind: crate::escdedup_a::common::escdedup::decode,
@@ -122,9 +125,11 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
+      /// Returns the `ref` message, or `None` when it is absent.
       pub fn r#ref(&self) -> ::core::option::Option<&crate::escdedup_a::arena::escdedup::decode_<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.r#ref)
       }
+      /// Returns `kind`, which is 0 when it is absent.
       pub fn kind(&self) -> crate::escdedup_a::common::escdedup::decode {
         self.kind
       }

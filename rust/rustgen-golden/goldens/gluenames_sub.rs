@@ -17,12 +17,14 @@ pub mod arena {
 
     /// The `gluenames.rp_rt` package.
     pub mod rp_rt {
+      /// A `gluenames.rp_rt.rp_rt` message, decoded into an arena by [`decode`](Self::decode).
       pub struct rp_rt<'a> {
         v: i32,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> rp_rt<'a> {
+        /// Returns `v`, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
         }
@@ -60,12 +62,14 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(rp_rt);
 
+      /// A `gluenames.rp_rt.Sub` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Sub<'a> {
         inner: crate::gluenames_sub::arena::gluenames::rp_rt::rp_rt<'a>,
         rp_presence: u8,
       }
 
       impl<'a> Sub<'a> {
+        /// Returns the `inner` message, or `None` when it is absent.
         pub fn inner(&self) -> ::core::option::Option<&crate::gluenames_sub::arena::gluenames::rp_rt::rp_rt<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
         }

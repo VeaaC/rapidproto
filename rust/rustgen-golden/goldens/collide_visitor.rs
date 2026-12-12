@@ -17,12 +17,14 @@ pub mod arena {
 
     /// The `collide.NodeVisitor` package.
     pub mod NodeVisitor {
+      /// A `collide.NodeVisitor.X` message, decoded into an arena by [`decode`](Self::decode).
       pub struct X<'a> {
         v: i32,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> X<'a> {
+        /// Returns `v`, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
         }

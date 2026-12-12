@@ -77,6 +77,7 @@ pub mod arena {
 
   /// The `p2` package.
   pub mod p2 {
+    /// A `p2.Scalars` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Scalars<'a> {
       i32: i32,
       i64: i64,
@@ -99,39 +100,51 @@ pub mod arena {
     }
 
     impl<'a> Scalars<'a> {
+      /// Returns `i32`, which a decoded message always has.
       pub fn i32(&self) -> i32 {
         self.i32
       }
+      /// Returns `i64`, or `None` when it is absent.
       pub fn i64(&self) -> ::core::option::Option<i64> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.i64)
       }
+      /// Returns `u32`, or `None` when it is absent.
       pub fn u32(&self) -> ::core::option::Option<u32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.u32)
       }
+      /// Returns `u64`, or `None` when it is absent.
       pub fn u64(&self) -> ::core::option::Option<u64> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(self.u64)
       }
+      /// Returns `s32`, or `None` when it is absent.
       pub fn s32(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 3)) != 0).then_some(self.s32)
       }
+      /// Returns `s64`, or `None` when it is absent.
       pub fn s64(&self) -> ::core::option::Option<i64> {
         ((self.rp_presence & (1 << 4)) != 0).then_some(self.s64)
       }
+      /// Returns `f32`, or `None` when it is absent.
       pub fn f32(&self) -> ::core::option::Option<u32> {
         ((self.rp_presence & (1 << 5)) != 0).then_some(self.f32)
       }
+      /// Returns `f64`, or `None` when it is absent.
       pub fn f64(&self) -> ::core::option::Option<u64> {
         ((self.rp_presence & (1 << 6)) != 0).then_some(self.f64)
       }
+      /// Returns `sf32`, or `None` when it is absent.
       pub fn sf32(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 7)) != 0).then_some(self.sf32)
       }
+      /// Returns `sf64`, or `None` when it is absent.
       pub fn sf64(&self) -> ::core::option::Option<i64> {
         ((self.rp_presence & (1 << 8)) != 0).then_some(self.sf64)
       }
+      /// Returns `b`, or `None` when it is absent.
       pub fn b(&self) -> ::core::option::Option<bool> {
         ((self.rp_presence & (1 << 9)) != 0).then_some((self.rp_presence & (1 << 10)) != 0)
       }
+      /// Returns `s`, or `None` when it is absent.
       pub fn s(&self) -> ::core::option::Option<::rapidproto::ProtoStr<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoStr::new_truncating(self.s.as_bytes()));
         if (self.rp_presence & (1 << 11)) == 0 {
@@ -139,6 +152,7 @@ pub mod arena {
         }
         rp_v
       }
+      /// Returns `by`, or `None` when it is absent.
       pub fn by(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoBytes::new_truncating(self.by.as_slice()));
         if (self.rp_presence & (1 << 12)) == 0 {
@@ -146,18 +160,23 @@ pub mod arena {
         }
         rp_v
       }
+      /// Returns `fl`, or `None` when it is absent.
       pub fn fl(&self) -> ::core::option::Option<f32> {
         ((self.rp_presence & (1 << 13)) != 0).then_some(self.fl)
       }
+      /// Returns `db`, or `None` when it is absent.
       pub fn db(&self) -> ::core::option::Option<f64> {
         ((self.rp_presence & (1 << 14)) != 0).then_some(self.db)
       }
+      /// Returns `color`, or `None` when it is absent.
       pub fn color(&self) -> ::core::option::Option<crate::proto2::common::p2::Color> {
         ((self.rp_presence & (1 << 15)) != 0).then_some(self.color)
       }
+      /// Returns the elements of `packed_nums`, in input order.
       pub fn packed_nums(&self) -> &'a [i32] {
         self.packed_nums.as_slice()
       }
+      /// Returns the elements of `expanded_nums`, in input order.
       pub fn expanded_nums(&self) -> &'a [i32] {
         self.expanded_nums.as_slice()
       }
@@ -365,12 +384,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Scalars);
 
+    /// A `p2.WithGroup` message, decoded into an arena by [`decode`](Self::decode).
     pub struct WithGroup<'a> {
       mygroup: crate::proto2::arena::p2::with_group::MyGroup<'a>,
       rp_presence: u8,
     }
 
     impl<'a> WithGroup<'a> {
+      /// Returns the `mygroup` message, or `None` when it is absent.
       pub fn mygroup(&self) -> ::core::option::Option<&crate::proto2::arena::p2::with_group::MyGroup<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.mygroup)
       }
@@ -408,6 +429,7 @@ pub mod arena {
 
     /// Types declared in `p2.WithGroup`.
     pub mod with_group {
+      /// A `p2.WithGroup.MyGroup` message, decoded into an arena by [`decode`](Self::decode).
       pub struct MyGroup<'a> {
         a: i32,
         inner: crate::proto2::arena::p2::with_group::my_group::Inner<'a>,
@@ -415,9 +437,11 @@ pub mod arena {
       }
 
       impl<'a> MyGroup<'a> {
+        /// Returns `a`, or `None` when it is absent.
         pub fn a(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.a)
         }
+        /// Returns the `inner` message, or `None` when it is absent.
         pub fn inner(&self) -> ::core::option::Option<&crate::proto2::arena::p2::with_group::my_group::Inner<'a>> {
           ((self.rp_presence & (1 << 1)) != 0).then_some(&self.inner)
         }
@@ -465,12 +489,14 @@ pub mod arena {
 
       /// Types declared in `p2.WithGroup.MyGroup`.
       pub mod my_group {
+        /// A `p2.WithGroup.MyGroup.Inner` message, decoded into an arena by [`decode`](Self::decode).
         pub struct Inner<'a> {
           rp_presence: u8,
           _marker: ::core::marker::PhantomData<&'a ()>,
         }
 
         impl<'a> Inner<'a> {
+          /// Returns `flag`, or `None` when it is absent.
           pub fn flag(&self) -> ::core::option::Option<bool> {
             ((self.rp_presence & (1 << 0)) != 0).then_some((self.rp_presence & (1 << 1)) != 0)
           }
@@ -686,6 +712,7 @@ pub mod arena {
       }
     }
 
+    /// A `p2.OneofGroup` message, decoded into an arena by [`decode`](Self::decode).
     pub struct OneofGroup<'a> {
       after: i32,
       rp_presence: u8,
@@ -693,9 +720,12 @@ pub mod arena {
     }
 
     impl<'a> OneofGroup<'a> {
+      /// Returns `after`, or `None` when it is absent.
       pub fn after(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.after)
       }
+      /// Returns the member of the `pick` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn pick(&self) -> ::core::option::Option<&crate::proto2::arena::p2::oneof_group::Pick<'a>> {
         self.pick.as_ref()
       }
@@ -752,10 +782,13 @@ pub mod arena {
       /// The `pick` oneof of `p2.OneofGroup`.
       #[derive(Debug)]
       pub enum Pick<'a> {
+        /// The `i` field.
         I(i32),
+        /// The `g` field.
         G(&'a crate::proto2::arena::p2::oneof_group::G<'a>),
       }
 
+      /// A `p2.OneofGroup.G` message, decoded into an arena by [`decode`](Self::decode).
       pub struct G<'a> {
         x: i32,
         s: ::rapidproto::ProtoStr<'a>,
@@ -763,9 +796,11 @@ pub mod arena {
       }
 
       impl<'a> G<'a> {
+        /// Returns `x`, or `None` when it is absent.
         pub fn x(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
         }
+        /// Returns `s`, or `None` when it is absent.
         pub fn s(&self) -> ::core::option::Option<::rapidproto::ProtoStr<'a>> {
           let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoStr::new_truncating(self.s.as_bytes()));
           if (self.rp_presence & (1 << 1)) == 0 {
@@ -907,12 +942,14 @@ pub mod arena {
       }
     }
 
+    /// A `p2.GroupNumberReuse` message, decoded into an arena by [`decode`](Self::decode).
     pub struct GroupNumberReuse<'a> {
       g: crate::proto2::arena::p2::group_number_reuse::G<'a>,
       rp_presence: u8,
     }
 
     impl<'a> GroupNumberReuse<'a> {
+      /// Returns the `g` message, or `None` when it is absent.
       pub fn g(&self) -> ::core::option::Option<&crate::proto2::arena::p2::group_number_reuse::G<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.g)
       }
@@ -950,6 +987,7 @@ pub mod arena {
 
     /// Types declared in `p2.GroupNumberReuse`.
     pub mod group_number_reuse {
+      /// A `p2.GroupNumberReuse.G` message, decoded into an arena by [`decode`](Self::decode).
       pub struct G<'a> {
         two: i32,
         rp_presence: u8,
@@ -957,6 +995,7 @@ pub mod arena {
       }
 
       impl<'a> G<'a> {
+        /// Returns `two`, or `None` when it is absent.
         pub fn two(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.two)
         }
@@ -1073,6 +1112,7 @@ pub mod arena {
       }
     }
 
+    /// A `p2.RepeatedGroup` message, decoded into an arena by [`decode`](Self::decode).
     pub struct RepeatedGroup<'a> {
       item: ::rapidproto::PackedSlice<'a, crate::proto2::arena::p2::repeated_group::Item<'a>>,
       tail: i32,
@@ -1080,9 +1120,11 @@ pub mod arena {
     }
 
     impl<'a> RepeatedGroup<'a> {
+      /// Returns the elements of `item`, in input order.
       pub fn item(&self) -> &'a [crate::proto2::arena::p2::repeated_group::Item<'a>] {
         self.item.as_slice()
       }
+      /// Returns `tail`, or `None` when it is absent.
       pub fn tail(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.tail)
       }
@@ -1132,6 +1174,7 @@ pub mod arena {
 
     /// Types declared in `p2.RepeatedGroup`.
     pub mod repeated_group {
+      /// A `p2.RepeatedGroup.Item` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Item<'a> {
         v: i32,
         rp_presence: u8,
@@ -1139,6 +1182,7 @@ pub mod arena {
       }
 
       impl<'a> Item<'a> {
+        /// Returns `v`, or `None` when it is absent.
         pub fn v(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
         }
@@ -1255,6 +1299,7 @@ pub mod arena {
       }
     }
 
+    /// A `p2.OneofGroupStraddle` message, decoded into an arena by [`decode`](Self::decode).
     pub struct OneofGroupStraddle<'a> {
       mid: i32,
       rp_presence: u8,
@@ -1262,9 +1307,12 @@ pub mod arena {
     }
 
     impl<'a> OneofGroupStraddle<'a> {
+      /// Returns `mid`, or `None` when it is absent.
       pub fn mid(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.mid)
       }
+      /// Returns the member of the `pick` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn pick(&self) -> ::core::option::Option<&crate::proto2::arena::p2::oneof_group_straddle::Pick<'a>> {
         self.pick.as_ref()
       }
@@ -1321,10 +1369,13 @@ pub mod arena {
       /// The `pick` oneof of `p2.OneofGroupStraddle`.
       #[derive(Debug)]
       pub enum Pick<'a> {
+        /// The `head` field.
         Head(&'a crate::proto2::arena::p2::oneof_group_straddle::Head<'a>),
+        /// The `tail` field.
         Tail(i32),
       }
 
+      /// A `p2.OneofGroupStraddle.Head` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Head<'a> {
         x: i32,
         rp_presence: u8,
@@ -1332,6 +1383,7 @@ pub mod arena {
       }
 
       impl<'a> Head<'a> {
+        /// Returns `x`, or `None` when it is absent.
         pub fn x(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
         }
@@ -1448,6 +1500,7 @@ pub mod arena {
       }
     }
 
+    /// A `p2.Container` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Container<'a> {
       items: ::rapidproto::PackedSlice<'a, crate::proto2::arena::p2::container::Nested<'a>>,
       by_name: ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, crate::proto2::arena::p2::container::Nested<'a>>,
@@ -1456,15 +1509,20 @@ pub mod arena {
     }
 
     impl<'a> Container<'a> {
+      /// Returns the elements of `items`, in input order.
       pub fn items(&self) -> &'a [crate::proto2::arena::p2::container::Nested<'a>] {
         self.items.as_slice()
       }
+      /// Returns the entries of the `by_name` map.
       pub fn by_name(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, crate::proto2::arena::p2::container::Nested<'a>> {
         self.by_name
       }
+      /// Returns the entries of the `by_id` map.
       pub fn by_id(&self) -> ::rapidproto::MapView<'a, i32, crate::proto2::common::p2::Color> {
         self.by_id
       }
+      /// Returns the member of the `choice` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn choice(&self) -> ::core::option::Option<&crate::proto2::arena::p2::container::Choice<'a>> {
         self.choice.as_ref()
       }
@@ -1547,10 +1605,13 @@ pub mod arena {
       /// The `choice` oneof of `p2.Container`.
       #[derive(Debug)]
       pub enum Choice<'a> {
+        /// The `ci` field.
         Ci(i32),
+        /// The `cn` field.
         Cn(&'a crate::proto2::arena::p2::container::Nested<'a>),
       }
 
+      /// A `p2.Container.Nested` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Nested<'a> {
         x: i32,
         rp_presence: u8,
@@ -1558,6 +1619,7 @@ pub mod arena {
       }
 
       impl<'a> Nested<'a> {
+        /// Returns `x`, or `None` when it is absent.
         pub fn x(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
         }

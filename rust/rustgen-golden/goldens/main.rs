@@ -72,6 +72,7 @@ pub mod arena {
 
   /// The `dep` package.
   pub mod dep {
+    /// A `dep.Dep` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Dep<'a> {
       v: i32,
       de: crate::main::common::dep::DepEnum,
@@ -80,9 +81,11 @@ pub mod arena {
     }
 
     impl<'a> Dep<'a> {
+      /// Returns `v`, or `None` when it is absent.
       pub fn v(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
       }
+      /// Returns `de`, or `None` when it is absent.
       pub fn de(&self) -> ::core::option::Option<crate::main::common::dep::DepEnum> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.de)
       }
@@ -233,6 +236,7 @@ pub mod arena {
 
   /// The `fwd` package.
   pub mod fwd {
+    /// A `fwd.Fwd` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Fwd<'a> {
       z: i32,
       rp_presence: u8,
@@ -240,6 +244,7 @@ pub mod arena {
     }
 
     impl<'a> Fwd<'a> {
+      /// Returns `z`, or `None` when it is absent.
       pub fn z(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.z)
       }
@@ -358,6 +363,7 @@ pub mod arena {
 
   /// The `main` package.
   pub mod main {
+    /// A `main.Main` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Main<'a> {
       d: crate::main::arena::dep::Dep<'a>,
       p: crate::main::arena::r#pub::Pub<'a>,
@@ -370,24 +376,32 @@ pub mod arena {
     }
 
     impl<'a> Main<'a> {
+      /// Returns the `d` message, or `None` when it is absent.
       pub fn d(&self) -> ::core::option::Option<&crate::main::arena::dep::Dep<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.d)
       }
+      /// Returns the `p` message, or `None` when it is absent.
       pub fn p(&self) -> ::core::option::Option<&crate::main::arena::r#pub::Pub<'a>> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(&self.p)
       }
+      /// Returns the `f` message, or `None` when it is absent.
       pub fn f(&self) -> ::core::option::Option<&crate::main::arena::fwd::Fwd<'a>> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(&self.f)
       }
+      /// Returns `e`, or `None` when it is absent.
       pub fn e(&self) -> ::core::option::Option<crate::main::common::dep::DepEnum> {
         ((self.rp_presence & (1 << 3)) != 0).then_some(self.e)
       }
+      /// Returns the elements of `ds`, in input order.
       pub fn ds(&self) -> &'a [crate::main::arena::dep::Dep<'a>] {
         self.ds.as_slice()
       }
+      /// Returns the entries of the `dm` map.
       pub fn dm(&self) -> ::rapidproto::MapView<'a, i32, crate::main::arena::dep::Dep<'a>> {
         self.dm
       }
+      /// Returns the member of the `choice` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn choice(&self) -> ::core::option::Option<&crate::main::arena::main::main::Choice<'a>> {
         self.choice.as_ref()
       }
@@ -498,7 +512,9 @@ pub mod arena {
       /// The `choice` oneof of `main.Main`.
       #[derive(Debug)]
       pub enum Choice<'a> {
+        /// The `od` field.
         Od(&'a crate::main::arena::dep::Dep<'a>),
+        /// The `oi` field.
         Oi(i32),
       }
     }
@@ -843,6 +859,7 @@ pub mod arena {
 
   /// The `pub` package.
   pub mod r#pub {
+    /// A `pub.Pub` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Pub<'a> {
       w: i32,
       rp_presence: u8,
@@ -850,6 +867,7 @@ pub mod arena {
     }
 
     impl<'a> Pub<'a> {
+      /// Returns `w`, or `None` when it is absent.
       pub fn w(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.w)
       }

@@ -14,12 +14,14 @@ pub mod arena {
 
   /// The `escdedup` package.
   pub mod escdedup {
+    /// A `escdedup.decode_` message, decoded into an arena by [`decode`](Self::decode).
     pub struct decode_<'a> {
       x: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> decode_<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }

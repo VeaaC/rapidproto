@@ -23,12 +23,14 @@ pub mod arena {
 
         /// The `sib.stream.logging.v1` package.
         pub mod v1 {
+          /// A `sib.stream.logging.v1.Entry` message, decoded into an arena by [`decode`](Self::decode).
           pub struct Entry<'a> {
             y: i32,
             _marker: ::core::marker::PhantomData<&'a ()>,
           }
 
           impl<'a> Entry<'a> {
+            /// Returns `y`, which is 0 when it is absent.
             pub fn y(&self) -> i32 {
               self.y
             }

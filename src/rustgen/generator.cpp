@@ -517,6 +517,7 @@ void emit_oneof_enum(Printer& printer, const NameTable& table, const MessageNode
                   {{"n", table.oneofs.at(&oneof)}, {"lt", oneof_borrows(oneof) ? "<'a>" : ""}});
     printer.indent();
     for (std::size_t i = 0; i < oneof.fields.size(); ++i) {
+        printer.print("/// The `$f$` field.\n", {{"f", oneof.fields[i].name}});
         printer.print("$v$($t$),\n",
                       {{"v", variants[i]}, {"t", variant_payload_type(table, oneof.fields[i])}});
     }
@@ -935,6 +936,38 @@ std::string scalar_convert_expr(const NameTable& table, const FieldNode& field) 
     return "rp_v";  // defensive
 }
 
+// The doc comment of a field's accessor, which says what it returns for an absent field. `ret` is the
+// accessor's return type.
+std::string field_accessor_doc(const FieldNode& field, bool raw, const std::string& ret) {
+    const std::string name = "`" + field.name + "`";
+    if (raw) {
+        return field.is_repeated
+                   ? "/// Returns the encoded " + name + " messages.\n"
+                   : "/// Returns the encoded " + name + " message, or `None` when it is absent.\n";
+    }
+    if (field.is_repeated) {
+        return "/// Returns the elements of " + name + ", in input order.\n";
+    }
+    if (field.is_message_type) {
+        return field.presence == FieldPresence::Required
+                   ? "/// Returns the " + name + " message, which is required, so always `Some`.\n"
+                   : "/// Returns the " + name + " message, or `None` when it is absent.\n";
+    }
+    if (ret.rfind("::core::option::Option<", 0) == 0) {
+        return "/// Returns " + name + ", or `None` when it is absent.\n";
+    }
+    if (field.presence == FieldPresence::Required) {
+        return "/// Returns " + name + ", which a decoded message always has.\n";
+    }
+    std::string absent = "0";
+    if (field.type_name == "bool") {
+        absent = "`false`";
+    } else if (field.type_name == "string" || field.type_name == "bytes") {
+        absent = "empty";
+    }
+    return "/// Returns " + name + ", which is " + absent + " when it is absent.\n";
+}
+
 // Emit a `pub fn <field>(&self) -> ...` accessor. The return type is the SEMANTIC presence-wrapped
 // type; the body reads the bare storage and -- for presence/bool-packed fields -- tests the
 // `rp_presence` mask (set-index == test-index, both from the shared planner's bit assignment).
@@ -943,6 +976,8 @@ void emit_field_accessor(Printer& printer, const NameTable& table, const FieldNo
                          const std::string& accessor, const FieldModes& modes,
                          const arenagen::MemberPlan* member, int mask_bits) {
     const std::string ret = field_getter_type(table, field, modes, member);
+    printer.print(
+        field_accessor_doc(field, field_mode(modes, field) == arenagen::FieldMode::Raw, ret));
     printer.print("pub fn $a$(&self) -> $t$ {\n", {{"a", accessor}, {"t", ret}});
     printer.indent();
     const RustStore store = rust_store(member, field);
@@ -1044,6 +1079,7 @@ std::string oneof_storage_type(const NameTable& table, const MessageNode& msg,
 // the pre-deduped name.
 void emit_map_accessor(Printer& printer, const NameTable& table, const MapFieldNode& map,
                        const std::string& accessor) {
+    printer.print("/// Returns the entries of the `$m$` map.\n", {{"m", map.name}});
     printer.print("pub fn $a$(&self) -> $t$ {\n",
                   {{"a", accessor}, {"t", map_view_type(table, map)}});
     printer.indent();
@@ -1059,6 +1095,10 @@ void emit_oneof_accessor(Printer& printer, const NameTable& table, const Message
                          const OneofNode& oneof, const std::string& accessor) {
     const std::string ret = "::core::option::Option<&" + oneof_path(table, msg, oneof) +
                             (oneof_borrows(oneof) ? "<'a>" : "") + ">";
+    printer.print(
+        "/// Returns the member of the `$o$` oneof that the input set last, or `None` if it set\n"
+        "/// none.\n",
+        {{"o", oneof.name}});
     printer.print("pub fn $a$(&self) -> $t$ {\n", {{"a", accessor}, {"t", ret}});
     printer.indent();
     printer.print("self.$a$.as_ref()\n", {{"a", accessor}});
@@ -2229,6 +2269,8 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
 void emit_message_struct(Printer& printer, const NameTable& table, const MessageNode& msg,
                          const FieldModes& modes, const AccessorNames& accessors,
                          const arenagen::MessageLayout* layout) {
+    printer.print("/// A `$p$` message, decoded into an arena by [`decode`](Self::decode).\n",
+                  {{"p", proto_name(msg.fqn)}});
     printer.print("pub struct $M$<'a> {\n");
     printer.indent();
     for (std::size_t i = 0; i < msg.fields.size(); ++i) {

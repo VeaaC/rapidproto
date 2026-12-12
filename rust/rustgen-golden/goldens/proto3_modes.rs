@@ -78,6 +78,7 @@ pub mod arena {
 
   /// The `p3` package.
   pub mod p3 {
+    /// A `p3.Msg` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Msg<'a> {
       implicit_i: i32,
       explicit_i: i32,
@@ -101,54 +102,72 @@ pub mod arena {
     }
 
     impl<'a> Msg<'a> {
+      /// Returns `implicit_i`, which is 0 when it is absent.
       pub fn implicit_i(&self) -> i32 {
         self.implicit_i
       }
+      /// Returns `explicit_i`, or `None` when it is absent.
       pub fn explicit_i(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.explicit_i)
       }
+      /// Returns `state`, which is 0 when it is absent.
       pub fn state(&self) -> crate::proto3_modes::common::p3::State {
         self.state
       }
+      /// Returns the encoded `self` message, or `None` when it is absent.
       pub fn self_(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {
         self.self_
       }
+      /// Returns the elements of `nums`, in input order.
       pub fn nums(&self) -> &'a [i32] {
         self.nums.as_slice()
       }
+      /// Returns the elements of `unpacked`, in input order.
       pub fn unpacked(&self) -> &'a [i32] {
         self.unpacked.as_slice()
       }
+      /// Returns the elements of `states`, in input order.
       pub fn states(&self) -> &'a [crate::proto3_modes::common::p3::State] {
         self.states.as_slice()
       }
+      /// Returns the elements of `reals`, in input order.
       pub fn reals(&self) -> &'a [f64] {
         self.reals.as_slice()
       }
+      /// Returns the elements of `codes`, in input order.
       pub fn codes(&self) -> &'a [u32] {
         self.codes.as_slice()
       }
+      /// Returns the elements of `bools`, in input order.
       pub fn bools(&self) -> &'a [bool] {
         self.bools.as_slice()
       }
+      /// Returns `ratio`, which is 0 when it is absent.
       pub fn ratio(&self) -> f64 {
         self.ratio
       }
+      /// Returns `scale`, which is 0 when it is absent.
       pub fn scale(&self) -> f32 {
         self.scale
       }
+      /// Returns the elements of `chunks`, in input order.
       pub fn chunks(&self) -> &'a [::rapidproto::ProtoBytes<'a>] {
         self.chunks.as_slice()
       }
+      /// Returns the entries of the `counts` map.
       pub fn counts(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32> {
         self.counts
       }
+      /// Returns the entries of the `toggles` map.
       pub fn toggles(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, bool> {
         self.toggles
       }
+      /// Returns the entries of the `ratios` map.
       pub fn ratios(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, f64> {
         self.ratios
       }
+      /// Returns the member of the `pick` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn pick(&self) -> ::core::option::Option<&crate::proto3_modes::arena::p3::msg::Pick<'a>> {
         self.pick.as_ref()
       }
@@ -401,10 +420,15 @@ pub mod arena {
       /// The `pick` oneof of `p3.Msg`.
       #[derive(Debug)]
       pub enum Pick<'a> {
+        /// The `a` field.
         A(i32),
+        /// The `b` field.
         B(::rapidproto::ProtoStr<'a>),
+        /// The `c` field.
         C(bool),
+        /// The `d` field.
         D(f64),
+        /// The `e` field.
         E(::rapidproto::ProtoBytes<'a>),
       }
     }

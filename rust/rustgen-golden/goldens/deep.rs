@@ -84,6 +84,7 @@ pub mod arena {
 
       /// The `com.example.deep` package.
       pub mod deep {
+        /// A `com.example.deep.Outer` message, decoded into an arena by [`decode`](Self::decode).
         pub struct Outer<'a> {
           inner: crate::deep::arena::com::example::deep::outer::Inner<'a>,
           self_: ::core::option::Option<&'a crate::deep::arena::com::example::deep::Outer<'a>>,
@@ -92,12 +93,15 @@ pub mod arena {
         }
 
         impl<'a> Outer<'a> {
+          /// Returns the `inner` message, or `None` when it is absent.
           pub fn inner(&self) -> ::core::option::Option<&crate::deep::arena::com::example::deep::outer::Inner<'a>> {
             ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
           }
+          /// Returns the `self` message, or `None` when it is absent.
           pub fn self_(&self) -> ::core::option::Option<&'a crate::deep::arena::com::example::deep::Outer<'a>> {
             self.self_
           }
+          /// Returns `mode`, which is 0 when it is absent.
           pub fn mode(&self) -> crate::deep::common::com::example::deep::Mode {
             self.mode
           }
@@ -157,12 +161,14 @@ pub mod arena {
 
         /// Types declared in `com.example.deep.Outer`.
         pub mod outer {
+          /// A `com.example.deep.Outer.Inner` message, decoded into an arena by [`decode`](Self::decode).
           pub struct Inner<'a> {
             x: i32,
             _marker: ::core::marker::PhantomData<&'a ()>,
           }
 
           impl<'a> Inner<'a> {
+            /// Returns `x`, which is 0 when it is absent.
             pub fn x(&self) -> i32 {
               self.x
             }

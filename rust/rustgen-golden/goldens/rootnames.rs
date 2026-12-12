@@ -69,12 +69,14 @@ pub mod arena {
 
   /// The `rn` package.
   pub mod rn {
+    /// A `rn.stream` message, decoded into an arena by [`decode`](Self::decode).
     pub struct stream<'a> {
       x: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> stream<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }
@@ -112,12 +114,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(stream);
 
+    /// A `rn.arena` message, decoded into an arena by [`decode`](Self::decode).
     pub struct arena<'a> {
       x: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> arena<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }
@@ -155,12 +159,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(arena);
 
+    /// A `rn.common` message, decoded into an arena by [`decode`](Self::decode).
     pub struct common<'a> {
       x: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> common<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }
@@ -198,6 +204,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(common);
 
+    /// A `rn.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
       s: crate::rootnames::arena::rn::stream<'a>,
       a: crate::rootnames::arena::rn::arena<'a>,
@@ -207,15 +214,19 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
+      /// Returns the `s` message, or `None` when it is absent.
       pub fn s(&self) -> ::core::option::Option<&crate::rootnames::arena::rn::stream<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.s)
       }
+      /// Returns the `a` message, or `None` when it is absent.
       pub fn a(&self) -> ::core::option::Option<&crate::rootnames::arena::rn::arena<'a>> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(&self.a)
       }
+      /// Returns the `c` message, or `None` when it is absent.
       pub fn c(&self) -> ::core::option::Option<&crate::rootnames::arena::rn::common<'a>> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(&self.c)
       }
+      /// Returns `r`, which is 0 when it is absent.
       pub fn r(&self) -> crate::rootnames::common::rn::rp {
         self.r
       }

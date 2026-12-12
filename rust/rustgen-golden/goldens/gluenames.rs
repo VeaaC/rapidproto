@@ -120,12 +120,14 @@ pub mod arena {
 
   /// The `gluenames` package.
   pub mod gluenames {
+    /// A `gluenames.RpRt` message, decoded into an arena by [`decode`](Self::decode).
     pub struct RpRt<'a> {
       x: crate::gluenames::arena::gluenames::rp_rt_::X<'a>,
       rp_presence: u8,
     }
 
     impl<'a> RpRt<'a> {
+      /// Returns the `x` message, or `None` when it is absent.
       pub fn x(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::rp_rt_::X<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.x)
       }
@@ -163,12 +165,14 @@ pub mod arena {
 
     /// Types declared in `gluenames.RpRt`.
     pub mod rp_rt_ {
+      /// A `gluenames.RpRt.X` message, decoded into an arena by [`decode`](Self::decode).
       pub struct X<'a> {
         v: i32,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> X<'a> {
+        /// Returns `v`, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
         }
@@ -282,12 +286,14 @@ pub mod arena {
       }
     }
 
+    /// A `gluenames.Sized` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Sized<'a> {
       v: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> Sized<'a> {
+      /// Returns `v`, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
       }
@@ -325,12 +331,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Sized);
 
+    /// A `gluenames.Foo` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Foo<'a> {
       v: i32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> Foo<'a> {
+      /// Returns `v`, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
       }
@@ -368,12 +376,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Foo);
 
+    /// A `gluenames.FooStream` message, decoded into an arena by [`decode`](Self::decode).
     pub struct FooStream<'a> {
       inner: crate::gluenames::arena::gluenames::foo_stream::In<'a>,
       rp_presence: u8,
     }
 
     impl<'a> FooStream<'a> {
+      /// Returns the `inner` message, or `None` when it is absent.
       pub fn inner(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::foo_stream::In<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
       }
@@ -411,12 +421,14 @@ pub mod arena {
 
     /// Types declared in `gluenames.FooStream`.
     pub mod foo_stream {
+      /// A `gluenames.FooStream.In` message, decoded into an arena by [`decode`](Self::decode).
       pub struct In<'a> {
         v: i32,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> In<'a> {
+        /// Returns `v`, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
         }
@@ -530,6 +542,7 @@ pub mod arena {
       }
     }
 
+    /// A `gluenames.rp_v` message, decoded into an arena by [`decode`](Self::decode).
     pub struct rp_v<'a> {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
@@ -554,12 +567,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(rp_v);
 
+    /// A `gluenames.rp_rest` message, decoded into an arena by [`decode`](Self::decode).
     pub struct rp_rest<'a> {
       v: u32,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> rp_rest<'a> {
+      /// Returns `v`, which is 0 when it is absent.
       pub fn v(&self) -> u32 {
         self.v
       }
@@ -597,6 +612,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(rp_rest);
 
+    /// A `gluenames.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
       nested: crate::gluenames::arena::gluenames::RpRt<'a>,
       sub: crate::gluenames::arena::gluenames::rp_rt::Sub<'a>,
@@ -610,27 +626,35 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
+      /// Returns the `nested` message, or `None` when it is absent.
       pub fn nested(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::RpRt<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
       }
+      /// Returns the `sub` message, or `None` when it is absent.
       pub fn sub(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::rp_rt::Sub<'a>> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(&self.sub)
       }
+      /// Returns the `sized` message, or `None` when it is absent.
       pub fn sized(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::Sized<'a>> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(&self.sized)
       }
+      /// Returns the `foo` message, or `None` when it is absent.
       pub fn foo(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::Foo<'a>> {
         ((self.rp_presence & (1 << 3)) != 0).then_some(&self.foo)
       }
+      /// Returns `ser`, which is 0 when it is absent.
       pub fn ser(&self) -> crate::gluenames::common::gluenames::rp__ser {
         self.ser
       }
+      /// Returns `state`, which is 0 when it is absent.
       pub fn state(&self) -> crate::gluenames::common::gluenames::rp__state {
         self.state
       }
+      /// Returns the `empty` message, or `None` when it is absent.
       pub fn empty(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::rp_v<'a>> {
         ((self.rp_presence & (1 << 4)) != 0).then_some(&self.empty)
       }
+      /// Returns the `rest` message, or `None` when it is absent.
       pub fn rest(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::rp_rest<'a>> {
         ((self.rp_presence & (1 << 5)) != 0).then_some(&self.rest)
       }
@@ -1454,12 +1478,14 @@ pub mod arena {
 
     /// The `gluenames.rp_rt` package.
     pub mod rp_rt {
+      /// A `gluenames.rp_rt.rp_rt` message, decoded into an arena by [`decode`](Self::decode).
       pub struct rp_rt<'a> {
         v: i32,
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
       impl<'a> rp_rt<'a> {
+        /// Returns `v`, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
         }
@@ -1497,12 +1523,14 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(rp_rt);
 
+      /// A `gluenames.rp_rt.Sub` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Sub<'a> {
         inner: crate::gluenames::arena::gluenames::rp_rt::rp_rt<'a>,
         rp_presence: u8,
       }
 
       impl<'a> Sub<'a> {
+        /// Returns the `inner` message, or `None` when it is absent.
         pub fn inner(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::rp_rt::rp_rt<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
         }

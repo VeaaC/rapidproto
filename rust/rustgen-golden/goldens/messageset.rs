@@ -14,6 +14,7 @@ pub mod arena {
 
   /// The `ms` package.
   pub mod ms {
+    /// A `ms.Outer` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Outer<'a> {
       ordinary: i32,
       container: crate::messageset::arena::ms::outer::Container<'a>,
@@ -21,9 +22,11 @@ pub mod arena {
     }
 
     impl<'a> Outer<'a> {
+      /// Returns `ordinary`, or `None` when it is absent.
       pub fn ordinary(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.ordinary)
       }
+      /// Returns the `container` message, or `None` when it is absent.
       pub fn container(&self) -> ::core::option::Option<&crate::messageset::arena::ms::outer::Container<'a>> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(&self.container)
       }
@@ -71,6 +74,7 @@ pub mod arena {
 
     /// Types declared in `ms.Outer`.
     pub mod outer {
+      /// A `ms.Outer.Container` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Container<'a> {
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
@@ -151,12 +155,14 @@ pub mod arena {
       }
     }
 
+    /// A `ms.Ext` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Ext<'a> {
       s: ::rapidproto::ProtoStr<'a>,
       rp_presence: u8,
     }
 
     impl<'a> Ext<'a> {
+      /// Returns `s`, or `None` when it is absent.
       pub fn s(&self) -> ::core::option::Option<::rapidproto::ProtoStr<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoStr::new_truncating(self.s.as_bytes()));
         if (self.rp_presence & (1 << 0)) == 0 {

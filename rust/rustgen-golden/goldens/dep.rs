@@ -72,6 +72,7 @@ pub mod arena {
 
   /// The `dep` package.
   pub mod dep {
+    /// A `dep.Dep` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Dep<'a> {
       v: i32,
       de: crate::dep::common::dep::DepEnum,
@@ -80,9 +81,11 @@ pub mod arena {
     }
 
     impl<'a> Dep<'a> {
+      /// Returns `v`, or `None` when it is absent.
       pub fn v(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
       }
+      /// Returns `de`, or `None` when it is absent.
       pub fn de(&self) -> ::core::option::Option<crate::dep::common::dep::DepEnum> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.de)
       }

@@ -17,6 +17,7 @@ pub mod arena {
 
     /// The `collide.Option` package.
     pub mod Option {
+      /// A `collide.Option.Opt` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Opt<'a> {
         v: i32,
         rp_presence: u8,
@@ -24,6 +25,7 @@ pub mod arena {
       }
 
       impl<'a> Opt<'a> {
+        /// Returns `v`, or `None` when it is absent.
         pub fn v(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
         }
@@ -59,12 +61,14 @@ pub mod arena {
 
       ::rapidproto::impl_decode_owned!(Opt);
 
+      /// A `collide.Option.U8` message, decoded into an arena by [`decode`](Self::decode).
       pub struct U8<'a> {
         nested: crate::collide_option::arena::collide::Option::u8::In<'a>,
         rp_presence: u8,
       }
 
       impl<'a> U8<'a> {
+        /// Returns the `nested` message, or `None` when it is absent.
         pub fn nested(&self) -> ::core::option::Option<&crate::collide_option::arena::collide::Option::u8::In<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
         }
@@ -102,12 +106,14 @@ pub mod arena {
 
       /// Types declared in `collide.Option.U8`.
       pub mod u8 {
+        /// A `collide.Option.U8.In` message, decoded into an arena by [`decode`](Self::decode).
         pub struct In<'a> {
           v: i32,
           _marker: ::core::marker::PhantomData<&'a ()>,
         }
 
         impl<'a> In<'a> {
+          /// Returns `v`, which is 0 when it is absent.
           pub fn v(&self) -> i32 {
             self.v
           }
@@ -221,12 +227,14 @@ pub mod arena {
         }
       }
 
+      /// A `collide.Option.U32` message, decoded into an arena by [`decode`](Self::decode).
       pub struct U32<'a> {
         nested: crate::collide_option::arena::collide::Option::u32::In<'a>,
         rp_presence: u8,
       }
 
       impl<'a> U32<'a> {
+        /// Returns the `nested` message, or `None` when it is absent.
         pub fn nested(&self) -> ::core::option::Option<&crate::collide_option::arena::collide::Option::u32::In<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
         }
@@ -264,12 +272,14 @@ pub mod arena {
 
       /// Types declared in `collide.Option.U32`.
       pub mod u32 {
+        /// A `collide.Option.U32.In` message, decoded into an arena by [`decode`](Self::decode).
         pub struct In<'a> {
           v: i32,
           _marker: ::core::marker::PhantomData<&'a ()>,
         }
 
         impl<'a> In<'a> {
+          /// Returns `v`, which is 0 when it is absent.
           pub fn v(&self) -> i32 {
             self.v
           }
@@ -383,12 +393,14 @@ pub mod arena {
         }
       }
 
+      /// A `collide.Option.Bool` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Bool<'a> {
         nested: crate::collide_option::arena::collide::Option::bool::In<'a>,
         rp_presence: u8,
       }
 
       impl<'a> Bool<'a> {
+        /// Returns the `nested` message, or `None` when it is absent.
         pub fn nested(&self) -> ::core::option::Option<&crate::collide_option::arena::collide::Option::bool::In<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
         }
@@ -426,12 +438,14 @@ pub mod arena {
 
       /// Types declared in `collide.Option.Bool`.
       pub mod bool {
+        /// A `collide.Option.Bool.In` message, decoded into an arena by [`decode`](Self::decode).
         pub struct In<'a> {
           v: i32,
           _marker: ::core::marker::PhantomData<&'a ()>,
         }
 
         impl<'a> In<'a> {
+          /// Returns `v`, which is 0 when it is absent.
           pub fn v(&self) -> i32 {
             self.v
           }

@@ -75,6 +75,7 @@ pub mod arena {
 
   /// The `al` package.
   pub mod al {
+    /// A `al.Point` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Point<'a> {
       x: i32,
       y: i32,
@@ -82,9 +83,11 @@ pub mod arena {
     }
 
     impl<'a> Point<'a> {
+      /// Returns `x`, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
       }
+      /// Returns `y`, which is 0 when it is absent.
       pub fn y(&self) -> i32 {
         self.y
       }
@@ -134,6 +137,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Point);
 
+    /// A `al.Big` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Big<'a> {
       a: u64,
       b: u64,
@@ -142,12 +146,15 @@ pub mod arena {
     }
 
     impl<'a> Big<'a> {
+      /// Returns `a`, which is 0 when it is absent.
       pub fn a(&self) -> u64 {
         self.a
       }
+      /// Returns `b`, which is 0 when it is absent.
       pub fn b(&self) -> u64 {
         self.b
       }
+      /// Returns `c`, which is 0 when it is absent.
       pub fn c(&self) -> u64 {
         self.c
       }
@@ -209,11 +216,13 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Big);
 
+    /// A `al.HasString` message, decoded into an arena by [`decode`](Self::decode).
     pub struct HasString<'a> {
       s: ::rapidproto::ProtoStr<'a>,
     }
 
     impl<'a> HasString<'a> {
+      /// Returns `s`, which is empty when it is absent.
       pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
         self.s
       }
@@ -251,12 +260,14 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(HasString);
 
+    /// A `al.BoolWrap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct BoolWrap<'a> {
       rp_presence: u8,
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
     impl<'a> BoolWrap<'a> {
+      /// Returns `value`, which is `false` when it is absent.
       pub fn value(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
       }
@@ -294,15 +305,18 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(BoolWrap);
 
+    /// A `al.SelfRef` message, decoded into an arena by [`decode`](Self::decode).
     pub struct SelfRef<'a> {
       next: ::core::option::Option<&'a crate::arena_layout::arena::al::SelfRef<'a>>,
       v: i32,
     }
 
     impl<'a> SelfRef<'a> {
+      /// Returns the `next` message, or `None` when it is absent.
       pub fn next(&self) -> ::core::option::Option<&'a crate::arena_layout::arena::al::SelfRef<'a>> {
         self.next
       }
+      /// Returns `v`, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
       }
@@ -350,6 +364,7 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(SelfRef);
 
+    /// A `al.Layout` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Layout<'a> {
       big: i64,
       small: i32,
@@ -371,24 +386,31 @@ pub mod arena {
     }
 
     impl<'a> Layout<'a> {
+      /// Returns `b1`, which is `false` when it is absent.
       pub fn b1(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
       }
+      /// Returns `big`, which is 0 when it is absent.
       pub fn big(&self) -> i64 {
         self.big
       }
+      /// Returns `b2`, which is `false` when it is absent.
       pub fn b2(&self) -> bool {
         (self.rp_presence & (1 << 1)) != 0
       }
+      /// Returns `small`, which is 0 when it is absent.
       pub fn small(&self) -> i32 {
         self.small
       }
+      /// Returns `opt`, or `None` when it is absent.
       pub fn opt(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(self.opt)
       }
+      /// Returns `name`, which is empty when it is absent.
       pub fn name(&self) -> ::rapidproto::ProtoStr<'a> {
         self.name
       }
+      /// Returns `oname`, or `None` when it is absent.
       pub fn oname(&self) -> ::core::option::Option<::rapidproto::ProtoStr<'a>> {
         let mut rp_v = ::core::option::Option::Some(::rapidproto::ProtoStr::new_truncating(self.oname.as_bytes()));
         if (self.rp_presence & (1 << 3)) == 0 {
@@ -396,36 +418,48 @@ pub mod arena {
         }
         rp_v
       }
+      /// Returns `color`, which is 0 when it is absent.
       pub fn color(&self) -> crate::arena_layout::common::al::Color {
         self.color
       }
+      /// Returns the `pt` message, or `None` when it is absent.
       pub fn pt(&self) -> ::core::option::Option<&crate::arena_layout::arena::al::Point<'a>> {
         ((self.rp_presence & (1 << 4)) != 0).then_some(&self.pt)
       }
+      /// Returns the `bg` message, or `None` when it is absent.
       pub fn bg(&self) -> ::core::option::Option<&'a crate::arena_layout::arena::al::Big<'a>> {
         self.bg
       }
+      /// Returns the `hs` message, or `None` when it is absent.
       pub fn hs(&self) -> ::core::option::Option<&'a crate::arena_layout::arena::al::HasString<'a>> {
         self.hs
       }
+      /// Returns the `flag` message, or `None` when it is absent.
       pub fn flag(&self) -> ::core::option::Option<&crate::arena_layout::arena::al::BoolWrap<'a>> {
         ((self.rp_presence & (1 << 5)) != 0).then_some(&self.flag)
       }
+      /// Returns the elements of `nums`, in input order.
       pub fn nums(&self) -> &'a [i32] {
         self.nums.as_slice()
       }
+      /// Returns the elements of `points`, in input order.
       pub fn points(&self) -> &'a [crate::arena_layout::arena::al::Point<'a>] {
         self.points.as_slice()
       }
+      /// Returns the elements of `labels`, in input order.
       pub fn labels(&self) -> &'a [::rapidproto::ProtoStr<'a>] {
         self.labels.as_slice()
       }
+      /// Returns the entries of the `counts` map.
       pub fn counts(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32> {
         self.counts
       }
+      /// Returns the entries of the `grid` map.
       pub fn grid(&self) -> ::rapidproto::MapView<'a, i32, crate::arena_layout::arena::al::Point<'a>> {
         self.grid
       }
+      /// Returns the member of the `choice` oneof that the input set last, or `None` if it set
+      /// none.
       pub fn choice(&self) -> ::core::option::Option<&crate::arena_layout::arena::al::layout::Choice<'a>> {
         self.choice.as_ref()
       }
@@ -668,8 +702,11 @@ pub mod arena {
       /// The `choice` oneof of `al.Layout`.
       #[derive(Debug)]
       pub enum Choice<'a> {
+        /// The `ci` field.
         Ci(i32),
+        /// The `cs` field.
         Cs(::rapidproto::ProtoStr<'a>),
+        /// The `cp` field.
         Cp(&'a crate::arena_layout::arena::al::Point<'a>),
       }
     }
