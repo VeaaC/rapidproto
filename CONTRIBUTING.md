@@ -372,9 +372,10 @@ C++ and the Rust crates release separately. For a C++ release:
    `CMakeLists.txt` and in [`ports/rapidproto/vcpkg.json`](ports/rapidproto/vcpkg.json), renames
    `## Unreleased` in `CHANGELOG.md` to `## x.y.z - YYYY-MM-DD`, and updates the version wherever
    [docs/integration.md](docs/integration.md) mentions it. A minor release also gets a
-   `### Breaking` entry saying that `find_package(rapidproto x.y)` and a Conan reference to the
-   previous version need the new one. Rerun `tests/regen_goldens.sh` and
-   `build-wasm.sh` in it too, since every generated header and `version.hpp` carry the version.
+   `### Breaking` entry saying that `find_package` with the previous minor version no longer
+   finds the package, so that call and a Conan reference need the new version. Rerun
+   `tests/regen_goldens.sh` and `build-wasm.sh` in it too, since every generated header and
+   `version.hpp` carry the version.
 2. Tag the merged commit on `main` as `v<version>` and push the tag.
    [`release.yml`](.github/workflows/release.yml) reruns the checks for each platform, refuses to
    publish if `rapidprotoc --version` doesn't match the tag, and publishes a GitHub Release that

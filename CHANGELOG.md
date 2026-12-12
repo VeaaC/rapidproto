@@ -2,9 +2,8 @@
 
 Each C++ release of RapidProto gets a section below with the changes users will notice. That
 takes in `rapidprotoc`, the code it generates, the runtime headers, the CMake package, the release
-downloads, the Conan recipe and the vcpkg port. The Rust crates have their own version
-numbers and aren't listed here; Rust users can start from the README's
-[Rust quick start](README.md#rust).
+downloads, the Conan recipe and the vcpkg port. The Rust crates have their own version numbers
+and aren't listed here; Rust users can start from the README's [Rust quick start](README.md#rust).
 
 Until 1.0, a minor release may break compatibility and a patch release doesn't. Each break is
 listed under its release together with what you need to change. From 1.0 on, only a major release
@@ -68,8 +67,8 @@ line and your schemas.
   dispatch. Decoded values don't change.
 - Compile errors for handler mistakes say "handler" instead of "callback" and spell types as you'd
   write them in code:
-  `a handler for field 'Person::id' has the wrong value type (expected Person::id::Value)`. The
-  `static_assert`s in `Arena::create` and `Arena::allocate_array` say that the call takes only
+  `a handler for field 'Person::id' has the wrong value type (expected Person::id::Value)`.
+- The `static_assert`s in `Arena::create` and `Arena::allocate_array` say that the call takes only
   trivially destructible types, where they used to say that arena objects are never destructed.
 
 ### Fixed
@@ -78,12 +77,12 @@ line and your schemas.
   symlink loop or an over-long path. The first is an error that gives the system's reason
   (`Permission denied`), and the other two are passed over for the next `-I` directory.
 - When an `-I` directory holds a directory with the imported file's name, the search moves on to
-  the next `-I` directory. Before, the directory was read as an empty schema and the
-  importing file failed with an unresolved type.
-- The compile error for a partly generic streaming handler used to suggest an `(auto, auto)`
+  the next `-I` directory. Before, the directory was read as an empty schema and the importing
+  file failed with an unresolved type.
+- The compile error for a partially generic streaming handler used to suggest an `(auto, auto)`
   catch-all, which never receives map fields. It now gives the handler's exact parameters, or the
-  catch-all `(auto, const auto&...) -> void`. If a message has map fields, give a two-parameter
-  catch-all a `const auto&...` pack.
+  catch-all `(auto, const auto&...) -> void`. If a message has map fields, rewrite a
+  two-parameter catch-all in that form.
 - A decode profile that starts with a UTF-8 byte order mark no longer fails on line 1 with
   `unknown directive`.
 - The warning that headers aren't regenerated when an imported `.proto` changes (Makefile generators
