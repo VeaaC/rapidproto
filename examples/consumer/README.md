@@ -46,7 +46,7 @@ decoders come from a second `rapidproto_generate()` target, which writes them to
 drops `sides`, so the profiled `Shape` has no `sides()` to call. It keeps `origin` as raw bytes
 borrowed from the input, and `lean_main.cpp` decodes them into a `Point` only when it needs one.
 
-## Starting a project from it
+## Starting your own project
 
 [`CMakeLists.txt`](https://github.com/VeaaC/rapidproto/blob/main/examples/consumer/CMakeLists.txt)
 calls [`rapidproto_generate()`](../../docs/integration.md#cmake-integration) once for each set of
@@ -59,8 +59,8 @@ and a C++17 compiler.
 
 When you configure `CMakeLists.txt` on its own, as you would a copy, its first block sets up the
 project and finds an installed RapidProto with `find_package()`. Inside RapidProto's build that
-block is skipped. To build the example that way, install RapidProto from the build above into a
-prefix and point the example at it:
+block is skipped. To build the example that way, run `cmake --install` on the build above and
+point the example at the prefix:
 
 ```sh
 cmake --install build/release --prefix <prefix>

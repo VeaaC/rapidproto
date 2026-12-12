@@ -20,7 +20,8 @@ ctest --test-dir build/release -R rapidproto_osmstat
 build/release/examples/osm-pbf/osmstat-arena examples/osm-pbf/testdata/mini.osm.pbf
 ```
 
-On the fixture, both programs print:
+On the fixture, both programs print this to standard output, with their timings on standard
+error:
 
 ```text
 blocks           2
@@ -73,4 +74,5 @@ MIT license text and the copyright, 2010 Scott A. Crosby.
 
 For Rust,
 [`rust/examples/osm-pbf`](https://github.com/VeaaC/rapidproto/blob/main/rust/examples/osm-pbf/README.md)
-has the same tool as one program, `osmstat`, with a `--stream` flag.
+has the same tool as one program, `osmstat`, which uses the streaming decoder when you pass
+`--stream`.

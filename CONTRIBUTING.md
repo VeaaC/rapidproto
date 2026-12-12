@@ -191,10 +191,10 @@ The diff shows what your change did to the generated code, including anything yo
 Commit the goldens with the change. [`tests/regen_goldens.sh`](tests/regen_goldens.sh) builds
 `build/gcc/rapidprotoc` with the gcc preset first. For the streaming, arena and dump goldens, it
 and the two scripts it calls overwrite each committed file and fail if one is no longer produced.
-A file that doesn't exist yet, they skip without a word. So for a new streaming, arena or dump
+They skip a file that doesn't exist yet, without a word. So for a new streaming, arena or dump
 golden, add its schema to the script that makes it, write the first version with `rapidprotoc`,
-then rerun the script. The test binary, which the script runs last, writes all the other goldens,
-including the Rust ones and any new ones.
+then rerun the script. The run writes all the other goldens from scratch, including the Rust ones
+and any new ones.
 
 Fixtures are the inputs tests read, such as the test schemas in [`tests/corpus/`](tests/corpus/),
 the encoded messages in [`tests/wire_fixtures/`](tests/wire_fixtures/) and the small OSM file in
