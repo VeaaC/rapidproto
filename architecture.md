@@ -70,8 +70,8 @@ Naming is kept consistent across the code and docs:
 - **decoder.** The generated type a user calls (`rp::arena::pkg::Msg`, `rp::stream::pkg::Msg`).
   "Parser" is reserved for the schema front-end.
 
-[docs/dumper.md](docs/dumper.md) describes the debug dumper, docs/integration.md the
-[generated files](docs/integration.md#file-names) and the
+[docs/dumper.md](docs/dumper.md) describes the debug dumper. The generated files are listed under
+[file names](docs/integration.md#file-names) in docs/integration.md, which also describes the
 [common header](docs/integration.md#the-output-directory).
 
 ## Orientation
@@ -153,8 +153,11 @@ coexistence glue. Each has a reference section in Part II:
 - **Front-end** (`lexer` → `parser` → `resolver` → semantic passes → `SymbolTable`). Turns `.proto` text
   into a normalized, fully-resolved AST that captures everything decode-relevant and nothing else.
   It's
-  built as **parser combinators** returning `Result<T>`; if that idiom is unfamiliar, skim the
-  [Foundations](#foundations) primer before the front-end code. See [Front-end](#front-end).
+  built as **parser combinators** returning `Result<T>`; if that idiom is unfamiliar, read the
+  comments in [`range.hpp`](include/rapidproto/range.hpp),
+  [`result.hpp`](include/rapidproto/result.hpp) and
+  [`source_id.hpp`](include/rapidproto/source_id.hpp) before the front-end code. See
+  [Front-end](#front-end).
 - **Wire reader** (`runtime.hpp`). A type-agnostic, fully-validating pull reader of the binary wire
   format, with no AST dependency; the hot path both models build on. See [Wire
   reader](#wire-reader).
@@ -183,16 +186,12 @@ parsing each), returning a `ResolvedFileSet` (files in topological order - impor
 importer). `analyze(file_set)` then runs four in-place semantic passes and returns a `SymbolTable`. Both
 return `Result<T>` and stop at the first error.
 
-The lexer, the AST, the parser and the import resolver are described in the comments of
-[`lexer.hpp`](include/rapidproto/lexer.hpp), [`ast.hpp`](include/rapidproto/ast.hpp),
-[`parser.hpp`](include/rapidproto/parser.hpp) and [`resolver.hpp`](include/rapidproto/resolver.hpp),
-and the embedded well-known types in [`wellknown/embed_wellknown.py`](wellknown/embed_wellknown.py).
-
-### Foundations
-
-`Range<T>`, `Result<T>` with `RP_TRY`, and `SourceId` are described in the comments of
-[`range.hpp`](include/rapidproto/range.hpp), [`result.hpp`](include/rapidproto/result.hpp) and
-[`source_id.hpp`](include/rapidproto/source_id.hpp).
+The lexer, the AST, the parser and the import resolver are described in the comments of their
+headers and sources: [`lexer.hpp`](include/rapidproto/lexer.hpp),
+[`ast.hpp`](include/rapidproto/ast.hpp), [`parser.hpp`](include/rapidproto/parser.hpp) and
+`src/parser.cpp`, [`resolver.hpp`](include/rapidproto/resolver.hpp) and `src/resolver.cpp`. The
+embedded well-known types are described in
+[`wellknown/embed_wellknown.py`](wellknown/embed_wellknown.py).
 
 ### Combinators (`combinators.hpp`, header-only)
 
@@ -301,7 +300,8 @@ The emitter (`generator.cpp`, the project's largest file) is a flat collection o
 from a proto name.
 
 - **Shells first, then decode bodies.** All struct shells are emitted before any out-of-line
-  **`rp_decode_into`** body (so forward and cyclic references are complete types). Each body is assembled from
+  **`rp_decode_into`** body (so forward and cyclic references are complete types). Each body is
+  assembled from
   per-field *arms* (`emit_singular_arm` / `emit_repeated_arm` / `emit_map_arm`; `emit_oneof_arm`
   remains only for unthreadable oneof members - groups and numbers past the 2-byte tag range),
   wrapped by growable-array setup/finalize and the transient required-field bitmask.
@@ -314,9 +314,6 @@ single constant with a rationale comment:
 
 - **Repeated strategy: single-pass growable.** A two-pass exact-size variant (pre-count, then fill)
   cut memory to ≈ 0.35× protoc's but cost ≈ +65 % decode time, so it was rejected.
-- An if-chain in place of the dispatch `switch`, and a `memcpy` for a single fixed-width field,
-  both looked faster and turned out to be [placement](docs/benchmark-method.md#code-placement)
-  artifacts; neither was adopted.
 - The arena chunk cap (`kMaxChunk`, 96 KiB) and the inline-sub-message cutoff (16 bytes) were swept
   with [`tests/bench_arena.cpp`](tests/bench_arena.cpp), whose knob-tuning comment gives the
   measurements.
@@ -328,8 +325,8 @@ single constant with a rationale comment:
   (`google/{ads/googleads/v21/services/reach_plan_service, cloud/dialogflow/v2/session,
   cloud/aiplatform/v1/prediction_service, container/v1beta1/cluster_service, rpc/status,
   type/datetime, longrunning/operations, api/httpbody}.proto`, g++-13 `-O3 -DNDEBUG`). Two of the
-  totals are censored, at different caps, so they bound the trend rather than measure it: at budget 32 one
-  schema hadn't finished after 240 s, and unbounded the total passed 430 s with two schemas stopped
+  totals are censored, at different caps, so they bound the trend rather than measure it: at budget
+  32 one schema hadn't finished after 240 s, and unbounded the total passed 430 s with two schemas stopped
   at 120 s, one of which alone needs more than 280 s. On throughput no decode regression was found.
   The arms that read lower decode leaf messages whose code is identical at every budget, and a
   cross-build comparison carries too much [placement noise](docs/benchmark-method.md#code-placement)
@@ -340,8 +337,8 @@ single constant with a rationale comment:
 ## Debug dumper emitter
 
 The output format is described in [docs/dumper.md](docs/dumper.md), and the generator and its
-runtime in the comments of [`dumpgen/generator.hpp`](include/rapidproto/dumpgen/generator.hpp) and
-[`dump_runtime.hpp`](include/rapidproto/dump_runtime.hpp).
+runtime in the comments of [`dumpgen/generator.hpp`](include/rapidproto/dumpgen/generator.hpp),
+`src/dumpgen/generator.cpp` and [`dump_runtime.hpp`](include/rapidproto/dump_runtime.hpp).
 
 ## Shared emitter infrastructure
 
@@ -373,7 +370,9 @@ generator-agnostic pieces (the `codegen/` module; neither emitter depends on the
 
 [docs/optimizations.md](docs/optimizations.md#field-order-threading) explains the loop shape, and
 the comments in [`codegen/emit.hpp`](include/rapidproto/codegen/emit.hpp) cover the probe order and
-the fields that can't be threaded.
+the fields that can't be threaded. An if-chain in place of the hub `switch`, and a `memcpy` for a
+single fixed-width field, both looked faster and turned out to be
+[placement](docs/benchmark-method.md#code-placement) artifacts; neither was adopted.
 
 **Targets.** `rapidproto_lib` (front-end + wire reader) underlies everything; `rapidproto_codegen_lib`
 (the shared layer + the embedded `runtime.hpp` text) builds on it; `rapidproto_streamgen_lib`,
@@ -494,8 +493,8 @@ reflected (a documented simplification; decoders accept both wire forms).
 - Type resolution uses progressive scope search rather than protobuf's first-component-binds rule; for
   valid input the result is identical (shadowing edge cases `protoc` rejects are not diagnosed).
 - The parser is over-permissive where `protoc` would reject (`optional`/`required` in editions, `extend` in
-  proto3, `import option` in any syntax, `export` and `local` under any edition), which is harmless
-  under trust-protoc. The same applies to
+  proto3, `import option`, `export` and `local` in any syntax), which is harmless under
+  trust-protoc. The same applies to
   `group`: the cardinality is optional where the spec makes it mandatory, the name is not required
   to start uppercase, groups are not gated to proto2, and a `group G` beside a field `g` is deduped
   rather than refused. A oneof body is the one position that matches the spec exactly, since

@@ -9,7 +9,7 @@ largest real schema in the fetched corpus -- 103k lines, 2223 generated decoders
 `Instance` decoder whose object is 646,334 bytes of `.text` against 163,864 when built with
 `-DRP_FLATTEN=` (3.9x), taking 99s to compile against 9s. It therefore exercises the question of
 whether that code growth costs THROUGHPUT and not only build time -- a question this benchmark
-narrows but does not settle; the comparison is still open.
+narrows but does not settle.
 
 Unlike descriptor.proto, compute.proto has no naturally-occurring payload, so this synthesizes a
 plausible one: an instance with many attached disks, network interfaces, labels, service

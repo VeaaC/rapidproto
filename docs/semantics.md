@@ -49,8 +49,8 @@ A decode fails on bytes that break the wire format, for example a tag with field
 longer than ten bytes or a length that runs past the end of the input. A varint can take more bytes
 than its value needs and still be valid, as long as it stays within ten bytes. A value of 1 sent as
 `0x81 0x00` instead of `0x01` reads as 1, as it does in protobuf. Tags and lengths are varints too,
-and RapidProto reads an over-long one of up to ten bytes like its short form, where protobuf stops
-at five.
+and RapidProto reads an over-long one of up to ten bytes like its short form, where libprotobuf for
+C++ rejects one longer than five.
 
 The arena decoder reads the whole input and fails on malformed bytes anywhere in it, in
 sub-messages, packed fields and map entries as well. It only steps over the contents of fields that
