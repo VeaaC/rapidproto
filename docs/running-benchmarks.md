@@ -118,6 +118,15 @@ Before you believe a surprising result, compare a commit with itself
 machine. `experiment` won't start while `git status` lists any change, untracked files included, or
 with `RAPIDPROTO_BENCH_ONLY` set.
 
+## Comparing two versions in one binary
+
+A change smaller than the [placement noise](benchmark-method.md#code-placement) between two builds
+doesn't show up when you compare their snapshots. To measure it, keep the old version of the code
+under another name in the same program and time it as a second arm of the same scenario, beside the
+new one. The two still sit at different addresses, and that alone can make one of them faster, so
+build the program a second time with the two versions swapped in the source. Trust a difference only
+if it follows the new version in both builds.
+
 ## Environment variables
 
 The programs read these variables with or without `bench.py`:
