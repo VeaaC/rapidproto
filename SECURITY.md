@@ -12,9 +12,9 @@ untrusted input and may be malformed.
 
 No input, well-formed or not, can make a decoder crash, hang, read or write out of bounds, recurse
 without bound or reach undefined behavior. CI checks this with fuzzing under sanitizers, which
-covers every decoder except the Rust streaming one. In Rust a panic counts as a crash. The promise covers the C++
-decoders, the C++ runtime headers, the generated Rust code and the `rapidproto` crate. The crate's
-docs have a section on
+covers every decoder except the Rust streaming one. In Rust a panic counts as a crash. The
+promise covers the C++ decoders, the C++ runtime headers, the generated Rust code and the
+`rapidproto` crate. The crate's docs have a section on
 [untrusted input](https://docs.rs/rapidproto/latest/rapidproto/#untrusted-input). The promise also
 covers the code you run on a decoded message: the accessors, `rapidproto::dump` from
 the C++ [debug dumper](https://github.com/VeaaC/rapidproto/blob/main/docs/dumper.md), and the
@@ -23,8 +23,8 @@ generated Rust `Debug` impls and opt-in serde `Serialize` impls.
 When a decoder reads
 [malformed input](https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md#malformed-input),
 the decode fails with an error. Not every decode reads every byte, though, and malformed bytes in
-the parts a decode skips don't fail it. The streaming decoder doesn't look inside a sub-message that no handler
-decodes, for example, and a
+the parts a decode skips don't fail it. The streaming decoder doesn't look inside a sub-message
+that no handler decodes, for example, and a
 [decode profile](https://github.com/VeaaC/rapidproto/blob/main/docs/profiles.md) skips the fields
 it drops.
 
