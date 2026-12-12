@@ -16,9 +16,9 @@ covers every decoder except the Rust streaming one. In Rust a panic counts as a 
 promise covers the C++ decoders, the C++ runtime headers, the generated Rust code and the
 `rapidproto` crate. The crate's docs have a section on
 [untrusted input](https://docs.rs/rapidproto/latest/rapidproto/#untrusted-input). The promise also
-covers the code you run on a decoded message: the accessors, `rapidproto::dump` from
-the C++ [debug dumper](https://github.com/VeaaC/rapidproto/blob/main/docs/dumper.md), and the
-generated Rust `Debug` impls and opt-in serde `Serialize` impls.
+covers the code you run on a decoded message: the accessors, `rapidproto::dump` from the C++
+[debug dumper](https://github.com/VeaaC/rapidproto/blob/main/docs/dumper.md), and the generated
+Rust `Debug` impls and opt-in serde `Serialize` impls.
 
 When a decoder reads
 [malformed input](https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md#malformed-input),
@@ -38,18 +38,18 @@ In the arena, a decoded message can be many times larger than its input. Once an
 decode that would go past it fails; without one, the arena keeps growing. The streaming decoder
 doesn't allocate, so any allocation during a streaming decode comes from your handlers.
 
-For the promise to hold, in C++ and in Rust alike, you have to:
+In C++ and in Rust alike, you have to:
 
 1. Set a capacity limit with `Arena::set_capacity_limit` on each arena that receives untrusted
-   input, and decode into it with `decode`. `decode_owned` creates an arena of its own, which you
+   input, and pass that arena to `decode`. `decode_owned` creates an arena of its own, which you
    can't limit.
 2. If a streaming handler follows a recursive schema, make it count the levels and stop at a limit
    of its own, as the [C++](https://github.com/VeaaC/rapidproto/blob/main/docs/streaming.md#sub-messages)
    and [Rust](https://docs.rs/rapidproto/latest/rapidproto/stream/index.html#untrusted-input)
    docs show.
 3. Decode on a thread with enough stack for 100 levels of nesting. A debug build, or a recursive
-   message type with many fields, can outgrow a spawned Rust thread's default stack or the 1 MB of
-   a Windows program. The
+   message type with many fields, can outgrow a spawned Rust thread's default stack or the 1 MB
+   stack a Windows program gets by default. The
    [decoding rules](https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md#malformed-input)
    give a measured example, and the README the linker flag for a
    [bigger stack on Windows](https://github.com/VeaaC/rapidproto/blob/main/README.md#compatibility).

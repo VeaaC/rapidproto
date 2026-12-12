@@ -1,8 +1,8 @@
 # Contributing to RapidProto
 
-To get a change into RapidProto you build it with two pinned compilers, run `./check.sh` until
-every check passes, then open a pull request against `main`, where CI runs those checks and more
-on other platforms. Read Part I of [architecture.md](architecture.md) before you change any code.
+RapidProto is written in C++17. To get a change in, you build it with two pinned compilers, run
+`./check.sh` until every check passes, then open a pull request against `main`, where CI runs
+those checks and more on other platforms. Read Part I of [architecture.md](architecture.md) before you change any code.
 It takes about ten minutes and covers the terms, the core model and the subsystem map. Part II is
 reference for one subsystem at a time. If you're planning a feature, check
 [Known limitations and non-goals](architecture.md#known-limitations-and-non-goals) first. The
@@ -95,7 +95,8 @@ without turning the gate red: `differential` when `protoc` or the protobuf bindi
 `corpus` when nothing has been fetched. The summary reports such a stage as "ran but self-skipped
 (missing tool or data)".
 
-Given an argument, `check.sh` runs `fix` or one of three tiers, each a fixed set of checks:
+The default gate is one tier, a fixed set of checks. Given an argument, `check.sh` runs `fix` or
+one of three other tiers:
 
 - `./check.sh fix` applies clang-format to your files, then runs the default gate. You don't need
   a plain `./check.sh` after it.
@@ -192,8 +193,8 @@ Commit the goldens with the change. [`tests/regen_goldens.sh`](tests/regen_golde
 `build/gcc/rapidprotoc` with the gcc preset first. For the streaming, arena and dump goldens, it
 and the two scripts it calls overwrite each committed file and fail if one is no longer produced.
 They skip a file that doesn't exist yet, without a word. So for a new streaming, arena or dump
-golden, add its schema to the script that makes it, write the first version with `rapidprotoc`,
-then rerun the script. The run writes all the other goldens from scratch, including the Rust ones
+golden, add its schema to the script that makes it, create the golden as an empty file, then
+rerun the script. The run writes all the other goldens from scratch, including the Rust ones
 and any new ones.
 
 Fixtures are the inputs tests read, such as the test schemas in [`tests/corpus/`](tests/corpus/),
@@ -327,8 +328,9 @@ googleapis, libosmium and protozero in `build/corpus`, which git ignores. The wh
 
 Fetch all of it, to the default destination, since the gate and the tests look only in
 `build/corpus`. With nothing fetched, the corpus checks skip. They fail if a source is off its pin,
-or if the corpus is partial, with some sources fetched and a schema source missing. Fetching with
-`--only`, or fetching just protozero and libosmium for the benchmarks, leaves a partial corpus.
+or if the corpus is partial, with some sources fetched but one of the two protobuf releases or
+googleapis missing. Fetching with `--only`, or fetching just protozero and libosmium for the
+benchmarks, leaves a partial corpus.
 
 `./check.sh deep` runs the sweep. To run it alone, as CI's corpus job does:
 

@@ -7,17 +7,19 @@ reads the file with the arena decoder and
 [`osmstat_stream.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_stream.cpp)
 with the streaming decoder; they build into `osmstat-arena` and `osmstat-stream`. The manual's
 page [Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and the two
-programs, then runs them on a real extract.
+programs, then
+[runs them on a real extract](../../docs/osm-pbf.md#building-and-running).
 
 The programs need zlib, though RapidProto itself doesn't. Without it, CMake skips the example with
 a message. Inside the repository the example is built along with the tests, and those are on by
-default. Build both programs, run the test, then point a program at a file:
+default. Build both programs, run the test, then point the programs at a file:
 
 ```sh
 cmake --preset release
 cmake --build --preset release --target osmstat-arena osmstat-stream
 ctest --test-dir build/release -R rapidproto_osmstat
 build/release/examples/osm-pbf/osmstat-arena examples/osm-pbf/testdata/mini.osm.pbf
+build/release/examples/osm-pbf/osmstat-stream examples/osm-pbf/testdata/mini.osm.pbf
 ```
 
 On the fixture, both programs print this to standard output, with their timings on standard
@@ -55,9 +57,9 @@ cmake -S examples/osm-pbf -B build/osm-installed -DCMAKE_PREFIX_PATH=<prefix>
 cmake --build build/osm-installed && ctest --test-dir build/osm-installed
 ```
 
-The programs on the main branch can call functions that aren't in a release yet. If you
-[install a release](../../docs/integration.md#getting-the-helper) instead, build this directory
-as it is at that release's tag.
+If you [install a release](../../docs/integration.md#getting-the-helper) instead, build this
+directory as it is at that release's tag, because the programs here may call functions the release
+doesn't have.
 
 ## Headers and schema
 
@@ -72,7 +74,8 @@ are copied unchanged from [OSM-binary](https://github.com/openstreetmap/OSM-bina
 listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Each file's header carries its
 MIT license text and the copyright, 2010 Scott A. Crosby.
 
-For Rust,
+## The Rust version
+
+In Rust, a single `osmstat` in
 [`rust/examples/osm-pbf`](https://github.com/VeaaC/rapidproto/blob/main/rust/examples/osm-pbf/README.md)
-has the same tool as one program, `osmstat`, which uses the streaming decoder when you pass
-`--stream`.
+does both jobs. It reads with the arena decoder unless you pass `--stream`.

@@ -4,7 +4,7 @@ This directory is a small C++ project that generates RapidProto decoders from a 
 and builds two programs with them. Build it as it stands, or copy it to start a project of your
 own.
 
-Inside the repository, the example builds along with RapidProto's tests, which are on by default.
+The example is part of RapidProto's own build whenever the tests are on, as they are by default.
 From the repository root, build the two programs and let CTest run them:
 
 ```sh
@@ -50,17 +50,31 @@ borrowed from the input, and `lean_main.cpp` decodes them into a `Point` only wh
 
 [`CMakeLists.txt`](https://github.com/VeaaC/rapidproto/blob/main/examples/consumer/CMakeLists.txt)
 calls [`rapidproto_generate()`](../../docs/integration.md#cmake-integration) once for each set of
-decoders, and each program links the target that call creates. In a copy, point `PROTOS` and
-`IMPORT_DIRS` at your own schemas and rename the targets and source files. The generated headers
-are named after the schema files, so `main.cpp` includes `message.rp.hpp` and
-`message.rp.stream.hpp`. If you don't need a decode profile, drop the second
+decoders, and each program links the target that call creates. The first call and its program:
+
+```cmake
+rapidproto_generate(rapidproto_example_schema
+  GENERATOR both
+  PROTOS ${CMAKE_CURRENT_SOURCE_DIR}/proto/message.proto
+  IMPORT_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/proto)
+
+add_executable(rapidproto_example_consumer main.cpp)
+target_compile_features(rapidproto_example_consumer PRIVATE cxx_std_17)
+target_link_libraries(rapidproto_example_consumer PRIVATE rapidproto_example_schema)
+```
+
+In a copy, point `PROTOS` and `IMPORT_DIRS` at your own schemas and rename the targets and source
+files. The generated headers are named after the schema files, so `main.cpp` includes
+`message.rp.hpp` and `message.rp.stream.hpp`. If you don't need a decode profile, drop the second
 `rapidproto_generate()` call and the program that uses it. The project needs CMake 3.21 or newer
 and a C++17 compiler.
 
 When you configure `CMakeLists.txt` on its own, as you would a copy, its first block sets up the
 project and finds an installed RapidProto with `find_package()`. Inside RapidProto's build that
-block is skipped. To build the example that way, run `cmake --install` on the build above and
-point the example at the prefix:
+block is skipped. To build RapidProto inside your own project instead, replace that line with
+FetchContent, as [Getting the helper](../../docs/integration.md#getting-the-helper) shows. To build
+the example against an installed RapidProto, run `cmake --install` on the build above and point
+the example at the prefix:
 
 ```sh
 cmake --install build/release --prefix <prefix>
@@ -69,5 +83,4 @@ cmake --build build/consumer-installed && ctest --test-dir build/consumer-instal
 ```
 
 The example on the main branch can use functions that no release has yet. To build it against an
-[installed release](../../docs/integration.md#getting-the-helper), take the example from that
-release's tag.
+installed release, take the example from that release's tag.
