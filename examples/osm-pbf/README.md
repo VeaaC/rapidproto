@@ -6,8 +6,7 @@ OpenStreetMap PBF file.
 reads the file with the arena decoder and
 [`osmstat_stream.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_stream.cpp)
 with the streaming decoder; they build into `osmstat-arena` and `osmstat-stream`. The manual's
-page [Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and the two
-programs, then
+page on reading OpenStreetMap files walks through the format and the two programs, then
 [runs them on a real extract](../../docs/osm-pbf.md#building-and-running).
 
 The programs need zlib, though RapidProto itself doesn't. Without it, CMake skips the example with
@@ -46,6 +45,10 @@ a 377-byte file. It also expects both programs to fail on a truncated copy, and 
 [`make_fixture.py`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/testdata/make_fixture.py)
 still writes the same file. Without Python 3, CMake leaves the test out.
 
+In Rust, a single `osmstat` in
+[`rust/examples/osm-pbf`](https://github.com/VeaaC/rapidproto/blob/main/rust/examples/osm-pbf/README.md)
+does both jobs. It reads with the arena decoder unless you pass `--stream`.
+
 ## Building against an installed RapidProto
 
 To build the example on its own, install RapidProto from the build above into a prefix, then
@@ -73,9 +76,3 @@ and
 are copied unchanged from [OSM-binary](https://github.com/openstreetmap/OSM-binary) v1.7.0 and
 listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Each file's header carries its
 MIT license text and the copyright, 2010 Scott A. Crosby.
-
-## The Rust version
-
-In Rust, a single `osmstat` in
-[`rust/examples/osm-pbf`](https://github.com/VeaaC/rapidproto/blob/main/rust/examples/osm-pbf/README.md)
-does both jobs. It reads with the arena decoder unless you pass `--stream`.

@@ -71,10 +71,8 @@ and a C++17 compiler.
 
 When you configure `CMakeLists.txt` on its own, as you would a copy, its first block sets up the
 project and finds an installed RapidProto with `find_package()`. Inside RapidProto's build that
-block is skipped. To build RapidProto inside your own project instead, replace that line with
-FetchContent, as [Getting the helper](../../docs/integration.md#getting-the-helper) shows. To build
-the example against an installed RapidProto, run `cmake --install` on the build above and point
-the example at the prefix:
+block is skipped. To build the example against an installed RapidProto, run `cmake --install` on
+the build above and point the example at the prefix:
 
 ```sh
 cmake --install build/release --prefix <prefix>
@@ -82,5 +80,8 @@ cmake -S examples/consumer -B build/consumer-installed -DCMAKE_PREFIX_PATH=<pref
 cmake --build build/consumer-installed && ctest --test-dir build/consumer-installed
 ```
 
-The example on the main branch can use functions that no release has yet. To build it against an
-installed release, take the example from that release's tag.
+If you'd rather not install RapidProto,
+[Getting the helper](../../docs/integration.md#getting-the-helper) shows the FetchContent lines
+that take the `find_package()` call's place. Either way, the example on the main branch can use
+functions that no release has yet, so to build it against a release, installed or fetched, take
+the example from that release's tag.

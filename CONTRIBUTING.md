@@ -1,7 +1,7 @@
 # Contributing to RapidProto
 
-RapidProto is written in C++17. To get a change in, you build it with two pinned compilers, run
-`./check.sh` until every check passes, then open a pull request against `main`, where CI runs
+The generator and the C++ runtime are written in C++17. To get a change in, you build it with two
+pinned compilers, run `./check.sh` until every check passes, then open a pull request against `main`, where CI runs
 those checks and more on other platforms. Read Part I of [architecture.md](architecture.md)
 before you change any code. It takes about ten minutes and covers the terms, the core model and
 the subsystem map. Part II is reference for one subsystem at a time. If you're planning a feature,
@@ -194,8 +194,8 @@ Commit the goldens with the change. [`tests/regen_goldens.sh`](tests/regen_golde
 and the two scripts it calls overwrite each committed file and fail if one is no longer produced.
 They skip a file that doesn't exist yet, without a word. So for a new streaming, arena or dump
 golden, add its schema to the script that makes it, create the golden as an empty file, then
-rerun the script. The run writes all the other goldens from scratch, including the Rust ones
-and any new ones.
+rerun `tests/regen_goldens.sh`. That run writes all the other goldens from scratch, including the
+Rust ones and any new ones.
 
 Fixtures are the inputs tests read, such as the test schemas in [`tests/corpus/`](tests/corpus/),
 the encoded messages in [`tests/wire_fixtures/`](tests/wire_fixtures/) and the small OSM file in
