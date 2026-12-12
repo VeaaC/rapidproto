@@ -231,7 +231,7 @@ setup `app` needs. The generator runs before `main.cpp` is compiled. Because `sh
 output directory on the include path, `main.cpp` can include `"shop/order.rp.hpp"` and
 `"shop/order.rp.stream.hpp"` directly. The library also gives `app` the `cxx_std_17` compile
 feature. That's only a minimum; a project built as C++20 stays on C++20. The
-[consumer example](../examples/consumer) is a complete project set up this way.
+[starter CMake project](../examples/consumer) is a complete project set up this way.
 
 A target's headers come from a single `rapidprotoc` run with all of its `PROTOS` as entries. The
 build reruns it after an edit to one of those schemas, to a schema they import or to a `FIELD_MODES`

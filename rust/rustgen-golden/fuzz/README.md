@@ -1,41 +1,58 @@
 # Fuzzing the arena decoder
 
-A [`cargo-fuzz`](https://rust-fuzz.github.io/book/cargo-fuzz.html) harness that drives arbitrary
-(untrusted) bytes through the generated arena `decode()` paths under AddressSanitizer — the
-never-crash / no-UB gate for hostile input. It mirrors the C++ `tests/fuzz/fuzz_arena.cpp`: one
-target, `fuzz_arena`, decodes each input through five generated decoders whose arms differ most
-(rich proto3, the wire-feature surface, `>64`-required, `--unknown-present`, and the field-modes
-profile with a deferred raw-payload decode).
+The `rapidproto-fuzz` crate holds the [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz)
+target [`fuzz_arena`](fuzz_targets/fuzz_arena.rs). It feeds each input to several generated arena
+decoders built with AddressSanitizer. After each successful decode it reads every field by
+formatting the message with `Debug` into a byte-counting sink. The decoders are the committed
+goldens in [`rust/rustgen-golden/goldens/`](../goldens/), pulled in by the `rustgen-golden`
+crate with `include!`. They're the same code the generator writes for these schemas in a user's
+build. The target is part of the testing behind
+[the security promise for malformed input](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md#testing).
+The decoded messages cover:
 
-The decoders under test are the committed goldens in `../goldens/` (included by `rustgen-golden`),
-so this fuzzes the decoders a consumer compiles.
+- proto3 strings, repeated fields, maps and oneofs, with recursion up to the depth limit
+- proto2 groups, packed fields and fixed-width fields
+- more than 64 `required` fields, enough for a required mask wider than one word
+- unknown-field tracking
+- a [decode profile](../../../docs/profiles.md) with dropped fields and raw sub-messages, groups
+  among them, followed by a decode of one raw payload in a second arena
 
-## Run
+To run it, you need a nightly toolchain and cargo-fuzz, installed once with
+`cargo install cargo-fuzz`. Then, from `rust/rustgen-golden`:
 
 ```sh
-cargo install cargo-fuzz          # once; needs a nightly toolchain
-cd rust/rustgen-golden
-cargo +nightly fuzz build fuzz_arena                                       # compile under ASan
-cargo +nightly fuzz run fuzz_arena fuzz/corpus/fuzz_arena fuzz/seeds/fuzz_arena  # fuzz
+mkdir -p fuzz/corpus/fuzz_arena
+cargo +nightly fuzz build fuzz_arena
+cargo +nightly fuzz run fuzz_arena fuzz/corpus/fuzz_arena fuzz/seeds/fuzz_arena
 ```
 
-The first dir is libFuzzer's growing corpus (writable, gitignored); the committed `seeds/` dir is
-read-only input. New finds accumulate in `corpus/`, so repeat runs get faster.
+[libFuzzer](https://llvm.org/docs/LibFuzzer.html) adds the inputs it finds to the corpus in
+`fuzz/corpus/`, which is gitignored and kept between runs, so a new run picks up the coverage
+earlier runs reached. It never writes to `fuzz/seeds/`. The four encoded messages there are copies
+from [`tests/wire_fixtures/`](../../../tests/wire_fixtures/) and give it well-formed input to
+mutate; random bytes seldom get a tag and its length right.
 
-If you installed a *prebuilt* `cargo-fuzz` (the release binaries are musl-static), it defaults
-`--target` to musl — whose std you likely don't have and whose static libc ASan rejects. Pass your
-gnu host triple, e.g. `--target x86_64-unknown-linux-gnu`, to both commands (CI does this). A
-`cargo install`-built cargo-fuzz targets your host already and needs no flag.
+A run goes on until it crashes or you stop it. To bound it, pass libFuzzer flags after `--`, such
+as `-- -max_total_time=300` for five minutes or `-- -runs=N` for N inputs.
 
-Add `-- -max_total_time=300` (or `-runs=N`) to bound a run. A crash writes the offending input to
-`fuzz/artifacts/fuzz_arena/`; replay it with `cargo +nightly fuzz run fuzz_arena <path>`.
+A prebuilt Linux cargo-fuzz defaults to a musl target, whose standard library usually isn't
+installed and whose static libc ASan rejects. With one of those, add
+`--target x86_64-unknown-linux-gnu` (or your host's gnu triple) to every `build` and `run`, as CI
+does. A cargo-fuzz built by `cargo install` already targets the host.
 
-CI runs `fuzz build` as an always-on compile gate plus a short seeded smoke; a deeper run is a
-local / manual step, as with the C++ deep tier.
+## Crashes
 
-## Seeds
+A crash stops the run and saves the input in `fuzz/artifacts/fuzz_arena/`, which is gitignored
+too. To replay it, pass the file in place of the directories:
 
-`seeds/fuzz_arena/` holds the binary wire fixtures reused from `tests/wire_fixtures` — real
-protobuf wire encodings whose valid tag/length framing random bytes rarely produce, so they
-bootstrap coverage of the decoder arms faster. The growing corpus (`corpus/`), `artifacts/`, and
-`target/` are gitignored.
+```sh
+cargo +nightly fuzz run fuzz_arena fuzz/artifacts/fuzz_arena/<file>
+```
+
+## CI
+
+The `fuzz` job in [`rust-ci.yml`](../../../.github/workflows/rust-ci.yml) runs on every pull
+request and every push to main, with the latest nightly and a prebuilt cargo-fuzz. It builds the
+target, then fuzzes from the seeds for 30 seconds. A crash fails the job, and so does any input
+that takes more than ten seconds. Longer runs happen locally, as they do for the
+[C++ fuzzers](../../../CONTRIBUTING.md#fuzzing).

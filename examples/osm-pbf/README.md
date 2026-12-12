@@ -1,44 +1,59 @@
-# OSM PBF showcase
+# OSM PBF statistics
 
-The same statistics tool for OpenStreetMap's planet file format, written twice - once per
-decode model, in separate files so each reads on its own:
+This example is one statistics tool for OpenStreetMap PBF files, written once for each decoder in
+a file of its own.
+[`osmstat_arena.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_arena.cpp)
+uses the arena decoder and
+[`osmstat_stream.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_stream.cpp)
+the streaming decoder; they build into `osmstat-arena` and `osmstat-stream`. Both print the same
+element counts, bounding box and most common tag keys. The manual's page
+[Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and the two
+programs, then runs them on a real extract. In Rust, one
+[`osmstat`](https://github.com/VeaaC/rapidproto/blob/main/rust/examples/osm-pbf/README.md) does
+both jobs and switches to the streaming decoder on `--stream`.
 
-- [`osmstat_arena.cpp`](osmstat_arena.cpp) materializes each `PrimitiveBlock` into an arena
-  and walks it as contiguous arrays. The packed delta-coded `sint64` columns decode straight
-  into `int64` arrays; every stringtable entry is a borrowed `string_view`.
-- [`osmstat_stream.cpp`](osmstat_stream.cpp) materializes nothing: callbacks per field,
-  delta accumulators in locals. It decodes each block twice; [docs/osm-pbf.md](../../docs/osm-pbf.md)
-  explains why.
-
-Both print identical statistics (counts, tags, bbox, top tag keys) on stdout; a CTest holds
-them to a hand-derived golden on [`testdata/mini.osm.pbf`](testdata/mini.osm.pbf), which in
-turn must reproduce byte-for-byte from [`testdata/make_fixture.py`](testdata/make_fixture.py).
-
-The manual page [Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and
-both programs, and shows how to run them on real data.
-
-The schema ([`proto/fileformat.proto`](proto/fileformat.proto),
-[`proto/osmformat.proto`](proto/osmformat.proto)) is vendored from
-[OSM-binary](https://github.com/openstreetmap/OSM-binary) v1.7.0. Both files are MIT
-(Scott A. Crosby); the license text is in each file's header and in the repository's
-THIRD_PARTY_NOTICES.md.
-
-## Building and running
-
-Needs zlib - a dependency of this example, not of RapidProto; without it the example skips
-itself. In-tree (the default when the RapidProto tests are enabled):
+The programs need zlib, though RapidProto itself doesn't. Without it, CMake skips the example with
+a message. Inside the repository the example is built along with the tests, and those are on by
+default. Build both programs, run the test, then point a program at a file:
 
 ```sh
-cmake --preset release && cmake --build --preset release --target osmstat-arena osmstat-stream
-ctest --test-dir build/release -R rapidproto_osmstat    # the fixture test
+cmake --preset release
+cmake --build --preset release --target osmstat-arena osmstat-stream
+ctest --test-dir build/release -R rapidproto_osmstat
+build/release/examples/osm-pbf/osmstat-arena examples/osm-pbf/testdata/mini.osm.pbf
 ```
 
-To run them on a real extract, see the manual's
-[building and running](../../docs/osm-pbf.md#building-and-running).
+In the test, what each program prints for
+[`testdata/mini.osm.pbf`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/testdata/mini.osm.pbf),
+a 377-byte file, must match totals worked out by hand. The test also expects both programs to fail
+on a truncated copy, and checks that
+[`make_fixture.py`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/testdata/make_fixture.py)
+still writes the same file. Without Python 3, CMake leaves the test out.
 
-Standalone against an installed RapidProto, like the consumer example:
+## Building against an installed RapidProto
+
+To build the example on its own, install RapidProto from the build above into a prefix, then
+configure this directory against it:
 
 ```sh
-cmake -S examples/osm-pbf -B osm-build -DCMAKE_PREFIX_PATH=<prefix>
-cmake --build osm-build && ctest --test-dir osm-build
+cmake --install build/release --prefix <prefix>
+cmake -S examples/osm-pbf -B build/osm-installed -DCMAKE_PREFIX_PATH=<prefix>
+cmake --build build/osm-installed && ctest --test-dir build/osm-installed
 ```
+
+On main, the programs can call functions that aren't in a release yet. If you
+[install a release](../../docs/integration.md#getting-the-helper) instead, build this directory
+from the tag you installed.
+
+## Headers and schema
+
+[`pbf_input.hpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/pbf_input.hpp)
+reads the file's blobs and inflates the compressed ones with zlib.
+[`osm_stats.hpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osm_stats.hpp)
+holds the counters both programs fill and prints them. The schema files,
+[`proto/fileformat.proto`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/proto/fileformat.proto)
+and
+[`proto/osmformat.proto`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/proto/osmformat.proto),
+are copied unchanged from [OSM-binary](https://github.com/openstreetmap/OSM-binary) v1.7.0 and
+listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Each file's header carries its
+MIT license text and the copyright, 2010 Scott A. Crosby.

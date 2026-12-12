@@ -204,7 +204,7 @@ it.
 
 Because generated headers have the same names under every profile, each profile of a schema needs
 its own output directory (in CMake, its own `rapidproto_generate` target). The
-[consumer example](../examples/consumer/CMakeLists.txt) builds its schema twice like this, and
+[starter CMake project](../examples/consumer/CMakeLists.txt) builds its schema twice like this, and
 [`lean_main.cpp`](../examples/consumer/lean_main.cpp) uses the profiled copy. Don't include
 headers from both directories in one source file. Each directory has its own
 [copy of the runtime](integration.md#the-output-directory), and the two copies clash.
