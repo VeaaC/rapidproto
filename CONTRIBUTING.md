@@ -140,15 +140,15 @@ The `format` stage checks all hand-written C++ against clang-format-20: everythi
 Conan test package. Only the vendored Catch2 and the generated `src/wellknown_generated.cpp` are
 exempt. clang-format doesn't rewrap comments. Keep them within 100 columns yourself.
 
-No input bytes may crash a decoder or the runtime or lead to undefined behaviour. Schemas are
+No input bytes may crash a decoder or the runtime or lead to undefined behavior. Schemas are
 trusted, but the schema reader still has to answer a malformed one with a diagnostic, which is
 what [`fuzz_parser`](#fuzzing) checks. [SECURITY.md](SECURITY.md#threat-model) has the threat
 model.
 
 Some additions have to be registered before the checks pass:
 
-- A new `tests/test_*.cpp` goes into `add_executable(rapidproto_tests ...)` in `CMakeLists.txt`
-  and needs at least one test case.
+- A new `tests/test_*.cpp` goes into `add_executable(rapidproto_tests ...)` in
+  [`CMakeLists.txt`](CMakeLists.txt) and needs at least one test case.
 - A new public header under `include/rapidproto/` gets an `#include` in
   [`src/header_self_contained.cpp`](src/header_self_contained.cpp).
 - A new or renamed page under `docs/` goes into
@@ -237,8 +237,8 @@ cargo fmt --all --check
 
 Commit what the first two write. `rapidproto_tests` compares the Rust goldens' text, but nothing in
 `check.sh` compiles them, and a regenerated golden can break a Rust test that never mentions it.
-`rust-ci.yml` runs more than these two commands, including Miri and an MSRV build, and fails on
-any clippy warning.
+`rust-ci.yml` runs more than the two `cargo` commands, including Miri and an MSRV build, and
+fails on any clippy warning.
 
 `build-wasm.sh` only works with wasi-sdk 34.0, installed in `/opt/wasi-sdk` or wherever `WASI_SDK`
 points. Rust CI's wasm-blob job shows where to download it.
