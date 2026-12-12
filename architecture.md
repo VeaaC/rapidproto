@@ -106,8 +106,8 @@ past 64 bits becomes a double, and float overflow saturates. Options are interpr
 reading `descriptor.proto`, which is embedded only so that schemas importing it resolve.
 
 Trusting the schema doesn't excuse a crash. A schema the reader can't read fails with a
-diagnostic, never a crash, which the `fuzz_parser` fuzzer tests. Declarations and option literals nest at most 50 deep
-(`kMaxParseDepth`). Import chains stop at 100 (`kMaxImportDepth`).
+diagnostic, never a crash, which the `fuzz_parser` fuzzer tests. Declarations and option literals
+nest at most 50 deep (`kMaxParseDepth`). Import chains stop at 100 (`kMaxImportDepth`).
 
 The input isn't trusted. A decode fails on [malformed input](docs/semantics.md#malformed-input) in
 any byte it reads, though some bytes go unread. The streaming decoder passes over a packed field
@@ -140,8 +140,8 @@ them.
   node vector. Moving `file_set` keeps the pointers valid, which is how `cli::resolve_and_analyze`
   returns the set and the table together by value.
 - The choice a grammar loop repeats, such as `message_element` or `file_element`, is a plain
-  function shaped `Range<I> -> Result<Parsed<O, I>>`. Where the choice stays an `auto` combinator, as the
-  lexer's `token_stream()` does, its alternatives built from many nested combinators are plain
+  function shaped `Range<I> -> Result<Parsed<O, I>>`. Where the choice stays an `auto`
+  combinator, as the lexer's `token_stream()` does, its alternatives built from many nested combinators are plain
   functions instead: `string_literal`, `comment` and `numeric_literal`. Written as an `auto`
   combinator, such a rule would have its type spelled into the name of every template
   instantiation around it, giving megabyte symbols and gigabytes of `.debug_str`. The comments in
@@ -450,7 +450,8 @@ tree, with a `common` tree and the `arena` and `stream` trees the build selects.
 mismatch or a wrong module path.
 
 A `NameTable` built over the whole import closure, separate from `CppNameTable`, holds the module
-path and name of every message and enum. A type's definition and every reference to it take them from there.
+path and name of every message and enum. A type's definition and every reference to it take them
+from there.
 [names.hpp](include/rapidproto/rustgen/names.hpp) escapes Rust keywords. From codegen the
 generator takes the `Printer`, the enum prefix rule and the threading rules. Because Rust has
 no `goto`, threading becomes a straight-line prologue that checks the threadable fields in number
