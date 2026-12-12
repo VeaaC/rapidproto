@@ -83,7 +83,8 @@ LIB_SRC=()
 for _s in src/**/*.cpp; do _exempt "$_s" "${TIDY_EXEMPT_SRC[@]}" || LIB_SRC+=("$_s"); done
 TEST_SRC=(tests/test_*.cpp)
 CLI_SRC=(src/main.cpp src/rapidprotoc/main.cpp tests/diffgen/main.cpp)
-EXTRA_SRC=(tests/bench_*.cpp tests/fuzz/**/*.cpp examples/**/*.cpp)
+EXTRA_SRC=(tests/bench_*.cpp tests/fuzz/**/*.cpp examples/**/*.cpp examples/**/*.hpp
+           test_package/*.cpp)
 # Test-helper headers (the dump / temp_dir utilities our tests #include) -- every tests/*.hpp
 # except the exempt amalgam, so a newly-added helper can't silently escape the format gate.
 TEST_HDR=()
