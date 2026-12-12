@@ -15,9 +15,8 @@ sanitizers to check it. In Rust a panic counts as a crash. The promise covers th
 C++ runtime headers, the generated Rust code and the `rapidproto` crate. The crate's docs have a
 section on [untrusted input](https://docs.rs/rapidproto/latest/rapidproto/#untrusted-input). The
 promise also covers the code you run on a decoded message: the accessors, `rapidproto::dump` from
-the C++
-[debug dumper](https://github.com/VeaaC/rapidproto/blob/main/docs/dumper.md), and the generated
-Rust `Debug` impls and opt-in serde `Serialize` impls.
+the C++ [debug dumper](https://github.com/VeaaC/rapidproto/blob/main/docs/dumper.md), and the
+generated Rust `Debug` impls and opt-in serde `Serialize` impls.
 
 When a decoder reads
 [malformed input](https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md#malformed-input),
@@ -29,20 +28,20 @@ it drops.
 
 The arena decoder's
 [depth limit](https://github.com/VeaaC/rapidproto/blob/main/docs/arena.md#depth-limits) makes a
-decode fail once sub-messages and groups are nested over 100 levels. The guarantee assumes the
-thread has stack enough for those 100 levels. How much that takes depends on the build and the
-schema. Unoptimized code or a large recursive message can outgrow the stack of a spawned Rust
-thread, or the 1 MB a Windows program gets unless you
-[link it with a bigger stack](https://github.com/VeaaC/rapidproto/blob/main/README.md#compatibility).
+decode fail once sub-messages and groups are nested over 100 levels. The promise assumes the
+thread has stack enough for those 100 levels. A debug build, or a recursive message type with many
+fields, can need more than a spawned Rust thread's default stack or the 1 MB a Windows program
+starts with. For Windows, the README gives the linker flag for a
+[bigger stack](https://github.com/VeaaC/rapidproto/blob/main/README.md#compatibility).
 
 The streaming decoder has no depth limit for sub-messages, because your handler decodes them by
 calling `decode`. If your schema is recursive, your handlers decide how deep to go and need
 [a limit of their own](https://github.com/VeaaC/rapidproto/blob/main/docs/streaming.md#sub-messages).
 
-In the arena, a decoded message can be many times larger than its input. An arena keeps growing
-unless you give it a
-[capacity limit](https://github.com/VeaaC/rapidproto/blob/main/docs/arena.md#limiting-memory)
-with `Arena::set_capacity_limit`. Then a decode that would pass the limit fails. `decode_owned`
+In the arena, a decoded message can be many times larger than its input. Without a
+[capacity limit](https://github.com/VeaaC/rapidproto/blob/main/docs/arena.md#limiting-memory), an
+arena keeps growing. You set one with `Arena::set_capacity_limit`, and a decode that would pass it
+fails. `decode_owned`
 creates an arena of its own, which you can't limit, so with untrusted input you create and limit
 the arena yourself and call `decode`. The streaming decoder doesn't allocate. Any allocation during
 a streaming decode comes from your handlers.
@@ -56,8 +55,8 @@ a streaming decode comes from your handlers.
 
 ## Out of scope
 
-- A decode that returns a wrong value or accepts malformed input, with none of the effects above.
-  Report it as an ordinary bug in a public issue.
+- A decode that returns a wrong value or accepts malformed input in a part it reads, with none of
+  the effects above. Report it as an ordinary bug in a public issue.
 - Out-of-range values. An `int32` sent a wider varint keeps its low 32 bits and a `bool` sent 2
   reads as true, as in protobuf.
 - Enum numbers the schema doesn't list. Every enum is open, in proto2 as well.

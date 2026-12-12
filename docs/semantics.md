@@ -67,10 +67,10 @@ itself ([C++](streaming.md#sub-messages),
 
 With enough stack for the depth limit, malformed input never crashes a decode. How much stack that
 takes depends on the build and the schema, because each level is a stack frame and a message with
-many fields has a large one. Built with GCC, a recursive message with 300 repeated fields needs
-about 740 KiB for 100 levels with optimization and 4.3 MiB without. A C++ program on Windows gets
-1 MB unless you link it with a [bigger stack](../README.md#compatibility), and a spawned Rust
-thread gets 2 MiB. The C++ decoders and the Rust arena decoders are
+many fields has a large one. A recursive message with 300 repeated fields needs, for 100 levels,
+about 730 KiB built with GCC and optimization, 4.2 MiB without optimization, and 1.5 MiB in a Rust
+release build. Windows starts a C++ program with 1 MB, which the README shows how to
+[raise](../README.md#compatibility), and a spawned Rust thread gets 2 MiB. The C++ decoders and the Rust arena decoders are
 [fuzzed](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md#testing) in CI; the Rust
 streaming decoder isn't.
 
