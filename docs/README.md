@@ -45,8 +45,9 @@ Elsewhere in the repository:
   reader, the C++ generators and the runtime work, what they guarantee, and the known limitations
 - [CONTRIBUTING.md](https://github.com/VeaaC/rapidproto/blob/main/CONTRIBUTING.md): building,
   testing and submitting a change
-- [SECURITY.md](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md): how to report a
-  vulnerability privately, the supported releases, and the threat model
+- [SECURITY.md](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md): what you must do to
+  decode untrusted input safely, how to report a vulnerability privately, and the supported
+  releases
 - [CHANGELOG.md](https://github.com/VeaaC/rapidproto/blob/main/CHANGELOG.md): the compatibility
   policy and the changes in each C++ release
 - [rust/README.md](https://github.com/VeaaC/rapidproto/blob/main/rust/README.md): the crates in
