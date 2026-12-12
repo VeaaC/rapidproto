@@ -59,7 +59,7 @@ stage is one check, named by a short key. The default gate runs these:
 | Stage | What it checks |
 |---|---|
 | `format` | The hand-written C++ matches clang-format-20 (a dry run) |
-| `docs` | Relative links and anchors in tracked Markdown files, both manual indexes listing every page under `docs/`, and a few checks for outdated code names |
+| `docs` | Relative links and anchors in tracked Markdown files, a link to every `docs/` page from `README.md` and `docs/README.md`, and a few checks for outdated code names |
 | `fixtures` | Shell and Python syntax, test-file and public-header registration, the embedded well-known types, `tests/check_fixture_coverage.sh` |
 | `gcc`, `clang` | A build with zero warnings, `rapidproto_tests`, a test case from every test file, the two programs in [`examples/consumer`](examples/consumer/); `gcc` also runs [`tests/streamgen_compile_bench.sh`](tests/streamgen_compile_bench.sh) `--check` and the [decode profile](docs/profiles.md) link check |
 | `cf` | Compile-fail tests for the streaming decoder, the arena decoder and the [debug dumper](docs/dumper.md) |
@@ -153,8 +153,9 @@ Some additions have to be registered before the checks pass:
   [`src/header_self_contained.cpp`](src/header_self_contained.cpp).
 - A new or renamed page under `docs/` goes into the page lists in [docs/README.md](docs/README.md)
   and the README's [Documentation](README.md#documentation) section, and into
-  [`.github/pages/_data/nav.yml`](.github/pages/_data/nav.yml). The `docs` stage checks the two
-  lists, and the site check checks the sidebar.
+  [`.github/pages/_data/nav.yml`](.github/pages/_data/nav.yml). The `docs` stage fails if
+  `README.md` or `docs/README.md` doesn't link the page, and the site check fails if the sidebar
+  leaves it out.
 
 [CHANGELOG.md](CHANGELOG.md) records user-visible changes to `rapidprotoc`, the CMake package and
 the runtime headers. The Rust crates aren't in it. If your pull request changes any of those in a
