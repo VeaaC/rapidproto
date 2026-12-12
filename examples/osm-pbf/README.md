@@ -1,16 +1,13 @@
 # OSM PBF statistics
 
-This example is one statistics tool for OpenStreetMap PBF files, written once for each decoder in
-a file of its own.
+The two programs here print the same element counts, bounding box and most common tag keys for an
+OpenStreetMap PBF file.
 [`osmstat_arena.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_arena.cpp)
-uses the arena decoder and
+reads the file with the arena decoder and
 [`osmstat_stream.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/osmstat_stream.cpp)
-the streaming decoder; they build into `osmstat-arena` and `osmstat-stream`. Both print the same
-element counts, bounding box and most common tag keys. The manual's page
-[Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and the two
-programs, then runs them on a real extract. In Rust, one
-[`osmstat`](https://github.com/VeaaC/rapidproto/blob/main/rust/examples/osm-pbf/README.md) does
-both jobs and switches to the streaming decoder on `--stream`.
+with the streaming decoder; they build into `osmstat-arena` and `osmstat-stream`. The manual's
+page [Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and the two
+programs, then runs them on a real extract.
 
 The programs need zlib, though RapidProto itself doesn't. Without it, CMake skips the example with
 a message. Inside the repository the example is built along with the tests, and those are on by
@@ -23,10 +20,26 @@ ctest --test-dir build/release -R rapidproto_osmstat
 build/release/examples/osm-pbf/osmstat-arena examples/osm-pbf/testdata/mini.osm.pbf
 ```
 
-In the test, what each program prints for
+On the fixture, both programs print:
+
+```text
+blocks           2
+nodes            4 (dense 3, plain 1)
+ways             1 (refs 3)
+relations        1 (members 2)
+tags             7 (nodes 4, ways 2, relations 1)
+metadata rows    5
+id sum           0000000000002ee9
+bbox             lat [53.0000000, 53.0000020]  lon [8.7999999, 8.8000020]
+distinct keys    3
+  key amenity                  3
+  key highway                  2
+  key name                     2
+```
+
+The test checks both programs against these totals, worked out by hand for
 [`testdata/mini.osm.pbf`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/testdata/mini.osm.pbf),
-a 377-byte file, must match totals worked out by hand. The test also expects both programs to fail
-on a truncated copy, and checks that
+a 377-byte file. It also expects both programs to fail on a truncated copy, and checks that
 [`make_fixture.py`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/testdata/make_fixture.py)
 still writes the same file. Without Python 3, CMake leaves the test out.
 
@@ -57,3 +70,7 @@ and
 are copied unchanged from [OSM-binary](https://github.com/openstreetmap/OSM-binary) v1.7.0 and
 listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Each file's header carries its
 MIT license text and the copyright, 2010 Scott A. Crosby.
+
+For Rust,
+[`rust/examples/osm-pbf`](https://github.com/VeaaC/rapidproto/blob/main/rust/examples/osm-pbf/README.md)
+has the same tool as one program, `osmstat`, with a `--stream` flag.

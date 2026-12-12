@@ -139,7 +139,7 @@ def main():
     # pattern does not match -- would leave this green having validated nothing. 100, not a
     # comfortable 50: architecture.md alone carries ~50, so a lower floor tolerated losing every
     # OTHER page's links. (A per-file floor would be stronger still, but two pages --
-    # SECURITY.md, THIRD_PARTY_NOTICES.md -- legitimately carry zero relative links.)
+    # SECURITY.md, THIRD_PARTY_NOTICES.md -- legitimately carry next to no relative links.)
     if checked < 100:
         print(f">> only {checked} relative links matched the inline pattern -- the docs' link "
               "style changed, and this check no longer sees them")

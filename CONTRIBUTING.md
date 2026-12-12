@@ -1,10 +1,10 @@
 # Contributing to RapidProto
 
 To get a change into RapidProto you build it with two pinned compilers, run `./check.sh` until
-every check passes, then open a pull request, where CI runs those checks and more on other
-platforms. Read Part I of [architecture.md](architecture.md) before you change any code. It takes
-about ten minutes and covers the terms, the core model and the subsystem map. Part II is reference
-for one subsystem at a time. If you're planning a feature, check
+every check passes, then open a pull request against `main`, where CI runs those checks and more
+on other platforms. Read Part I of [architecture.md](architecture.md) before you change any code.
+It takes about ten minutes and covers the terms, the core model and the subsystem map. Part II is
+reference for one subsystem at a time. If you're planning a feature, check
 [Known limitations and non-goals](architecture.md#known-limitations-and-non-goals) first. The
 README's [When not to use RapidProto](README.md#when-not-to-use-rapidproto) lists what it doesn't
 do.
@@ -53,8 +53,8 @@ don't need any of them to build, test or pass `./check.sh`.
 ./check.sh
 ```
 
-`./check.sh` is the gate. It has to be green, with every stage passing, before you commit. Each
-stage is one check, named by a short key. The default gate runs these:
+`./check.sh` is the gate, and every one of its stages has to pass before you commit. Each stage is
+one check, named by a short key. The default gate runs these:
 
 | Stage | What it checks |
 |---|---|
@@ -95,7 +95,7 @@ without turning the gate red: `differential` when `protoc` or the protobuf bindi
 `corpus` when nothing has been fetched. The summary reports such a stage as "ran but self-skipped
 (missing tool or data)".
 
-`check.sh` also takes an argument. Apart from `fix`, each one names a tier, a fixed set of checks:
+Given an argument, `check.sh` runs `fix` or one of three tiers, each a fixed set of checks:
 
 - `./check.sh fix` applies clang-format to your files, then runs the default gate. You don't need
   a plain `./check.sh` after it.
@@ -189,11 +189,12 @@ git diff
 
 The diff shows what your change did to the generated code, including anything you didn't intend.
 Commit the goldens with the change. [`tests/regen_goldens.sh`](tests/regen_goldens.sh) builds
-`build/gcc/rapidprotoc` with the gcc preset first. It and the scripts it calls overwrite the
-committed streaming, arena and dump goldens and fail if one is no longer produced, but they skip a
-new one without a word. For a new golden, add its schema to the script that makes it, make the
-first version with `rapidprotoc`, then rerun the script. The regen run itself creates the other
-goldens, the Rust ones included.
+`build/gcc/rapidprotoc` with the gcc preset first. It treats the streaming, arena and dump
+goldens differently from the rest. For those, it and the two scripts it calls overwrite each
+committed file and fail if one is no longer produced, but they skip a file that doesn't exist yet
+without a word. So for a new streaming, arena or dump golden, add its schema to the script that
+makes it, write the first version with `rapidprotoc`, then rerun the script. The test binary,
+which the script runs last, writes every other golden, the Rust ones included, new ones too.
 
 Fixtures are the inputs tests read, such as the test schemas in [`tests/corpus/`](tests/corpus/),
 the encoded messages in [`tests/wire_fixtures/`](tests/wire_fixtures/) and the small OSM file in
@@ -325,9 +326,9 @@ googleapis, libosmium and protozero in `build/corpus`, which git ignores. The wh
 100 MB. `--list` shows the sources and their pins without touching the network.
 
 Fetch all of it, to the default destination, since the gate and the tests look only in
-`build/corpus`. An empty corpus makes the corpus checks skip, but they fail if any source is off
-its pin, or if anything is fetched while a schema source is missing. Fetching with `--only`, or
-fetching just protozero and libosmium for the benchmarks, leaves a corpus like that.
+`build/corpus`. With nothing fetched, the corpus checks skip. They fail if a source is off its pin,
+or if the corpus is partial, with some sources fetched and a schema source missing. Fetching with
+`--only`, or fetching just protozero and libosmium for the benchmarks, leaves a partial corpus.
 
 `./check.sh deep` runs the sweep. To run it alone, as CI's corpus job does:
 
