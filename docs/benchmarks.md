@@ -264,7 +264,7 @@ The C++ benchmarks build only on Linux, where the harness reads the CPU's counte
   [Building protobuf](running-benchmarks.md#building-protobuf) shows. Its `protoc --version` prints
   `libprotoc 35.1`.
 - The
-  [fetched corpus](https://github.com/VeaaC/rapidproto/blob/main/CONTRIBUTING.md#the-real-world-schema-corpus),
+  [fetched corpus](https://github.com/VeaaC/rapidproto/blob/main/CONTRIBUTING.md#the-fetched-corpus),
   for protozero 1.8.2, upb, libosmium, Google's payloads and `compute Instance`, a 40,498-byte
   message of googleapis' `compute.proto` that the Rust and C++ comparison uses. Without the corpus
   the benchmarks use any protozero that's installed. The OpenStreetMap payloads also need the Bremen

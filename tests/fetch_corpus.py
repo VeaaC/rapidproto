@@ -16,7 +16,7 @@ fetches nothing and needs no network. Git ignores the fetched files, and the pro
 none of them.
 """
 
-# Why the corpus exists and how to bump a pin: CONTRIBUTING.md, "The real-world schema corpus".
+# Why the corpus exists and how to bump a pin: CONTRIBUTING.md, "The fetched corpus".
 
 from __future__ import annotations
 

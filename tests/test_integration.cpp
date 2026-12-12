@@ -21,9 +21,8 @@ using namespace rapidproto;  // NOLINT(google-build-using-namespace): test conve
 
 namespace {
 
-// The real-world corpus lives in the gitignored build/corpus, fetched at pinned refs by
-// tests/fetch_corpus.py. Nothing is vendored, so a contributor is never required to download
-// it; these cases SKIP (not silently pass) when it is absent.
+// The fetched corpus lives in the gitignored build/corpus (CONTRIBUTING.md, "The fetched
+// corpus"); these cases skip, rather than pass, when it is absent.
 //
 // Every case is tagged `[.corpus]`: the leading dot HIDES it from a default
 // `rapidproto_tests` run, so a machine that HAS fetched the corpus still doesn't pay for it

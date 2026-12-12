@@ -1,219 +1,383 @@
 # Contributing to RapidProto
 
-RapidProto is a **decode-only** Protobuf decoder + code generator for C++17 and Rust (see
-[Rust](#rust)). Before changing anything, skim [architecture.md](architecture.md); Part I is a
-~10-minute tour of the pipeline, the two decode models (arena + streaming), and the invariants a
-change must not break.
+To get a change into RapidProto you build it with two pinned compilers, run `./check.sh` until
+every check passes, then open a pull request, where CI runs those checks and more on other
+platforms. Read Part I of [architecture.md](architecture.md) before you change any code. It takes
+about ten minutes and covers the terms, the core model and the subsystem map. Part II is reference
+for one subsystem at a time. If you're planning a feature, check
+[Known limitations and non-goals](architecture.md#known-limitations-and-non-goals) first.
+RapidProto only decodes, and the README's
+[When not to use RapidProto](README.md#when-not-to-use-rapidproto) lists what that leaves out.
 
-## Toolchain
+## Tools
 
-The quality gate pins specific versions, so install:
+`./check.sh` needs these installed:
 
-- **gcc-13** and the **clang-20** suite (`clang-20`, `clang-format-20`, `clang-tidy-20`,
-  `llvm-cov-20`). Both compilers are required; the gate builds and tests on each.
-- **CMake ≥ 3.21** (for the presets) and a build tool (Ninja or Make).
-- For the benchmarks: `libprotobuf-dev` + `protozero`. Drive them with `tests/bench.py` (`run` to
-  snapshot both decoders, `table` to render, `diff`/`experiment` to compare); read the
-  [Decoder performance](architecture.md#decoder-performance) section first for how to read the numbers
-  (placement noise, cyc/B vs the placement-invariant ins/B, pinning to one core). The current headline
-  numbers live in [docs/benchmarks.md](docs/benchmarks.md) - update it first when they change, and
-  keep the README's headline claims in step.
-- `tests/compile_bench.py` measures the other half of what a code generator costs its user: how long
-  the generated decoders take to **compile**, how big the resulting `.text` is, and the compiler's
-  peak RSS. Same `run` / `table` / `diff` shape. `bench.py run`/`experiment` embed this sweep into
-  their snapshots with `--compile` (opt-in - the sweep needs `/usr/bin/time`, `objdump`, and both
-  pinned compilers) and **gate** it in `diff`; standalone it stays an investigation tool - a
-  single arena TU takes ~15 seconds on gcc.
+- `g++-13` and `clang++-20`, which the `gcc` and `clang` presets in
+  [`CMakePresets.json`](CMakePresets.json) name. [`check.sh`](check.sh) configures both presets
+  before anything else and stops if either fails.
+- `clang-format-20` and `clang-tidy-20`
+- CMake 3.21 or newer with Ninja or Make. The presets leave the generator to CMake, which uses
+  Make unless you set `CMAKE_GENERATOR=Ninja`.
+- bash 4.4 or newer. With an older bash, `check.sh` exits and points you at
+  `tests/system_build_test.sh`, covered at the end of [The quality gate](#the-quality-gate).
+- `python3` and `git`
 
-## Building
+The rest is optional. [The differential test](#the-differential-test) needs `protoc` and
+protobuf's Python bindings, plus plain `g++` for its harnesses unless you pass `--cxx`. It also
+uses `cargo` and `rustc` if they're installed. `./check.sh deep` needs `llvm-cov-20`,
+`llvm-profdata-20` and clang-20's libFuzzer and sanitizer runtimes. CI installs its tools with
+[`.github/actions/setup-toolchain/action.yml`](.github/actions/setup-toolchain/action.yml), which
+is the full package list.
+
+## Building and testing
 
 ```sh
-cmake --preset gcc        # or: clang
+cmake --preset gcc
 cmake --build --preset gcc
 ./build/gcc/rapidproto_tests
 ```
 
+That's a Debug build in `build/gcc` with warnings as errors, followed by the Catch2 suite. The
+`clang` preset builds in `build/clang`. Without the pinned compilers, the `default` (Debug) and
+`release` presets use your system compiler with `-Werror` off.
+
+The first configure prints some `rapidproto: ... skipping ...` lines about benchmark programs that
+need [the fetched corpus](#the-fetched-corpus) or an OSM extract. You don't need either to build,
+test or pass `./check.sh`.
+
 ## The quality gate
 
-`./check.sh` is the one-stop bar and **must be green before you commit** (on macOS, where the
-full gate cannot run - it needs bash >= 4.4 and the pinned gcc-13/clang-20 -
-`tests/system_build_test.sh` is the local bar, and CI's Linux jobs cover the rest on your PR):
+```sh
+./check.sh
+```
 
-- `./check.sh`: clang-format, dual-compiler build + test, clang-tidy (strict on the library), the
-  compile-fail harnesses, a docs link check, a dispatch-gate stress compile, and the randomized
-  differential against protobuf.
-- `./check.sh fix`: apply clang-format first, then run the full gate.
-- `./check.sh quick`: gcc-only build + test for the inner loop (not the commit bar).
-- `./check.sh compilers`: only the architecture-sensitive stages (build + test on both compilers,
-  compile-fail, fuzz-compile) - what CI's arm64 job and the release workflow's arm64 leg run; the
-  stage list lives in `check.sh`.
-- `./check.sh deep` is the heavy tier: ASan + UBSan, a library coverage floor, the real-world corpus
-  sweep plus a bounded corpus-compile sample, a check that the regen scripts reproduce the
-  checked-in goldens, and a fuzz smoke over the four targets (see [Fuzzing](#fuzzing)).
+`./check.sh` is the gate. It has to be green, with every stage passing, before you commit. A stage
+is one check with a short key, and the default gate runs these:
 
-CI runs the gate's stages spread across several jobs, `./check.sh deep`, and a Release `-O3 -Werror`
-build on **every pull request and every push to the default branch** (feature-branch pushes are
-gated by their PR run). Running `./check.sh` locally covers the same stages in one command; what
-CI adds beyond it: the corpus-compile sample (locally a deep-tier leg), an arm64 build/test job,
-a macOS build/test job (AppleClang + libc++, via `tests/system_build_test.sh` - the system-compiler
-sequence shared with the release workflow's macOS leg), the consumer job (install ->
-`find_package` -> C++20/23 header compiles), and the documentation-site build (the Pages workflow
-renders the docs and validates every link and anchor in the *rendered* HTML - `tests/site_check.py`;
-a renamed heading can therefore red a doc-only PR; the local repro recipe is in
-`.github/workflows/pages.yml`).
+| Stage | What it checks |
+|---|---|
+| `format` | The hand-written C++ matches clang-format-20 (a dry run) |
+| `docs` | Relative links and anchors in tracked Markdown files, and a few checks for outdated code names |
+| `fixtures` | Shell and Python syntax, test-file and public-header registration, the embedded well-known types, `tests/check_fixture_coverage.sh` |
+| `gcc`, `clang` | A build with zero warnings, `rapidproto_tests`, a test case from every test file, the two programs in `examples/consumer`; `gcc` also runs `tests/streamgen_compile_bench.sh --check` and the [decode profile](docs/profiles.md) link check |
+| `cf` | Compile-fail tests for the streaming decoder, the arena decoder and the [debug dumper](docs/dumper.md) |
+| `fuzz` | The fuzz harnesses pass a syntax-only compile |
+| `tidy` | clang-tidy-20, strict on the library and relaxed on tests |
+| `cxx20` | Generated headers compile as C++20 and C++23 |
+| `names` | The header paths `rapidproto_generate()` predicts match the ones `rapidprotoc` writes |
+| `differential` | The differential test |
 
-## The real-world schema corpus
+A compile-fail test is a source file that must not compile, and it passes only if the compiler
+rejects it with the expected error. One more key, `corpus`, isn't in the default gate. It runs the
+sweep over the fetched corpus, described below.
 
-RapidProto parses `.proto` itself instead of consuming a protoc `FileDescriptorSet`, so nothing in
-the build otherwise checks the front-end against schemas *protoc* accepts. `tests/fetch_corpus.py`
-closes that gap by fetching third-party schemas at pinned refs:
+The summary at the end lists how long each stage took, which ran and which failed. Its last lines
+are usually enough to see what broke:
 
 ```sh
-python3 tests/fetch_corpus.py            # ~100 MB into build/corpus (gitignored)
-python3 tests/fetch_corpus.py --list     # what it fetches, and why, without touching the network
+./check.sh | tail -20
 ```
 
-Nothing is vendored and nothing is redistributed, and everything corpus-related **skips** when
-*nothing* has been fetched, so you never have to download it to run the gate. A **partially** fetched
-corpus is a hard failure instead: sweeping a fraction of the schemas while reporting the same green
-result is worse than not sweeping at all. Once fetched, `./check.sh deep` sweeps every schema
-through `rapidprotoc` (tens of CPU-minutes; wall time scales with cores). It is out of the default gate
-deliberately - it is a compatibility check, not fast feedback - and CI runs it in its own job on
-every PR.
+The full output of each stage stays in `build/gate-logs/<stage>`, a link to the latest run. To
+run only some stages, or all but some, set one of two variables:
 
-Failures are diffed against `tests/corpus_expected_failures.txt`, and that list is strict in three
-directions: an unlisted schema that fails is a regression, a listed one that starts **passing** fails
-too (so fixing a limitation deletes its lines in the same change), and a listed one that fails for a
-**different reason** than recorded fails as well. Keep it small - every line is a documented gap
-between RapidProto and protoc.
-
-The deep sweep (`rapidproto_tests [sweep]`, under a minute) lex+parses every schema on its own. It is excluded
-from the gate because `rapidprotoc` already parses all of them; run it directly when you want
-per-file front-end diagnostics rather than one error per pipeline run.
-
-Pins carry both the ref and the commit it resolved to, and a mismatch fails loudly - bump a pin **in
-its own commit**, never as a side effect of other work, so a corpus change can't be a hidden variable
-behind an unrelated failure. Run the corpus sweep (`./check.sh deep`) before and after the bump, so
-a new parse failure is traceable to it.
-
-## The differential against protobuf
-
-`tests/differential.py` builds random messages with protobuf's own reflection, serializes them,
-decodes the same bytes with the generated arena decoder, and compares **every field**. Goldens pin
-what the generator emits; this pins what the generated code *means*, against an independent
-implementation. When `cargo` and `rustc` are installed, it also decodes every payload with the
-generated Rust arena decoder and compares that too. If the Rust side fails to build, the stage
-fails.
-
-```bash
-python3 tests/differential.py                      # every tests/corpus schema (a check.sh stage)
-python3 tests/differential.py --messages 250 --seed 3 --verbose
-python3 tests/differential.py --schema tests/corpus/proto3.proto
+```sh
+RAPIDPROTO_GATE_STAGES='gcc tidy' ./check.sh
+RAPIDPROTO_GATE_SKIP='tidy' ./check.sh
 ```
 
-No comparator is written per schema: `rapidproto_diffgen` emits the C++ harness, taking the exact
-generated type names from the shared `CppNameTable` rather than re-deriving them (keyword escapes
-and collision suffixes make that unpredictable). The comparison surface is the debug dumper, since
-RapidProto has no reflection and nothing else turns a decoded tree into data a script can walk.
+Separate keys with spaces. Setting both variables is an error. `corpus` and `differential` fail
+unless `build/gcc` is already built, so on a fresh tree list `gcc` with them. Both can also
+skip without turning the gate red: `differential` when `protoc` or the protobuf bindings are
+missing, `corpus` when nothing has been fetched. The summary reports such a stage as "ran but
+self-skipped (missing tool or data)".
 
-It needs `protoc` and the protobuf Python bindings, and skips cleanly without them - they are
-dev-only dependencies, like protozero and Catch2. Two things it cannot cover by construction:
-extensions, which are never materialized, and unknown fields, since payloads come from the same
-schema that decodes them. A schema it cannot drive is skipped rather than failed, with the reason
-printed under `--verbose`: protoc rejecting it (an intentional-collision fixture, a custom option it
-cannot resolve, editions on a protoc too old for them), or `package main`, whose `namespace main`
-cannot coexist with the harness's `int main()`. A harness that fails to *compile* is a failure, not
-a skip.
+`check.sh` also takes an argument. Apart from `fix`, each one names a tier, a fixed set of stages:
+
+- `./check.sh fix` applies clang-format to your files, then runs the default gate. You don't need
+  a plain `./check.sh` after it.
+- `./check.sh quick` also rewrites your files with clang-format, then builds and tests with gcc
+  only. It isn't enough before a commit.
+- `./check.sh compilers` runs `gcc`, `clang`, `cf` and `fuzz`, the stages whose results can depend
+  on the CPU.
+- `./check.sh deep` runs none of the default stages. It runs the test suite under ASan and UBSan,
+  fails if the library's line coverage drops below 85% (`COV_FLOOR`), runs each
+  [fuzzer](#fuzzing) for a short time and runs the checks over the fetched corpus. Last, it reruns
+  the [golden](#goldens) regeneration scripts and fails if any golden changes. That check is
+  skipped while `tests/` has uncommitted changes.
+
+If your bash is older than 4.4 (macOS ships 3.2) or you lack the pinned compilers, run
+[`tests/system_build_test.sh`](tests/system_build_test.sh) instead. It builds the `default`
+preset, runs ctest on the unit suite and two example decodes, then the three compile-fail tests
+with `c++`. It works on any system but skips the warnings check. CI's Linux jobs run everything
+else on your pull request.
+
+## CI
+
+[`ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main`. Its work
+is split into jobs. One runs the default stages except `tidy`, which gets a job of its own. The
+others add what a local `./check.sh` doesn't run:
+
+- `./check.sh deep` and the checks over the fetched corpus
+- `./check.sh compilers` on arm64
+- `tests/system_build_test.sh` on macOS with AppleClang and libc++
+- an MSVC Debug build and ctest on Windows
+- Release builds with `-Werror` on both pinned compilers
+- an installed package, with `examples/consumer` building against it through `find_package` and
+  the generated headers compiled as C++20 and C++23
+- `conan create`
+
+[`pages.yml`](.github/workflows/pages.yml) builds the documentation site on every pull request and
+runs [`tests/site_check.py`](tests/site_check.py) over it, checking links, anchors, the base path
+and the sidebar. Renaming a heading can fail a docs-only pull request there. `pages.yml` describes
+how to run the same build locally with Docker.
+
+## Goldens
+
+A golden is a committed file holding the exact output a test expects, and the test fails if what the
+code produces now differs by a single byte. Most live in [`tests/golden/`](tests/golden/) and the
+other `tests/*_golden/` directories, which hold the analyzed AST, wire structure, each C++
+generator's output and the arena layout plan. The Rust generator's goldens are
+[`rust/rustgen-golden/goldens/`](rust/rustgen-golden/goldens/) and
+[`rust/rapidproto/src/example/weather.rs`](rust/rapidproto/src/example/weather.rs).
+
+Don't edit a golden by hand. After a change that's meant to alter generated code or dumper output,
+regenerate them all, read the diff and run the gate:
+
+```sh
+tests/regen_goldens.sh
+git diff
+./check.sh
+```
+
+The diff shows what your change did to the generated code, including anything you didn't intend.
+Commit the goldens with the change. [`tests/regen_goldens.sh`](tests/regen_goldens.sh) builds
+`build/gcc/rapidprotoc` with the gcc preset first. It and the scripts it calls only overwrite
+goldens that already exist and report a new one as missing. Create a new golden's first version
+by running `rapidprotoc` yourself.
+
+Fixtures are the inputs tests read, such as the test schemas in [`tests/corpus/`](tests/corpus/),
+the encoded messages in [`tests/wire_fixtures/`](tests/wire_fixtures/) and the small OSM file in
+[`examples/osm-pbf/testdata/`](examples/osm-pbf/testdata/). A new schema among the namespace edge
+cases in [`tests/corpus/nsedge/`](tests/corpus/nsedge/) needs its goldens generated, an entry in
+`tests/regen_goldens.sh` and [`tests/regen_arenagen_goldens.sh`](tests/regen_arenagen_goldens.sh),
+and a case and an `#include` in [`tests/test_streamgen.cpp`](tests/test_streamgen.cpp) and
+[`tests/test_arenagen.cpp`](tests/test_arenagen.cpp).
+[`tests/check_fixture_coverage.sh`](tests/check_fixture_coverage.sh), in the fixtures stage, fails
+until all of that is in place and lists the steps.
+
+## Rust
+
+[rust/README.md](rust/README.md) describes the crates in the [`rust/`](rust/) Cargo workspace.
+[`rust-ci.yml`](.github/workflows/rust-ci.yml) checks them on every pull request and push to
+`main`. The only Rust that `check.sh` touches is the differential stage's build, and a failure
+there fails the stage.
+
+Changing only C++ can still break Rust CI. The Rust generator in `src/rustgen/` is C++, built from
+the same schema-reader sources as `rapidprotoc` (lexer, parser, resolver and semantic passes) plus
+the code-generation naming and the arena layout planner. If you touch any of those, run Rust CI's
+main test step and its format check from `rust/`:
+
+```sh
+cd rust
+cargo test --workspace --exclude rapidproto-bench --all-features
+cargo fmt --all --check
+```
+
+`rust-ci.yml` runs more than that, including Miri and an MSRV build, and fails on any clippy
+warning.
+
+`rapidproto-build` carries the generator twice.
+[`rust/rapidproto-build/cpp/`](rust/rapidproto-build/cpp/) holds copies of its C++ sources and the
+project headers they include, with a `version.hpp` made from `project(VERSION)` in
+[`CMakeLists.txt`](CMakeLists.txt). `rust/rapidproto-build/wasm/rustgen.wasm` is the same
+generator built for WebAssembly. If you change a file that `cpp/` copies,
+`src/rustgen/wasm_entry.cpp` or the project version, rebuild both and commit them:
+
+```sh
+rust/rapidproto-build/wasm/build-wasm.sh
+```
+
+The script only works with wasi-sdk 34.0, installed in `/opt/wasi-sdk` or wherever `WASI_SDK`
+points.
+[`check-wasm.sh`](rust/rapidproto-build/wasm/check-wasm.sh), next to it, rebuilds in a temporary
+directory and tells you whether the committed files are out of date. Rust CI's wasm-blob job runs
+it.
+
+`tests/regen_goldens.sh` rewrites the Rust goldens too. `rapidproto_tests` checks them, but nothing
+in `check.sh` compiles them. After regenerating, run the whole `cargo test`
+command above, since a regenerated golden can break a Rust test that never mentions it.
+
+## The differential test
+
+The differential test, [`tests/differential.py`](tests/differential.py), checks the generated
+decoders against protobuf. Protobuf builds random messages through reflection and serializes them,
+the generated C++ arena decoder decodes the same bytes, and the script compares every field. With
+`cargo` and `rustc` installed, the generated Rust arena decoder decodes every payload too.
+
+```sh
+python3 tests/differential.py
+python3 tests/differential.py --schema tests/corpus/<file>.proto --verbose
+python3 tests/differential.py --messages 1000 --seed 7 --jobs 8
+```
+
+The first command is the gate's differential stage. It covers every schema under `tests/corpus/`
+and its subdirectories, with 40 messages per type and seed 0. `--schema` can be repeated. `--help`
+lists the other flags and what the test can't cover. The script takes `rapidprotoc` and
+`rapidproto_diffgen` from `build/gcc`; run directly, it skips if they aren't built.
+`rapidproto_diffgen` generates each schema's harness, and a new test schema needs no extra code to
+be covered.
+
+A schema is skipped when protoc rejects it, when its package is `main`, or when it has no messages.
+Skip reasons print on every run, and `--verbose` also names each schema. The test fails when a
+field decodes differently, when `rapidprotoc` rejects a schema protoc accepted, when
+`rapidproto_diffgen` fails, or when a harness doesn't compile.
 
 ## Fuzzing
 
-Four libFuzzer targets in `tests/fuzz/`, run by `./check.sh deep` (`FUZZ_TIME` seconds each, default
-30) under ASan + UBSan. Three drive decoding - `fuzz_wire` (the wire reader), `fuzz_arena` and
-`fuzz_stream` (generated decoders) - over arbitrary bytes. `fuzz_parser` drives the schema front-end:
-lexer, parser, and the semantic passes. That one is a **robustness** bar rather than a trust
-boundary - a schema is trusted input, per [SECURITY.md](SECURITY.md) - but a malformed one must be a
-clean diagnostic, never a crash. It is filesystem-free, so import resolution (I/O, not parsing)
-stays out.
+[`tests/fuzz/`](tests/fuzz/) holds four libFuzzer targets:
 
-Each target keeps a **persistent corpus** under `build/fuzz/corpus/<target>` (gitignored), so a run
-on that machine starts from what earlier runs found rather than rediscovering the same coverage -
-locally it compounds; CI checks out fresh each time and always starts from the seeds. Seeds are
-staged into `build/fuzz/seeds/<target>`: the corpus schemas for `fuzz_parser`, and
-`tests/wire_fixtures/*.bin` for the decode targets. To seed those far more heavily, keep the
-differential's payloads first - thousands of valid messages over real schemas:
+- `fuzz_wire`, the wire reader's tag walk and skip
+- `fuzz_arena`, five generated arena decoders
+- `fuzz_stream`, three streaming decoders, one of them decoded recursively
+- `fuzz_parser`, the lexer, parser and semantic passes, without import resolution or file I/O
+
+The default gate only compiles them. `./check.sh deep` builds them with clang++-20 and
+`-fsanitize=fuzzer,address,undefined` and runs each for `FUZZ_TIME` seconds, 30 unless you set
+another positive integer, with a 10-second limit per input.
+
+The inputs each fuzzer keeps, its fuzz corpus, live in `build/fuzz/corpus/<name>`, where `<name>`
+is `wire`, `arena`, `stream` or `parser`. Locally, a fuzz corpus keeps growing from run to run
+and nothing prunes it. Delete the directory if replaying it eats the time budget. CI always starts
+from the seeds, which are restaged on every run from the test schemas for `fuzz_parser` and from
+`tests/wire_fixtures/*.bin` and `build/fuzz/payload-seeds/` for the decode targets. To add
+thousands of valid messages there and fuzz for longer:
 
 ```sh
 python3 tests/differential.py --write-seeds build/fuzz/payload-seeds
 FUZZ_TIME=300 ./check.sh deep
 ```
 
-Two seeds are synthesized rather than taken from the corpus: deeply-nested `option`/`message` runs
-that put the mutator within reach of the parser's recursion cap. Nothing in `tests/corpus` nests more
-than a few levels, so without them the cap - the parser's one explicit anti-crash mechanism - has no
-regression cover at all: deleting it goes unnoticed through minutes of fuzzing, and is caught in
-seconds with them.
+A crash fails `deep`. libFuzzer saves the input under `build/fuzz/` and the log goes to
+`build/fuzz/log_<name>`. To reproduce the crash:
 
-A crash writes its input to `build/fuzz/` and fails the tier; reproduce with
-`./build/fuzz/fuzz_<target> <that-file>`. A newly found crash never enters the corpus (libFuzzer
-stores a unit only after it executes cleanly), but a change that makes an *already stored* unit
-crash makes every later run fail on it; `rm -rf build/fuzz/corpus/<target>` clears it once the bug
-is fixed. The corpus is never pruned, so if replaying it starts eating
-the time budget, delete it and let it rebuild.
+```sh
+./build/fuzz/fuzz_<name> <file>
+```
 
-## Goldens
+If your change makes an input in a fuzz corpus crash, every later run fails on it until the bug is
+fixed. When CI's deep job fails, it uploads `build/fuzz/` as the artifact `fuzz-artifacts`, with
+the crashing input inside.
 
-Much of the suite is golden tests (the analyzed AST, the wire structure, each emitter's output, the
-arena layout plan - all dumped to text and compared byte-for-byte). After an **intentional** change
-to a generator or a dumper, regenerate with `tests/regen_goldens.sh`, then run `./check.sh` and
-review the diff by hand. Never hand-edit a file under `tests/*_golden/`.
+The generated Rust decoders have cargo-fuzz targets of their own in
+[`rust/rustgen-golden/fuzz/`](rust/rustgen-golden/fuzz/), a separate workspace on nightly.
+[Its README](rust/rustgen-golden/fuzz/README.md) has the commands.
 
-Adding a schema to `tests/corpus/nsedge/` needs one extra step: the regen scripts only *overwrite*
-goldens that already exist, so seed each one once by running `rapidprotoc` directly, and add the
-fixture to `tests/regen_goldens.sh`, `tests/regen_arenagen_goldens.sh`, and the case list plus
-`#include` in the matching test file. `tests/check_fixture_coverage.sh` (a gate stage) fails until
-the fixture is referenced by both regen scripts and both goldens exist - without it a new fixture
-is silently unpinned, since a package/namespace shape can fail in ways no compiler reports.
+## The fetched corpus
 
-## Style & scope
+RapidProto reads `.proto` files with its own schema reader, and the fetched corpus tests it
+against real-world schemas that protoc accepts. The corpus is about 8,000 third-party schemas at
+pinned commits. Each check that walks the whole corpus is a sweep.
 
-- All hand-written code is `clang-format`ed; the gate enforces it, and nothing is exempt.
-- RapidProto **never crashes on any input**: serialized bytes are untrusted (see
-  [SECURITY.md](SECURITY.md)). Preserve that invariant; the fuzzers and sanitizers guard it.
-- The scope is deliberately narrow: decode-only, no serialization, no JSON. Read "Known limitations
-  and non-goals" in architecture.md before proposing a feature.
-- A change that breaks the generated API or the CLI contract bumps `project(VERSION)` (the minor,
-  pre-1.0) **in the same PR**, with a CHANGELOG.md entry - `find_package` consumers pin against
-  that version, so it must never lag the surface it describes. From 1.0 on, only a major
-  release breaks or removes anything on the stable surface (see the policy at the top of
-  [CHANGELOG.md](CHANGELOG.md)).
+```sh
+python3 tests/fetch_corpus.py
+```
 
-## Rust
+[`tests/fetch_corpus.py`](tests/fetch_corpus.py) makes sparse checkouts of two protobuf releases,
+googleapis, libosmium and protozero in `build/corpus`, which git ignores. The whole fetch is under
+100 MB. `--list` shows the sources and their pins without touching the network.
 
-The Rust crates are a Cargo workspace under `rust/`, which [rust/README.md](rust/README.md)
-describes. `./check.sh` does not test or lint them. Its differential stage builds two of them when
-`cargo` is installed (see [the differential](#the-differential-against-protobuf)).
+Fetch all of it, to the default destination, since the gate and the tests look only in
+`build/corpus`. An empty corpus makes the corpus checks skip, but they fail if one schema source
+is present without another or any source is off its pin. Fetching with `--only`, or fetching just
+protozero and libosmium for the benchmarks, leaves a corpus like that.
 
-Rust CI (`.github/workflows/rust-ci.yml`) runs on every pull request. A change to C++ alone can
-break it, because the Rust generator in `src/rustgen/` is C++ and shares the front-end with
-`rapidprotoc`. From `rust/`, `cargo test --workspace --exclude rapidproto-bench --all-features` runs
-most of the Rust tests. Rust CI also fails on `cargo fmt --all --check` and on clippy warnings, and
-`rust-ci.yml` has the exact commands.
+`./check.sh deep` runs the sweep. To run it alone, as CI's corpus job does:
 
-`rapidproto-build` ships the generator twice: as a copy of its sources in
-`rust/rapidproto-build/cpp/`, and as a WebAssembly build in `rust/rapidproto-build/wasm/`. The copy
-is the generator's translation units and every project header they include. That takes in the
-front-end, the codegen layer, the arena layout planner, and `runtime.hpp` and `arena_runtime.hpp`
-with the headers they include. Its `version.hpp` comes from `project(VERSION)`. After changing one
-of those files, `src/rustgen/wasm_entry.cpp` or the version, run
-`rust/rapidproto-build/wasm/build-wasm.sh` and commit what it writes. It needs wasi-sdk 34.0.
-`rust/rapidproto-build/wasm/check-wasm.sh` tells you whether both are up to date, and Rust CI fails
-when they are not.
+```sh
+RAPIDPROTO_GATE_STAGES='gcc corpus' ./check.sh
+```
 
-`tests/regen_goldens.sh` also rewrites the Rust goldens in `rust/rustgen-golden/` and the runtime's
-documentation example in `rust/rapidproto/src/example/`. `./check.sh` does not compile them, so run
-the cargo command above after regenerating.
+The sweep runs every fetched schema through `rapidprotoc` to generated arena, streaming and dump
+headers and compares the failures with the expected list. It also runs the `[corpus]` resolver
+cases in `rapidproto_tests`, for about 48 CPU-minutes in all. The compile sample,
+[`tests/corpus_compile.py`](tests/corpus_compile.py), adds about 13 more by compiling 150 sampled
+schemas with both decoders in one file. `deep` and CI's corpus job run it.
 
-## Pull requests
+[`tests/corpus_expected_failures.txt`](tests/corpus_expected_failures.txt) lists the known
+failures, one `path<TAB>error substring` per line. Any failure the file doesn't list fails the
+sweep, and so does a listed schema that now passes or fails with a different message. If your
+change fixes one, delete its line in the same change.
 
-Open a PR against the default branch with `./check.sh` green. If you touched a generator, include
-the regenerated goldens in the same PR.
+The parse sweep, which no tier runs, lexes and parses each schema on its own and reports errors
+file by file in under a minute:
+
+```sh
+./build/gcc/rapidproto_tests "[sweep]"
+```
+
+Each source in `tests/fetch_corpus.py` records a ref and the commit it resolved to. When a ref
+moves, the fetch stops with a note giving the new commit for the source's `sha` field. Put a pin
+bump in its own commit, with a sweep before and after it, so a new failure can be traced to the
+new schemas.
+
+## Making a change
+
+Pull requests go against `main` with `./check.sh` green.
+
+clang-format-20 formats all hand-written C++ under `include/`, `src/`, `tests/` and `examples/`,
+benchmarks and fuzz harnesses included. Only the vendored Catch2 and the generated
+`src/wellknown_generated.cpp` are exempt. clang-format doesn't rewrap comments. Keep them within
+100 columns yourself.
+
+No input bytes may crash a decoder or the runtime or lead to undefined behaviour. Schemas are
+trusted, but the schema reader still has to answer a malformed one with a diagnostic, which is
+what `fuzz_parser` checks. [SECURITY.md](SECURITY.md#threat-model) has the threat model.
+
+Some additions have to be registered before the checks pass:
+
+- A new `tests/test_*.cpp` goes into `add_executable(rapidproto_tests ...)` in `CMakeLists.txt`
+  and needs at least one test case.
+- A new public header under `include/rapidproto/` gets an `#include` in
+  [`src/header_self_contained.cpp`](src/header_self_contained.cpp).
+- A new or renamed page under `docs/` goes into
+  [`.github/pages/_data/nav.yml`](.github/pages/_data/nav.yml), which the site check enforces,
+  and into the list in [docs/README.md](docs/README.md).
+
+[CHANGELOG.md](CHANGELOG.md) records user-visible changes to `rapidprotoc`, the CMake package and
+the runtime headers. The Rust crates aren't in it. If your pull request changes any of those in a
+way users will notice, add an entry under `## Unreleased` and mark it if it breaks something. The
+version number stays as it is until the release pull request. The compatibility policy at the top
+of `CHANGELOG.md` says which releases may break what.
+
+Benchmark numbers live in [docs/benchmarks.md](docs/benchmarks.md), and the README carries one
+headline number per language. When a change moves them, update `docs/benchmarks.md` first and
+the README after. [docs/running-benchmarks.md](docs/running-benchmarks.md) shows how to run and
+compare benchmarks, the benchmark page's [Reproducing](docs/benchmarks.md#reproducing) section
+lists what they need, and [docs/benchmark-method.md](docs/benchmark-method.md) explains what the
+numbers measure.
+
+## Releasing
+
+C++ and the Rust crates release separately. For a C++ release:
+
+1. Open a release pull request that sets the version in `project(rapidproto VERSION ...)` in
+   `CMakeLists.txt` and in [`ports/rapidproto/vcpkg.json`](ports/rapidproto/vcpkg.json), renames
+   `## Unreleased` in `CHANGELOG.md` to `## x.y.z - YYYY-MM-DD`, and updates the version wherever
+   [docs/integration.md](docs/integration.md) mentions it. Rerun `tests/regen_goldens.sh` and
+   `build-wasm.sh` in it too, since every generated header and `version.hpp` carry the version.
+2. Tag the merged commit on `main` as `v<version>` and push the tag.
+   [`release.yml`](.github/workflows/release.yml) reruns the checks for each platform, refuses to
+   publish if `rapidprotoc --version` doesn't match the tag, and publishes a GitHub Release that
+   links to `CHANGELOG.md` at the tag.
+3. Open a follow-up pull request that sets the SHA512 in
+   [`ports/rapidproto/portfile.cmake`](ports/rapidproto/portfile.cmake) to the hash of the tag's
+   source tarball, which GitHub creates with the tag.
+
+For the Rust crates, one pull request changes `version` in
+[`rust/rapidproto/Cargo.toml`](rust/rapidproto/Cargo.toml) and
+[`rust/rapidproto-build/Cargo.toml`](rust/rapidproto-build/Cargo.toml), the `=` pins in
+`README.md` and [`rust/rapidproto-build/README.md`](rust/rapidproto-build/README.md), the
+`cargo install --version` line in `rust/rapidproto-build/src/lib.rs`, and both `rust/Cargo.lock`
+and `rust/rustgen-golden/fuzz/Cargo.lock`. Tag its merged commit `rapidproto-<version>`.

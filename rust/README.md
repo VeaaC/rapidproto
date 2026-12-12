@@ -29,7 +29,7 @@ generator changes, and the ways a pull request that touches only C++ can still b
 - [`rustgen-golden/fuzz/`](rustgen-golden/fuzz/README.md) (package `rapidproto-fuzz`) fuzzes the
   arena decoders. It has its own workspace and isn't built by commands run here.
 - [`rapidproto-diff/`](rapidproto-diff/) turns a decoded message into one line of JSON for the
-  [differential test](../CONTRIBUTING.md#the-differential-against-protobuf) and for
+  [differential test](../CONTRIBUTING.md#the-differential-test) and for
   `rustgen-golden`'s serde tests.
 - [`examples/consumer/`](examples/consumer/README.md) (package `consumer-example`) generates one
   schema's decoders in a small `build.rs` and uses both decoders.
@@ -80,7 +80,7 @@ corpus change. It needs:
 
 - Linux, the only platform the C++ benches build on
 - protobuf, for the arena bench
-- the [fetched corpus](../CONTRIBUTING.md#the-real-world-schema-corpus) and the pinned OSM extract,
+- the [fetched corpus](../CONTRIBUTING.md#the-fetched-corpus) and the pinned OSM extract,
   for the real-world datasets `google_message1`, `google_message2`, `osm_blocks`, `osm_file` and
   `compute Instance`
 
