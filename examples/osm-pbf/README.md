@@ -10,7 +10,7 @@ element counts, bounding box and most common tag keys. The manual's page
 [Reading OpenStreetMap files](../../docs/osm-pbf.md) walks through the format and the two
 programs, then runs them on a real extract. In Rust, one
 [`osmstat`](https://github.com/VeaaC/rapidproto/blob/main/rust/examples/osm-pbf/README.md) does
-both jobs and picks the streaming decoder when given `--stream`.
+both jobs and switches to the streaming decoder on `--stream`.
 
 The programs need zlib, though RapidProto itself doesn't. Without it, CMake skips the example with
 a message. Inside the repository the example is built along with the tests, and those are on by
@@ -23,17 +23,17 @@ ctest --test-dir build/release -R rapidproto_osmstat
 build/release/examples/osm-pbf/osmstat-arena examples/osm-pbf/testdata/mini.osm.pbf
 ```
 
-The test runs both programs on
+In the test, what each program prints for
 [`testdata/mini.osm.pbf`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/testdata/mini.osm.pbf),
-a 377-byte file, and compares what each prints with totals worked out by hand. It also expects
-both to fail on a truncated copy, and checks that
+a 377-byte file, must match totals worked out by hand. The test also expects both programs to fail
+on a truncated copy, and checks that
 [`make_fixture.py`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/testdata/make_fixture.py)
 still writes the same file. Without Python 3, CMake leaves the test out.
 
 ## Building against an installed RapidProto
 
-To build the example on its own, install RapidProto from the build above and configure this
-directory against the prefix:
+To build the example on its own, install RapidProto from the build above into a prefix, then
+configure this directory against it:
 
 ```sh
 cmake --install build/release --prefix <prefix>
@@ -41,9 +41,9 @@ cmake -S examples/osm-pbf -B build/osm-installed -DCMAKE_PREFIX_PATH=<prefix>
 cmake --build build/osm-installed && ctest --test-dir build/osm-installed
 ```
 
-A checkout of main can call functions that aren't in a release yet. To build against an
-[installed release](../../docs/integration.md#getting-the-helper), use this directory as it is at
-that release's tag.
+On main, the programs can call functions that aren't in a release yet. If you
+[install a release](../../docs/integration.md#getting-the-helper) instead, build this directory
+from the tag you installed.
 
 ## Headers and schema
 
@@ -54,7 +54,6 @@ holds the counters both programs fill and prints them. The schema files,
 [`proto/fileformat.proto`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/proto/fileformat.proto)
 and
 [`proto/osmformat.proto`](https://github.com/VeaaC/rapidproto/blob/main/examples/osm-pbf/proto/osmformat.proto),
-are taken as they are from [OSM-binary](https://github.com/openstreetmap/OSM-binary) v1.7.0 and
-listed in
-[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Each file's header carries its MIT license
+are copied unchanged from [OSM-binary](https://github.com/openstreetmap/OSM-binary) v1.7.0 and
+listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Each file's header carries its MIT license
 text and the copyright, 2010 Scott A. Crosby.

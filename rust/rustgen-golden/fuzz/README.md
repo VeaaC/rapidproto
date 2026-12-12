@@ -28,9 +28,9 @@ cargo +nightly fuzz run fuzz_arena fuzz/corpus/fuzz_arena fuzz/seeds/fuzz_arena
 
 [libFuzzer](https://llvm.org/docs/LibFuzzer.html) adds the inputs it finds to the corpus in
 `fuzz/corpus/`, which is gitignored and kept between runs, so a new run picks up the coverage
-earlier runs reached. libFuzzer only reads `fuzz/seeds/`, which holds four encoded messages
-copied from [`tests/wire_fixtures/`](../../../tests/wire_fixtures/). They give it well-formed
-messages to mutate; random bytes seldom get a tag and its length right.
+earlier runs reached. It never writes to `fuzz/seeds/`. The four encoded messages there are copies
+from [`tests/wire_fixtures/`](../../../tests/wire_fixtures/) and give it well-formed input to
+mutate; random bytes seldom get a tag and its length right.
 
 A run goes on until it crashes or you stop it. To bound it, pass libFuzzer flags after `--`, such
 as `-- -max_total_time=300` for five minutes or `-- -runs=N` for N inputs.
@@ -53,6 +53,6 @@ cargo +nightly fuzz run fuzz_arena fuzz/artifacts/fuzz_arena/<file>
 
 The `fuzz` job in [`rust-ci.yml`](../../../.github/workflows/rust-ci.yml) runs on every pull
 request and every push to main, with the latest nightly and a prebuilt cargo-fuzz. It builds the
-target, then fuzzes from the seeds for 30 seconds. An input that takes more than ten seconds fails
-the job, as a crash does. Longer runs happen locally, as they do for the
+target, then fuzzes from the seeds for 30 seconds. A crash fails the job, and so does any input
+that takes more than ten seconds. Longer runs happen locally, as they do for the
 [C++ fuzzers](../../../CONTRIBUTING.md#fuzzing).
