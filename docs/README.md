@@ -1,12 +1,12 @@
 # RapidProto documentation
 
 These pages document RapidProto for C++. If you're new to the project, start with the
-[README](../README.md) and its [quick start](../README.md#quick-start), which comes in a C++ and a
-Rust version. The README's [Two decoders](../README.md#two-decoders) section also helps you choose
-between the arena and the streaming decoder. For Rust, the documentation lives in the two crates
-on docs.rs: [`rapidproto`](https://docs.rs/rapidproto) for decoding and
-[`rapidproto-build`](https://docs.rs/rapidproto-build) for generating the decoders. A few of the
-pages below cover Rust as well, and their lines say so.
+[README](../README.md). Its [quick start](../README.md#quick-start) comes in a C++ and a Rust
+version, and its [Two decoders](../README.md#two-decoders) section helps you choose between the
+arena and the streaming decoder. For Rust, the documentation lives in the two crates on docs.rs:
+[`rapidproto`](https://docs.rs/rapidproto) for decoding and
+[`rapidproto-build`](https://docs.rs/rapidproto-build) for generating the decoders. Decoding
+rules, Benchmarks and Benchmark method, below, cover Rust as well.
 
 - [The arena decoder](arena.md): accessors and what each field kind returns, the arena and
   reusing it, capacity and depth limits for untrusted input, `decode_owned`, decode errors
@@ -15,10 +15,9 @@ pages below cover Rust as well, and their lines say so.
 - [The debug dumper](dumper.md): printing a decoded arena message as JSON-like text while
   debugging, with `--dump`, `rapidproto::dump` and `DumpOptions`
 - [Decoding rules](semantics.md): malformed input, strings that aren't valid UTF-8, absent and
-  required fields, enums, fields that appear more than once, unknown fields, well-known types, for
-  the C++ and the Rust decoders alike
-- [Using both models](using-both-models.md): the arena and streaming decoders together, next to
-  protoc's generated classes, in one source file, and handing a sub-message from a streaming
+  required fields, enums, fields that appear more than once, unknown fields, well-known types
+- [Using both models](using-both-models.md): the arena and the streaming decoder in one source
+  file, with protoc's generated classes beside them, and passing a sub-message from a streaming
   handler to the arena decoder
 - [Decode profiles](profiles.md): leaving fields out of the arena decoder, raw sub-messages you
   decode later, tracking unknown fields, and how to write a profile
