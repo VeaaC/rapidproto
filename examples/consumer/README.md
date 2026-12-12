@@ -1,33 +1,56 @@
-# Consumer example
+# A starter CMake project
 
-A runnable end-to-end consumer of the generated decoders, driven by the
-[`rapidproto_generate()`](../../docs/integration.md#cmake-integration) CMake helper. Two executables,
-one schema ([`proto/message.proto`](proto/message.proto), which imports
-[`proto/types.proto`](proto/types.proto) so the import closure and the depfile are exercised too):
+This directory is a small C++ project that generates RapidProto decoders and builds two programs
+with them. Build it as it stands, or copy its
+[`CMakeLists.txt`](https://github.com/VeaaC/rapidproto/blob/main/examples/consumer/CMakeLists.txt)
+to start a project of your own. The file calls
+[`rapidproto_generate()`](../../docs/integration.md#cmake-integration) on
+[`proto/message.proto`](https://github.com/VeaaC/rapidproto/blob/main/examples/consumer/proto/message.proto),
+whose `Shape` message imports `Point` from
+[`proto/types.proto`](https://github.com/VeaaC/rapidproto/blob/main/examples/consumer/proto/types.proto).
+[`main.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/consumer/main.cpp) decodes a
+20-byte `Shape`, encoded by hand, with
+[both decoders in one source file](../../docs/using-both-models.md). It reads the arena decoder's
+message through accessors and the streaming decoder's fields in handlers. The `origin` handler
+[passes its sub-message to the arena decoder](../../docs/using-both-models.md#passing-a-sub-message-to-the-arena-decoder)
+while the streaming decode is still running. Both decoders share one C++ type for the `Kind` enum.
+[`lean_main.cpp`](https://github.com/VeaaC/rapidproto/blob/main/examples/consumer/lean_main.cpp)
+decodes the same message through the [decode profile](../../docs/profiles.md) in
+[`lean.modes`](https://github.com/VeaaC/rapidproto/blob/main/examples/consumer/lean.modes). Its
+decoders come from
+[a separate target that writes them to a directory of their own](../../docs/profiles.md#several-profiles-in-one-program).
+The profile [drops](../../docs/profiles.md#dropping-fields) `sides`, so the profiled `Shape` has no
+`sides()` to call. It keeps `origin` as [raw bytes](../../docs/profiles.md#raw-sub-messages)
+borrowed from the input, and `lean_main.cpp` decodes them into a `Point` only when it needs one.
 
-- [**`main.cpp`**](main.cpp) - decodes the same buffer with **both models in one translation unit**
-  (`GENERATOR both`): the arena tree by accessor, the streaming decoder by callback, and the
-  [mid-decode hybrid](../../docs/using-both-models.md) (stream the outer message, materialize a chosen
-  sub-message via `rp_bytes()`).
-- [**`lean_main.cpp`**](lean_main.cpp) - the same schema under a [decode profile](../../docs/profiles.md)
-  ([`lean.modes`](lean.modes)): one field **dropped** (reading it would not compile) and one kept **raw** (the
-  sub-message's payload borrowed as bytes, decoded only on demand).
-
-## Building
-
-In-tree (the default when the RapidProto tests are enabled; the build is driven by
-[`CMakeLists.txt`](CMakeLists.txt)), from the repository root:
+The example is part of RapidProto's own build whenever the tests are on, as they are by default.
+From the repository root, build the two programs and let CTest run them:
 
 ```sh
-cmake --preset gcc && cmake --build --preset gcc
-ctest --test-dir build/gcc -R rapidproto_example    # runs both executables as tests
+cmake --preset release
+cmake --build --preset release --target rapidproto_example_consumer rapidproto_example_lean
+ctest --test-dir build/release -R rapidproto_example
 ```
 
-Standalone, against an **installed** RapidProto - this is the `find_package` consumer CI builds to keep
-the installed packaging surface honest:
+Each program prints what it checked:
+
+```console
+$ build/release/examples/consumer/rapidproto_example_consumer
+consumer: truncated input rejected (truncated varint at offset 5)
+consumer: arena and streaming agree on demo.Shape (one source file, shared Kind)
+$ build/release/examples/consumer/rapidproto_example_lean
+lean consumer: dropped sides skipped, raw origin decoded on demand (3,4)
+```
+
+## Building against an installed RapidProto
+
+`CMakeLists.txt` also builds as a top-level project, which is how it runs once you've copied it.
+Its first block then sets up the project and finds the installed RapidProto with `find_package()`;
+inside RapidProto's build that block is skipped.
+[Install RapidProto to a prefix](../../docs/integration.md#getting-the-helper) and point the
+example at it:
 
 ```sh
-cmake --install <build-dir> --prefix <prefix>       # install RapidProto first
 cmake -S examples/consumer -B example-build -DCMAKE_PREFIX_PATH=<prefix>
 cmake --build example-build && ctest --test-dir example-build
 ```

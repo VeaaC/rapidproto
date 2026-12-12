@@ -1,5 +1,5 @@
 //! libFuzzer harness: arena `decode()` over arbitrary (untrusted) bytes, into a fresh `Arena`,
-//! through FIVE generated decoders whose arms differ most -- the Rust mirror of the C++
+//! through six generated decoders whose arms differ most -- the Rust mirror of the C++
 //! `tests/fuzz/fuzz_arena.cpp`:
 //!   * the rich proto3 message (strings, repeated, maps, oneofs, recursion + the depth guard),
 //!   * the wire-feature surface -- proto2 groups, and the packed/fixed message,
@@ -16,8 +16,8 @@
 //! Sanitizer: cargo-fuzz builds this under AddressSanitizer, which catches any out-of-bounds read,
 //! use-after-free, or leak. Rust has no direct equivalent of C's UBSan, but the decoder's UB
 //! surface is covered here by ASan, Rust's always-on slice-bounds checks and the fuzz profile's
-//! integer-overflow checks, and by the separate Miri job (strict provenance + Stacked/Tree Borrows
-//! over the unsafe arena). Together they are the never-crash / no-UB gate the arena decoder needs
+//! integer-overflow checks, and by the separate Miri job (strict provenance + Stacked Borrows over
+//! the unsafe arena). Together they are the never-crash / no-UB gate the arena decoder needs
 //! against hostile input.
 #![no_main]
 

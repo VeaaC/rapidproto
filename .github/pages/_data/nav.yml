@@ -27,7 +27,7 @@
   url: /docs/benchmark-method.html
 - title: Running the benchmarks
   url: /docs/running-benchmarks.html
-- title: Consumer example
+- title: A starter CMake project
   url: /examples/consumer/
-- title: OSM PBF example
+- title: OSM PBF statistics
   url: /examples/osm-pbf/
