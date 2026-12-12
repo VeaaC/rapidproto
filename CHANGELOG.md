@@ -1,28 +1,34 @@
 # Changelog
 
-Each C++ release of RapidProto gets a section below listing the notable changes users will see in
-`rapidprotoc` and the code it generates, the CMake package, the runtime headers, the release
-downloads, and the Conan and vcpkg recipes. The Rust crates have their own version numbers and
-aren't listed here; Rust users can start from [rust/README.md](rust/README.md).
+Each C++ release of RapidProto gets a section below with the changes users will notice. They
+cover `rapidprotoc` and the code it generates, the CMake package and the runtime headers, and the
+release downloads, the Conan recipe and the vcpkg port. The Rust crates have their own version
+numbers and aren't listed here; Rust users can start from the README's
+[Rust quick start](README.md#rust).
 
 Until 1.0, a minor release may break compatibility and a patch release doesn't. Each break is
 listed under its release together with what you need to change. From 1.0 on, only a major release
 may break or remove anything in the generated API, the decode profile format, the command-line
 flags, the `rapidproto_generate()` contract, the shape of the runtime headers or the debug
-dumper's output. Error messages and other diagnostics can change in any release, patch releases
-included.
+dumper's output. Error messages and other diagnostics aren't part of that promise and may change
+in any release, a patch release too.
 
 ## Unreleased
 
 ### Breaking
 
+None of these needs a change to your C++ code. They change how `rapidprotoc` reads its command
+line and your schemas.
+
 - `rapidprotoc` refuses an empty flag value such as `--out-dir=`, `--depfile=` or `-I ''` with a
   usage error (exit code 2). If a script passes a variable that may be empty, as in
   `--depfile=$DEP`, leave the flag out when the variable is empty.
-- A directory, `/dev/null` or any other non-regular file named as a schema on the command line used
-  to be read as an empty schema and is now an error. Pass the `.proto` file itself.
-- A schema path on the command line that can't be read is an error even when a schema listed before
-  it has already imported a file under the same name. Fix the path the error names.
+- `rapidprotoc` refuses a schema on the command line that isn't a regular file. A directory or
+  `/dev/null` used to be read as an empty schema, and a pipe such as `<(cat x.proto)` was read in
+  full. Pass the `.proto` file itself.
+- `rapidprotoc` used to skip a schema path on the command line that it couldn't read when a file
+  of the same name had already been read or imported. It now reports that path as an error.
+  Correct the path.
 - A `syntax` other than `"proto2"` or `"proto3"` is now an error, as it is in protoc. Correct the
   `syntax` line.
 
@@ -31,7 +37,7 @@ included.
 - `rapidproto::to_string` turns a `WireError`, a `DecodeStatus` or an `ArenaDecodeError` into a
   short description such as `truncated varint at offset 12` or `missing required field 3`. The
   [arena](docs/arena.md#errors) and
-  [streaming](docs/streaming.md#errors-and-stopping-early) decoder pages show it in use.
+  [streaming](docs/streaming.md#errors-and-stopping-early) decoder pages describe it.
 
 ### Changed
 
@@ -41,31 +47,31 @@ included.
 - `rapidprotoc --help` groups the flags under headings, and a usage error prints one `error:` line
   with the one-line usage instead of the whole flag list. When a file can't be read or written, the
   error gives the system's reason, as in `error: cannot write 'ro/order.rp.hpp': Permission denied`.
-- Schema errors and warnings put the location first, the way compiler messages do, with the file
-  named as you passed it rather than by its absolute path:
+- Schema errors and warnings put the location first, the way compiler messages do, and name an
+  entry file as it was given, without making it absolute:
   `shop.proto:6:9: error: unknown type 'Money' in message 'shop.Order'`. Import errors point at
   the `import` line, a duplicate type at its second definition and a parse error at the furthest
   token the parser reached, often with a `note:` that says what to change.
-- Decode profile and `--namespace-prefix` errors state the problem in one line. Profile errors also
-  give the column and follow the same location-first layout
-  (`lean.modes:3:6: error: no field or type named 'Person.email'`), with a `note:` that points at a
-  conflicting line or suggests a fix.
+- Decode profile errors give the column and use the same location-first layout
+  (`lean.modes:3:6: error: no field or type named 'Person.email'`). Some end with a `note:` that
+  points at a conflicting line or suggests a fix, and so does an invalid `--namespace-prefix`.
 - Every `rapidproto_generate()` error starts with `rapidproto_generate(<target>):`. When
-  `rapidprotoc` fails at configure time, its output appears as printed instead of rewrapped by
-  CMake. A cross build without a `rapidproto::rapidprotoc` target no longer shows CMake's own
-  `get_target_property()` error before RapidProto's.
+  `rapidprotoc` fails at configure time, its output appears unchanged, only indented, instead of
+  rewrapped by CMake. A cross build without a `rapidproto::rapidprotoc` target no longer shows
+  CMake's own `get_target_property()` error before RapidProto's.
 - With 30 `rapidproto_generate()` targets of 300 schemas each, generating only the arena decoder,
-  CMake configures the project about twenty times faster than with 0.5.1. The check for duplicate
-  outputs no longer grows with the square of the number of generated files.
-- Packed repeated fields, proto3's repeated numeric and enum fields among them, no longer miss the
-  generated decoders' guess at the next field and fall through to the general dispatch.
+  CMake configures the project more than ten times faster than with 0.5.1. The check for
+  duplicate outputs no longer grows with the square of the number of generated files.
+- The generated decoders take their fast path for packed repeated fields, proto3's repeated
+  numeric and enum fields among them. Every such field used to go through a slower general
+  dispatch. Decoded values don't change.
 - Compile errors for handler mistakes say "handler" instead of "callback" and spell types as you'd
   write them in code:
   `a handler for field 'Person::id' has the wrong value type (expected Person::id::Value)`. The
   error for a partly generic streaming handler gives the exact parameters and suggests the
   catch-all `(auto, const auto&...) -> void`, which receives map fields too.
-- The `static_assert`s in `rapidproto::dump`, `Arena::create` and `Arena::allocate_array` now say
-  what each call takes.
+- The `static_assert`s in `Arena::create` and `Arena::allocate_array` now say what each call
+  takes.
 
 ### Fixed
 
@@ -79,7 +85,8 @@ included.
   `unknown directive`.
 - The warning that headers aren't regenerated when an imported `.proto` changes (Makefile generators
   before CMake 3.20, Xcode and Visual Studio before 3.21) now says to touch a `.proto` listed in
-  `PROTOS` or to use a newer CMake. Its old advice, re-running CMake, regenerated nothing.
+  `PROTOS` or to use a newer CMake. It used to suggest re-running CMake, which regenerates
+  nothing.
 
 ## 0.5.1 - 2026-09-13
 

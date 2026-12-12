@@ -159,8 +159,8 @@ Some additions have to be registered before the checks pass:
   leaves it out.
 
 [CHANGELOG.md](CHANGELOG.md) records user-visible changes to the C++ side: `rapidprotoc`, the code
-it generates, the CMake package, the runtime headers and the release downloads. The Rust crates
-aren't in it. If your pull request changes any of those in a way users will notice, add an entry
+it generates, the CMake package, the runtime headers, the release downloads and the Conan and
+vcpkg packages. The Rust crates aren't in it. If your pull request changes any of those in a way users will notice, add an entry
 under `## Unreleased`: one sentence on what changed for users, and one on what they have to do
 about it, if anything. A change that breaks compatibility goes under `### Breaking`. The version
 number stays as it is until the release pull request. The compatibility policy at the top of
