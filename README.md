@@ -70,8 +70,7 @@ In C++ the check is yours to do.
 A few Protobuf [behaviors differ](docs/semantics.md). Every enum is open: a value the schema
 doesn't list comes through as its number, even in an enum declared closed. Extensions aren't
 decoded; they arrive as unknown fields. A proto2 `[default = X]` isn't applied. A singular
-sub-message that appears twice fails the arena decode instead of being merged. gRPC is
-[out of scope](https://github.com/VeaaC/rapidproto/blob/main/architecture.md#known-limitations-and-non-goals)
+sub-message that appears twice fails the arena decode instead of being merged. gRPC is out of scope
 too: `service` and `rpc` definitions are skipped.
 
 Decoded strings and bytes point into the input, which has to

@@ -118,6 +118,23 @@ Before you believe a surprising result, compare a commit with itself
 machine. `experiment` won't start while `git status` lists any change, untracked files included, or
 with `RAPIDPROTO_BENCH_ONLY` set.
 
+## Comparing two versions in one binary
+
+When two builds' snapshots differ by less than the
+[placement noise](benchmark-method.md#code-placement), you can't tell a real change apart. To
+measure it, keep the old version of the code under another name in the same program and time it as
+a second arm of the same scenario, beside the new one. For generated decoders, generate the old copy
+with another `--namespace-prefix` into an output directory of its own, and include it from a source
+file of its own, since one source file can't include headers from
+[two output directories](integration.md#the-output-directory). Without the other prefix, both
+copies define the same inline functions, the program still links, and both arms can end up timing
+the same code.
+
+The two versions still sit at different addresses, and that alone can make one of them faster.
+Build the program a second time with their order swapped: in the source, or for two source files,
+on the link line. The compiler may reorder functions, so check with `nm -n` that their addresses
+swapped too. Trust a difference only if it follows the new version in both builds.
+
 ## Environment variables
 
 The programs read these variables with or without `bench.py`:

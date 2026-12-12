@@ -14,7 +14,7 @@
 //
 // Kept in its own object, a baseline is unaffected by anything the RapidProto arms do, so any
 // delta it shows across two builds is placement/link noise -- a usable noise meter rather than a
-// confound. See architecture.md#decoder-performance.
+// confound. See docs/benchmark-method.md#code-placement.
 #pragma once
 
 #include <cstddef>
