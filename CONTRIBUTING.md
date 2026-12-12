@@ -158,12 +158,13 @@ Some additions have to be registered before the checks pass:
   `README.md` or `docs/README.md` doesn't link the page, and the site check fails if the sidebar
   leaves it out.
 
-[CHANGELOG.md](CHANGELOG.md) records user-visible changes to `rapidprotoc`, the CMake package and
-the runtime headers. The Rust crates aren't in it. If your pull request changes any of those in a
-way users will notice, add an entry under `## Unreleased`. If the change breaks compatibility,
-the entry says so and what users have to change. The version number stays as it is until the
-release pull request. The compatibility policy at the top of `CHANGELOG.md` says which releases
-may break what.
+[CHANGELOG.md](CHANGELOG.md) records user-visible changes to the C++ side: `rapidprotoc`, the code
+it generates, the CMake package, the runtime headers, the release downloads, the Conan recipe and
+the vcpkg port. The Rust crates aren't in it. If your pull request changes any of those in a way
+users will notice, add an entry under `## Unreleased`: one sentence on what changed for users, and
+one on what they have to do about it, if anything. A change that breaks compatibility goes under
+`### Breaking`. The version number stays as it is until the release pull request. The
+compatibility policy at the top of `CHANGELOG.md` says which releases may break what.
 
 Benchmark numbers live in [docs/benchmarks.md](docs/benchmarks.md), and the README's headline
 figures come from it. When a change moves them, update `docs/benchmarks.md` first and the README
@@ -370,8 +371,11 @@ C++ and the Rust crates release separately. For a C++ release:
 1. Open a release pull request that sets the version in `project(rapidproto VERSION ...)` in
    `CMakeLists.txt` and in [`ports/rapidproto/vcpkg.json`](ports/rapidproto/vcpkg.json), renames
    `## Unreleased` in `CHANGELOG.md` to `## x.y.z - YYYY-MM-DD`, and updates the version wherever
-   [docs/integration.md](docs/integration.md) mentions it. Rerun `tests/regen_goldens.sh` and
-   `build-wasm.sh` in it too, since every generated header and `version.hpp` carry the version.
+   [docs/integration.md](docs/integration.md) mentions it. A minor release also gets a
+   `### Breaking` entry saying that `find_package` with the previous minor version no longer
+   finds the package, so that call and a Conan reference need the new version. Rerun
+   `tests/regen_goldens.sh` and `build-wasm.sh` in it too, since every generated header and
+   `version.hpp` carry the version.
 2. Tag the merged commit on `main` as `v<version>` and push the tag.
    [`release.yml`](.github/workflows/release.yml) reruns the checks for each platform, refuses to
    publish if `rapidprotoc --version` doesn't match the tag, and publishes a GitHub Release that
