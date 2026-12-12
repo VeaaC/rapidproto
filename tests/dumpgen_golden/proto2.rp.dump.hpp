@@ -99,12 +99,12 @@ inline void rp_dump_write(const ::rp::arena::p2::Scalars& m, ::rapidproto::dump_
     }
     if (const auto rp_v = m.s()) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), *rp_v); w.os() << '"';
+        w.string(*rp_v);
       }
     }
     if (const auto rp_v = m.by()) {
       if (w.begin_field(rp_first, "by")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_hex(w.os(), *rp_v); w.os() << '"';
+        w.bytes(*rp_v);
       }
     }
     if (const auto rp_v = m.fl()) {
@@ -211,7 +211,7 @@ inline void rp_dump_write(const ::rp::arena::p2::OneofGroup::G& m, ::rapidproto:
     }
     if (const auto rp_v = m.s()) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), *rp_v); w.os() << '"';
+        w.string(*rp_v);
       }
     }
     (void)rp_first;
@@ -393,7 +393,7 @@ inline void rp_dump_write(const ::rp::arena::p2::Container& m, ::rapidproto::dum
           bool rp_efirst = true;
           for (const auto& rp_ent : rp_mp) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.key()); w.os() << "\": ";
+            w.string(rp_ent.key()); w.os() << ": ";
             if (const auto* rp_vp = rp_ent.value()) { ::rp::arena::p2::rp_dump_detail::rp_dump_write(*rp_vp, w); } else { w.os() << "null"; }
             if (w.overflowed()) { break; }
           }

@@ -132,16 +132,10 @@ void emit_write_value(Printer& p, ValueKind kind, const std::string& expr,
             p.print("::rapidproto::dump_detail::write_float(w.os(), $e$);\n", {{"e", expr}});
             break;
         case ValueKind::String:
-            p.print(
-                "w.os() << '\"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), $e$);"
-                " w.os() << '\"';\n",
-                {{"e", expr}});
+            p.print("w.string($e$);\n", {{"e", expr}});
             break;
         case ValueKind::Bytes:
-            p.print(
-                "w.os() << '\"'; ::rapidproto::dump_detail::write_hex(w.os(), $e$); w.os() << "
-                "'\"';\n",
-                {{"e", expr}});
+            p.print("w.bytes($e$);\n", {{"e", expr}});
             break;
         case ValueKind::Enum:
             // rp_dump_enum_name returns the value's stripped name, or nullptr for an unknown (open-
@@ -352,9 +346,7 @@ void emit_map_field(Printer& p, const CppNameTable& names, const MapFieldNode& m
     // and string, so there are three renderings inside the quotes: an escaped string, the
     // `true`/`false` literal, and an integral key's decimal form.
     if (kkind == ValueKind::String) {
-        p.print(
-            "w.os() << '\"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.key());"
-            " w.os() << \"\\\": \";\n");
+        p.print("w.string(rp_ent.key()); w.os() << \": \";\n");
     } else if (kkind == ValueKind::Bool) {
         p.print(
             "w.os() << '\"'; ::rapidproto::dump_detail::write_bool(w.os(), rp_ent.key());"

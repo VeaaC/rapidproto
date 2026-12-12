@@ -25,7 +25,7 @@ inline void rp_dump_write(const ::rp::arena::std_::Types& m, ::rapidproto::dump_
     }
     if (const auto rp_v = m.s(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+        w.string(rp_v);
       }
     }
     if (const auto& rp_r = m.many(); !rp_r.empty()) {

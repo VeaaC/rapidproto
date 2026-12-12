@@ -334,6 +334,29 @@ public:
         return m_compact && static_cast<std::size_t>(m_buf.tellp()) > m_avail;
     }
 
+    // A string value, quoted and escaped. A probe that the whole string would take past its budget
+    // gets only enough of it to fail, so a long string isn't rendered once per enclosing group.
+    void string(std::string_view s) {
+        const std::size_t room = probe_room();
+        if (s.size() + 2 > room) {
+            s = s.substr(0, room);
+        }
+        *m_sink << '"';
+        write_json_escaped(*m_sink, s);
+        *m_sink << '"';
+    }
+
+    // A bytes value as quoted hex, cut short in a failing probe like string().
+    void bytes(std::string_view s) {
+        const std::size_t room = probe_room();
+        if (2 * s.size() + 2 > room) {
+            s = s.substr(0, room);
+        }
+        *m_sink << '"';
+        write_hex(*m_sink, s);
+        *m_sink << '"';
+    }
+
     // The `"key": ` prefix before an object entry's value.
     void key(std::string_view name) {
         *m_sink << '"' << name << "\": ";
@@ -427,6 +450,12 @@ public:
     template <class Body>
     void group(char open_ch, char close_ch, const Body& body) {
         if (m_compact) {
+            if (overflowed()) {
+                // This probe has already failed, so the body would only be discarded. The brackets
+                // keep the buffer non-empty, which tells the caller the enclosing group isn't empty.
+                *m_sink << open_ch << close_ch;
+                return;
+            }
             // A nested group's own entries are not cells of the array being collected -- suspend
             // collection so only the collecting body's entry_sep calls close a cell.
             const bool outer_collect = m_collect;
@@ -489,6 +518,21 @@ private:
     // line: collect each entry as its own cell (entry_sep marks the boundaries), then pick the widest
     // column count that fits. Falls back to one-per-line whenever a grid can't work -- a multi-line
     // cell, an array past the collection cap, or not even two columns fitting.
+
+    // How many more characters the current probe takes before it fails: the width budget, or the
+    // grid collection's byte cap. Unlimited outside a probe.
+    std::size_t probe_room() noexcept {
+        if (!m_compact) {
+            return std::numeric_limits<std::size_t>::max();
+        }
+        std::size_t used = static_cast<std::size_t>(m_buf.tellp());
+        std::size_t limit = m_avail;
+        if (m_collecting) {
+            used += m_cell_bytes;
+            limit = kMaxGridBytes;
+        }
+        return used <= limit ? limit - used + 1 : 0;
+    }
 
     // Has collection hit a cap? Counts the cell still being built, so no single cell can grow
     // unbounded either. Both the generated loops (to bail early) and try_grid's post-check consult
@@ -702,6 +746,7 @@ template <class T>
 
 template <class T>
 void dump(std::ostream& os, const T& m, const DumpOptions& opts = {}) {
+    os.width(0);
     dump_detail::Writer w(os, opts.width, opts.indent, &opts.skip);
     dump_detail::dumper<T>::write(m, w);
 }

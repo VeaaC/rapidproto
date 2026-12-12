@@ -42,7 +42,7 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
     }
     if (const auto rp_v = m.name(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "name")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+        w.string(rp_v);
       }
     }
     if (const auto rp_v = m.state(); rp_v != decltype(rp_v){}) {
@@ -149,7 +149,7 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
           bool rp_efirst = true;
           for (const auto& rp_el : rp_r) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_hex(w.os(), rp_el); w.os() << '"';
+            w.bytes(rp_el);
             if (w.overflowed()) { break; }
           }
         });
@@ -161,7 +161,7 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
           bool rp_efirst = true;
           for (const auto& rp_ent : rp_mp) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.key()); w.os() << "\": ";
+            w.string(rp_ent.key()); w.os() << ": ";
             ::rapidproto::dump_detail::write_int(w.os(), rp_ent.value());
             if (w.overflowed()) { break; }
           }
@@ -175,7 +175,7 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
           for (const auto& rp_ent : rp_mp) {
             w.entry_sep(rp_efirst);
             w.os() << '"'; ::rapidproto::dump_detail::write_bool(w.os(), rp_ent.key()); w.os() << "\": ";
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.value()); w.os() << '"';
+            w.string(rp_ent.value());
             if (w.overflowed()) { break; }
           }
         });
@@ -187,7 +187,7 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
           bool rp_efirst = true;
           for (const auto& rp_ent : rp_mp) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.key()); w.os() << "\": ";
+            w.string(rp_ent.key()); w.os() << ": ";
             ::rapidproto::dump_detail::write_bool(w.os(), rp_ent.value());
             if (w.overflowed()) { break; }
           }
@@ -200,7 +200,7 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
           bool rp_efirst = true;
           for (const auto& rp_ent : rp_mp) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.key()); w.os() << "\": ";
+            w.string(rp_ent.key()); w.os() << ": ";
             ::rapidproto::dump_detail::write_float(w.os(), rp_ent.value());
             if (w.overflowed()) { break; }
           }
@@ -213,8 +213,8 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
           bool rp_efirst = true;
           for (const auto& rp_ent : rp_mp) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.key()); w.os() << "\": ";
-            w.os() << '"'; ::rapidproto::dump_detail::write_hex(w.os(), rp_ent.value()); w.os() << '"';
+            w.string(rp_ent.key()); w.os() << ": ";
+            w.bytes(rp_ent.value());
             if (w.overflowed()) { break; }
           }
         });
@@ -229,7 +229,7 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
       }
       if constexpr (std::is_same_v<rp_Tag, ::rp::arena::p3::Msg::Pick::b>) {
         if (w.begin_field(rp_first, "b")) {
-          w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+          w.string(rp_v);
         }
       }
       if constexpr (std::is_same_v<rp_Tag, ::rp::arena::p3::Msg::Pick::c>) {
@@ -244,7 +244,7 @@ inline void rp_dump_write(const ::rp::arena::p3::Msg& m, ::rapidproto::dump_deta
       }
       if constexpr (std::is_same_v<rp_Tag, ::rp::arena::p3::Msg::Pick::e>) {
         if (w.begin_field(rp_first, "e")) {
-          w.os() << '"'; ::rapidproto::dump_detail::write_hex(w.os(), rp_v); w.os() << '"';
+          w.bytes(rp_v);
         }
       }
     });

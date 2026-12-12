@@ -185,7 +185,7 @@ inline void rp_dump_write(const ::pfx::arena::xr::Nested::User& m, ::rapidproto:
           bool rp_efirst = true;
           for (const auto& rp_ent : rp_mp) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.key()); w.os() << "\": ";
+            w.string(rp_ent.key()); w.os() << ": ";
             if (const auto* rp_vp = rp_ent.value()) { ::pfx::arena::xr::rp_dump_detail::rp_dump_write(*rp_vp, w); } else { w.os() << "null"; }
             if (w.overflowed()) { break; }
           }
@@ -235,7 +235,7 @@ inline void rp_dump_write(const ::pfx::arena::xr::Nested::Def::Inner& m, ::rapid
     bool rp_first = true;
     if (const auto rp_v = m.s(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+        w.string(rp_v);
       }
     }
     (void)rp_first;
@@ -248,7 +248,7 @@ inline void rp_dump_write(const ::pfx::arena::xr::Nested::Def& m, ::rapidproto::
     bool rp_first = true;
     if (const auto rp_v = m.s(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+        w.string(rp_v);
       }
     }
     if (const auto rp_v = m.n(); rp_v != decltype(rp_v){}) {
@@ -358,7 +358,7 @@ inline void rp_dump_write(const ::pfx::arena::xr::FwdMsg::Target& m, ::rapidprot
     bool rp_first = true;
     if (const auto rp_v = m.s(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+        w.string(rp_v);
       }
     }
     if (const auto rp_v = m.n(); rp_v != decltype(rp_v){}) {
@@ -428,7 +428,7 @@ inline void rp_dump_write(const ::pfx::arena::xr::CousinB::Thing& m, ::rapidprot
     bool rp_first = true;
     if (const auto rp_v = m.s(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+        w.string(rp_v);
       }
     }
     (void)rp_first;
@@ -518,7 +518,7 @@ inline void rp_dump_write(const ::pfx::arena::xr::BytesWrap& m, ::rapidproto::du
     bool rp_first = true;
     if (const auto rp_v = m.value(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "value")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_hex(w.os(), rp_v); w.os() << '"';
+        w.bytes(rp_v);
       }
     }
     (void)rp_first;

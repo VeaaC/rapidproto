@@ -79,7 +79,7 @@ inline void rp_dump_write(const ::rp::arena::al::HasString& m, ::rapidproto::dum
     bool rp_first = true;
     if (const auto rp_v = m.s(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+        w.string(rp_v);
       }
     }
     (void)rp_first;
@@ -150,12 +150,12 @@ inline void rp_dump_write(const ::rp::arena::al::Layout& m, ::rapidproto::dump_d
     }
     if (const auto rp_v = m.name(); rp_v != decltype(rp_v){}) {
       if (w.begin_field(rp_first, "name")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+        w.string(rp_v);
       }
     }
     if (const auto rp_v = m.oname()) {
       if (w.begin_field(rp_first, "oname")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), *rp_v); w.os() << '"';
+        w.string(*rp_v);
       }
     }
     if (const auto rp_v = m.color(); rp_v != decltype(rp_v){}) {
@@ -225,7 +225,7 @@ inline void rp_dump_write(const ::rp::arena::al::Layout& m, ::rapidproto::dump_d
           bool rp_efirst = true;
           for (const auto& rp_el : rp_r) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_el); w.os() << '"';
+            w.string(rp_el);
             if (w.overflowed()) { break; }
           }
         });
@@ -237,7 +237,7 @@ inline void rp_dump_write(const ::rp::arena::al::Layout& m, ::rapidproto::dump_d
           bool rp_efirst = true;
           for (const auto& rp_ent : rp_mp) {
             w.entry_sep(rp_efirst);
-            w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_ent.key()); w.os() << "\": ";
+            w.string(rp_ent.key()); w.os() << ": ";
             ::rapidproto::dump_detail::write_int(w.os(), rp_ent.value());
             if (w.overflowed()) { break; }
           }
@@ -268,7 +268,7 @@ inline void rp_dump_write(const ::rp::arena::al::Layout& m, ::rapidproto::dump_d
       }
       if constexpr (std::is_same_v<rp_Tag, ::rp::arena::al::Layout::Choice::cs>) {
         if (w.begin_field(rp_first, "cs")) {
-          w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+          w.string(rp_v);
         }
       }
       if constexpr (std::is_same_v<rp_Tag, ::rp::arena::al::Layout::Choice::cp>) {

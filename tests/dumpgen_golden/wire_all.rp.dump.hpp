@@ -49,12 +49,12 @@ inline void rp_dump_write(const ::rp::arena::wire::AllWire& m, ::rapidproto::dum
     }
     if (const auto rp_v = m.s()) {
       if (w.begin_field(rp_first, "s")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), *rp_v); w.os() << '"';
+        w.string(*rp_v);
       }
     }
     if (const auto rp_v = m.by()) {
       if (w.begin_field(rp_first, "by")) {
-        w.os() << '"'; ::rapidproto::dump_detail::write_hex(w.os(), *rp_v); w.os() << '"';
+        w.bytes(*rp_v);
       }
     }
     if (const auto* rp_p = m.nested()) {
@@ -92,7 +92,7 @@ inline void rp_dump_write(const ::rp::arena::wire::AllWire& m, ::rapidproto::dum
       }
       if constexpr (std::is_same_v<rp_Tag, ::rp::arena::wire::AllWire::Pick::os>) {
         if (w.begin_field(rp_first, "os")) {
-          w.os() << '"'; ::rapidproto::dump_detail::write_json_escaped(w.os(), rp_v); w.os() << '"';
+          w.string(rp_v);
         }
       }
     });
