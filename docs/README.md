@@ -5,13 +5,13 @@ These pages document RapidProto for C++. If you're new to the project, start wit
 Rust version. For Rust, the documentation lives in the two crates on docs.rs:
 [`rapidproto`](https://docs.rs/rapidproto) for decoding and
 [`rapidproto-build`](https://docs.rs/rapidproto-build) for generating the decoders. The Decoding
-rules page applies to the Rust decoders too, and Benchmarks and Benchmark method include the Rust
-benchmark.
+rules page applies to the Rust decoders too, and the Benchmarks and Benchmark method pages include
+the Rust benchmark.
 
 - [The arena decoder](arena.md): accessors and what each field kind returns, the arena and
   reusing it, capacity and depth limits for untrusted input, `decode_owned`, decode errors
-- [The streaming decoder](streaming.md): a handler for each field you want, sub-messages and
-  unknown fields, errors and stopping early, what a decode checks, compile errors for mistakes
+- [The streaming decoder](streaming.md): handlers and catch-all handlers, sub-messages and unknown
+  fields, errors and stopping early, what a decode checks, compile errors for handler mistakes
 - [The debug dumper](dumper.md): printing a decoded arena message as JSON-like text while
   debugging, with `--dump`, `rapidproto::dump` and `DumpOptions`
 - [Decoding rules](semantics.md): malformed input, strings that aren't valid UTF-8, absent and
