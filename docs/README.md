@@ -5,8 +5,8 @@ These pages document RapidProto for C++. If you're new to the project, start wit
 version, and its [Two decoders](../README.md#two-decoders) section helps you choose between the
 arena and the streaming decoder. For Rust, the documentation lives in the two crates on docs.rs:
 [`rapidproto`](https://docs.rs/rapidproto) for decoding and
-[`rapidproto-build`](https://docs.rs/rapidproto-build) for generating the decoders. Decoding
-rules, Benchmarks and Benchmark method, below, cover Rust as well.
+[`rapidproto-build`](https://docs.rs/rapidproto-build) for generating the decoders. The Decoding
+rules, Benchmarks and Benchmark method pages below include the Rust decoders.
 
 - [The arena decoder](arena.md): accessors and what each field kind returns, the arena and
   reusing it, capacity and depth limits for untrusted input, `decode_owned`, decode errors
@@ -21,17 +21,18 @@ rules, Benchmarks and Benchmark method, below, cover Rust as well.
   handler to the arena decoder
 - [Decode profiles](profiles.md): leaving fields out of the arena decoder, raw sub-messages you
   decode later, tracking unknown fields, and how to write a profile
-- [CLI & CMake](integration.md): running `rapidprotoc` by hand or through `rapidproto_generate()`,
-  the output directory and its copy of the runtime, the Conan recipe and vcpkg port, cross-compiling
+- [CLI & CMake](integration.md): installing RapidProto, running `rapidprotoc` by hand or through
+  `rapidproto_generate()`, the output directory and the runtime headers copied into it, the Conan
+  recipe and vcpkg port, cross-compiling
 - [Reading OpenStreetMap files](osm-pbf.md): the layout of an OSM PBF file, then a walk through
   `osmstat-arena` and `osmstat-stream`, which count what a file holds
 - [One optimization at a time](optimizations.md): how a decoder reads protobuf, then the C++ arena
   decoder's seven optimizations and how much each one gains
 - [Benchmarks](benchmarks.md): how the C++ decoders compare with protoc's generated code,
-  protozero, upb and libosmium, how the Rust ones compare with prost and four other crates,
-  compile cost, and how to reproduce the numbers
+  protozero, upb and libosmium, and the Rust ones with prost and four other crates; then compile
+  cost and reproducing the numbers
 - [Benchmark method](benchmark-method.md): how one number is measured, the payloads and
-  baselines, how much the numbers move between runs, and how the Rust benchmark is set up
+  baselines, the noise between runs and between builds, and the Rust benchmark's setup
 - [Running the benchmarks](running-benchmarks.md): building and running the C++ benchmarks,
   comparing runs before and after a change, and the check that flags a slowdown
 
