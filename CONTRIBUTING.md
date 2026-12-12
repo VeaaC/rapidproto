@@ -5,9 +5,9 @@ every check passes, then open a pull request, where CI runs those checks and mor
 platforms. Read Part I of [architecture.md](architecture.md) before you change any code. It takes
 about ten minutes and covers the terms, the core model and the subsystem map. Part II is reference
 for one subsystem at a time. If you're planning a feature, check
-[Known limitations and non-goals](architecture.md#known-limitations-and-non-goals) first.
-RapidProto only decodes, and the README's
-[When not to use RapidProto](README.md#when-not-to-use-rapidproto) lists what that leaves out.
+[Known limitations and non-goals](architecture.md#known-limitations-and-non-goals) first. The
+README's [When not to use RapidProto](README.md#when-not-to-use-rapidproto) lists what it doesn't
+do.
 
 ## Tools
 
@@ -53,8 +53,8 @@ don't need any of them to build, test or pass `./check.sh`.
 ./check.sh
 ```
 
-`./check.sh` is the gate. It has to be green, with every stage passing, before you commit. A stage
-is one check with a short key, and the default gate runs these:
+`./check.sh` is the gate. It has to be green, with every stage passing, before you commit. Each
+stage is one check, named by a short key. The default gate runs these:
 
 | Stage | What it checks |
 |---|---|
@@ -69,20 +69,20 @@ is one check with a short key, and the default gate runs these:
 | `names` | The header paths `rapidproto_generate()` predicts match the ones `rapidprotoc` writes |
 | `differential` | The differential test |
 
-A compile-fail test is a source file that must not compile, and it passes only if the compiler
-rejects it with the expected error. One more key, `corpus`, isn't in the default gate. It runs the
-sweep, a check that walks [the fetched corpus](#the-fetched-corpus) schema by schema.
+A compile-fail test passes only if the compiler rejects its source file with the expected error.
+One more key, `corpus`, isn't in the default gate. It runs the sweep, which walks the fetched
+corpus schema by schema.
 
-The summary at the end lists how long each stage took, which ran and which failed. Its last lines
-are usually enough to see what broke:
+The stages' output appears only once all of them have finished. The summary at the end lists how
+long each stage took, which ran and which failed. Its last lines are usually enough to see what
+broke:
 
 ```sh
 ./check.sh | tail -20
 ```
 
 The full output of each stage stays in `build/gate-logs/<stage>`, where `build/gate-logs` links to
-the latest run. To
-run only some stages, or all but some, set one of two variables:
+the latest run. To run only some stages, or all but some, set one of two variables:
 
 ```sh
 RAPIDPROTO_GATE_STAGES='gcc tidy' ./check.sh
@@ -90,12 +90,12 @@ RAPIDPROTO_GATE_SKIP='tidy' ./check.sh
 ```
 
 Separate keys with spaces. Setting both variables is an error. `corpus` and `differential` fail
-unless `build/gcc` is already built, so on a fresh tree list `gcc` with them. Both can also
-skip without turning the gate red: `differential` when `protoc` or the protobuf bindings are
-missing, `corpus` when nothing has been fetched. The summary reports such a stage as "ran but
-self-skipped (missing tool or data)".
+unless `build/gcc` is already built, so on a fresh tree, list `gcc` with them. Both can also skip
+without turning the gate red: `differential` when `protoc` or the protobuf bindings are missing,
+`corpus` when nothing has been fetched. The summary reports such a stage as "ran but self-skipped
+(missing tool or data)".
 
-`check.sh` also takes an argument. Apart from `fix`, each one names a tier, a fixed set of stages:
+`check.sh` also takes an argument. Apart from `fix`, each one names a tier, a fixed set of checks:
 
 - `./check.sh fix` applies clang-format to your files, then runs the default gate. You don't need
   a plain `./check.sh` after it.
@@ -110,16 +110,14 @@ self-skipped (missing tool or data)".
   check is skipped while `tests/` has uncommitted changes.
 
 If your bash is older than 4.4 (macOS ships 3.2) or you lack the pinned compilers, run
-[`tests/system_build_test.sh`](tests/system_build_test.sh) instead. It builds the `default`
-preset, runs ctest on the unit suite and two example decodes, then the three compile-fail scripts
-with `c++`. It works on any system but skips the warnings check. CI's Linux jobs run everything
-else on your pull request.
+`tests/system_build_test.sh` instead. It builds the `default` preset, runs ctest on the unit suite
+and two example decodes, then the three compile-fail scripts with `c++`. It works with any
+compiler but skips the warnings check. CI's Linux jobs run everything else on your pull request.
 
 ## CI
 
-[`ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main`. Its work
-is split into jobs. One runs the default stages except `tidy`, which runs in three jobs of its own. The
-others add what a local `./check.sh` doesn't run:
+[`ci.yml`](.github/workflows/ci.yml) runs the default gate on every pull request and every push to
+`main`, spread over several jobs. Other jobs add what a local `./check.sh` doesn't run:
 
 - `./check.sh deep` and the checks over the fetched corpus
 - `./check.sh compilers` on arm64
@@ -135,11 +133,47 @@ runs [`tests/site_check.py`](tests/site_check.py) over it, checking links, ancho
 and the sidebar. Renaming a heading can fail a docs-only pull request there, so for a docs change,
 run the same build locally with Docker as the comment at the top of `pages.yml` shows.
 
+## Making a change
+
+The `format` stage checks all hand-written C++ against clang-format-20: everything under
+`include/`, `src/`, `tests/` and `examples/`, benchmarks and fuzz harnesses included, and the
+Conan test package. Only the vendored Catch2 and the generated `src/wellknown_generated.cpp` are
+exempt. clang-format doesn't rewrap comments. Keep them within 100 columns yourself.
+
+No input bytes may crash a decoder or the runtime or lead to undefined behaviour. Schemas are
+trusted, but the schema reader still has to answer a malformed one with a diagnostic, which is
+what [`fuzz_parser`](#fuzzing) checks. [SECURITY.md](SECURITY.md#threat-model) has the threat
+model.
+
+Some additions have to be registered before the checks pass:
+
+- A new `tests/test_*.cpp` goes into `add_executable(rapidproto_tests ...)` in `CMakeLists.txt`
+  and needs at least one test case.
+- A new public header under `include/rapidproto/` gets an `#include` in
+  [`src/header_self_contained.cpp`](src/header_self_contained.cpp).
+- A new or renamed page under `docs/` goes into
+  [`.github/pages/_data/nav.yml`](.github/pages/_data/nav.yml), which the site check enforces,
+  and into the list in [docs/README.md](docs/README.md).
+
+[CHANGELOG.md](CHANGELOG.md) records user-visible changes to `rapidprotoc`, the CMake package and
+the runtime headers. The Rust crates aren't in it. If your pull request changes any of those in a
+way users will notice, add an entry under `## Unreleased`. If the change breaks compatibility,
+the entry says so and what users have to change. The version number stays as it is until the
+release pull request. The compatibility policy at the top of `CHANGELOG.md` says which releases
+may break what.
+
+Benchmark numbers live in [docs/benchmarks.md](docs/benchmarks.md), and the README's headline
+figures come from it. When a change moves them, update `docs/benchmarks.md` first and the README
+after. [docs/running-benchmarks.md](docs/running-benchmarks.md) shows how to run and compare
+benchmarks, the benchmark page's [Reproducing](docs/benchmarks.md#reproducing) section lists what
+they need, and [docs/benchmark-method.md](docs/benchmark-method.md) explains what the numbers
+measure.
+
 ## Goldens
 
-A golden is a committed file holding the exact output a test expects, and the test fails if what the
-code produces now differs by a single byte. Most live in [`tests/golden/`](tests/golden/) and the
-other `tests/*_golden/` directories, which hold the analyzed AST, wire structure, each C++
+A golden is a committed file holding the exact output a test expects. If the code's output
+differs from it by a single byte, the test fails. Most live in [`tests/golden/`](tests/golden/)
+and the other `tests/*_golden/` directories, which hold the analyzed AST, wire structure, each C++
 generator's output and the arena layout plan. The Rust generator's goldens are
 [`rust/rustgen-golden/goldens/`](rust/rustgen-golden/goldens/) and
 [`rust/rapidproto/src/example/weather.rs`](rust/rapidproto/src/example/weather.rs).
@@ -157,8 +191,9 @@ The diff shows what your change did to the generated code, including anything yo
 Commit the goldens with the change. [`tests/regen_goldens.sh`](tests/regen_goldens.sh) builds
 `build/gcc/rapidprotoc` with the gcc preset first. It and the scripts it calls overwrite the
 committed streaming, arena and dump goldens and fail if one is no longer produced, but they skip a
-new one without a word. Make a new one's first version with `rapidprotoc`, then rerun the script.
-The regen run itself creates the other goldens, the Rust ones included.
+new one without a word. For a new golden, add its schema to the script that makes it, make the
+first version with `rapidprotoc`, then rerun the script. The regen run itself creates the other
+goldens, the Rust ones included.
 
 Fixtures are the inputs tests read, such as the test schemas in [`tests/corpus/`](tests/corpus/),
 the encoded messages in [`tests/wire_fixtures/`](tests/wire_fixtures/) and the small OSM file in
@@ -178,42 +213,37 @@ steps.
 `main`. The only Rust that `check.sh` touches is the differential stage's build, and a failure
 there fails the stage.
 
-Changing only C++ can still break Rust CI. The Rust generator in [`src/rustgen/`](src/rustgen/) is C++, built from
-the same schema-reader sources as `rapidprotoc` (lexer, parser, resolver and semantic passes) plus
-the code-generation naming, the arena layout planner and the C++ runtime headers (`runtime.hpp`,
-`arena_runtime.hpp` and the headers they include). If you touch any of those, run Rust CI's
-main test step and its format check from `rust/`:
-
-```sh
-cd rust
-cargo test --workspace --exclude rapidproto-bench --all-features
-cargo fmt --all --check
-```
-
-`rust-ci.yml` runs more than that, including Miri and an MSRV build, and fails on any clippy
-warning.
+Changing only C++ can still break Rust CI, because the Rust generator in
+[`src/rustgen/`](src/rustgen/) is C++. It's built from the same schema-reader sources as
+`rapidprotoc`, plus the code-generation naming, the arena layout planner, decode profiles and the
+runtime headers `runtime.hpp` and `arena_runtime.hpp`.
 
 `rapidproto-build` carries the generator twice.
 [`rust/rapidproto-build/cpp/`](rust/rapidproto-build/cpp/) holds copies of its C++ sources and the
 project headers they include, with a `version.hpp` made from `project(VERSION)` in
 [`CMakeLists.txt`](CMakeLists.txt). [`rustgen.wasm`](rust/rapidproto-build/wasm/) is the same
-generator built for WebAssembly. If you change a file that `cpp/` copies,
-[`src/rustgen/wasm_entry.cpp`](src/rustgen/wasm_entry.cpp) or the project version, rebuild both and commit them:
+generator built for WebAssembly. The crates' tests run these committed copies, so they don't see a
+change until you rebuild them. After you change a file that `cpp/` copies,
+[`src/rustgen/wasm_entry.cpp`](src/rustgen/wasm_entry.cpp) or the project version, regenerate the
+goldens, rebuild both copies, then run Rust CI's main test step and its format check:
 
 ```sh
+tests/regen_goldens.sh
 rust/rapidproto-build/wasm/build-wasm.sh
+cd rust
+cargo test --workspace --exclude rapidproto-bench --all-features
+cargo fmt --all --check
 ```
 
-The script only works with wasi-sdk 34.0, installed in `/opt/wasi-sdk` or wherever `WASI_SDK`
-points.
-[`check-wasm.sh`](rust/rapidproto-build/wasm/check-wasm.sh), next to it, rebuilds in a temporary
-directory and tells you whether the committed files are out of date. Rust CI's wasm-blob job runs
-it.
+Commit what the first two write. `rapidproto_tests` compares the Rust goldens' text, but nothing in
+`check.sh` compiles them, and a regenerated golden can break a Rust test that never mentions it.
+`rust-ci.yml` runs more than these two commands, including Miri and an MSRV build, and fails on
+any clippy warning.
 
-`tests/regen_goldens.sh` rewrites the Rust goldens too. `rapidproto_tests` checks them, but nothing
-in `check.sh` compiles them. After a generator change, regenerate the goldens, run `build-wasm.sh`
-(the crates' tests use the committed copy of the generator), then run the whole `cargo test`
-command above, since a regenerated golden can break a Rust test that never mentions it.
+`build-wasm.sh` only works with wasi-sdk 34.0, installed in `/opt/wasi-sdk` or wherever `WASI_SDK`
+points. Rust CI's wasm-blob job shows where to download it.
+[`check-wasm.sh`](rust/rapidproto-build/wasm/check-wasm.sh), next to it, rebuilds in a temporary
+directory and tells you whether the committed files are out of date. The wasm-blob job runs it.
 
 ## The differential test
 
@@ -236,10 +266,9 @@ lists the other flags and what the test can't cover. The script takes `rapidprot
 be covered.
 
 A schema is skipped when protoc rejects it, when its package is `main` or starts with `main.`, or
-when it has no messages.
-Skip reasons print on every run, and `--verbose` also names each schema. The test fails when a
-field decodes differently, when `rapidprotoc` rejects a schema protoc accepted, when
-`rapidproto_diffgen` fails, or when a harness doesn't compile.
+when it has no messages. Skip reasons print on every run, and `--verbose` also names each schema.
+The test fails when a field decodes differently, when `rapidprotoc` rejects a schema protoc
+accepted, when `rapidproto_diffgen` fails, or when a harness doesn't compile.
 
 ## Fuzzing
 
@@ -254,12 +283,12 @@ The default gate only compiles them. `./check.sh deep` builds them with clang++-
 `-fsanitize=fuzzer,address,undefined` and runs each for `FUZZ_TIME` seconds, 30 unless you set
 another positive integer, with a 10-second limit per input.
 
-The inputs each fuzzer keeps, its fuzz corpus, live in `build/fuzz/corpus/<name>`, where `<name>`
-is `wire`, `arena`, `stream` or `parser`. Locally, a fuzz corpus keeps growing from run to run
-and nothing prunes it. Delete the directory if replaying it eats the time budget. CI always starts
-from the seeds, which are restaged on every run from the test schemas for `fuzz_parser` and from
-`tests/wire_fixtures/*.bin` and `build/fuzz/payload-seeds/` for the decode targets. To add
-thousands of valid messages there and fuzz for longer:
+Each fuzzer keeps the inputs it has found in its fuzz corpus, `build/fuzz/corpus/<name>`, where
+`<name>` is `wire`, `arena`, `stream` or `parser`. Locally, a fuzz corpus keeps growing from run to
+run and nothing prunes it. Delete the directory if replaying it eats the time budget. Every run
+restages the seeds: the test schemas for `fuzz_parser`, and `tests/wire_fixtures/*.bin` plus
+anything in `build/fuzz/payload-seeds/` for the decode targets. CI starts from the seeds alone. To
+add thousands of valid messages to the decode seeds and fuzz for longer:
 
 ```sh
 python3 tests/differential.py --write-seeds build/fuzz/payload-seeds
@@ -329,43 +358,6 @@ moves, the fetch stops with a note giving the new commit for the source's `sha` 
 bump in its own commit, with a sweep before and after it, so a new failure can be traced to the
 new schemas.
 
-## Making a change
-
-Pull requests go against `main` with `./check.sh` green.
-
-The `format` stage checks all hand-written C++ against clang-format-20: everything under
-`include/`, `src/`, `tests/` and `examples/`, benchmarks and fuzz harnesses included, and the
-Conan test package. Only the vendored Catch2 and the generated `src/wellknown_generated.cpp` are
-exempt. clang-format doesn't rewrap comments. Keep them within
-100 columns yourself.
-
-No input bytes may crash a decoder or the runtime or lead to undefined behaviour. Schemas are
-trusted, but the schema reader still has to answer a malformed one with a diagnostic, which is
-what `fuzz_parser` checks. [SECURITY.md](SECURITY.md#threat-model) has the threat model.
-
-Some additions have to be registered before the checks pass:
-
-- A new `tests/test_*.cpp` goes into `add_executable(rapidproto_tests ...)` in `CMakeLists.txt`
-  and needs at least one test case.
-- A new public header under `include/rapidproto/` gets an `#include` in
-  [`src/header_self_contained.cpp`](src/header_self_contained.cpp).
-- A new or renamed page under `docs/` goes into
-  [`.github/pages/_data/nav.yml`](.github/pages/_data/nav.yml), which the site check enforces,
-  and into the list in [docs/README.md](docs/README.md).
-
-[CHANGELOG.md](CHANGELOG.md) records user-visible changes to `rapidprotoc`, the CMake package and
-the runtime headers. The Rust crates aren't in it. If your pull request changes any of those in a
-way users will notice, add an entry under `## Unreleased` and mark it if it breaks something. The
-version number stays as it is until the release pull request. The compatibility policy at the top
-of `CHANGELOG.md` says which releases may break what.
-
-Benchmark numbers live in [docs/benchmarks.md](docs/benchmarks.md), and the README's headline figures
-come from it. When a change moves them, update `docs/benchmarks.md` first and
-the README after. [docs/running-benchmarks.md](docs/running-benchmarks.md) shows how to run and
-compare benchmarks, the benchmark page's [Reproducing](docs/benchmarks.md#reproducing) section
-lists what they need, and [docs/benchmark-method.md](docs/benchmark-method.md) explains what the
-numbers measure.
-
 ## Releasing
 
 C++ and the Rust crates release separately. For a C++ release:
@@ -383,10 +375,15 @@ C++ and the Rust crates release separately. For a C++ release:
    [`ports/rapidproto/portfile.cmake`](ports/rapidproto/portfile.cmake) to the hash of the tag's
    source tarball, which GitHub creates with the tag.
 
-For the Rust crates, one pull request changes `version` in
-[`rust/rapidproto/Cargo.toml`](rust/rapidproto/Cargo.toml) and
-[`rust/rapidproto-build/Cargo.toml`](rust/rapidproto-build/Cargo.toml), the `=` pins in
-`README.md` and [`rust/rapidproto-build/README.md`](rust/rapidproto-build/README.md), the
-`cargo install --version` line in [`rust/rapidproto-build/src/lib.rs`](rust/rapidproto-build/src/lib.rs),
-and both [`rust/Cargo.lock`](rust/Cargo.lock) and
-[`rust/rustgen-golden/fuzz/Cargo.lock`](rust/rustgen-golden/fuzz/Cargo.lock). Tag its merged commit `rapidproto-<version>`.
+For the Rust crates, one pull request changes:
+
+- `version` in [`rust/rapidproto/Cargo.toml`](rust/rapidproto/Cargo.toml) and
+  [`rust/rapidproto-build/Cargo.toml`](rust/rapidproto-build/Cargo.toml)
+- the `=` pins in `README.md` and
+  [`rust/rapidproto-build/README.md`](rust/rapidproto-build/README.md)
+- the `cargo install --version` line in
+  [`rust/rapidproto-build/src/lib.rs`](rust/rapidproto-build/src/lib.rs)
+- [`rust/Cargo.lock`](rust/Cargo.lock) and
+  [`rust/rustgen-golden/fuzz/Cargo.lock`](rust/rustgen-golden/fuzz/Cargo.lock)
+
+Tag its merged commit `rapidproto-<version>`.

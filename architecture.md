@@ -98,9 +98,10 @@ tests/                Catch2 unit tests + the golden harnesses (AST, wire, strea
 CMakeLists.txt · CMakePresets.json · check.sh
 ```
 
-- **Build, gate, goldens.** [CONTRIBUTING.md](CONTRIBUTING.md) covers building (targets
-  `rapidprotoc`, the CLI, and `rapidproto_tests`), [the gate](CONTRIBUTING.md#the-quality-gate)
-  (`./check.sh`, green before any commit), formatting and [goldens](CONTRIBUTING.md#goldens).
+- **Build, gate, goldens.** The build makes `rapidprotoc` (the CLI) and `rapidproto_tests`.
+  [CONTRIBUTING.md](CONTRIBUTING.md) covers building, [the gate](CONTRIBUTING.md#the-quality-gate)
+  (`./check.sh`, green before any commit), [formatting](CONTRIBUTING.md#making-a-change) and
+  [goldens](CONTRIBUTING.md#goldens).
 
 The full test inventory and benchmark commands are in [Build and test](#build-and-test) (Part II).
 
@@ -1057,8 +1058,8 @@ reflected (a documented simplification; decoders accept both wire forms).
   this
   when touching the gate metaprogramming. The gate runs it in `--check` (compile-only) mode.
 - **Tests** are Catch2 unit tests per module, the embedded WKTs, and integration over the
-  [fetched corpus](CONTRIBUTING.md#the-fetched-corpus) of about 8,000 real-world schemas, which
-  CONTRIBUTING.md covers with its sweep and expected-failures list. The golden suites:
+  [fetched corpus](CONTRIBUTING.md#the-fetched-corpus) of about 8,000 real-world schemas;
+  CONTRIBUTING.md describes the sweep and the expected-failures list. The golden suites:
   - **AST golden** (`test_golden.cpp`): resolve + analyze the feature-complete `tests/corpus/` (proto2,
   proto3, editions 2023/2024, full-fidelity options, a multi-file import set) and assert the
   serialized
