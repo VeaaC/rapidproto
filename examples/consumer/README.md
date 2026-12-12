@@ -57,10 +57,10 @@ are named after the schema files, so `main.cpp` includes `message.rp.hpp` and
 `rapidproto_generate()` call and the program that uses it. The project needs CMake 3.21 or newer
 and a C++17 compiler.
 
-Configured on its own, the file's first block sets up the project and finds an installed
-RapidProto with `find_package()`. Inside RapidProto's build that block is skipped. To try the
-copy's way of building, install RapidProto from the build above into a prefix and point the
-example at it:
+When you configure `CMakeLists.txt` on its own, as you would a copy, its first block sets up the
+project and finds an installed RapidProto with `find_package()`. Inside RapidProto's build that
+block is skipped. To build the example that way, install RapidProto from the build above into a
+prefix and point the example at it:
 
 ```sh
 cmake --install build/release --prefix <prefix>

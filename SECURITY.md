@@ -2,7 +2,7 @@
 
 You can decode untrusted input with RapidProto's generated decoders. The threat model below says
 what they promise and the three things you have to do for the promise to hold. Input that breaks
-it is a vulnerability, which you can [report privately](#reporting-a-vulnerability).
+the promise is a vulnerability, which you can [report privately](#reporting-a-vulnerability).
 
 ## Threat model
 
@@ -11,8 +11,8 @@ only for schemas that protoc would accept. Anything you pass to a generated deco
 untrusted input and may be malformed.
 
 No input, well-formed or not, can make a decoder crash, hang, read or write out of bounds, recurse
-without bound or reach undefined behavior. CI checks this by fuzzing every decoder except the Rust
-streaming one under sanitizers. In Rust a panic counts as a crash. The promise covers the C++
+without bound or reach undefined behavior. CI checks this with fuzzing under sanitizers, which
+covers every decoder except the Rust streaming one. In Rust a panic counts as a crash. The promise covers the C++
 decoders, the C++ runtime headers, the generated Rust code and the `rapidproto` crate. The crate's
 docs have a section on
 [untrusted input](https://docs.rs/rapidproto/latest/rapidproto/#untrusted-input). The promise also
@@ -22,8 +22,8 @@ generated Rust `Debug` impls and opt-in serde `Serialize` impls.
 
 When a decoder reads
 [malformed input](https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md#malformed-input),
-the decode fails with an error. Not every decode reads every byte. Malformed bytes in parts a
-decode skips don't fail it. The streaming decoder doesn't look inside a sub-message that no handler
+the decode fails with an error. Not every decode reads every byte, though, and malformed bytes in
+the parts a decode skips don't fail it. The streaming decoder doesn't look inside a sub-message that no handler
 decodes, for example, and a
 [decode profile](https://github.com/VeaaC/rapidproto/blob/main/docs/profiles.md) skips the fields
 it drops.
@@ -31,24 +31,27 @@ it drops.
 The arena decoder's
 [depth limit](https://github.com/VeaaC/rapidproto/blob/main/docs/arena.md#depth-limits) makes a
 decode fail once sub-messages and groups are nested over 100 levels. The streaming decoder has no
-depth limit for sub-messages, because your handlers decode them by calling `decode`. In the arena,
-a decoded message can be many times larger than its input, and an arena keeps growing until it
-reaches its capacity limit, if it has one. A decode that would pass the limit fails. The streaming
-decoder doesn't allocate, so any allocation during a streaming decode comes from your handlers.
+depth limit for sub-messages, because your handlers decode them by calling `decode`.
+
+In the arena, a decoded message can be many times larger than its input. An arena with a
+capacity limit fails any decode that would go past it, and an arena without one keeps growing. The
+streaming decoder doesn't allocate, so any allocation during a streaming decode comes from your
+handlers.
 
 For the promise to hold, in C++ and in Rust alike, you have to:
 
-1. Give every arena you decode untrusted input into a
+1. Set a
    [capacity limit](https://github.com/VeaaC/rapidproto/blob/main/docs/arena.md#limiting-memory)
-   with `Arena::set_capacity_limit`, and decode with `decode`. `decode_owned` creates an arena of
-   its own, which you can't limit.
-2. Have a streaming handler that follows a recursive schema count the levels and stop at
+   with `Arena::set_capacity_limit` on each arena that receives untrusted input, and decode into
+   it with `decode`. `decode_owned` creates an arena of its own, which you can't limit.
+2. If a streaming handler follows a recursive schema, make it count the levels and stop at
    [a limit of its own](https://github.com/VeaaC/rapidproto/blob/main/docs/streaming.md#sub-messages).
-3. Decode on a thread with stack enough for 100 levels.
-   [How much that is](https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md#malformed-input)
-   depends on the build and the schema. A debug build, or a recursive message type with many
-   fields, can need more than a spawned Rust thread's default stack or the 1 MB a Windows program
-   starts with, and the README gives the linker flag for a
+3. Decode on a thread with enough stack for 100 levels of nesting. How much stack that takes
+   depends on the build and the schema, and the
+   [decoding rules](https://github.com/VeaaC/rapidproto/blob/main/docs/semantics.md#malformed-input)
+   give a measured example. A debug build, or a recursive message type with many fields, can need
+   more than a spawned Rust thread's default stack or the 1 MB a Windows program starts with. The
+   README gives the linker flag for a
    [bigger stack on Windows](https://github.com/VeaaC/rapidproto/blob/main/README.md#compatibility).
 
 ## In scope

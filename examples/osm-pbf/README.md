@@ -54,9 +54,9 @@ cmake -S examples/osm-pbf -B build/osm-installed -DCMAKE_PREFIX_PATH=<prefix>
 cmake --build build/osm-installed && ctest --test-dir build/osm-installed
 ```
 
-On main, the programs can call functions that aren't in a release yet. If you
+The programs on the main branch can call functions that aren't in a release yet. If you
 [install a release](../../docs/integration.md#getting-the-helper) instead, build this directory
-from the tag you installed.
+as it is at that release's tag.
 
 ## Headers and schema
 
