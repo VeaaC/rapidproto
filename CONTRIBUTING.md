@@ -153,7 +153,8 @@ Some additions have to be registered before the checks pass:
   [`src/header_self_contained.cpp`](src/header_self_contained.cpp).
 - A new or renamed page under `docs/` goes into
   [`.github/pages/_data/nav.yml`](.github/pages/_data/nav.yml), which the site check enforces,
-  and into the list in [docs/README.md](docs/README.md).
+  and into the page lists in [docs/README.md](docs/README.md) and the README's
+  [Documentation](README.md#documentation) section, which the `docs` stage enforces.
 
 [CHANGELOG.md](CHANGELOG.md) records user-visible changes to `rapidprotoc`, the CMake package and
 the runtime headers. The Rust crates aren't in it. If your pull request changes any of those in a

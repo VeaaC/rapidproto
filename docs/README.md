@@ -1,37 +1,50 @@
 # RapidProto documentation
 
-These pages are the C++ manual for RapidProto. The [README](../README.md) gives the overview and
-the [quick starts](../README.md#quick-start). The Rust guide is the documentation of the
-[`rapidproto`](https://docs.rs/rapidproto) and [`rapidproto-build`](https://docs.rs/rapidproto-build)
-crates on docs.rs. The decoding rules and the benchmarks cover both languages.
+These pages document RapidProto for C++. If you're new to the project, start with the
+[README](../README.md) and its [quick start](../README.md#quick-start), which comes in a C++ and a
+Rust version. Rust is documented in its two crates on docs.rs,
+[`rapidproto`](https://docs.rs/rapidproto) for decoding and
+[`rapidproto-build`](https://docs.rs/rapidproto-build) for generating the decoders from `build.rs`.
+Of the pages below, Decoding rules, Benchmarks and Benchmark method cover Rust too.
 
-- [The arena decoder](arena.md) covers accessors, the `Arena`, `decode_owned` and error handling.
-- [The streaming decoder](streaming.md) covers handlers, catch-alls, sub-messages, unknown fields,
-  errors and what a decode checks.
-- [The debug dumper](dumper.md) covers the `--dump` option, its JSON-like text and `DumpOptions`.
-- [Decoding rules](semantics.md) covers what both decoders do with malformed input, absent and
-  required fields, enums, fields sent twice and unknown fields.
-- [Using both models](using-both-models.md) covers both models in one translation unit, streaming
-  into the arena decoder, and coexisting with `protoc`.
-- [Decode profiles](profiles.md) covers dropping fields, keeping sub-messages as raw bytes, and
-  detecting unknown fields in the arena decoder.
-- [CLI & CMake](integration.md) covers the `rapidprotoc` command line and the CMake helper.
-- [Reading OpenStreetMap files](osm-pbf.md) walks through two example programs, one per decoder,
-  that print statistics about an OpenStreetMap PBF file.
-- [One optimization at a time](optimizations.md) explains how protobuf is decoded and how the C++
-  arena decoder got fast, with seven optimizations put back in turn and measured.
-- [Benchmarks](benchmarks.md) has the numbers and how to reproduce them.
-- [Benchmark method](benchmark-method.md) explains how the published numbers are made and how far
-  they move between runs.
-- [Running the benchmarks](running-benchmarks.md) shows how to build and run the benchmarks and
-  compare two builds.
+- [The arena decoder](arena.md): accessors and what each field kind returns, the arena and
+  reusing it, capacity and depth limits for untrusted input, `decode_owned`, decode errors
+- [The streaming decoder](streaming.md): a handler for each field you want, catch-all handlers,
+  sub-messages and unknown fields, stopping a decode early, compile errors for handler mistakes
+- [The debug dumper](dumper.md): printing a decoded arena message as JSON-like text while
+  debugging, with `--dump`, `rapidproto::dump` and `DumpOptions`
+- [Decoding rules](semantics.md): malformed input, strings that aren't valid UTF-8, absent and
+  required fields, enums, fields that appear more than once, unknown fields, well-known types
+- [Using both models](using-both-models.md): both decoders and protoc's generated classes in one
+  source file, and handing a sub-message from a streaming handler to the arena decoder
+- [Decode profiles](profiles.md): dropping fields, keeping sub-messages as raw bytes and
+  unknown-field tracking in the arena decoder, and how to write a profile
+- [CLI & CMake](integration.md): running `rapidprotoc` by hand or through `rapidproto_generate()`,
+  the output directory and its copy of the runtime, the Conan recipe and vcpkg port, cross-compiling
+- [Reading OpenStreetMap files](osm-pbf.md): the layout of an OSM PBF file, then a walk through
+  `osmstat-arena` and `osmstat-stream`, which count what a file holds
+- [One optimization at a time](optimizations.md): an article that explains how a decoder reads
+  protobuf, then switches off the C++ arena decoder's seven optimizations and puts them back one
+  at a time
+- [Benchmarks](benchmarks.md): C++ against protoc's generated code, protozero, upb and libosmium,
+  Rust against prost and four other crates, compile cost, and what reproducing the numbers takes
+- [Benchmark method](benchmark-method.md): how one number is measured, the payloads and
+  baselines, measurement noise, the Rust benchmark
+- [Running the benchmarks](running-benchmarks.md): building and running the C++ benchmarks,
+  comparing runs before and after a change, the regression check
 
-Other documents are on GitHub.
-[architecture.md](https://github.com/VeaaC/rapidproto/blob/main/architecture.md) describes the
-internals, invariants and design.
-[CONTRIBUTING.md](https://github.com/VeaaC/rapidproto/blob/main/CONTRIBUTING.md) covers building and
-testing, and [SECURITY.md](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md) covers the
-threat model. [CHANGELOG.md](https://github.com/VeaaC/rapidproto/blob/main/CHANGELOG.md) lists the
-changes in each C++ release.
-[rust/README.md](https://github.com/VeaaC/rapidproto/blob/main/rust/README.md) describes the Rust
-workspace.
+The C++ examples are [a starter CMake project](../examples/consumer/) and the
+[OSM PBF statistics](../examples/osm-pbf/) programs that the OpenStreetMap page walks through.
+
+Elsewhere in the repository:
+
+- [architecture.md](https://github.com/VeaaC/rapidproto/blob/main/architecture.md): the internals
+  of the schema reader, generators and runtime, and the invariants they keep
+- [CONTRIBUTING.md](https://github.com/VeaaC/rapidproto/blob/main/CONTRIBUTING.md): building,
+  testing and submitting a change
+- [SECURITY.md](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md): the threat model,
+  which releases are supported, and how to report a vulnerability privately
+- [CHANGELOG.md](https://github.com/VeaaC/rapidproto/blob/main/CHANGELOG.md): the compatibility
+  policy and the changes in each C++ release
+- [rust/README.md](https://github.com/VeaaC/rapidproto/blob/main/rust/README.md): the Cargo
+  workspace and how to run the Rust benchmark
