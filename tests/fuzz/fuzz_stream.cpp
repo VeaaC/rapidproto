@@ -6,6 +6,7 @@
 // consumer code, so bounding it is the consumer's responsibility, not a decoder bug). ASan + UBSan catch any out-of-bounds / overflow /
 // UB. Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -Itests -fsanitize=fuzzer,address,undefined \
+//     -fno-sanitize-recover=all \
 //     tests/fuzz/fuzz_stream.cpp -o build/fuzz/fuzz_stream
 #include <cstddef>
 #include <cstdint>

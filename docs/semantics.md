@@ -65,9 +65,9 @@ sub-messages have none. A handler that recurses through untrusted input has to c
 itself ([C++](streaming.md#sub-messages),
 [Rust](https://docs.rs/rapidproto/latest/rapidproto/stream/index.html#untrusted-input)).
 
-With enough stack for the depth limit, malformed input never crashes a decode. On
-Windows a C++ program needs more than the default 1 MB for that. In an unoptimized Rust build, a
-spawned thread's 2 MiB may not be enough. The C++ decoders and the Rust arena decoders are
+With enough stack for the depth limit, malformed input never crashes a decode. An optimized build
+needs little. An unoptimized one can need more than the 1 MB a C++ program gets on Windows, or
+more than a spawned Rust thread's 2 MiB. The C++ decoders and the Rust arena decoders are
 [fuzzed](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md) in CI; the Rust streaming
 decoder isn't.
 

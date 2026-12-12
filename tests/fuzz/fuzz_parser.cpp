@@ -13,6 +13,7 @@
 //
 // Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -fsanitize=fuzzer,address,undefined \
+//     -fno-sanitize-recover=all \
 //     tests/fuzz/fuzz_parser.cpp src/lexer.cpp src/parser.cpp src/features.cpp src/resolve.cpp \
 //     src/interpret.cpp src/source.cpp src/resolver.cpp src/wellknown_generated.cpp \
 //     -o build/fuzz/fuzz_parser

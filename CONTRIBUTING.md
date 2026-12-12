@@ -295,8 +295,8 @@ python3 tests/differential.py --write-seeds build/fuzz/payload-seeds
 FUZZ_TIME=300 ./check.sh deep
 ```
 
-A crash or a UBSan report fails `deep`. libFuzzer saves the input under `build/fuzz/` and the log goes to
-`build/fuzz/log_<name>`. To reproduce the crash:
+A crash or a UBSan report fails `deep`. libFuzzer saves the input under `build/fuzz/` and the log
+goes to `build/fuzz/log_<name>`. To reproduce the crash:
 
 ```sh
 ./build/fuzz/fuzz_<name> <file>

@@ -3,6 +3,7 @@
 // the recursive group walk + length handling). ASan + UBSan catch any out-of-bounds / overflow / UB.
 // Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -Itests -fsanitize=fuzzer,address,undefined \
+//     -fno-sanitize-recover=all \
 //     tests/fuzz/fuzz_wire.cpp -o build/fuzz/fuzz_wire
 #include <cstddef>
 #include <cstdint>
