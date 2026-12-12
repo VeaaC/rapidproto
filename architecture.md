@@ -98,21 +98,10 @@ tests/                Catch2 unit tests + the golden harnesses (AST, wire, strea
 CMakeLists.txt · CMakePresets.json · check.sh
 ```
 
-- **Build.** `cmake --preset gcc` (or `clang`) configures a dual-compiler build (gcc-13, clang-20) with
-  `-Werror`. Targets: `rapidprotoc` (the CLI), `rapidproto_tests`.
-- **The gate.** `./check.sh` is the single quality gate; it **must be green before any
-  commit**. The stage-by-stage reference lives in
-  [CONTRIBUTING.md](CONTRIBUTING.md#the-quality-gate), which owns it (four prose copies of the
-  stage list once disagreed with each other and with `check.sh`).
-  `./check.sh fix` formats first; `./check.sh quick` is gcc-only for the inner loop (not the
-  commit bar).
-- **Goldens.** Much of the suite is golden tests (the analyzed AST, the wire structure, each emitter's
-  output, the arena layout plan, all dumped to text and compared byte-for-byte). After an
-  *intentional*
-  change to a generator / dumper, run **`tests/regen_goldens.sh`**, then `./check.sh`, and review
-  the
-  diff.
-- **Comment wrapping.** `.clang-format` sets `ReflowComments: false`, so wrap long comment lines yourself.
+- **Build, gate, goldens.** The build makes `rapidprotoc` (the CLI) and `rapidproto_tests`.
+  [CONTRIBUTING.md](CONTRIBUTING.md) covers building, [the gate](CONTRIBUTING.md#the-quality-gate)
+  (`./check.sh`, green before any commit), [formatting](CONTRIBUTING.md#making-a-change) and
+  [goldens](CONTRIBUTING.md#goldens).
 
 The full test inventory and benchmark commands are in [Build and test](#build-and-test) (Part II).
 
@@ -1060,35 +1049,17 @@ reflected (a documented simplification; decoders accept both wire forms).
 
 ## Build and test
 
-- **Presets.** `cmake --preset gcc` / `--preset clang` configure dual-compiler builds (gcc-13, clang-20)
-  with `-Werror`. Library sources compile strict + clang-tidy; the CLI is built strict but
-  excluded from
-  tidy/format; vendored Catch2 and generated sources are excluded.
-- **`./check.sh`** is the single quality gate; the stage list lives once, in
-  [CONTRIBUTING.md](CONTRIBUTING.md#the-quality-gate). `./check.sh fix` formats first;
-  `./check.sh quick` is gcc-only.
-- **Regenerating goldens.** After an intentional change to an emitter / AST dumper / wire dumper / layout
-  dumper, run **`tests/regen_goldens.sh`** (then `./check.sh`, review the diff). It drives
-  `rapidprotoc`
-  directly so it works even when a change breaks the checked-in headers the tests `#include`.
+- **Presets, the gate, goldens.** [CONTRIBUTING.md](CONTRIBUTING.md) covers the presets,
+  [the gate](CONTRIBUTING.md#the-quality-gate) and [regenerating goldens](CONTRIBUTING.md#goldens).
+  `tests/regen_goldens.sh` drives `rapidprotoc` directly, so it works even when a change breaks the
+  checked-in headers the tests `#include`.
 - **Compile-time stress** of the dispatch gate (work is ~O(fields × callbacks)): run
   `tests/streamgen_compile_bench.sh` (optionally `N=128 …`) to time a large decoder's compile; do
   this
   when touching the gate metaprogramming. The gate runs it in `--check` (compile-only) mode.
-- **Tests** are Catch2 unit tests per module, the embedded WKTs, and integration over a fetched
-  **real-world schema corpus** (~8000 schemas: protobuf's conformance sets, its benchmark schemas,
-  and
-  googleapis - `tests/fetch_corpus.py`, nothing vendored). Because RapidProto parses `.proto` itself
-  rather than consuming a protoc `FileDescriptorSet`, that corpus is the only available check that
-  the
-  front-end accepts what protoc accepts. `check.sh`'s **`corpus` stage** - in the `deep` tier and its own CI job, not the default gate -
-  drives every fetched schema
-  through `rapidprotoc` - parse → resolve → analyze → generate, all three emitters - and diffs the
-  outcome against `tests/corpus_expected_failures.txt` (the policy for that list is in
-  [CONTRIBUTING.md](CONTRIBUTING.md)). **Compiling** the generated code is deliberately not swept:
-  one
-  real schema generates 2223 message decoders and takes minutes to compile, so a compile leg would
-  need a schema subset small enough to stay affordable. The golden suites:
+- **Tests** are Catch2 unit tests per module, the embedded WKTs, and integration over the
+  [fetched corpus](CONTRIBUTING.md#the-fetched-corpus) of about 8,000 real-world schemas;
+  CONTRIBUTING.md describes the sweep and the expected-failures list. The golden suites:
   - **AST golden** (`test_golden.cpp`): resolve + analyze the feature-complete `tests/corpus/` (proto2,
   proto3, editions 2023/2024, full-fidelity options, a multi-file import set) and assert the
   serialized

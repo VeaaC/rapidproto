@@ -2,8 +2,8 @@
 #
 # One-stop quality gate for rapidproto: clang-format, build + test on both
 # compilers (gcc-13, clang-20), and clang-tidy (strict on the library, relaxed on
-# tests). Operates only on our own sources -- never the vendored Catch2 amalgam or
-# the thin CLI driver src/main.cpp.
+# tests). Operates only on our own sources -- never the vendored Catch2 amalgam; the
+# thin CLI drivers are formatted but not tidied.
 #
 #   ./check.sh        # full gate: format check, doc links, script syntax + fixture coverage, build+test on
 #                     # both compilers, compile-fail, fuzz-compile, clang-tidy, the C++20/23 header
@@ -68,9 +68,9 @@ export CLANG_TIDY
 shopt -s globstar nullglob
 FORMAT_EXEMPT=(tests/catch_amalgamated.hpp tests/catch_amalgamated.cpp src/wellknown_generated.cpp)
 # clang-tidy runs on the narrower LIB_SRC + TEST_SRC: the thin CLI drivers (src/*/main.cpp and the
-# differential's harness generator), the benches (built -O3, non-strict), the fuzz harnesses, and
-# the example consumers are formatted but NOT tidied -- their argv / measurement / harness
-# patterns trip strict checks for no real-bug gain.
+# differential's harness generator), the benches (built -O3, non-strict), the fuzz harnesses, the
+# example programs and their headers, and the Conan test package are formatted but NOT tidied --
+# their argv / measurement / harness patterns trip strict checks for no real-bug gain.
 TIDY_EXEMPT_SRC=(src/main.cpp src/rapidprotoc/main.cpp src/wellknown_generated.cpp)
 _exempt() {  # is $1 in the given exemption list ($2...)?
   local f="$1"; shift
@@ -83,7 +83,8 @@ LIB_SRC=()
 for _s in src/**/*.cpp; do _exempt "$_s" "${TIDY_EXEMPT_SRC[@]}" || LIB_SRC+=("$_s"); done
 TEST_SRC=(tests/test_*.cpp)
 CLI_SRC=(src/main.cpp src/rapidprotoc/main.cpp tests/diffgen/main.cpp)
-EXTRA_SRC=(tests/bench_*.cpp tests/fuzz/**/*.cpp examples/**/*.cpp)
+EXTRA_SRC=(tests/bench_*.cpp tests/fuzz/**/*.cpp examples/**/*.cpp examples/**/*.hpp
+           test_package/*.cpp)
 # Test-helper headers (the dump / temp_dir utilities our tests #include) -- every tests/*.hpp
 # except the exempt amalgam, so a newly-added helper can't silently escape the format gate.
 TEST_HDR=()

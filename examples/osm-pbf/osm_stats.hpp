@@ -23,8 +23,8 @@ struct Stats {
     std::uint64_t dense_nodes = 0, plain_nodes = 0, ways = 0, relations = 0;
     std::uint64_t node_tags = 0, way_tags = 0, relation_tags = 0;
     std::uint64_t way_refs = 0, relation_members = 0;
-    std::uint64_t info_rows = 0;   // per-entity metadata rows seen (Info + DenseInfo columns)
-    std::uint64_t id_sum = 0;      // wrapping sum of every entity id -- a cheap correctness pin
+    std::uint64_t info_rows = 0;  // per-entity metadata rows seen (Info + DenseInfo columns)
+    std::uint64_t id_sum = 0;     // wrapping sum of every entity id -- a cheap correctness pin
     // Bounding box in nanodegrees, per-axis: a bbox needs no lat/lon pairing, which matters
     // to the streaming model (parallel packed arrays arrive one whole array after another).
     std::int64_t min_lat = 0, max_lat = 0, min_lon = 0, max_lon = 0;
@@ -51,7 +51,9 @@ struct Stats {
     template <class StringAt>
     void merge_block_keys(const std::vector<std::uint64_t>& counts, StringAt&& string_at) {
         for (std::size_t i = 0; i < counts.size(); ++i) {
-            if (counts[i] == 0) continue;
+            if (counts[i] == 0) {
+                continue;
+            }
             const std::string_view key = string_at(i);
             key_counts[std::string(key)] += counts[i];
         }
@@ -64,8 +66,9 @@ struct Stats {
         std::fprintf(out, "ways             %" PRIu64 " (refs %" PRIu64 ")\n", ways, way_refs);
         std::fprintf(out, "relations        %" PRIu64 " (members %" PRIu64 ")\n", relations,
                      relation_members);
-        std::fprintf(out, "tags             %" PRIu64 " (nodes %" PRIu64 ", ways %" PRIu64
-                          ", relations %" PRIu64 ")\n",
+        std::fprintf(out,
+                     "tags             %" PRIu64 " (nodes %" PRIu64 ", ways %" PRIu64
+                     ", relations %" PRIu64 ")\n",
                      node_tags + way_tags + relation_tags, node_tags, way_tags, relation_tags);
         std::fprintf(out, "metadata rows    %" PRIu64 "\n", info_rows);
         std::fprintf(out, "id sum           %016" PRIx64 "\n", id_sum);
@@ -76,7 +79,7 @@ struct Stats {
         }
         // Top tag keys, count-descending, key as tiebreak: deterministic across runs and models.
         std::vector<std::pair<std::string_view, std::uint64_t>> top(key_counts.begin(),
-                                                                   key_counts.end());
+                                                                    key_counts.end());
         std::sort(top.begin(), top.end(), [](const auto& a, const auto& b) {
             return a.second != b.second ? a.second > b.second : a.first < b.first;
         });
@@ -108,8 +111,9 @@ inline std::int64_t wrap_add(std::int64_t a, std::int64_t b) {
 // protoc-valid) value wraps instead of overflowing signed arithmetic: garbage in, garbage
 // out, never UB.
 inline std::int64_t coord_nano(std::int64_t offset, std::int64_t granularity, std::int64_t raw) {
-    const std::uint64_t v = static_cast<std::uint64_t>(offset) +
-                            static_cast<std::uint64_t>(granularity) * static_cast<std::uint64_t>(raw);
+    const std::uint64_t v =
+        static_cast<std::uint64_t>(offset) +
+        static_cast<std::uint64_t>(granularity) * static_cast<std::uint64_t>(raw);
     return static_cast<std::int64_t>(v);
 }
 
