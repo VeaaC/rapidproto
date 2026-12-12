@@ -7,6 +7,7 @@
 // successful decode a few accessors exercise the read side. ASan + UBSan catch any out-of-bounds /
 // overflow / leak / UB. Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -Itests -fsanitize=fuzzer,address,undefined \
+//     -fno-sanitize-recover=all \
 //     tests/fuzz/fuzz_arena.cpp -o build/fuzz/fuzz_arena
 #include <cstddef>
 #include <cstdint>

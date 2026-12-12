@@ -279,9 +279,9 @@ accepted, when `rapidproto_diffgen` fails, or when a harness doesn't compile.
 - `fuzz_stream`, three streaming decoders, one of them decoded recursively
 - `fuzz_parser`, the lexer, parser and semantic passes, without import resolution or file I/O
 
-The default gate only compiles them. `./check.sh deep` builds them with clang++-20 and
-`-fsanitize=fuzzer,address,undefined` and runs each for `FUZZ_TIME` seconds, 30 unless you set
-another positive integer, with a 10-second limit per input.
+The default gate only compiles them. `./check.sh deep` builds them with clang++-20,
+`-fsanitize=fuzzer,address,undefined` and `-fno-sanitize-recover=all`, and runs each for
+`FUZZ_TIME` seconds, 30 unless you set another positive integer, with a 10-second limit per input.
 
 Each fuzzer keeps the inputs it has found in its fuzz corpus, `build/fuzz/corpus/<name>`, where
 `<name>` is `wire`, `arena`, `stream` or `parser`. Locally, a fuzz corpus keeps growing from run to
@@ -295,8 +295,8 @@ python3 tests/differential.py --write-seeds build/fuzz/payload-seeds
 FUZZ_TIME=300 ./check.sh deep
 ```
 
-A crash fails `deep`. libFuzzer saves the input under `build/fuzz/` and the log goes to
-`build/fuzz/log_<name>`. To reproduce the crash:
+A crash or a UBSan report fails `deep`. libFuzzer saves the input under `build/fuzz/` and the log
+goes to `build/fuzz/log_<name>`. To reproduce the crash:
 
 ```sh
 ./build/fuzz/fuzz_<name> <file>
@@ -306,7 +306,7 @@ If your change makes an input in a fuzz corpus crash, every later run fails on i
 fixed. When CI's deep job fails, it uploads `build/fuzz/` as the artifact `fuzz-artifacts`, with
 the crashing input inside.
 
-The generated Rust decoders have cargo-fuzz targets of their own in
+The generated Rust arena decoders have a cargo-fuzz target of their own, `fuzz_arena`, in
 [`rust/rustgen-golden/fuzz/`](rust/rustgen-golden/fuzz/), a separate workspace on nightly.
 [Its README](rust/rustgen-golden/fuzz/README.md) has the commands.
 

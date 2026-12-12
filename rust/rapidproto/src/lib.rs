@@ -294,6 +294,8 @@ macro_rules! impl_decode_owned {
 /// How deep sub-messages and groups can nest in an arena decoder.
 ///
 /// Deeper nesting fails with [`ErrorKind::DepthLimitExceeded`], which bounds the stack a decode uses.
-/// In an unoptimized build stack frames are larger, and a decode this deep can overflow the default
-/// 2 MiB stack of a spawned thread.
+/// Each level takes a stack frame, larger for a message with many fields and larger still in an
+/// unoptimized build, so a decode this deep can overflow the default 2 MiB stack of a spawned
+/// thread. With 300 repeated fields in a recursive message, a release build needed about 1.5 MiB at
+/// this depth.
 pub const MAX_DECODE_DEPTH: u32 = 100;

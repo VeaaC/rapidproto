@@ -271,8 +271,8 @@ such as a sub-message no handler decoded, don't fail the decode. To have such by
 those parts yourself. With no handlers, `return address.decode();` checks the address's own fields
 without calling anything. Where the decoder does read, malformed input fails the decode and never
 crashes it. The streaming decoder's
-[fuzz tests](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md) run under AddressSanitizer
-and UndefinedBehaviorSanitizer.
+[fuzz tests](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md#testing) run under
+AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ## Compile errors
 

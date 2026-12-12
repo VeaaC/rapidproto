@@ -65,11 +65,14 @@ sub-messages have none. A handler that recurses through untrusted input has to c
 itself ([C++](streaming.md#sub-messages),
 [Rust](https://docs.rs/rapidproto/latest/rapidproto/stream/index.html#untrusted-input)).
 
-With enough stack for the depth limit, malformed input never crashes a decode. On
-Windows a C++ program needs more than the default 1 MB for that. In an unoptimized Rust build, a
-spawned thread's 2 MiB may not be enough. The C++ decoders and the Rust arena decoders are
-[fuzzed](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md) in CI; the Rust streaming
-decoder isn't.
+With enough stack for the depth limit, malformed input never crashes a decode. How much stack that
+takes depends on the build and the schema, because each level is a stack frame and a message with
+many fields has a large one. A recursive message with 300 repeated fields needs, for 100 levels,
+about 730 KiB built with GCC and optimization, 4.2 MiB without optimization, and 1.5 MiB in a Rust
+release build. Windows starts a C++ program with 1 MB, which the README shows how to
+[raise](../README.md#compatibility), and a spawned Rust thread gets 2 MiB. The C++ decoders and the Rust arena decoders are
+[fuzzed](https://github.com/VeaaC/rapidproto/blob/main/SECURITY.md#testing) in CI; the Rust
+streaming decoder isn't.
 
 A decode checks the wire format and not the values it carries. An `int32` or `uint32` field sent a
 varint that doesn't fit keeps the low 32 bits, so an `int32` sent 2^32 + 5 reads 5. A `bool` sent 2
