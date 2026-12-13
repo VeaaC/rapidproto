@@ -25,7 +25,7 @@
 use rapidproto::DecodeError;
 
 use crate::osm::stream::*;
-use crate::stats::{coord_nano, feature_supported, wrap_add, Stats};
+use crate::stats::{coord_nano, feature_supported, Stats};
 
 /// Count one use of stringtable entry `k` as a tag key. Indexes come off the wire, so an
 /// out-of-range one still counts as a tag (it just names no key) instead of panicking.
@@ -131,12 +131,12 @@ pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, DecodeError> {
                             den.agg.stats.dense_nodes += 1;
                         },
                         lat => |den, delta| {
-                            den.lat = wrap_add(den.lat, delta);
+                            den.lat = den.lat.wrapping_add(delta);
                             let nano = coord_nano(den.agg.lat_off, den.agg.gran, den.lat);
                             den.agg.stats.see_lat(nano);
                         },
                         lon => |den, delta| {
-                            den.lon = wrap_add(den.lon, delta);
+                            den.lon = den.lon.wrapping_add(delta);
                             let nano = coord_nano(den.agg.lon_off, den.agg.gran, den.lon);
                             den.agg.stats.see_lon(nano);
                         },

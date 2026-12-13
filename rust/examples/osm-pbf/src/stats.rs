@@ -170,14 +170,8 @@ pub fn mib_per_s(bytes: u64, seconds: f64) -> f64 {
     }
 }
 
-/// `a + b` with wraparound in every build: the deltas come straight off the wire, and a plain `+`
-/// would panic on a malformed file in a build with overflow checks (debug builds have them).
-pub fn wrap_add(a: i64, b: i64) -> i64 {
-    (a as u64).wrapping_add(b as u64) as i64
-}
-
-/// `offset + granularity * raw`, in nanodegrees, computed in `u64` so untrusted wire values wrap
-/// instead of overflowing signed arithmetic (bogus input yields a bogus coordinate, never a panic).
+/// `offset + granularity * raw`, in nanodegrees, with wraparound: untrusted wire values give a
+/// bogus coordinate, never an overflow panic.
 pub fn coord_nano(offset: i64, granularity: i64, raw: i64) -> i64 {
-    (offset as u64).wrapping_add((granularity as u64).wrapping_mul(raw as u64)) as i64
+    offset.wrapping_add(granularity.wrapping_mul(raw))
 }

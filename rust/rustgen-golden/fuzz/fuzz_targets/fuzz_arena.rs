@@ -78,7 +78,6 @@ fuzz_target!(|data: &[u8]| {
         let arena = Arena::new();
         if let Ok(h) = UnkHolder::decode(data, &arena) {
             print(h);
-            black_box(h.has_unknown_fields());
         }
     }
     // 5. Decode profile: raw payloads (required, repeated, group) and dropped-field skips. A

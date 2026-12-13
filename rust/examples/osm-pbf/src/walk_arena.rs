@@ -7,7 +7,7 @@
 //! [`walk_stream`]: crate::walk_stream
 
 use crate::osm::arena::PrimitiveBlock;
-use crate::stats::{coord_nano, wrap_add, Stats};
+use crate::stats::{coord_nano, Stats};
 
 pub fn walk_block(block: &PrimitiveBlock) -> Stats {
     let mut stats = Stats::default();
@@ -39,12 +39,12 @@ pub fn walk_block(block: &PrimitiveBlock) -> Stats {
             }
             let mut lat = 0i64;
             for &d in dense.lat() {
-                lat = wrap_add(lat, d);
+                lat = lat.wrapping_add(d);
                 stats.see_lat(coord_nano(lat_offset, granularity, lat));
             }
             let mut lon = 0i64;
             for &d in dense.lon() {
-                lon = wrap_add(lon, d);
+                lon = lon.wrapping_add(d);
                 stats.see_lon(coord_nano(lon_offset, granularity, lon));
             }
             stats.dense_nodes += dense.id().len() as u64;
