@@ -117,7 +117,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::samepkg_a::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, SecondB<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::samepkg_a::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, SecondB<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -262,14 +262,6 @@ pub mod arena {
           b: rp_field_1,
           rp_presence,
         }))
-      }
-
-      #[inline(always)]
-      pub(in crate::samepkg_a::arena) fn rp_default() -> Self {
-        FirstA {
-          b: <crate::samepkg_a::arena::samepkg::SecondB<'a>>::rp_default(),
-          rp_presence: 0,
-        }
       }
     }
   }

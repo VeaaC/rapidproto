@@ -383,8 +383,17 @@ void emit_enum(Printer& printer, const NameTable& table, const EnumNode& node, b
     printer.print("#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]\n");
     printer.print("pub enum $K$ {\n");
     printer.indent();
-    for (const std::string& variant : variants) {
-        printer.print("$v$,\n", {{"v", variant}});
+    // An alias shares its number with an earlier value, whose variant classify() returns, so the
+    // alias's own variant says so.
+    std::unordered_map<std::int32_t, std::size_t> first_with;
+    for (std::size_t i = 0; i < node.values.size(); ++i) {
+        const auto [it, fresh] = first_with.emplace(node.values[i].number, i);
+        if (!fresh) {
+            printer.print(
+                "/// Never returned: [`classify`]($T$::classify) returns `$f$` for this number.\n",
+                {{"f", variants[it->second]}});
+        }
+        printer.print("$v$,\n", {{"v", variants[i]}});
     }
     printer.print("/// A number the schema does not name.\n");
     printer.print("Unknown(i32),\n");
@@ -595,45 +604,16 @@ bool message_uses_lifetime(const MessageNode& msg, const FieldModes& modes) {
     return std::any_of(msg.oneofs.begin(), msg.oneofs.end(), oneof_borrows);
 }
 
-// Does the decode body allocate from the arena (so its `rp_decode_into` uses the `arena` param)? Repeated
-// fields and maps accumulate into an arena `DecodeVec`; a MATERIALIZED singular message field and a
-// oneof message variant are arena-allocated. A singular `raw` message field stores borrowed payload
-// bytes (no alloc); a `drop` field stores nothing.
-bool body_uses_arena(const MessageNode& msg, const FieldModes& modes) {
-    if (std::any_of(msg.map_fields.begin(), msg.map_fields.end(), [&](const MapFieldNode& map) {
-            return map_mode(modes, map) != arenagen::FieldMode::Drop;  // DecodeVec of entries
-        })) {
-        return true;
-    }
-    if (std::any_of(msg.fields.begin(), msg.fields.end(), [&](const FieldNode& field) {
-            const arenagen::FieldMode mode = field_mode(modes, field);
-            if (mode == arenagen::FieldMode::Drop) {
-                return false;
-            }
-            return field.is_repeated ||  // a DecodeVec (even repeated raw payloads)
-                   (field.is_message_type && mode == arenagen::FieldMode::Materialize);  // alloc'd
-        })) {
-        return true;
-    }
-    return std::any_of(msg.oneofs.begin(), msg.oneofs.end(), [](const OneofNode& oneof) {
-        return std::any_of(oneof.fields.begin(), oneof.fields.end(),
-                           [](const FieldNode& field) { return field.is_message_type; });
-    });
-}
-
 // ---------------------------------------------------------------------------------------------------
 // Shared storage-layout planner (arenagen::plan_layouts) consumption. The Rust decoder reuses the C++
 // planner's DECISIONS -- which singular sub-messages inline by value vs behind a pointer, and the
 // bit-packed presence/bool mask -- so both decoders inline and track presence for the same fields. The
 // planner's C++ byte offsets/sizes are ignored (Rust lays out its own structs).
 
-// The planner's MemberPlan for `field` in `layout`, or null (a message may lack a layout plan, and a
-// map-entry synthetic field is not a member of its parent message). Matched by FieldNode identity.
+// The planner's MemberPlan for `field` in `layout`, or null for a map entry's key or value field,
+// which isn't a member of the message. Matched by FieldNode identity.
 const arenagen::MemberPlan* member_for(const arenagen::MessageLayout* layout,
                                        const FieldNode& field) {
-    if (layout == nullptr) {
-        return nullptr;
-    }
     for (const arenagen::MemberPlan& m : layout->members) {
         if (m.field == &field) {
             return &m;
@@ -870,8 +850,10 @@ enum WireCode : std::uint8_t {
 
 // The raw tag key `field << 3 | wire_code` a decode arm matches on -- the value the loop's one-byte
 // peek hub dispatches with (the tag byte itself for a one-byte tag, else `(field << 3) | wire` rebuilt
-// after a full read). `wire` is a `scalar_wire_variant` result or the literal "Len". Field numbers go
-// up to 2^29 - 1, so the key stays within u32 (the loop's dispatch type).
+// after a full read). `wire` is a `scalar_wire_variant` result, "Len" or "SGroup". A valid field
+// number (up to 2^29 - 1) keeps the key within u32, the loop's dispatch type. The schema reader
+// leaves the range to protoc, so a number out of range arrives too, possibly negative; the shift is
+// done unsigned to stay defined, and the u32 literal it gives then doesn't compile.
 std::int64_t raw_tag_value(std::int64_t number, const std::string& wire) {
     std::int64_t code = kWireI32;
     if (wire == "Varint") {
@@ -883,7 +865,8 @@ std::int64_t raw_tag_value(std::int64_t number, const std::string& wire) {
     } else if (wire == "SGroup") {
         code = kWireSGroup;
     }
-    return (number << 3) | code;
+    return static_cast<std::int64_t>((static_cast<std::uint64_t>(number) << 3U) |
+                                     static_cast<std::uint64_t>(code));
 }
 
 std::string raw_tag_key(std::int64_t number, const std::string& wire) {
@@ -1791,7 +1774,7 @@ void emit_map_arm(Printer& printer, const NameTable& table, const MapFieldNode& 
 // (it is skip-validated and discarded).
 void emit_decode_locals(Printer& printer, const NameTable& table, const MessageNode& msg,
                         const FieldModes& modes, const arenagen::MessageLayout* layout) {
-    const int mask_bits = layout != nullptr ? rust_mask_bits(*layout) : 0;
+    const int mask_bits = rust_mask_bits(*layout);
     if (mask_bits > 0) {
         // The presence/bool mask, built up as fields decode and stored in the construct.
         printer.print("let mut rp_presence: $t$ = $z$;\n",
@@ -1855,7 +1838,7 @@ void emit_decode_locals(Printer& printer, const NameTable& table, const MessageN
 void emit_decode_arms(Printer& printer, const NameTable& table, const MessageNode& msg,
                       const FieldModes& modes, const arenagen::MessageLayout* layout) {
     const bool wants_unknown = modes.wants_unknown(&msg);
-    const int mask_bits = layout != nullptr ? rust_mask_bits(*layout) : 0;
+    const int mask_bits = rust_mask_bits(*layout);
     // Every declared field number (regular -- kept OR dropped -- plus map and oneof-member numbers)
     // as an or-pattern: the set the catch-all treats as "known" so a wrong-wire occurrence never trips
     // the unknown bit. Built only for an unknown-tracked message (unused otherwise).
@@ -1942,7 +1925,7 @@ void emit_decode_construct(Printer& printer, const MessageNode& msg, const Field
             printer.print(fmt, {{"a", accessors.fields[i]}, {"l", field_local(field)}});
         }
     }
-    if (layout != nullptr && rust_mask_bits(*layout) > 0) {
+    if (rust_mask_bits(*layout) > 0) {
         printer.print("rp_presence,\n");  // the packed presence/bool mask
     }
     for (std::size_t i = 0; i < msg.map_fields.size(); ++i) {
@@ -2125,7 +2108,7 @@ void emit_probe_close(Printer& printer) {
 // is a pure fast path; the hub decodes whatever the prologue did not).
 void emit_threaded_prologue(Printer& printer, const NameTable& table, const MessageNode& msg,
                             const FieldModes& modes, const arenagen::MessageLayout* layout) {
-    const int mask_bits = layout != nullptr ? rust_mask_bits(*layout) : 0;
+    const int mask_bits = rust_mask_bits(*layout);
     std::vector<ThreadItem> items = collect_threaded_items(table, msg, modes, layout);
     // Probe in ascending field-number order to match the typical ascending wire order.
     std::sort(items.begin(), items.end(),
@@ -2214,14 +2197,8 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
     // sub-message decoders are likewise `#[inline(always)]` until the next marked message, the whole
     // closure collapses into one function (the Rust analog of flatten). A budget-marked message is
     // `#[inline(never)]`: the out-of-line boundary that stops a parent from absorbing it, which bounds
-    // whole-closure (and compile-time) growth on a large or recursive schema. A message with no layout
-    // (defensive; decodable messages always have one) keeps the compiler's default.
-    if (layout != nullptr) {
-        printer.print(layout->noinline_decode ? "#[inline(never)]\n" : "#[inline(always)]\n");
-    }
-    // `rp_arena` is unused when the body neither accumulates a repeated field nor allocates a
-    // sub-message (a message of only singular scalar/enum/string/bytes fields); name it `_rp_arena`
-    // then to avoid an unused-variable warning.
+    // whole-closure (and compile-time) growth on a large or recursive schema.
+    printer.print(layout->noinline_decode ? "#[inline(never)]\n" : "#[inline(always)]\n");
     printer.print("#[doc(hidden)]\n");
     // Takes a branded write-once `Slot` and returns the `Init<'id>` proof that `Slot::write` yields --
     // an unforgeable witness that the slot was initialized. The in-place helpers
@@ -2231,9 +2208,9 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
     printer.print(
         "pub(in $root$::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, $M$<'a>>, "
         "rp_body: "
-        "&'a [u8], $ap$: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> "
+        "&'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> "
         "::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {\n",
-        {{"root", table.root}, {"ap", body_uses_arena(msg, modes) ? "rp_arena" : "_rp_arena"}});
+        {{"root", table.root}});
     printer.indent();
     printer.print("if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {\n");
     printer.indent();
@@ -2296,7 +2273,7 @@ void emit_message_struct(Printer& printer, const NameTable& table, const Message
         printer.print("$l$: $t$,\n", {{"l", accessors.fields[i]},
                                       {"t", field_storage_type(table, field, modes, member)}});
     }
-    if (layout != nullptr && rust_mask_bits(*layout) > 0) {
+    if (rust_mask_bits(*layout) > 0) {
         printer.print("rp_presence: $t$,\n", {{"t", mask_word_type(rust_mask_bits(*layout))}});
     }
     for (std::size_t i = 0; i < msg.map_fields.size(); ++i) {
@@ -2342,7 +2319,7 @@ void emit_message_accessors(Printer& printer, const NameTable& table, const Mess
     if (!message_has_accessors(msg, modes)) {
         return;
     }
-    const int mask_bits = layout != nullptr ? rust_mask_bits(*layout) : 0;
+    const int mask_bits = rust_mask_bits(*layout);
     printer.print("impl<'a> $M$<'a> {\n");
     printer.indent();
     for (std::size_t i = 0; i < msg.fields.size(); ++i) {
@@ -2521,6 +2498,25 @@ void emit_message_debug(Printer& printer, const NameTable& table, const MessageN
     printer.print(kDebugFmt);
     printer.indent();
     printer.print("let mut rp_s = rp_f.debug_struct($n$);\n", {{"n", debug_name(table, msg)}});
+    if (modes.wants_unknown(&msg)) {
+        // First, as the C++ dumper prints it. The label gets a `_` for each field of that name, so
+        // the two don't print alike.
+        std::string label = "has_unknown_fields";
+        const auto taken = [&msg](const std::string& name) {
+            const auto named = [&name](const FieldNode& f) { return f.name == name; };
+            return std::any_of(msg.fields.begin(), msg.fields.end(), named) ||
+                   std::any_of(msg.map_fields.begin(), msg.map_fields.end(),
+                               [&name](const MapFieldNode& m) { return m.name == name; }) ||
+                   std::any_of(msg.oneofs.begin(), msg.oneofs.end(), [&](const OneofNode& o) {
+                       return std::any_of(o.fields.begin(), o.fields.end(), named);
+                   });
+        };
+        while (taken(label)) {
+            label += '_';
+        }
+        printer.print("if self.has_unknown_fields() {\n  rp_s.field($l$, &true);\n}\n",
+                      {{"l", rust_str_lit(label)}});
+    }
     emit_message_walk(printer, table, msg, modes, accessors, kDebugWalk);
     printer.print("rp_s.finish()\n");
     printer.outdent();
@@ -2581,6 +2577,17 @@ void emit_message(Printer& printer, const NameTable& table, const MessageNode& m
     emit_message_owned(printer);
 }
 
+// Whether some message stores `fqn` inline, the one use of its rp_default.
+bool stored_inline(const LayoutSet& layouts, const std::string& fqn) {
+    return std::any_of(
+        layouts.layouts.begin(), layouts.layouts.end(), [&](const arenagen::MessageLayout& layout) {
+            return std::any_of(
+                layout.members.begin(), layout.members.end(), [&](const arenagen::MemberPlan& m) {
+                    return m.kind == arenagen::FieldKind::InlineFixedSubMsg && m.target_fqn == fqn;
+                });
+        });
+}
+
 // Emit `rp_default`, the value a parent's decode starts from for a fixed-size message it stores inline:
 // every field at its zero value. A `Default` impl would do the same, but users could reach it.
 void emit_message_default(Printer& printer, const NameTable& table, const MessageNode& msg,
@@ -2628,7 +2635,7 @@ void emit_message_decode(Printer& printer, const NameTable& table, const Message
     const AccessorNames accessors = message_accessor_names(msg);
     const arenagen::MessageLayout* layout = layouts.find(msg.fqn);
     emit_decode(printer, table, msg, accessors, modes, layout);
-    if (layout != nullptr && layout->fixed_size) {
+    if (stored_inline(layouts, msg.fqn)) {
         emit_message_default(printer, table, msg, modes, accessors, *layout);
     }
     printer.outdent();

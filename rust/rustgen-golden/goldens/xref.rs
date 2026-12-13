@@ -780,7 +780,7 @@ pub mod arena {
 
           #[inline(always)]
           #[doc(hidden)]
-          pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Inner<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+          pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Inner<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
             if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
               return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
             }
@@ -1405,7 +1405,7 @@ pub mod arena {
 
         #[inline(always)]
         #[doc(hidden)]
-        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Def<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Def<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
           if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
             return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
           }
@@ -2084,7 +2084,7 @@ pub mod arena {
 
         #[inline(always)]
         #[doc(hidden)]
-        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Target<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Target<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
           if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
             return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
           }
@@ -2463,7 +2463,7 @@ pub mod arena {
 
         #[inline(always)]
         #[doc(hidden)]
-        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Thing<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Thing<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
           if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
             return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
           }
@@ -2684,7 +2684,7 @@ pub mod arena {
 
         #[inline(always)]
         #[doc(hidden)]
-        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Leaf<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Leaf<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
           if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
             return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
           }
@@ -3354,14 +3354,6 @@ pub mod arena {
             rp_presence,
           }))
         }
-
-        #[inline(always)]
-        pub(in crate::xref::arena) fn rp_default() -> Self {
-          Track {
-            first: <crate::xref::arena::xr::tick::Span<'a>>::rp_default(),
-            rp_presence: 0,
-          }
-        }
       }
 
       impl<'a> Log<'a> {
@@ -3511,14 +3503,6 @@ pub mod arena {
             note: rp_field_1,
             rp_presence,
           }))
-        }
-
-        #[inline(always)]
-        pub(in crate::xref::arena) fn rp_default() -> Self {
-          Mark {
-            note: <crate::xref::arena::xr::tick::span::Note<'a>>::rp_default(),
-            rp_presence: 0,
-          }
         }
       }
     }
@@ -3733,14 +3717,6 @@ pub mod arena {
               rp_presence,
             }))
           }
-
-          #[inline(always)]
-          pub(in crate::xref::arena) fn rp_default() -> Self {
-            Cell {
-              grid: <crate::xref::arena::xr::Grid<'a>>::rp_default(),
-              rp_presence: 0,
-            }
-          }
         }
       }
 
@@ -3760,7 +3736,7 @@ pub mod arena {
 
         #[inline(always)]
         #[doc(hidden)]
-        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Row<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Row<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
           if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
             return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
           }
@@ -4272,7 +4248,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Nested<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Nested<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -4306,13 +4282,6 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::xref::arena) fn rp_default() -> Self {
-        Nested {
-          _marker: ::core::marker::PhantomData,
-        }
-      }
     }
 
     impl<'a> FwdMsg<'a> {
@@ -4331,7 +4300,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, FwdMsg<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, FwdMsg<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -4365,13 +4334,6 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::xref::arena) fn rp_default() -> Self {
-        FwdMsg {
-          _marker: ::core::marker::PhantomData,
-        }
-      }
     }
 
     impl<'a> CousinA<'a> {
@@ -4390,7 +4352,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, CousinA<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, CousinA<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -4424,13 +4386,6 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::xref::arena) fn rp_default() -> Self {
-        CousinA {
-          _marker: ::core::marker::PhantomData,
-        }
-      }
     }
 
     impl<'a> CousinB<'a> {
@@ -4449,7 +4404,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, CousinB<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, CousinB<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -4482,13 +4437,6 @@ pub mod arena {
         ::core::result::Result::Ok(rp_out.write(CousinB {
           _marker: ::core::marker::PhantomData,
         }))
-      }
-
-      #[inline(always)]
-      pub(in crate::xref::arena) fn rp_default() -> Self {
-        CousinB {
-          _marker: ::core::marker::PhantomData,
-        }
       }
     }
 
@@ -4804,14 +4752,6 @@ pub mod arena {
           rp_presence,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::xref::arena) fn rp_default() -> Self {
-        Right {
-          leaf: <crate::xref::arena::xr::left::Leaf<'a>>::rp_default(),
-          rp_presence: 0,
-        }
-      }
     }
 
     impl<'a> Tick<'a> {
@@ -4830,7 +4770,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Tick<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Tick<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -5017,7 +4957,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, ReservedNames<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, ReservedNames<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -5184,20 +5124,6 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::xref::arena) fn rp_default() -> Self {
-        ReservedNames {
-          value: 0,
-          tag: 0,
-          status: 0,
-          reader: 0,
-          dispatch: 0,
-          callbacks: 0,
-          read: 0,
-          _marker: ::core::marker::PhantomData,
-        }
-      }
     }
 
     impl<'a> IntWrap<'a> {
@@ -5216,7 +5142,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, IntWrap<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, IntWrap<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -5269,14 +5195,6 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::xref::arena) fn rp_default() -> Self {
-        IntWrap {
-          value: 0,
-          _marker: ::core::marker::PhantomData,
-        }
-      }
     }
 
     impl<'a> BoolWrap<'a> {
@@ -5295,7 +5213,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, BoolWrap<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, BoolWrap<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -5356,14 +5274,6 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::xref::arena) fn rp_default() -> Self {
-        BoolWrap {
-          rp_presence: 0,
-          _marker: ::core::marker::PhantomData,
-        }
-      }
     }
 
     impl<'a> BytesWrap<'a> {
@@ -5382,7 +5292,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, BytesWrap<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, BytesWrap<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }

@@ -260,7 +260,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::rootenum::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Holder<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::rootenum::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Holder<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -350,16 +350,6 @@ pub mod arena {
           c: rp_field_3,
           _marker: ::core::marker::PhantomData,
         }))
-      }
-
-      #[inline(always)]
-      pub(in crate::rootenum::arena) fn rp_default() -> Self {
-        Holder {
-          s: crate::rootenum::common::re::stream(0),
-          a: crate::rootenum::common::re::arena(0),
-          c: crate::rootenum::common::re::common(0),
-          _marker: ::core::marker::PhantomData,
-        }
       }
     }
   }

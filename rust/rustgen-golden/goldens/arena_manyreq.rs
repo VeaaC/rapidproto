@@ -1020,7 +1020,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::arena_manyreq::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Small<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::arena_manyreq::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Small<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -1213,15 +1213,6 @@ pub mod arena {
           rp_presence,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::arena_manyreq::arena) fn rp_default() -> Self {
-        ReqInline {
-          s: <crate::arena_manyreq::arena::mr::Small<'a>>::rp_default(),
-          tag: 0,
-          rp_presence: 0,
-        }
-      }
     }
 
     impl<'a> ManyRequired<'a> {
@@ -1240,7 +1231,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::arena_manyreq::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, ManyRequired<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::arena_manyreq::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, ManyRequired<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -2898,78 +2889,6 @@ pub mod arena {
           f65: rp_field_65,
           _marker: ::core::marker::PhantomData,
         }))
-      }
-
-      #[inline(always)]
-      pub(in crate::arena_manyreq::arena) fn rp_default() -> Self {
-        ManyRequired {
-          f1: 0,
-          f2: 0,
-          f3: 0,
-          f4: 0,
-          f5: 0,
-          f6: 0,
-          f7: 0,
-          f8: 0,
-          f9: 0,
-          f10: 0,
-          f11: 0,
-          f12: 0,
-          f13: 0,
-          f14: 0,
-          f15: 0,
-          f16: 0,
-          f17: 0,
-          f18: 0,
-          f19: 0,
-          f20: 0,
-          f21: 0,
-          f22: 0,
-          f23: 0,
-          f24: 0,
-          f25: 0,
-          f26: 0,
-          f27: 0,
-          f28: 0,
-          f29: 0,
-          f30: 0,
-          f31: 0,
-          f32: 0,
-          f33: 0,
-          f34: 0,
-          f35: 0,
-          f36: 0,
-          f37: 0,
-          f38: 0,
-          f39: 0,
-          f40: 0,
-          f41: 0,
-          f42: 0,
-          f43: 0,
-          f44: 0,
-          f45: 0,
-          f46: 0,
-          f47: 0,
-          f48: 0,
-          f49: 0,
-          f50: 0,
-          f51: 0,
-          f52: 0,
-          f53: 0,
-          f54: 0,
-          f55: 0,
-          f56: 0,
-          f57: 0,
-          f58: 0,
-          f59: 0,
-          f60: 0,
-          f61: 0,
-          f62: 0,
-          f63: 0,
-          f64: 0,
-          f65: 0,
-          _marker: ::core::marker::PhantomData,
-        }
       }
     }
   }

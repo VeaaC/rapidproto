@@ -40,6 +40,9 @@ pub mod arena {
     impl<'a> ::core::fmt::Debug for Flag<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Flag");
+        if self.has_unknown_fields() {
+          rp_s.field("has_unknown_fields", &true);
+        }
         {
           let rp_v = self.value();
           if rp_v {
@@ -97,6 +100,9 @@ pub mod arena {
     impl<'a> ::core::fmt::Debug for Holder<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Holder");
+        if self.has_unknown_fields() {
+          rp_s.field("has_unknown_fields", &true);
+        }
         {
           if let ::core::option::Option::Some(rp_v) = self.flag() {
             rp_s.field("flag", &rp_v);
@@ -197,7 +203,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::arena_unknown_tracked::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Flag<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::arena_unknown_tracked::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Flag<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -376,16 +382,6 @@ pub mod arena {
           rp_unknown,
         }))
       }
-
-      #[inline(always)]
-      pub(in crate::arena_unknown_tracked::arena) fn rp_default() -> Self {
-        Holder {
-          flag: <crate::arena_unknown_tracked::arena::au::Flag<'a>>::rp_default(),
-          n: 0,
-          rp_presence: 0,
-          rp_unknown: false,
-        }
-      }
     }
 
     impl<'a> Clash<'a> {
@@ -404,7 +400,7 @@ pub mod arena {
 
       #[inline(always)]
       #[doc(hidden)]
-      pub(in crate::arena_unknown_tracked::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Clash<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+      pub(in crate::arena_unknown_tracked::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Clash<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
         }
@@ -464,14 +460,6 @@ pub mod arena {
           rp_presence,
           _marker: ::core::marker::PhantomData,
         }))
-      }
-
-      #[inline(always)]
-      pub(in crate::arena_unknown_tracked::arena) fn rp_default() -> Self {
-        Clash {
-          rp_presence: 0,
-          _marker: ::core::marker::PhantomData,
-        }
       }
     }
   }

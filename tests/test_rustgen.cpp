@@ -368,6 +368,14 @@ std::string gen_multi(std::vector<std::string> srcs) {
 
 }  // namespace
 
+TEST_CASE("rustgen arena: a field number protoc rejects generates without undefined behavior") {
+    // protoc rejects 4294967295, and the schema reader, which leaves the range to protoc, wraps it
+    // to -1. The Rust that comes out doesn't compile, but computing its tag key must not shift a
+    // negative number; the sanitizer build catches that.
+    const std::string out = gen_arena(R"(syntax = "proto3"; message M { int32 a = 4294967295; })");
+    CHECK(out.find("u32") != std::string::npos);
+}
+
 TEST_CASE("rustgen common: strippable enum strips the prefix and builds the classify enum") {
     // Every value carries the `COLOR_` prefix, so it is stripped from the consts.
     const std::string out = gen(R"(syntax = "proto3"; package m.n;
