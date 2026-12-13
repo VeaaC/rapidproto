@@ -25,7 +25,7 @@
 //! borrowed.bytes_used();
 //! ```
 //!
-//! An `Owned` is `Send` only when its message is:
+//! An `Owned` is `Send` only when its message is `Send`:
 //!
 //! ```compile_fail,E0277
 //! use rapidproto::{Arena, ArenaDecode, DecodeError, Owned};
@@ -44,6 +44,27 @@
 //!
 //! fn assert_send<T: Send>() {}
 //! assert_send::<Owned<RcDecoder>>();
+//! ```
+//!
+//! and `Sync`, since other `Owned`s may share a `'static` message:
+//!
+//! ```compile_fail,E0277
+//! use rapidproto::{Arena, ArenaDecode, DecodeError, Owned};
+//!
+//! struct CellMessage(std::cell::Cell<u8>);
+//! struct CellDecoder;
+//! impl ArenaDecode for CellDecoder {
+//!     type Message<'a> = CellMessage;
+//!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a CellMessage, DecodeError> {
+//!         unimplemented!()
+//!     }
+//!     fn shorten<'l: 's, 's>(message: &'s CellMessage) -> &'s CellMessage {
+//!         message
+//!     }
+//! }
+//!
+//! fn assert_send<T: Send>() {}
+//! assert_send::<Owned<CellDecoder>>();
 //! ```
 //!
 //! And `Sync` only when its message is:
