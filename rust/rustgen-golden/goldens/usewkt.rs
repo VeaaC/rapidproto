@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::usewkt::rp_check::C; // This path must be where this file is included.
 }
@@ -299,7 +299,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Timestamp);
+      ::rapidproto::impl_decode_owned!(unsafe Timestamp);
 
       /// A `google.protobuf.Duration` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Duration<'a> {
@@ -361,7 +361,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Duration);
+      ::rapidproto::impl_decode_owned!(unsafe Duration);
 
       /// A `google.protobuf.Any` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Any<'a> {
@@ -422,7 +422,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Any);
+      ::rapidproto::impl_decode_owned!(unsafe Any);
 
       /// A `google.protobuf.SourceContext` message, decoded into an arena by [`decode`](Self::decode).
       pub struct SourceContext<'a> {
@@ -466,7 +466,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(SourceContext);
+      ::rapidproto::impl_decode_owned!(unsafe SourceContext);
 
       /// A `google.protobuf.Type` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Type<'a> {
@@ -593,7 +593,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Type);
+      ::rapidproto::impl_decode_owned!(unsafe Type);
 
       /// A `google.protobuf.Field` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Field<'a> {
@@ -790,7 +790,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Field);
+      ::rapidproto::impl_decode_owned!(unsafe Field);
 
       /// A `google.protobuf.Enum` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Enum<'a> {
@@ -900,7 +900,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Enum);
+      ::rapidproto::impl_decode_owned!(unsafe Enum);
 
       /// A `google.protobuf.EnumValue` message, decoded into an arena by [`decode`](Self::decode).
       pub struct EnumValue<'a> {
@@ -978,7 +978,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(EnumValue);
+      ::rapidproto::impl_decode_owned!(unsafe EnumValue);
 
       /// A `google.protobuf.Option` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Option<'a> {
@@ -1037,7 +1037,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Option);
+      ::rapidproto::impl_decode_owned!(unsafe Option);
 
       impl<'a> Timestamp<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -2246,7 +2246,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Event);
+    ::rapidproto::impl_decode_owned!(unsafe Event);
 
     impl<'a> Event<'a> {
       /// Decodes `input` into `arena` and returns the message.

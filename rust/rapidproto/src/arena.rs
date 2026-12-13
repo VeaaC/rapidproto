@@ -856,12 +856,14 @@ mod tests {
     fn emplace_handles_a_zero_sized_type() {
         // A ZST message (empty / marker-only) goes through `alloc_bytes(0, _)`; emplacing it must be
         // sound (exercises the 0-byte-alloc + uninit-slot write path under Miri).
-        let mut buf = [0u8; 8];
+        let mut buf = [0u8; 64];
+        let storage = buf.as_ptr_range();
         let a = Arena::with_buffer(&mut buf);
         let r = a
             .emplace::<(), ArenaExhausted, _>(|slot| Ok(slot.write(())))
             .unwrap();
         assert_eq!(*r, ());
+        assert!(storage.contains(&core::ptr::from_ref(r).cast::<u8>()));
     }
 
     #[cfg(feature = "alloc")]

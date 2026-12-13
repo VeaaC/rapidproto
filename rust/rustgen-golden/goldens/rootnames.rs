@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::rootnames::rp_check::C; // This path must be where this file is included.
 }
@@ -112,7 +112,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(stream);
+    ::rapidproto::impl_decode_owned!(unsafe stream);
 
     /// A `rn.arena` message, decoded into an arena by [`decode`](Self::decode).
     pub struct arena<'a> {
@@ -157,7 +157,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(arena);
+    ::rapidproto::impl_decode_owned!(unsafe arena);
 
     /// A `rn.common` message, decoded into an arena by [`decode`](Self::decode).
     pub struct common<'a> {
@@ -202,7 +202,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(common);
+    ::rapidproto::impl_decode_owned!(unsafe common);
 
     /// A `rn.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
@@ -292,7 +292,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Holder);
+    ::rapidproto::impl_decode_owned!(unsafe Holder);
 
     impl<'a> stream<'a> {
       /// Decodes `input` into `arena` and returns the message.

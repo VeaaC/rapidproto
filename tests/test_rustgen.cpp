@@ -1230,10 +1230,9 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
     // subdirs -- otherwise two schemas (e.g. nsedge/foo + imports/foo) would silently share one
     // golden and one module. Pin that invariant rather than trust the hand-kept list.
     CHECK(std::set<std::string>(stems.begin(), stems.end()).size() == stems.size());
-    // Under regen, rewrite the golden crate's lib.rs so its `pub mod` list stays in lockstep with the
-    // goldens (one module per golden, each `include!`-ing its file, at golden_module(stem)).
-    // kCorpusGoldens is the single source.
-    if (regenerating()) {
+    // The golden crate's lib.rs, one module per golden, each `include!`-ing its file at
+    // golden_module(stem). Regen rewrites it; otherwise it must match, so that every golden compiles.
+    {
         std::string lib =
             "//! Compile check for the Rust generator's emitted output: each committed golden is\n"
             "//! generated code (see tests/test_rustgen.cpp), included under its own module so a\n"
@@ -1295,9 +1294,13 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
             lib.pop_back();  // rustfmt: one trailing newline, no blank line before EOF
         }
         const std::string lib_path = std::string(RAPIDPROTO_RUSTGEN_GOLDEN_DIR) + "/../src/lib.rs";
-        std::ofstream out(lib_path, std::ios::binary | std::ios::trunc);
-        REQUIRE(out.good());
-        out << lib;
+        if (regenerating()) {
+            std::ofstream out(lib_path, std::ios::binary | std::ios::trunc);
+            REQUIRE(out.good());
+            out << lib;
+        } else {
+            CHECK(read_file(lib_path) == lib);
+        }
     }
 }
 

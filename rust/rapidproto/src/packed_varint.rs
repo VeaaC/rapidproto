@@ -648,8 +648,10 @@ mod tests {
         ];
         for (w, base) in per_width {
             let vals: alloc::vec::Vec<u64> = (0..runs(1500)).map(|i| base + (i & 0x3F)).collect();
+            let mut probe = alloc::vec::Vec::new();
+            put_varint(&mut probe, vals[vals.len() - 1]);
+            assert_eq!(probe.len(), w);
             check(&vals);
-            let _ = w;
         }
     }
 

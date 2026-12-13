@@ -89,7 +89,7 @@ const MAX_FIELD_NUMBER: u32 = (1 << 29) - 1;
 /// How deep [`skip`] and [`read_group`] let groups nest, counting the outermost group. Deeper
 /// nesting fails with [`ErrorKind::DepthLimitExceeded`], which bounds recursion on untrusted input.
 /// Matches the C++ reader's `kMaxGroupDepth`.
-const MAX_GROUP_DEPTH: u32 = 100;
+const MAX_GROUP_DEPTH: u32 = crate::MAX_DECODE_DEPTH;
 
 // ── Value-threaded wire readers ────────────────────────────────────────────────────────────────
 // The hot decode primitives. Each takes the not-yet-consumed bytes BY VALUE and returns the slice past

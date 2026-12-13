@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::naming::rp_check::C; // This path must be where this file is included.
 }
@@ -551,7 +551,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(M);
+    ::rapidproto::impl_decode_owned!(unsafe M);
 
     /// Types declared in `nm.M`.
     pub mod m {
@@ -604,7 +604,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(int);
+      ::rapidproto::impl_decode_owned!(unsafe int);
 
       impl<'a> int<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -732,7 +732,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Outer);
+    ::rapidproto::impl_decode_owned!(unsafe Outer);
 
     /// Types declared in `nm.Outer`.
     pub mod outer {
@@ -793,7 +793,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Outer);
+      ::rapidproto::impl_decode_owned!(unsafe Outer);
 
       impl<'a> Outer<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -958,7 +958,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Gnu);
+    ::rapidproto::impl_decode_owned!(unsafe Gnu);
 
     /// Types declared in `nm.Gnu`.
     pub mod gnu {
@@ -1004,7 +1004,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(linux);
+      ::rapidproto::impl_decode_owned!(unsafe linux);
 
       impl<'a> linux<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1148,7 +1148,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Stdint);
+    ::rapidproto::impl_decode_owned!(unsafe Stdint);
 
     /// A `nm.unix` message, decoded into an arena by [`decode`](Self::decode).
     pub struct unix<'a> {
@@ -1192,7 +1192,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unix);
+    ::rapidproto::impl_decode_owned!(unsafe unix);
 
     /// A `nm.m_bytes` message, decoded into an arena by [`decode`](Self::decode).
     pub struct m_bytes<'a> {
@@ -1236,7 +1236,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(m_bytes);
+    ::rapidproto::impl_decode_owned!(unsafe m_bytes);
 
     /// A `nm.UsesMBytes` message, decoded into an arena by [`decode`](Self::decode).
     pub struct UsesMBytes<'a> {
@@ -1298,7 +1298,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(UsesMBytes);
+    ::rapidproto::impl_decode_owned!(unsafe UsesMBytes);
 
     /// A `nm.Shadow` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Shadow<'a> {
@@ -1341,7 +1341,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Shadow);
+    ::rapidproto::impl_decode_owned!(unsafe Shadow);
 
     /// Types declared in `nm.Shadow`.
     pub mod shadow {
@@ -1387,7 +1387,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Inner);
+      ::rapidproto::impl_decode_owned!(unsafe Inner);
 
       impl<'a> Inner<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1515,7 +1515,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Deep);
+    ::rapidproto::impl_decode_owned!(unsafe Deep);
 
     /// Types declared in `nm.Deep`.
     pub mod deep {
@@ -1560,7 +1560,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Deep);
+      ::rapidproto::impl_decode_owned!(unsafe Deep);
 
       /// Types declared in `nm.Deep.Deep`.
       pub mod deep {
@@ -1606,7 +1606,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(Deep);
+        ::rapidproto::impl_decode_owned!(unsafe Deep);
 
         impl<'a> Deep<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -1823,7 +1823,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Std);
+    ::rapidproto::impl_decode_owned!(unsafe Std);
 
     /// Types declared in `nm.Std`.
     pub mod std {
@@ -1869,7 +1869,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(std);
+      ::rapidproto::impl_decode_owned!(unsafe std);
 
       impl<'a> std<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1998,7 +1998,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(StdEnum);
+    ::rapidproto::impl_decode_owned!(unsafe StdEnum);
 
     /// A `nm.StdField` message, decoded into an arena by [`decode`](Self::decode).
     pub struct StdField<'a> {
@@ -2042,7 +2042,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(StdField);
+    ::rapidproto::impl_decode_owned!(unsafe StdField);
 
     /// A `nm.StdMap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct StdMap<'a> {
@@ -2086,7 +2086,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(StdMap);
+    ::rapidproto::impl_decode_owned!(unsafe StdMap);
 
     /// A `nm.Macros` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Macros<'a> {
@@ -2161,7 +2161,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Macros);
+    ::rapidproto::impl_decode_owned!(unsafe Macros);
 
     /// Types declared in `nm.Macros`.
     pub mod macros {
@@ -2207,7 +2207,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(RP_FLATTEN);
+      ::rapidproto::impl_decode_owned!(unsafe RP_FLATTEN);
 
       impl<'a> RP_FLATTEN<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -2374,7 +2374,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(OneofTags);
+    ::rapidproto::impl_decode_owned!(unsafe OneofTags);
 
     /// Types declared in `nm.OneofTags`.
     pub mod oneof_tags {
@@ -2442,7 +2442,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(UsesStream);
+    ::rapidproto::impl_decode_owned!(unsafe UsesStream);
 
     /// A `nm.Freed` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Freed<'a> {
@@ -2549,7 +2549,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Freed);
+    ::rapidproto::impl_decode_owned!(unsafe Freed);
 
     /// Types declared in `nm.Freed`.
     pub mod freed {
@@ -2605,7 +2605,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(FreedOneof);
+    ::rapidproto::impl_decode_owned!(unsafe FreedOneof);
 
     /// Types declared in `nm.FreedOneof`.
     pub mod freed_oneof {

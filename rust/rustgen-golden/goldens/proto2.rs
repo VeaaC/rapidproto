@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::proto2::rp_check::C; // This path must be where this file is included.
 }
@@ -383,7 +383,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Scalars);
+    ::rapidproto::impl_decode_owned!(unsafe Scalars);
 
     /// A `p2.WithGroup` message, decoded into an arena by [`decode`](Self::decode).
     pub struct WithGroup<'a> {
@@ -426,7 +426,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(WithGroup);
+    ::rapidproto::impl_decode_owned!(unsafe WithGroup);
 
     /// Types declared in `p2.WithGroup`.
     pub mod with_group {
@@ -486,7 +486,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(MyGroup);
+      ::rapidproto::impl_decode_owned!(unsafe MyGroup);
 
       /// Types declared in `p2.WithGroup.MyGroup`.
       pub mod my_group {
@@ -531,7 +531,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(Inner);
+        ::rapidproto::impl_decode_owned!(unsafe Inner);
 
         impl<'a> Inner<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -784,7 +784,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(OneofGroup);
+    ::rapidproto::impl_decode_owned!(unsafe OneofGroup);
 
     /// Types declared in `p2.OneofGroup`.
     pub mod oneof_group {
@@ -857,7 +857,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(G);
+      ::rapidproto::impl_decode_owned!(unsafe G);
 
       impl<'a> G<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -996,7 +996,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(GroupNumberReuse);
+    ::rapidproto::impl_decode_owned!(unsafe GroupNumberReuse);
 
     /// Types declared in `p2.GroupNumberReuse`.
     pub mod group_number_reuse {
@@ -1042,7 +1042,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(G);
+      ::rapidproto::impl_decode_owned!(unsafe G);
 
       impl<'a> G<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1187,7 +1187,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(RepeatedGroup);
+    ::rapidproto::impl_decode_owned!(unsafe RepeatedGroup);
 
     /// Types declared in `p2.RepeatedGroup`.
     pub mod repeated_group {
@@ -1233,7 +1233,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Item);
+      ::rapidproto::impl_decode_owned!(unsafe Item);
 
       impl<'a> Item<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1374,7 +1374,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(OneofGroupStraddle);
+    ::rapidproto::impl_decode_owned!(unsafe OneofGroupStraddle);
 
     /// Types declared in `p2.OneofGroupStraddle`.
     pub mod oneof_group_straddle {
@@ -1429,7 +1429,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Head);
+      ::rapidproto::impl_decode_owned!(unsafe Head);
 
       impl<'a> Head<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1605,7 +1605,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Container);
+    ::rapidproto::impl_decode_owned!(unsafe Container);
 
     /// Types declared in `p2.Container`.
     pub mod container {
@@ -1660,7 +1660,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Nested);
+      ::rapidproto::impl_decode_owned!(unsafe Nested);
 
       impl<'a> Nested<'a> {
         /// Decodes `input` into `arena` and returns the message.

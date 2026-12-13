@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::arena_manyreq::rp_check::C; // This path must be where this file is included.
 }
@@ -71,7 +71,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Small);
+    ::rapidproto::impl_decode_owned!(unsafe Small);
 
     /// A `mr.ReqInline` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ReqInline<'a> {
@@ -129,7 +129,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(ReqInline);
+    ::rapidproto::impl_decode_owned!(unsafe ReqInline);
 
     /// A `mr.ManyRequired` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ManyRequired<'a> {
@@ -1002,7 +1002,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(ManyRequired);
+    ::rapidproto::impl_decode_owned!(unsafe ManyRequired);
 
     impl<'a> Small<'a> {
       /// Decodes `input` into `arena` and returns the message.

@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::xref::rp_check::C; // This path must be where this file is included.
 }
@@ -393,7 +393,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(A);
+    ::rapidproto::impl_decode_owned!(unsafe A);
 
     /// A `xr.B` message, decoded into an arena by [`decode`](Self::decode).
     pub struct B<'a> {
@@ -435,7 +435,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(B);
+    ::rapidproto::impl_decode_owned!(unsafe B);
 
     /// A `xr.Nested` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Nested<'a> {
@@ -460,7 +460,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Nested);
+    ::rapidproto::impl_decode_owned!(unsafe Nested);
 
     /// Types declared in `xr.Nested`.
     pub mod nested {
@@ -643,7 +643,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(User);
+      ::rapidproto::impl_decode_owned!(unsafe User);
 
       /// Types declared in `xr.Nested.User`.
       pub mod user {
@@ -716,7 +716,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Def);
+      ::rapidproto::impl_decode_owned!(unsafe Def);
 
       /// Types declared in `xr.Nested.Def`.
       pub mod def {
@@ -762,7 +762,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(Inner);
+        ::rapidproto::impl_decode_owned!(unsafe Inner);
 
         impl<'a> Inner<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -875,7 +875,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(P);
+      ::rapidproto::impl_decode_owned!(unsafe P);
 
       /// A `xr.Nested.Q` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Q<'a> {
@@ -917,7 +917,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Q);
+      ::rapidproto::impl_decode_owned!(unsafe Q);
 
       impl<'a> User<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1654,7 +1654,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(FwdMsg);
+    ::rapidproto::impl_decode_owned!(unsafe FwdMsg);
 
     /// Types declared in `xr.FwdMsg`.
     pub mod fwd_msg {
@@ -1750,7 +1750,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Ref);
+      ::rapidproto::impl_decode_owned!(unsafe Ref);
 
       /// Types declared in `xr.FwdMsg.Ref`.
       pub mod r#ref {
@@ -1821,7 +1821,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Target);
+      ::rapidproto::impl_decode_owned!(unsafe Target);
 
       impl<'a> Ref<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -2181,7 +2181,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(CousinA);
+    ::rapidproto::impl_decode_owned!(unsafe CousinA);
 
     /// Types declared in `xr.CousinA`.
     pub mod cousin_a {
@@ -2259,7 +2259,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Use);
+      ::rapidproto::impl_decode_owned!(unsafe Use);
 
       impl<'a> Use<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -2399,7 +2399,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(CousinB);
+    ::rapidproto::impl_decode_owned!(unsafe CousinB);
 
     /// Types declared in `xr.CousinB`.
     pub mod cousin_b {
@@ -2445,7 +2445,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Thing);
+      ::rapidproto::impl_decode_owned!(unsafe Thing);
 
       impl<'a> Thing<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -2612,7 +2612,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Left);
+    ::rapidproto::impl_decode_owned!(unsafe Left);
 
     /// Types declared in `xr.Left`.
     pub mod left {
@@ -2666,7 +2666,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Leaf);
+      ::rapidproto::impl_decode_owned!(unsafe Leaf);
 
       impl<'a> Leaf<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -2789,7 +2789,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Right);
+    ::rapidproto::impl_decode_owned!(unsafe Right);
 
     /// A `xr.Tick` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Tick<'a> {
@@ -2834,7 +2834,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Tick);
+    ::rapidproto::impl_decode_owned!(unsafe Tick);
 
     /// Types declared in `xr.Tick`.
     pub mod tick {
@@ -2894,7 +2894,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Span);
+      ::rapidproto::impl_decode_owned!(unsafe Span);
 
       /// Types declared in `xr.Tick.Span`.
       pub mod span {
@@ -2939,7 +2939,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(Note);
+        ::rapidproto::impl_decode_owned!(unsafe Note);
 
         impl<'a> Note<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -3071,7 +3071,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Track);
+      ::rapidproto::impl_decode_owned!(unsafe Track);
 
       /// A `xr.Tick.Log` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Log<'a> {
@@ -3115,7 +3115,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Log);
+      ::rapidproto::impl_decode_owned!(unsafe Log);
 
       /// A `xr.Tick.Mark` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Mark<'a> {
@@ -3158,7 +3158,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Mark);
+      ::rapidproto::impl_decode_owned!(unsafe Mark);
 
       impl<'a> Span<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -3565,7 +3565,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(Grid);
+    ::rapidproto::impl_decode_owned!(unsafe Grid);
 
     /// Types declared in `xr.Grid`.
     pub mod grid {
@@ -3592,7 +3592,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Row);
+      ::rapidproto::impl_decode_owned!(unsafe Row);
 
       /// Types declared in `xr.Grid.Row`.
       pub mod row {
@@ -3637,7 +3637,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(Cell);
+        ::rapidproto::impl_decode_owned!(unsafe Cell);
 
         impl<'a> Cell<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -3925,7 +3925,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(ReservedNames);
+    ::rapidproto::impl_decode_owned!(unsafe ReservedNames);
 
     /// A `xr.IntWrap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct IntWrap<'a> {
@@ -3970,7 +3970,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(IntWrap);
+    ::rapidproto::impl_decode_owned!(unsafe IntWrap);
 
     /// A `xr.BoolWrap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct BoolWrap<'a> {
@@ -4015,7 +4015,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(BoolWrap);
+    ::rapidproto::impl_decode_owned!(unsafe BoolWrap);
 
     /// A `xr.BytesWrap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct BytesWrap<'a> {
@@ -4059,7 +4059,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(BytesWrap);
+    ::rapidproto::impl_decode_owned!(unsafe BytesWrap);
 
     impl<'a> A<'a> {
       /// Decodes `input` into `arena` and returns the message.

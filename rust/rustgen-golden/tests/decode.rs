@@ -136,7 +136,7 @@ fn scalars_presence_and_defaults() {
     assert_eq!(d.state(), State::UNKNOWN);
     assert_eq!(d.ratio(), 0.0);
     assert_eq!(d.scale(), 0.0);
-    assert!(m.pick().is_none());
+    assert!(d.pick().is_none());
 }
 
 #[test]

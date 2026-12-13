@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::pkgalias::rp_check::C; // This path must be where this file is included.
 }
@@ -197,7 +197,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(linux__);
+    ::rapidproto::impl_decode_owned!(unsafe linux__);
 
     impl<'a> linux__<'a> {
       /// Decodes `input` into `arena` and returns the message.
@@ -362,7 +362,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(Sub);
+      ::rapidproto::impl_decode_owned!(unsafe Sub);
 
       impl<'a> Sub<'a> {
         /// Decodes `input` into `arena` and returns the message.
