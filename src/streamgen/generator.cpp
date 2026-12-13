@@ -20,8 +20,6 @@
 
 namespace rapidproto::streamgen {
 
-// The C++-naming + printer layer lives in the neutral rapidproto::codegen module (shared with
-// arenagen); pull the pieces this emitter uses into scope.
 using codegen::build_cpp_names;
 using codegen::cpp_type_name;
 using codegen::CppNameTable;
@@ -35,8 +33,8 @@ namespace {
 constexpr std::string_view kCatchAll = "(auto, const auto&...) -> void";
 
 // How one field maps to generated code: the C++ Value delivered to the callback, the wire type its
-// arm matches, and the expression turning the raw value-threaded read (a fresh local) into the Value
-// (decode_pre + read-local + decode_post).
+// arm matches, and the expression turning the raw value-threaded read (a fresh local) into the
+// Value (decode_pre + read-local + decode_post).
 struct FieldGen {
     std::string value_type;
     std::string_view wire_type;  // WireType enumerator
@@ -45,9 +43,9 @@ struct FieldGen {
 };
 
 std::optional<FieldGen> scalar_gen(std::string_view type) {
-    // Wire type / read call / value conversion are the shared codegen facts (codegen/wire.hpp). The
-    // callback Value type is streamgen's own: numeric/bool scalars use the shared C++-type mapping;
-    // string/bytes deliver a std::string_view view into the wire buffer. nullopt = not a scalar.
+    // The wire type, read and conversion are the shared facts (codegen/wire.hpp). The Value type is
+    // streamgen's: the shared numeric mapping, or for string and bytes a std::string_view that
+    // borrows from the input. nullopt for a non-scalar.
     const codegen::ScalarWire* w = codegen::find_scalar_wire(type);
     if (w == nullptr) {
         return std::nullopt;
@@ -68,17 +66,16 @@ FieldGen field_gen(const CppNameTable& symbols, const FieldNode& field) {
         return {cpp, "Varint", "static_cast<" + cpp + ">(::rapidproto::varint_to_int32(", "))"};
     }
     if (field.message_encoding == MessageEncoding::Delimited) {
-        // Delimited wire format (a proto2 `group` or an editions DELIMITED message field): the
-        // Value is the sub-decoder over the body delimited by SGROUP/EGROUP. (`is_group` only marks
-        // the synthesized-nested-message structure; the wire form is decided by
-        // `message_encoding`.)
+        // Delimited encoding (a proto2 `group` or an editions DELIMITED message field): the Value
+        // is the sub-message's decoder over the body between SGROUP and EGROUP. `is_group` only
+        // marks the synthesized nested message; `message_encoding` decides the wire form.
         return {cpp, "SGroup", cpp + "{", "}"};
     }
-    // message-typed: the Value is the sub-decoder, constructed over the LEN payload.
+    // Message-typed: the Value is the sub-message's decoder, constructed over the Len payload.
     return {cpp, "Len", cpp + "{", "}"};
 }
 
-// How to decode a map field's value (scalar / enum / message). The key is a scalar (analyze checks).
+// How to decode a map field's value (scalar, enum or message); analyze() rejects non-scalar keys.
 FieldGen map_value_gen(const CppNameTable& symbols, const MapFieldNode& map) {
     if (std::optional<FieldGen> scalar = scalar_gen(map.value_type)) {
         return *scalar;
@@ -103,9 +100,8 @@ std::vector<std::pair<const FieldNode*, FieldGen>> collect_fields(const CppNameT
                                                                   const MessageNode& message) {
     std::vector<std::pair<const FieldNode*, FieldGen>> fields;
     const auto collect = [&](const FieldNode& field) {
-        // A resolved field is always a scalar, enum, or message (the resolver guarantees this). A
-        // field that is none would silently vanish from the generated struct -- assert so a future
-        // AST construct (a new field kind) can't be lost without notice.
+        // After analyze() every field is a scalar, enum or message. A field that is none would get
+        // a message's code with an undeclared type name; the assert flags a new field kind here.
         assert(is_generatable(field) && "streamgen: a resolved field must be scalar/enum/message");
         fields.emplace_back(&field, field_gen(symbols, field));
     };
@@ -120,9 +116,9 @@ std::vector<std::pair<const FieldNode*, FieldGen>> collect_fields(const CppNameT
     return fields;
 }
 
-// Value-threaded read emitters (defined below, with the general field arms). The map arm here uses
-// them, so forward-declare. Each threads the wire cursor by value through the rapidproto::wire:: free functions
-// (runtime.hpp) instead of a WireReader member, keeping it in registers across the decode loop.
+// Value-threaded read emitters, defined below with the field arms; the map arm uses them. Each
+// passes the cursor by value through the rapidproto::wire:: free functions (runtime.hpp), which
+// keeps it in registers across the decode loop.
 std::string emit_vt_read(Printer& printer, const FieldGen& gen, const std::string& cur,
                          const std::string& end, const std::string& beg);
 void emit_vt_read_into(Printer& printer, const FieldGen& gen, const std::string& target,
@@ -147,20 +143,19 @@ void emit_map_tag(Printer& printer, const CppNameTable& symbols, const MapFieldN
          {"real", map.name}});
 }
 
-// A map field decodes as repeated `{ key=1, value=2 }` LEN entries; the callback fires once per
-// entry as (Tag, Key, Value). Absent key/value default to their zero value.
+// A map field decodes as repeated `{ key=1, value=2 }` Len entries; the callback fires once per
+// entry as (Tag, Key, Value). An absent key or value takes its zero value.
 void emit_map_arm(Printer& printer, const CppNameTable& symbols, const MapFieldNode& map,
                   const std::string& owner) {
     const std::string fname = symbols.local.at(&map);
     const std::optional<FieldGen> key_gen = scalar_gen(map.key_type);
     if (!key_gen) {
-        return;  // unreachable: analyze() rejects a non-scalar map key before codegen. Guard rather
-                 // than deref a disengaged optional, so a logic error degrades to a no-op, not UB.
+        return;  // unreachable, as in emit_map_tag
     }
     const FieldGen& key = *key_gen;
     const FieldGen value = map_value_gen(symbols, map);
-    // A message-typed map value is a sub-decoder constructed over a ByteView; default it to an
-    // empty ByteView so an entry with no value field still yields a valid (empty) sub-message.
+    // A message-typed map value is a decoder constructed over a ByteView; default it to an empty
+    // one, so an entry without a value field yields a valid, empty sub-message.
     const std::string value_default = map.value_is_message ? "::rapidproto::ByteView{}" : "";
 
     printer.print("case $f$::kNumber:\n", {{"f", fname}});
@@ -179,10 +174,10 @@ void emit_map_arm(Printer& printer, const CppNameTable& symbols, const MapFieldN
     emit_vt_len_read(printer, "rp_entry");  // the entry payload, read from the main cursor rp_c
     printer.print("$f$::Key rp_key{};\n", {{"f", fname}});
     printer.print("$f$::Value rp_value{$d$};\n", {{"f", fname}, {"d", value_default}});
-    // Value-threaded entry loop: thread a byte cursor over the entry payload (stays in registers).
-    // Offsets are entry-payload-relative; rp_we is the decode()'s shared wire-error slot. The offset
-    // base equals byte_ptr(rp_entry) (rp_ec's initial value); recompute it on the cold fail paths
-    // rather than hold it live across the hot loop (a free reinterpret_cast off rp_entry).
+    // Value-threaded entry loop: a byte cursor over the entry payload, kept in registers. Offsets
+    // are relative to the entry payload; rp_we is decode()'s shared wire-error slot. The offset
+    // base is byte_ptr(rp_entry), rp_ec's initial value, recomputed on the cold fail paths rather
+    // than kept live across the loop (it's a free reinterpret_cast of rp_entry).
     printer.print("const std::uint8_t* rp_ec = ::rapidproto::wire::byte_ptr(rp_entry);\n");
     printer.print("const std::uint8_t* const rp_ee = rp_ec + rp_entry.size();\n");
     const std::string ebeg = "::rapidproto::wire::byte_ptr(rp_entry)";
@@ -245,10 +240,11 @@ void emit_map_arm(Printer& printer, const CppNameTable& symbols, const MapFieldN
     printer.outdent();
 }
 
-// Every message `message`'s subtree references, by FQN. Each appears in a field tag's
-// `using Value = <type>`. Enums are named through the common header, so they order nothing. Naming a type NESTED inside a sibling needs that sibling complete (a nested
-// type has no out-of-class forward declaration), so the sibling must be emitted first; a direct-sibling
-// reference needs only the forward declaration, so depends_on only orders on a strictly-nested target.
+// The message types `message`'s subtree names, by FQN; each appears in a field tag's
+// `using Value = <type>`. Enums are named through the common header, so they impose no order. A
+// type nested in a sibling can't be forward-declared outside it, so that sibling must be emitted
+// first. A sibling itself needs only its forward declaration, so depends_on orders only on strictly
+// nested targets.
 void collect_referenced_types(const MessageNode& message, std::unordered_set<std::string>& out) {
     for (const auto& field : message.fields) {
         if (field.is_message_type) {
@@ -272,10 +268,10 @@ void collect_referenced_types(const MessageNode& message, std::unordered_set<std
     }
 }
 
-// Order sibling messages so a sibling enclosing a referenced type is emitted first. Only a type NESTED
-// under a sibling forces ordering (it needs that sibling complete to be named); a direct sibling is
-// covered by its forward declaration, cycles included. Acyclic except for inherently-uncompilable
-// schemas (two siblings each naming a type nested in the other), which the active-set guard breaks.
+// Sibling messages in emission order: a sibling enclosing a type another one names comes first
+// (topo_order_siblings). References to a sibling itself, cycles included, need only its forward
+// declaration. When `cycle` is non-null it receives the pair no order can satisfy, two siblings
+// that each use a type nested in the other, or nullopt (find_order_violation).
 std::vector<const MessageNode*> ordered_siblings(
     const std::vector<MessageNode>& siblings,
     std::optional<std::pair<const MessageNode*, const MessageNode*>>* cycle = nullptr) {
@@ -312,21 +308,21 @@ std::optional<std::pair<const MessageNode*, const MessageNode*>> sibling_order_c
     return cycle;
 }
 
-// Emit the struct shell: constructor, nested enums/messages, field tags, the decode() DECLARATION,
-// and the byte-view member. decode() is defined out-of-line (see emit_decode_def) so that field types
-// referencing other messages are complete by the time the body is compiled.
+// Emit the struct shell: constructor, nested enums and messages, field tags, the decode()
+// declaration and the byte-view member. decode() is defined out of line (emit_decode_def), so the
+// message types its fields name are complete where its body compiles.
 void emit_message(Printer& printer, const CppNameTable& symbols, const MessageNode& message) {
     const std::string& type = symbols.local.at(&message);
     printer.print("struct $T$ {\n", {{"T", type}});
     printer.indent();
     printer.print("explicit $T$(::rapidproto::ByteView bytes) noexcept : rp_span(bytes) {}\n",
                   {{"T", type}});
-    // The undecoded span this decoder walks: for a sub-decoder delivered to a callback, exactly
-    // the sub-message's field bytes (a LEN payload, or a group/DELIMITED body without its
-    // framing) -- a plain field sequence, so it feeds the ARENA model's decode() directly. That is
-    // the hybrid seam: stream the outer message, materialize chosen sub-messages, without this
-    // output ever depending on the arena runtime. rp_-prefixed like every generated non-field
-    // identifier, so it can never collide with a field tag.
+    // The undecoded span this decoder walks. For a sub-message's decoder handed to a callback that
+    // is the sub-message's fields (a Len payload, or a group or DELIMITED body without its
+    // framing), which the arena decoder's decode() takes as is: stream the outer message, decode
+    // chosen sub-messages into an arena, and this header still doesn't depend on the arena
+    // runtime. rp_bytes() and rp_span start with `rp_`, which sanitize() escapes in proto names,
+    // so no field tag can take their names.
     printer.print("::rapidproto::ByteView rp_bytes() const noexcept { return rp_span; }\n\n");
 
     // Defined once in the common header's mirror; alias it so both models name one type.
@@ -334,9 +330,10 @@ void emit_message(Printer& printer, const CppNameTable& symbols, const MessageNo
         printer.print("using $E$ = $A$;\n\n", {{"E", symbols.local.at(&nested_enum)},
                                                {"A", cpp_type_name(symbols, nested_enum.fqn)}});
     }
-    // Forward-declare nested messages first: a field tag's `using Value` and any sibling cross-reference
-    // (including a cycle) must name a nested type that may be defined later. Nested types can only be
-    // forward-declared here, inside the enclosing struct (top-level messages get file-scope ones).
+    // Forward-declare nested messages first: a field tag's `using Value` and any sibling
+    // cross-reference (including a cycle) must name a nested type that may be defined later. Nested
+    // types can only be forward-declared here, inside the enclosing struct (top-level messages get
+    // file-scope ones).
     for (const auto& nested : message.nested_messages) {
         printer.print("struct $T$;\n", {{"T", symbols.local.at(&nested)}});
     }
@@ -368,24 +365,20 @@ void emit_message(Printer& printer, const CppNameTable& symbols, const MessageNo
     printer.outdent();
     printer.print(" private:\n");
     printer.indent();
-    // `rp_`-prefixed so no proto name can reach it: sanitize() escapes any user name
-    // starting with `rp_`, which makes this member unreachable by construction rather
-    // than by reserving a word (a reserved word renames the USER's field instead).
     printer.print("::rapidproto::ByteView rp_span;\n");
     printer.outdent();
     printer.print("};\n\n");
 }
 
-// Value-threaded read of one field value from the byte cursor `cur` (bounds `end`, offset base `beg`),
-// advancing `cur`. Emits the read into a fresh local and returns the expression (decode_pre/post
-// applied) naming the decoded value; the caller either invokes a callback with it (emit_decode_and_
-// invoke) or assigns it to a target (emit_vt_read_into). On a malformed read emits a `return` of the
-// wire-error DecodeStatus -- offset (cur - beg) for a leaf read (the read fails at its entry cursor,
-// exactly the reader path's offset), the deep fail offset for a group. The rp_raw/rp_val/rp_np
-// temporaries occupy the current block, so emit at most one read per scope (each call site is its own
-// switch arm / loop body).
-// NOLINTBEGIN(bugprone-easily-swappable-parameters): the cursor triple cur/end/beg are distinct
-// string operands of the emitted read (a fixed, deliberate convention).
+// Value-threaded read of one field value from the byte cursor `cur` (bounds `end`, offset base
+// `beg`), advancing `cur`. Emits the read into a fresh local and returns the expression naming the
+// decoded value (decode_pre/post applied); the caller passes it to a callback
+// (emit_decode_and_invoke) or assigns it (emit_vt_read_into). On a malformed read the emitted code
+// returns the wire-error DecodeStatus: offset cur - beg for a leaf read, which fails at its entry
+// cursor, or the deep fail offset for a group. The rp_raw/rp_val/rp_np locals occupy the current
+// block, so emit at most one read per scope (each call site is its own switch arm or loop body).
+// NOLINTBEGIN(bugprone-easily-swappable-parameters): cur/end/beg, the cursor triple, always passed
+// in this order.
 std::string emit_vt_read(Printer& printer, const FieldGen& gen, const std::string& cur,
                          const std::string& end, const std::string& beg) {
     // NOLINTEND(bugprone-easily-swappable-parameters)
@@ -404,7 +397,7 @@ std::string emit_vt_read(Printer& printer, const FieldGen& gen, const std::strin
         return gen.decode_pre + "rp_val" + gen.decode_post;
     }
     if (gen.wire_type == "SGroup") {
-        // Group body up to the matching EGROUP; wire::read_group writes the deep fail offset itself.
+        // Group body up to the matching EGROUP; wire::read_group writes the deep fail offset.
         printer.print("::rapidproto::ByteView rp_val;\n");
         printer.print("std::size_t rp_gfo = 0;\n");
         printer.print(
@@ -427,8 +420,8 @@ std::string emit_vt_read(Printer& printer, const FieldGen& gen, const std::strin
     return gen.decode_pre + "rp_raw" + gen.decode_post;
 }
 
-// Value-threaded LEN read from the MAIN cursor rp_c into a fresh ByteView `view`, advancing rp_c.
-// The former WireReader::read_length_delimited; used for map entry payloads and packed spans.
+// Value-threaded Len read from the main cursor rp_c into a fresh ByteView `view`, advancing rp_c.
+// Used for map entry payloads and packed spans.
 void emit_vt_len_read(Printer& printer, const std::string& view) {
     printer.print(
         "::rapidproto::ByteView $v$;\n"
@@ -440,9 +433,9 @@ void emit_vt_len_read(Printer& printer, const std::string& view) {
         {{"v", view}});
 }
 
-// Read one value (per gen) into the lvalue `target`, threading the cursor cur/end (offset base beg).
-// Used by the map key/value arms; the read temporaries live in the caller's arm scope.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): target lvalue + cursor triple, distinct roles
+// Read one value (per gen) into the lvalue `target`, threading the cursor cur/end (offset base
+// beg). Used by the map key and value arms; the read's locals live in the caller's arm scope.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): target, then the cursor triple
 void emit_vt_read_into(Printer& printer, const FieldGen& gen, const std::string& target,
                        const std::string& cur, const std::string& end, const std::string& beg) {
     const std::string expr = emit_vt_read(printer, gen, cur, end, beg);
@@ -466,12 +459,11 @@ void emit_decode_and_invoke(Printer& printer, const std::string& fname, const Fi
     printer.print("}\n");
 }
 
-// Emit the body of a packed (LEN) arm for a repeated packable field: `rp_packed` is already read.
-// A packed LEN payload decodes element-by-element, inline in decode(). The SWAR packed kernels are
-// deliberately arena-only: the streaming callback model can't vectorize a per-element store (unlike the
-// arena's array_sink, which materializes into its own array), so the kernel only helps wide-value packed
-// data and loses to this inline loop on 1-byte-dominant fields (packed repeated enums / small ints) -- a
-// common shape. See docs/benchmarks.md. Offsets are span-relative (rp_pbeg is the offset base).
+// Emit the body of a packed (Len) arm of a repeated packable field: read the payload into
+// `rp_packed`, then decode it element by element, inline, with offsets relative to the span
+// (rp_pbeg). The arena decoder's packed-varint kernels aren't used: with a callback per element
+// there's no array store to speed up, so a kernel would help only wide values and is slower on
+// 1-byte elements such as small enums, the common case.
 void emit_packed_body(Printer& printer, const std::string& fname, const FieldGen& gen) {
     emit_vt_len_read(printer, "rp_packed");
     printer.print("const std::uint8_t* rp_pc = ::rapidproto::wire::byte_ptr(rp_packed);\n");
@@ -486,7 +478,7 @@ void emit_packed_body(Printer& printer, const std::string& fname, const FieldGen
 
 void emit_arm(Printer& printer, const std::string& fname, const FieldGen& gen, bool repeated,
               const std::string& owner) {
-    // Packable element types (numeric scalars + enums) may also arrive packed in a single LEN.
+    // Packable element types (numeric scalars and enums) may also arrive packed in one Len payload.
     const bool packable = codegen::is_packable_wire(gen.wire_type);
 
     printer.print("case $f$::kNumber:\n", {{"f", fname}});
@@ -512,7 +504,7 @@ void emit_arm(Printer& printer, const std::string& fname, const FieldGen& gen, b
     printer.outdent();
     printer.print("}\n");
 
-    if (repeated && packable) {  // packed form: a LEN payload of back-to-back elements.
+    if (repeated && packable) {  // packed form: a Len payload of back-to-back elements.
         printer.print("if (rp_tag.wire_type == ::rapidproto::WireType::Len) {\n");
         printer.indent();
         emit_packed_body(printer, fname, gen);
@@ -527,13 +519,12 @@ void emit_arm(Printer& printer, const std::string& fname, const FieldGen& gen, b
     printer.outdent();
 }
 
-// Emit a skip of ONE value whose wire type is a COMPILE-TIME constant `wire` (a threaded field's
-// thread_wire, or Len for a packed payload) from the main cursor rp_c. Unlike the shared skip_value
-// site -- which re-dispatches on the runtime tag's wire type -- this threads no Tag and emits the
-// single matching reader inline, so the hot sparse-extract path (skip the fields with no callback) has
-// no per-value wire switch. On a malformed read, `return`s the wire-error DecodeStatus (offset rp_c -
-// begin, the reader's own fail cursor). `wire` is only ever Varint / Len / I32 / I64 here (a threaded
-// field is never a group).
+// Emit a skip of one value of the wire type `wire`, known at codegen time (a threaded field's
+// thread_wire, or Len for a packed payload), from the main cursor rp_c. The shared skip_value site
+// dispatches on the runtime tag's wire type; this needs no Tag and emits the one matching reader
+// inline, so skipping fields without a callback costs no per-value wire switch. On a malformed
+// read the emitted code returns the wire-error DecodeStatus at offset rp_c - begin, the reader's
+// own fail cursor. `wire` is Varint, Len, I32 or I64 here, since a threaded field is never a group.
 void emit_vt_skip(Printer& printer, std::string_view wire) {
     const std::string fail =
         "if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false,"
@@ -555,14 +546,12 @@ void emit_vt_skip(Printer& printer, std::string_view wire) {
     printer.print("rp_c = rp_sp;\n");
 }
 
-// A field is THREADED (gets a tag-consumed rp_do_<n> label routed by field-order threading) iff it is
-// Singular fields (oneof members included) defer to the shared codegen::is_threadable_singular
-// -- also arenagen's source of truth, so the two generators cannot drift on what threads (and a
-// group can never thread; see the predicate's comment for why that is correctness). Repeated
-// fields thread only with a 1-byte tag (number 1..kMaxOneByteTagField) and never as groups;
-// repeated 2-byte fields keep their general-path arm. The general switch carries every threaded
-// field a wire-guarded goto regardless, so a non-minimally-encoded tag (which misses the 1-byte
-// hub) still decodes.
+// Whether a field is threaded, with a tag-consumed rp_do_<n> label. A singular field (oneof
+// members included) follows codegen::is_threadable_singular, which the arena and Rust generators
+// use too. A repeated field needs a 1-byte tag (number 1..kMaxOneByteTagField), since the hub and
+// its self-loop compare one byte, and can't be a group; the others keep their general arm. The
+// general switch still routes every threaded field (emit_threaded_general_case), so a
+// non-minimally encoded tag decodes.
 bool is_threaded_field(const FieldNode& field, const FieldGen& gen) {
     if (!field.is_repeated) {
         return codegen::is_threadable_singular(field);
@@ -586,9 +575,9 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
         "{\n",
         {{"Q", qualifier}});
     printer.indent();
-    // Per-callback stray guard: every callback must name one of THIS message's tags (or be a
-    // catch-all / unknown-field handler). Catches a callback pasted from another message's
-    // decode(), which no per-field guard would ever see.
+    // Per-callback stray guard: every callback must name one of this message's tags, or be a
+    // catch-all or unknown-field handler. It catches a callback pasted from another message's
+    // decode(), which no per-field guard sees.
     std::string tags;
     for (const auto& [field, gen] : fields) {
         tags += ", " + symbols.local.at(field);
@@ -603,31 +592,20 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     printer.print(
         "[[maybe_unused]] auto rp_dispatch = "
         "::rapidproto::combine(static_cast<rp_Callbacks&&>(rp_callbacks)...);\n");
-    // Value-threaded wire loop: the cursor (rp_c) is threaded by value through the rapidproto::wire:: reader/skip free
-    // functions and stays in registers -- no WireReader member whose address escapes to memory. Fail
-    // offsets are anchored at byte_ptr(rp_span); rp_we is the shared error slot used by every arm.
+    // The cursor rp_c goes by value through the rapidproto::wire:: free functions, so it stays in
+    // registers. Fail offsets count from byte_ptr(rp_span); every arm shares the error slot rp_we.
     printer.print("const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(rp_span);\n");
     printer.print("const std::uint8_t* const rp_cend = rp_c + rp_span.size();\n");
     printer.print("::rapidproto::Tag rp_tag{};\n");
     printer.print("::rapidproto::WireError rp_we = ::rapidproto::WireError::None;\n");
     printer.print("for (;;) {\n");
     printer.indent();
-    // Field-order threading (always on): each threaded field (is_threaded_field) gets ONE tag-consumed
-    // label rp_do_<n>: the tag is consumed on entry, the body decodes-or-skips the value (no `case`, no
-    // wire guard, no tag `++rp_c`). Entries reach a label three ways, all consuming the tag FIRST:
-    //   - the hub (a 1-byte peek `switch(*rp_c)`) for 1-byte-tag fields: `++rp_c; goto rp_do_n;`;
-    //   - the general switch (a wire-guarded goto) for a non-minimal (over-long) or 2-byte tag, after
-    //     read_tag_or_end already consumed the tag;
-    //   - a depth-2 constant-tag successor probe / repeated self-loop at the end of each label.
-    // Unlike the arena decoder, a streaming label's body is gated on whether THIS instantiation supplies
-    // a callback for the field (handles_one): handled -> decode+invoke; else -> skip the value (a
-    // compile-time-wire skip, no runtime dispatch). A threaded label is a goto target with NO rp_tag set
-    // and a statically-known wire, so it must skip the value itself when unhandled.
-    // The threaded fields, in any order (the shape generator sorts by field number); a parallel
-    // number->(field,gen) map recovers the streaming decode facts inside the body hooks.
-    // A member's oneof identity feeds the probe walk: to a streaming decoder members ARE plain
-    // fields, but a conformant wire still holds at most one member per oneof, so siblings are
-    // never probed as successors.
+    // Field-order threading, as codegen/emit.hpp describes it. Here a label's body is gated on
+    // whether this instantiation has a callback for the field (handles_one): it decodes and
+    // invokes, or skips the value. A label is entered without rp_tag set, so it skips an unhandled
+    // value itself, by its wire type known at codegen time. `threaded` lists the threaded fields
+    // in any order, oneof members with their oneof (ThreadField::oneof); `threaded_gen` maps a
+    // number back to the field and its FieldGen for the body hooks.
     std::unordered_map<const FieldNode*, const OneofNode*> oneof_of;  // member -> its oneof
     for (const OneofNode& o : message.oneofs) {
         for (const FieldNode& member : o.fields) {
@@ -647,21 +625,19 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
                             field->repeated_encoding == RepeatedEncoding::Packed});
         threaded_gen.emplace(field->number, std::make_pair(field, gen));
     }
-    // Number -> the exact ThreadField the label is emitted from. The general switch's wire-guarded
-    // gotos reuse these, so a case's guard can never disagree with its label's thread wire.
+    // Number -> the ThreadField its label is emitted from. The general switch's wire-guarded gotos
+    // reuse it, so a case's guard can't disagree with its label's wire.
     std::unordered_map<int, codegen::ThreadField> threaded_by_number;
     for (const codegen::ThreadField& tf : threaded) {
         threaded_by_number.emplace(tf.number, tf);
     }
-    // The identical decode-loop SHAPE (hub, tag-consumed labels, depth-2 probes, general-case routing)
-    // is shared with arenagen via codegen::emit_hub_and_labels; only the per-field label BODY differs,
-    // supplied here as streaming body emitters (the handles_one gate + native decode / value skip).
+    // The label bodies; codegen::emit_hub_and_labels writes the rest of the loop.
     codegen::ThreadedLoopHooks hooks;
     hooks.emit_body = [&](const codegen::ThreadField& tf) {
         const auto& [field, gen] = threaded_gen.at(tf.number);
         const std::string fname = symbols.local.at(field);
-        // The stray-callback / wrong-wire guards, emitted once per field: a threaded field has no
-        // general-switch arm, so this label body is the sole site for them.
+        // The field's dispatch guards: a threaded field has no general-switch arm, so they're
+        // emitted here, once.
         const std::string tag = qualifier + "::" + fname;
         codegen::emit_dispatch_guards(printer, "rp_Callbacks", fname + ", " + fname + "::Value",
                                       "field '" + tag + "'", tag, tag + "::Value", kCatchAll);
@@ -697,8 +673,8 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     };
     codegen::emit_hub_and_labels(printer, std::move(threaded), hooks,
                                  "return ::rapidproto::DecodeStatus::success();");
-    // General path: multi-byte tags, unknown fields, wrong wire types, groups, maps.
-    // Fused end-or-tag read: one bounds check drives the loop (see WireReader::read_tag_or_end).
+    // General path: tags the hub misses, unknown fields, wrong wire types, groups and maps.
+    // One bounds check covers the end test and the tag read (::rapidproto::wire::read_tag_or_end).
     printer.print("::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;\n");
     printer.print(
         "const std::uint8_t* const rp_tp ="
@@ -714,13 +690,7 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     printer.print("switch (rp_tag.field_number) {\n");
     printer.indent();
     for (const auto& [field, gen] : fields) {
-        // A THREADED field's case here is a wire-guarded goto into its (shared) tag-consumed label, NOT
-        // a full arm and NOT a bare skip. read_tag_or_end has already consumed the tag (possibly a
-        // multi-byte / non-minimal encoding that missed the 1-byte hub), so on the expected wire type
-        // jump straight to the label; a wrong wire type `break`s to the shared skip. This carries both
-        // 2-byte-tag threaded fields (never in the hub) and the rare non-minimally-encoded tag of a
-        // 1-byte threaded field -- with zero body duplication, and no silent drop. Non-threaded fields
-        // (groups, repeated 2-byte) keep their full general arm.
+        // Threaded fields route to their labels (emit_threaded_general_case); others get an arm.
         const auto tt = threaded_by_number.find(field->number);
         if (tt != threaded_by_number.end()) {
             codegen::emit_threaded_general_case(printer, tt->second);
@@ -768,8 +738,8 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     printer.outdent();
     printer.outdent();
     printer.print("}\n");  // switch
-    // A field that wasn't consumed by a case (a known field with no callback or a non-matching wire
-    // type, or an unknown field with no unknown-handler) is skipped here -- one shared skip site.
+    // A field no case consumed (a known field with no callback or a non-matching wire type, or an
+    // unknown field with no unknown-handler) is skipped here, at the one shared skip site.
     printer.print("std::size_t rp_fo = 0;\n");
     printer.print(
         "const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend,"
@@ -778,7 +748,7 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
         "if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_fo}; }\n");
     printer.print("rp_c = rp_sp;\n");
     printer.outdent();
-    printer.print("}\n");  // for (;;) -- exits only via return (End / Error / a field abort)
+    printer.print("}\n");  // for (;;), left only by a return (End, Error or a field's abort)
     printer.outdent();
     printer.print("}\n\n");
 
@@ -787,7 +757,6 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     }
 }
 
-// An import path -> the generated header it produces: "foo/bar.proto" -> "foo/bar.rp.stream.hpp".
 }  // namespace
 
 std::string generate_header(const FileNode& file, const CppNameTable& symbols) {
@@ -798,26 +767,19 @@ std::string generate_header(const FileNode& file, const CppNameTable& symbols) {
     printer.print("#include <cstdint>\n");
     printer.print("#include <string_view>\n\n");
     printer.print("#include \"rapidproto/runtime.hpp\"\n");
-    // The schema's TOP-LEVEL enums live in the shared common header (one C++ type, shared with the
-    // arena decoder); include this file's own sibling common. The IWYU export makes a TU that includes
-    // only this decoder still "directly provide" the shared enums (which used to live here).
+    // The schema's enums, nested ones included, are in the common header, one C++ type shared with
+    // the arena decoder. The IWYU export lets a translation unit that includes only this decoder
+    // use them.
     printer.print("#include \"$c$\"  // IWYU pragma: export\n",
                   {{"c", codegen::common_sibling_include(file.filename)}});
-    // A field whose type comes from an imported .proto references that import's generated header;
-    // emit an include per import so the output compiles standalone. Public imports re-export their
-    // own imports, so the chain stays closed by including every direct import. The resolver makes
-    // every import's symbols visible as field types EXCEPT option-only imports, so we mirror that:
-    // include all but `Option` (a weak import's type is still usable, so it still needs its
-    // header).
     codegen::emit_import_includes(printer, file, ".rp.stream.hpp");
     printer.print("\n");
 
     const std::string ns = codegen::message_namespace(symbols, file);
     printer.print("namespace $ns$ {\n\n", {{"ns", ns}});
 
-    // Top-level enums live in the shared common header (one C++ type, shared with the arena decoder);
-    // alias each into this model namespace so `<prefix>::stream::<pkg>::Enum` resolves. Nested
-    // enums are aliased the same way, from inside their message's struct.
+    // Alias each top-level enum into this namespace so `<prefix>::stream::<pkg>::Enum` resolves.
+    // A nested enum gets its alias inside its message's struct.
     for (const auto& node : file.enums) {
         printer.print("using $e$;\n", {{"e", cpp_type_name(symbols, node.fqn)}});
     }
@@ -845,9 +807,6 @@ std::string generate_header(const FileNode& file, const CppNameTable& symbols) {
 
 std::string generate_header(const FileNode& file, const std::vector<FileNode>& all_files,
                             const std::string& namespace_prefix) {
-    // Convenience: build the name table here. A caller emitting a whole resolved set should instead
-    // build it ONCE with build_cpp_names and call the (file, names) overload per file. The prefix
-    // is dot-separated (proto convention); effective_ns_prefix ::-joins it, verbatim.
     return generate_header(
         file, build_cpp_names(file, all_files, codegen::effective_ns_prefix(namespace_prefix),
                               std::string(codegen::kStreamRoot)));

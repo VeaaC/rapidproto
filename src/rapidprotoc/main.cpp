@@ -1,14 +1,14 @@
-// rapidprotoc: the rapidproto code-generator CLI. Resolves a .proto entry file and its imports, runs
-// the semantic pipeline, and emits the selected decoder model(s) into the output directory:
-//   --arena   an arena object-tree decoder   `<stem>.rp.hpp`         (the default if neither is given)
-//   --stream  a streaming callback decoder    `<stem>.rp.stream.hpp`
-// plus the shared common header `<stem>.rp.common.hpp` (the schema's enums, one C++ type both
-// models include) per file, plus a self-contained copy of each model's runtime. Parsing once and
-// emitting both models from one name analysis is what lets the two decoders coexist in a single TU
-// (arena at `rp::arena::pkg::Msg`, streaming at `rp::stream::pkg::Msg`, enums shared at
-// `rp::common::pkg::State`). A thin driver
-// over the library; not linted. The shared flag parsing / resolve-analyze / file writing live in
-// rapidproto/cli/driver.hpp.
+// rapidprotoc, the C++ code generator's command. It resolves the entry .proto files and their
+// imports as one batch, analyzes them, and writes the selected outputs into the output directory:
+//   --arena   the arena decoder       `<stem>.rp.hpp` (the default if neither decoder is given)
+//   --stream  the streaming decoder   `<stem>.rp.stream.hpp`
+//   --dump    the debug dumper        `<stem>.rp.dump.hpp` (implies --arena)
+// plus each schema's common header `<stem>.rp.common.hpp` (its enums, one C++ type both decoders
+// include) and a copy of each runtime the outputs need. The two decoders can share a translation
+// unit because each model has its own root (`rp::arena::pkg::Msg`, `rp::stream::pkg::Msg`, enums
+// at `rp::common::pkg::State`) and the ids don't depend on the model. Flag parsing,
+// resolve-and-analyze and file writing live in rapidproto/cli/driver.hpp. A thin driver over the
+// library; check.sh doesn't run clang-tidy on it.
 
 #include <algorithm>
 #include <cerrno>
@@ -161,9 +161,9 @@ int main(int argc, char** argv) {
         }
     }
 
-    // The entries resolve as ONE batch: a union closure in which shared imports parse once, every
-    // file generates once, and a field-modes profile resolves against every entry's symbols at
-    // once -- so one profile can span schemas that live in different entry files.
+    // The entries resolve as one batch, a union closure: shared imports parse once, every file
+    // generates once, and a profile resolves against every entry's symbols, so one profile can
+    // cover schemas in different entry files.
     auto analyzed = rapidproto::cli::resolve_and_analyze(opts->entries, opts->config);
     if (!analyzed) {
         return 1;
@@ -171,14 +171,13 @@ int main(int argc, char** argv) {
     const rapidproto::ResolvedFileSet& set = analyzed->first;
     const rapidproto::SymbolTable& symbols = analyzed->second;
 
-    // Three things are refused before ANY file is written, so a refused run leaves nothing behind.
-    // Each is a way two schemas silently lose work rather than a malformed input.
+    // Three inputs are refused before any file is written, so a refused run leaves nothing behind.
+    // Each would otherwise drop, overwrite or misplace a header without an error.
     //
-    // Two distinct schemas must not resolve to one canonical name. They are deduplicated by that
-    // name -- the mechanism that makes a shared import parse once -- so when two different files
-    // collide the second is silently DROPPED, and the user gets a decoder for one of the two
-    // schemas they asked for. weakly_canonical separates "the same file twice" (fine, and
-    // deduplicated on purpose) from "two files, one name".
+    // Two distinct schemas must not resolve to one canonical name. Files are deduplicated by that
+    // name, which is how a shared import parses once, so the second of two colliding files would be
+    // dropped and the user would get a decoder for only one of them. weakly_canonical tells "the
+    // same file twice" (fine, and deduplicated) from "two files, one name".
     std::map<std::string, std::string> by_canonical_name;
     for (const std::string& entry : opts->entries) {
         const std::string name =
@@ -195,13 +194,10 @@ int main(int argc, char** argv) {
     }
 
     for (const rapidproto::FileNode& file : set.files) {
-        // Only an IMPORT can still land outside the out-dir: an entry's fallback name is absolute,
-        // which header_path reduces to a basename. An import's name is the import string itself
-        // -- canonical_import_path normalizes it but never rebases it on an include dir -- so a
-        // `..` there escapes, and no -I can move it.
+        // Only an import can land outside the out-dir; see header_escapes_out_dir.
         if (rapidproto::cli::header_escapes_out_dir(file)) {
-            // Name the file that has to be edited, not just the one that cannot be placed: the
-            // offending path is an import STATEMENT, which lives in whoever imports it.
+            // Name the file to edit, not just the one that can't be placed: the offending path is
+            // in an import statement, which lives in the importing file.
             std::string importer;
             for (const rapidproto::FileNode& other : set.files) {
                 for (const rapidproto::ImportNode& import : other.imports) {
@@ -224,9 +220,9 @@ int main(int argc, char** argv) {
         }
     }
 
-    // ...and two schemas must not generate the SAME header. Distinct canonical names can still
-    // share one output stem, because a name that is not import-relative reduces to its basename:
-    // `/a/x.proto` and `/b/x.proto` both wrote x.rp.hpp, the second over the first, exit 0.
+    // ...and two schemas must not generate the same header. Distinct canonical names can still
+    // share an output stem, because a name that isn't import-relative reduces to its basename:
+    // `/a/x.proto` and `/b/x.proto` would both write x.rp.hpp, the second over the first.
     std::map<std::string, std::string> by_output;
     for (const rapidproto::FileNode& file : set.files) {
         const std::string stem = rapidproto::cli::header_path(opts->out_dir, file, "").string();
@@ -239,10 +235,9 @@ int main(int argc, char** argv) {
         }
     }
 
-    // Build the name table(s) ONCE for the whole resolved set (identical for every file), then emit
-    // per file. `names` carries the ARENA root, so it drives both the arena decoder and the
-    // model-agnostic common header (enums sit under their own root either way). `names_stream`
-    // carries the stream root; built only when needed.
+    // The name tables, built once for the whole set and shared by every file. `names` has the arena
+    // root and also drives the common header (enums sit under their own root either way);
+    // `names_stream` has the stream root and is built only when needed.
     const rapidproto::codegen::CppNameTable names =
         set.files.empty() ? rapidproto::codegen::CppNameTable{}
                           : rapidproto::codegen::build_cpp_names(
@@ -295,15 +290,14 @@ int main(int argc, char** argv) {
         }
     }
 
-    // ONE enumeration of everything this invocation writes -- see cli::plan_outputs for the
-    // ordering contract it carries (the CMake helper anchors on the first path; the depfile's
-    // targets are derived from it below).
+    // Everything this run writes. cli::plan_outputs gives the order, which the CMake helper and the
+    // depfile's targets below rely on.
     const std::vector<rapidproto::cli::PlannedOutput> plan = rapidproto::cli::plan_outputs(
         *opts, set, {/*arena=*/arena, /*stream=*/stream, /*dump=*/dump});
 
-    // The dry runs exit here: everything above ran (resolve, analyze, the out-dir and collision
-    // refusals, field-modes resolution), so a schema that cannot generate fails a listing the
-    // same way -- which is the point, a build system learns of the error at configure time.
+    // The dry runs exit here, after everything above (resolve, analyze, the refusals, profile
+    // resolution), so a schema that can't generate fails a listing too, and a build system learns
+    // of the error at configure time.
     if (opts->list_outputs) {
         for (const rapidproto::cli::PlannedOutput& out : plan) {
             std::cout << out.rel.generic_string() << '\n';
@@ -315,9 +309,9 @@ int main(int argc, char** argv) {
         for (const std::filesystem::path& in :
              rapidproto::cli::disk_proto_paths(opts->entries, set, opts->config)) {
             // Absolutized: an import resolved through a relative -I comes back relative to the
-            // CWD, and a build system consuming this list (CMAKE_CONFIGURE_DEPENDS) would anchor
-            // it somewhere else. Deduplicated after absolutizing, the same way the depfile dedups
-            // its prerequisites: one file reached under two spellings is one input.
+            // working directory, and a build system reading this list (CMAKE_CONFIGURE_DEPENDS)
+            // would anchor it somewhere else. Deduplicated after absolutizing, as the depfile's
+            // prerequisites are, so one file reached under two spellings is one input.
             inputs.push_back(rapidproto::cli::lexically_absolute(in).generic_string());
         }
         std::sort(inputs.begin(), inputs.end());
@@ -387,14 +381,14 @@ int main(int argc, char** argv) {
     std::vector<std::filesystem::path> targets;  // entry decoder headers: the depfile's targets
     std::vector<std::filesystem::path> prereqs;  // every input .proto (+ profiles): prerequisites
     if (!opts->depfile.empty() && !set.files.empty()) {
-        // The depfile's targets are the ENTRIES' selected decoder headers (one batch = one rule
-        // producing them all); imports' headers regenerate with them, so their staleness rides on
-        // the entry targets, mirroring what the CMake helper declares as the command's OUTPUT.
-        // DERIVED from the plan rather than re-enumerated, so the depfile's first target is the
-        // plan's first path by construction -- the anchor contract plan_outputs documents.
+        // The depfile's targets are the entries' selected decoder headers, one rule producing them
+        // all. The imports' headers regenerate in the same run, so the entry targets cover them.
+        // They come from the plan, so the first target is the plan's first path, the anchor
+        // plan_outputs describes. In query mode the CMake helper declares every listed path as an
+        // OUTPUT; only the first has to match.
         for (const rapidproto::cli::PlannedOutput& out : plan) {
-            // POSITIVE filter: only the decoder kinds may ever be depfile targets, so a future
-            // per-file kind added to plan_outputs stays out until someone decides otherwise.
+            // Only the decoder kinds can be targets, so a per-file kind added to plan_outputs
+            // stays out until it's added here.
             const bool decoder = out.kind == rapidproto::cli::OutputKind::Arena ||
                                  out.kind == rapidproto::cli::OutputKind::Stream ||
                                  out.kind == rapidproto::cli::OutputKind::Dump;
@@ -403,8 +397,8 @@ int main(int argc, char** argv) {
             }
         }
         prereqs = rapidproto::cli::disk_proto_paths(opts->entries, set, opts->config);
-        // Editing a decode profile changes the generated shape, so profiles are prerequisites
-        // exactly like the .proto inputs.
+        // Editing a decode profile changes the generated code, so profiles are prerequisites like
+        // the .proto inputs.
         prereqs.insert(prereqs.end(), modes_files.begin(), modes_files.end());
     }
 

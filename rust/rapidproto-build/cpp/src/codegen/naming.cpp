@@ -14,16 +14,10 @@
 
 namespace rapidproto::codegen {
 
-// A C++ identifier for a proto name: append `_` if it would collide with a keyword or one of the few
-// generated members it could clash with. Generator-internal locals all use the reserved `rp_` prefix
-// (so the single rule "any proto name starting with `rp_` is escaped" covers them without enumerating),
-// and the streaming decoder references each field tag by its message-qualified name, so a field named
-// like a decode() local no longer collides. The remaining non-keyword reservations are listed (with the
-// clash each prevents) below.
 namespace {
 
-// Illegal or undefined as ANY C++ name, a namespace included -- so this is the half that also
-// governs a --namespace-prefix component. The keywords, plus `std`.
+// The keywords, plus `std`: wrong in every role, a namespace included, so this set also governs a
+// --namespace-prefix component (member_reserved doesn't).
 const std::unordered_set<std::string_view>& cpp_reserved() {
     static const std::unordered_set<std::string_view> kSet = {
         "alignas",
@@ -110,9 +104,8 @@ const std::unordered_set<std::string_view>& cpp_reserved() {
         "reinterpret_cast",
         "static_assert",
         "static_cast",
-        // C++20 keywords. The library targets C++17, but a GENERATED header is included in the
-        // consumer's TU, which is commonly C++20 -- where a field named `concept` or `requires` is
-        // a hard error rather than a warning. Escaping them costs nothing on C++17.
+        // C++20 keywords. The library targets C++17, but a generated header is often compiled as
+        // C++20, where a field named `concept` or `requires` is an error.
         "char8_t",
         "concept",
         "consteval",
@@ -121,36 +114,32 @@ const std::unordered_set<std::string_view>& cpp_reserved() {
         "co_return",
         "co_yield",
         "requires",
-        // `std`: the one namespace generated code LOOKS UP unrooted (`std::int32_t`,
-        // `std::string_view`, `std::optional`). Any proto name that becomes a C++ TYPE would shadow
-        // it from inside the class -- a message or enum at any depth, a package component after the
-        // first, a streaming field/map tag struct, an arena oneof-member tag struct. An arena
-        // accessor named `std` would NOT: a nested-name-specifier considers only namespaces, types
-        // and class templates, so a member function is skipped. It is escaped regardless, because
-        // one reserved set serves every role. A PACKAGE called `std` is the worst case -- it would
-        // emit `namespace std { ... }`, undefined behaviour per [namespace.std] that compiles
-        // without a diagnostic.
+        // `std`: generated code writes `std::int32_t`, `std::string_view` and `std::optional`
+        // without a leading `::`, so a proto name that becomes a C++ type or namespace would shadow
+        // it: a message or enum at any depth, a streaming field or map tag struct, an arena
+        // oneof-member tag struct, or a package component (unescaped, `package std` would open
+        // `rp::arena::std` and capture every `std::` below it). An arena accessor named `std`
+        // would be harmless, since a nested-name-specifier looks only at namespaces, types and
+        // class templates, but one reserved set serves every role.
         "std",
     };
     return kSet;
 }
 
-// Clash only with a generated MEMBER, so they are reserved for a proto name and for nothing else.
-// They are ordinary words in every other role: a namespace called `decode` or `Value` compiles, and
-// refusing one as a --namespace-prefix component rejected a name that works.
+// Names that clash only with a generated member, so they're reserved for proto names and nothing
+// else; a namespace called `decode` or `Value` compiles.
 //
-//  - Value/Key/kNumber/kName: a streaming tag `struct value { using Value = ...; }` etc. would
-//    redeclare the injected-class-name.
-//  - decode: the generated decode() method (a same-named nested tag / arena accessor clashes).
+//  - Value, Key, kNumber, kName: a streaming field named `Value` emits
+//    `struct Value { using Value = ...; }`, whose member redeclares the injected-class-name.
+//  - decode: the generated decode() method (a same-named streaming tag or arena accessor clashes).
 //
-// REDECLARATION is the only mode here; SHADOWING (a name the output looks up unrooted) needs `std`,
-// which is in cpp_reserved() above because it is illegal as a namespace too. `rp_dump_detail` is out
-// of reach via the `rp_` rule, and the model roots are out of reach by position -- they sit ABOVE
-// every package, so no proto name can reach them. Every other name the emitters introduce is
-// `rp_`-prefixed -- including the template parameter packs (`rp_Callbacks`, `rp_Fs`) and the
-// friend/tag aliases (`rp_T`, `rp_Tag`), which are named that way SO THAT they need no entry here.
-// Reserve a name below only when the identifier is public API a user writes and so cannot take the
-// prefix.
+// These clash by redeclaration. The one name that shadows something the output looks up unrooted
+// is `std`, which sits in cpp_reserved() because it's wrong as a namespace too. `rp_dump_detail`
+// is out of reach through the `rp_` rule, and the model roots by position, above every package.
+// The generators' other names either start with `rp_` (the parameter packs `rp_Callbacks` and
+// `rp_Fs`, the aliases `rp_T` and `rp_Tag`) or are deduped per class by arenagen's
+// build_synth_names (`<Map>Entry`, the oneof visit-tag struct, `has_unknown_fields()`, `m_`
+// storage). Add a name here only when it's public API a user writes and so can't take the prefix.
 const std::unordered_set<std::string_view>& member_reserved() {
     static const std::unordered_set<std::string_view> kSet = {
         "Value", "Key", "kNumber", "kName", "decode",
@@ -162,8 +151,8 @@ const std::unordered_set<std::string_view>& member_reserved() {
 
 std::string sanitize(std::string_view name) {
     std::string out(name);
-    // `rp_`-prefixed: any proto name beginning with the generator-internal prefix. A single trailing
-    // `_` makes it distinct from every emitted `rp_` local (which never end in `_`).
+    // A proto name starting with `rp_` gets a `_`, which keeps it apart from every `rp_` local and
+    // member the generators emit (decode()'s locals included), since none of those ends in `_`.
     if (name.rfind("rp_", 0) == 0 || cpp_reserved().count(name) != 0 ||
         member_reserved().count(name) != 0 || expands_as_macro(name)) {
         out += '_';
@@ -171,38 +160,29 @@ std::string sanitize(std::string_view name) {
     return out;
 }
 
-// Would this identifier MACRO-EXPAND rather than compile? Split out from the reserved set above
-// because it is the only part that applies to names sanitize() never sees: arenagen synthesizes its
-// oneof visit-tag struct from the proto name, and a struct called `EOF` expands to `(-1)`.
-//
-// A macro fires wherever the token appears, so unlike the rest of sanitize() this cannot be narrowed
-// by role -- but it must not be WIDENED either. The rest of the reserved set holds names that are
-// perfectly legal as a tag struct (`Value`, `Key`, `decode`), and escaping those renames the public
-// tag struct of 77 corpus schemas for no compile benefit. Hence two sets, not one.
+// Kept apart from the reserved sets above because it also applies to names sanitize() never sees,
+// such as arenagen's oneof visit-tag struct (a struct called `EOF` expands to `(-1)`).
 bool expands_as_macro(std::string_view name) {
-    // The runtime's own `RP_`-prefixed macros (`RP_FLATTEN`, `RP_NOINLINE`) by prefix, so the rule
-    // holds for whatever it adds later, plus a list of common C/C++ ones.
+    // The runtime's `RP_` macros (`RP_FLATTEN`, `RP_NOINLINE`) by prefix, so new ones are covered,
+    // plus a list of common C and C++ macros. A generated header is included after whatever the
+    // user's code included, so the list guards against macros the user may have: `ERROR`, `TRUE`
+    // and `FALSE` come from windows.h, `NAN` and `INFINITY` from <cmath>, and nothing rapidproto
+    // includes defines them. The list covers names a SCREAMING_SNAKE enum value is likely to hit,
+    // not every macro.
     //
-    // The list is a portability guard, not a description of this toolchain: a generated header is
-    // included in the CONSUMER's TU, so what matters is every macro THEY may have defined first.
-    // `ERROR`/`TRUE`/`FALSE` come in via windows.h, `NAN`/`INFINITY` via <cmath> -- none is defined
-    // by anything rapidproto includes, and all five stay. Deliberately not exhaustive in the other
-    // direction (<cerrno> and <climits> are not here); a list can only ever cover the names a
-    // SCREAMING_SNAKE enum value realistically hits.
-    //
-    // Two groups are NOT a probability call like the rest:
-    //  - <cstdint>'s macros: every generated header includes <cstdint> ITSELF, so these break
-    //    unconditionally -- no consumer include order avoids them. The limit macros
+    // Two groups break whatever the user includes, so they're listed in full:
+    //  - <cstdint>'s macros, since every generated header includes <cstdint>. The limit macros
     //    (`INT32_MAX`, `SIZE_MAX`, ...) expand anywhere; the function-like `INT8_C(x)` family
-    //    expands wherever the name is followed by `(` -- which is exactly what an accessor
-    //    declaration (`std::int32_t INT8_C() const`) and a generated constructor are. Both
-    //    groups are listed in full.
-    //  - `linux` and `unix`: gcc and clang predefine them under GNU extensions, which is the
-    //    DEFAULT when a consumer passes no `-std`. They are lowercase, so an ordinary package or
-    //    field of that name hits them -- `namespace linux` and `int linux;` both become
-    //    `namespace 1` and `int 1;`.
-    // Enum-prefix stripping additionally refuses to strip any enum whose bare remainder lands here
-    // (see emit_enum), so one `*_ERROR` value keeps its whole enum unstripped.
+    //    expands where the name is followed by `(`, as in an accessor declaration
+    //    (`std::int32_t INT8_C() const`) or a generated constructor.
+    //  - `linux` and `unix`: gcc and clang predefine them in GNU mode, the default when no `-std`
+    //    is given. They're lowercase, so a package or field of that name hits them:
+    //    `namespace linux` and `int linux;` become `namespace 1` and `int 1;`.
+    // The runtime's own includes define a few more that aren't listed: `assert` (<cassert>),
+    // `offsetof` (<cstddef>) and, on libstdc++, <cerrno>'s `E*` codes through <string>.
+    //
+    // enum_prefix_strippable keeps the prefix on an enum whose stripped name would land here, so
+    // one `*_ERROR` value keeps its whole enum's full names.
     static const std::unordered_set<std::string_view> kMacros = {
         "EOF",
         "NULL",
@@ -292,19 +272,8 @@ bool expands_as_macro(std::string_view name) {
 
 namespace {
 
-// A name for a resolved type FQN that is NOT in the name table. Deliberately one that cannot
-// compile.
-//
-// There used to be a fallback here that synthesized `::<prefix>::<pkg>::<Type>` by sanitizing each
-// component. It cannot be right any more, and could not be trusted before: the roots put messages
-// and enums under DIFFERENT ones (`<prefix>::arena::<pkg>` vs `<prefix>::common::<pkg>`) and nothing
-// in an FQN says which kind it names, so every synthesized name is wrong. Even pre-roots it could
-// return an id belonging to a different real type -- names are deduped per package, so `.p.decode`
-// synthesized `::p::decode_`, which is what a sibling `message decode_` actually holds.
-//
-// Reaching this is a generator bug (`resolve()` guarantees every reference is indexed), so the goal
-// is to make that bug loud and traceable rather than to produce output. An undeclared identifier
-// carrying the FQN gives a compile error at the exact use site, naming the type that went missing.
+// The name for a resolved type FQN missing from the name table: an undeclared identifier carrying
+// the FQN, so the generator bug fails to compile where the type is used (see cpp_type_name).
 std::string unresolved_type_name(std::string_view fqn) {
     std::string out = "rp_type_not_in_name_table__";
     for (const char ch : fqn) {
@@ -312,11 +281,10 @@ std::string unresolved_type_name(std::string_view fqn) {
     }
     return out;
 }
-// Ids claimed ahead of the main pass, by node. Only TOP-LEVEL nodes are ever claimed
-// (claim_toplevel_ids collects file->enums and file->messages and nothing else), so only
-// index_file consults this map; the per-class member pass below never can hit it and does not
-// take it. Deliberately its own map rather than a lookup into `names.local`: that one holds every
-// scope's ids, so keying off it would let a claim bypass a scope's own dedup without notice.
+// Ids claimed before the main pass, by node. Only top-level enums and messages are claimed, so only
+// index_file reads this; the per-class pass below doesn't take it. It's a map of its own because
+// `names.local` holds every scope's ids, and claiming through it would let a claim skip a scope's
+// own dedup unnoticed.
 using ClaimedIds = std::unordered_map<const void*, std::string>;
 
 // Records a scope member's collision-free C++ id into `names`: sanitize the proto name, then append
@@ -326,32 +294,28 @@ const std::string& assign_id(CppNameTable& names, std::unordered_set<std::string
     return names.local.emplace(node, dedup_suffix(taken, sanitize(raw))).first->second;
 }
 
-// index_file's variant: a top-level node keeps the id claim_toplevel_ids assigned it, rather than
-// deduping it against the entry it made itself. claim_toplevel_ids claims every top-level enum and
-// message, so `node` is always there.
+// index_file's version of assign_id: a top-level node keeps the id claim_toplevel_ids gave it,
+// which is already in its scope's taken set, so deduping it again would add a `_`. Every top-level
+// enum and message is claimed, so the lookup can't miss.
 const std::string& assign_toplevel_id(CppNameTable& names, const ClaimedIds& claimed,
                                       const void* node) {
     return names.local.emplace(node, claimed.at(node)).first->second;
 }
 
-// `msg_ns` is the namespace the whole top-level scope is emitted in; a nested message is a CLASS
-// member, so it shares it verbatim (see CppNameTable::type_ns).
-// `abs` is a full `::a::b::C` type name, `msg_ns` a bare `a::b` namespace -- distinct shapes, and both
-// are internal to this file's single recursion.
-// `enum_abs` is the same path as `abs` under the common root; a swap shows up in every golden.
+// `abs` is the message's full `::a::b::C` name and `enum_abs` the same path under the common root.
+// `msg_ns` is the bare `a::b` namespace the top-level scope is emitted in, which a nested message
+// shares as a class member (see CppNameTable::type_ns). A swap shows up in every golden.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 void index_message(CppNameTable& names, const MessageNode& message, const std::string& abs,
                    const std::string& enum_abs, const std::string& msg_ns) {
     std::unordered_set<std::string> taken;
-    // Seed with the class's OWN name: C++ forbids a member with the same name as its class
-    // ([class.mem]), so `message Outer { message Outer {} }` -- which protoc accepts -- would emit a
-    // header that does not compile. The parent keeps its name; the child is the one deduped.
+    // Seed with the class's own name: C++ forbids a member named like its class ([class.mem]), and
+    // protoc accepts `message Outer { message Outer {} }`. The parent keeps its name; the child is
+    // deduped.
     taken.insert(names.local.at(&message));
     std::vector<std::pair<const MessageNode*, std::string>> children;
-    // A nested enum's canonical home is the MIRROR under the common root, not this class: one C++
-    // type both models alias, instead of a copy per model. The mirror reuses the ids assigned here,
-    // so its path is the model path with the root swapped -- which is why `taken` still governs both
-    // and why no second dedup pass exists.
+    // A nested enum is defined in the common header's mirror (emit_enum_mirror), with the id this
+    // scope gives it, so its absolute name is under the common root.
     for (const auto& nested_enum : message.enums) {
         names.absolute.emplace(
             nested_enum.fqn,
@@ -373,8 +337,8 @@ void index_message(CppNameTable& names, const MessageNode& message, const std::s
         assign_id(names, taken, &field, field.name);
     }
     for (const auto& oneof : message.oneofs) {
-        // The oneof itself gets an id too: arenagen emits a reader method named after it, and that
-        // shares the class scope with everything else here -- including the class's own name, which
+        // The oneof gets an id too: arenagen emits a reader method named after it, in the class
+        // scope with everything else here, the class's own name included, which
         // `message config { oneof config { ... } }` (protoc-valid) would otherwise collide with.
         assign_id(names, taken, &oneof, oneof.name);
         for (const auto& field : oneof.fields) {
@@ -389,14 +353,13 @@ void index_message(CppNameTable& names, const MessageNode& message, const std::s
     }
 }
 
-// Dedup scopes for namespace-scope names, keyed by the PACKAGE namespace and shared by every file
-// in it. Not per file: the namespace these names land in is per package, so two files sharing one
-// were deduped independently and an escape in one could take a name a sibling file legitimately
-// uses -- `enum decode` -> `decode_` beside a real `message decode_` -- which collides in any TU
-// that includes both headers.
+// Dedup scopes for namespace-scope names, keyed by package namespace and shared by every file of
+// the package, since that's the namespace the names land in. With a scope per file, an escape in
+// one file could take a name a sibling file uses (`enum decode` -> `decode_` beside a
+// `message decode_`), which collides in any translation unit that includes both headers.
 using TakenByNamespace = std::unordered_map<std::string, std::unordered_set<std::string>>;
 
-// Group 1 of claim_toplevel_ids: one file's package components, each claimed in its PARENT
+// Group 1 of claim_toplevel_ids: one file's package components, each claimed in its parent
 // package's scope.
 void claim_package_components(const CppNameTable& names, const FileNode& file,
                               TakenByNamespace& taken_by_ns) {
@@ -423,33 +386,25 @@ void claim_package_components(const CppNameTable& names, const FileNode& file,
     claim_component();
 }
 
-// Claim every namespace-scope id in the file set, up front and in ONE deterministic order:
+// Claim every namespace-scope id in the file set up front, in four groups:
 //
-//   1. PACKAGE COMPONENTS, into their parent package's scope. A child package is a namespace in
-//      the parent's C++ scope whose id comes from sanitize() alone -- every file naming it must
-//      agree on it -- so it can never yield. A top-level type whose sanitized id lands on it must
-//      be the one to move: `package a.linux` opens `namespace linux_` inside `a`, where a sibling
-//      file's `message linux_` (protoc-valid -- the proto names differ) would otherwise redeclare
-//      that namespace as a class under every model root, and its enum mirror would merge into the
-//      package's namespace in the common header, colliding enum by enum. A RAW collision (type
-//      and package literally sharing a proto name) is rejected by protoc, so for protoc-valid
-//      input a package blocks a type only when sanitize() itself created the alias.
-//   2. LITERALS -- names sanitize() leaves alone -- so a user's spelling wins wherever possible:
-//      `message decode_` keeps `decode_` and the escape from `enum decode` moves to `decode__`,
-//      never the other way round.
-//   3. Literals a package component BLOCKED, escalated next -- still ahead of every escape.
-//   4. ESCAPES -- names sanitize() changed -- escalated until free.
+//   1. Package components, into their parent package's scope. A child package's id comes from
+//      sanitize() alone, since every file naming it must agree, so it never yields. A top-level
+//      type whose sanitized id lands on it moves instead: `package a.linux` opens
+//      `namespace linux_` inside `a`, where a sibling file's `message linux_` (protoc-valid, the
+//      proto names differ) would redeclare that namespace as a class under every model root, and
+//      its enum mirror would merge into the package's namespace in the common header. protoc
+//      rejects a type and a package with the same proto name, so a package blocks a type only
+//      through a sanitize() escape.
+//   2. Literals, the names sanitize() leaves alone, so a user's spelling wins where it can:
+//      `message decode_` keeps `decode_` and `enum decode` moves to `decode__`.
+//   3. Literals whose id was taken, escalated with `_` ahead of every escape.
+//   4. Escapes, the names sanitize() changed, escalated with `_` until free.
 //
-// Within each group the order is the proto FQN, a property of the schema -- so the ids cannot
-// depend on the order files arrive in. Only groups 3 and 4 ever contest an id: two literals reach
-// one id only as identical names in one package (rejected before codegen), and sanitize() appends
-// a single `_`, so an escape meets an escape the same way. index_file below then finds every
-// top-level node pre-claimed; nested scopes keep their own per-class dedup.
-//
-// What this deliberately does NOT settle: two distinct PACKAGES that sanitize to one C++
-// namespace (`p.decode` and `p.decode_`) put two literal names in one scope and simply merge.
-// Both spellings compile -- the colliding TYPES inside are deduped here like any others -- so
-// rejecting the aliasing would be a schema-level diagnostic, not a naming concern.
+// Each group runs in proto FQN order, so the ids don't depend on the order files arrive in. Two
+// packages that sanitize to one namespace (`p.decode` and `p.decode_`) share one scope; both
+// spellings compile, and a literal that meets an identical one earlier in FQN order joins group 3.
+// index_file then finds every top-level node claimed; nested scopes keep their per-class dedup.
 void claim_toplevel_ids(const CppNameTable& names, const std::vector<const FileNode*>& files,
                         TakenByNamespace& taken_by_ns, ClaimedIds& claimed) {
     // 1. Package components.
@@ -466,12 +421,9 @@ void claim_toplevel_ids(const CppNameTable& names, const std::vector<const FileN
     };
     std::vector<Claimant> literals;
     std::vector<Claimant> escapes;
-    // Messages and enums share ONE dedup scope, keyed on the PACKAGE namespace alone -- never on
-    // the root. The two roots are separate C++ scopes, so a shared set is stricter than C++
-    // requires; that is deliberate. It keeps ids model-independent (the common header is shared,
-    // and ids differing between the arena and streaming runs would make the two commons disagree),
-    // and it keeps an enum's id equal to the one the model's alias will use, so the two spellings
-    // differ only in their root segment.
+    // Messages and enums share one scope per package namespace, though they sit under different
+    // roots. That keeps ids independent of the model, so the arena and streaming runs agree on the
+    // common header, and keeps an enum's id equal to its alias in the decoder header.
     for (const FileNode* file : files) {
         std::unordered_set<std::string>& taken =
             taken_by_ns[join_ns(names.ns_prefix, namespace_of(file->package))];
@@ -489,7 +441,7 @@ void claim_toplevel_ids(const CppNameTable& names, const std::vector<const FileN
     std::sort(literals.begin(), literals.end(), by_fqn);
     std::sort(escapes.begin(), escapes.end(), by_fqn);
 
-    // 2. Literals; a package component may hold one's id (see group 1), deferring it to group 3.
+    // 2. Literals; one whose id is already taken waits for group 3.
     std::vector<Claimant> blocked;
     for (const Claimant& entry : literals) {
         if (entry.taken->insert(*entry.raw).second) {
@@ -498,10 +450,9 @@ void claim_toplevel_ids(const CppNameTable& names, const std::vector<const FileN
             blocked.push_back(entry);
         }
     }
-    // 3. Blocked literals, then 4. escapes: from the sanitized id, escalate with `_` until free.
-    // The starting id must be sanitize(raw) itself, NOT one step past it: an UNCONTESTED escape
-    // takes `sanitize(raw)` (`enum decode` alone is `decode_`, exactly as inside a class), and a
-    // blocked literal's sanitize(raw) == raw is already in `taken`, so the loop escalates it.
+    // 3. Blocked literals, then 4. escapes, escalated with `_` until free. Start at sanitize(raw)
+    // itself: an uncontested escape keeps it (`enum decode` alone is `decode_`, as inside a class),
+    // and a blocked literal's sanitize(raw) == raw is already taken, so it escalates.
     for (const std::vector<Claimant>* group : {&blocked, &escapes}) {
         for (const Claimant& entry : *group) {
             claimed.emplace(entry.node, dedup_suffix(*entry.taken, sanitize(*entry.raw)));
@@ -512,9 +463,6 @@ void claim_toplevel_ids(const CppNameTable& names, const std::vector<const FileN
 // Index one file's namespace-scope members (top-level enums + messages, recursing into nested
 // scopes) into `names`.
 void index_file(CppNameTable& names, const FileNode& file, const ClaimedIds& claimed) {
-    // Messages and enums are emitted under DIFFERENT roots -- `<prefix>::<model>::<pkg>` and
-    // `<prefix>::common::<pkg>` -- so a top-level type of any name can no longer collide with a
-    // generator-invented segment: there is none inside the package scope any more.
     const std::string msg_ns = message_namespace(names, file);
     const std::string msg_root = "::" + msg_ns;
     const std::string enum_ns = enum_namespace(names, file);
@@ -565,15 +513,11 @@ std::string dotted_to_ns(std::string_view dotted, Escape escape) {
     return out;
 }
 
-// The escape for a --namespace-prefix component. A prefix is an INSTRUCTION, vetted by
-// ns_prefix_component_problem at the CLI, so a component that validation accepts must be emitted
-// VERBATIM -- the member-reserved words (`decode`, `Value`, ...) clash only with generated class
-// members and are working namespace names, and running them through sanitize() here silently
-// renamed exactly what the validation had just accepted (`--namespace-prefix=Value` emitted
-// `namespace Value_`). The rules that remain are a PARTIAL safety net for LIBRARY callers, who
-// reach this without the CLI's validation: keywords, `std`, macro names and `rp_` take the `_`,
-// but reserved identifiers (`__x`, `_X...`) and `rapidproto` pass through verbatim -- only the
-// CLI refuses those, so a library caller owns the validity of what it passes.
+// The escape for a --namespace-prefix component. Whatever ns_prefix_component_problem accepts
+// passes unchanged, so it's emitted as typed. For library callers, who skip that check, it's a
+// partial safety net: keywords, `std`, macro names and `rp_` names get a `_`, but reserved
+// identifiers (`__x`, `_X`) and `rapidproto` pass as typed, so a library caller owns the validity
+// of what it passes.
 std::string sanitize_prefix_component(const std::string& name) {
     std::string out(name);
     if (name.rfind("rp_", 0) == 0 || cpp_reserved().count(name) != 0 || expands_as_macro(name)) {
@@ -585,10 +529,9 @@ std::string sanitize_prefix_component(const std::string& name) {
 }  // namespace
 
 std::string namespace_of(std::string_view package) {
-    // No `rapidproto` special case: under the roots a package of that name lands at
-    // `<prefix>::arena::rapidproto`, three levels below the runtime's `::rapidproto`, so it
-    // cannot merge into it. The only component that could is the PREFIX, and that is
-    // refused up front (ns_prefix_component_problem) rather than silently renamed.
+    // No `rapidproto` special case: a package of that name lands at `<prefix>::arena::rapidproto`,
+    // below the roots, and can't merge with the runtime's `::rapidproto`. Only a prefix component
+    // could, and ns_prefix_component_problem refuses that.
     return dotted_to_ns(package, [](const std::string& component) { return sanitize(component); });
 }
 
@@ -607,49 +550,43 @@ std::string message_namespace(const CppNameTable& names, const FileNode& file) {
 }
 
 std::string ns_prefix_component_problem(std::string_view component, bool first) {
-    // Deliberately NOT `sanitize(component) != component`. sanitize()'s set is calibrated for proto
-    // names, which become MEMBERS as well as namespaces, so deriving the rule from it refused
-    // `decode`, `Value`, `Key`, `kNumber` and `kName` -- every one of which is a working namespace
-    // name. A prefix is what the user asked their code to be called; refusing a name that compiles
-    // is as wrong an answer as silently renaming one that does not.
+    // Not `sanitize(component) != component`: sanitize() also escapes the member-reserved names,
+    // which work as namespaces (see the header).
     if (component == "std") {
         return "is the standard library's name";
     }
     if (cpp_reserved().count(component) != 0) {
         return "is a C++ keyword";
     }
-    // The generator's own prefix, in both spellings: `rp_` names its internals (rp_dump_detail and
-    // friends) and `RP_` its macros, so a prefix starting with either can collide with a name the
-    // output introduces for itself. Checked BEFORE the macro rule, which also matches every `RP_`
-    // name and would otherwise answer a prefix question with a claim about macro expansion.
+    // The generator's own prefixes: `rp_` names its internals (rp_dump_detail and others) and `RP_`
+    // the runtime's macros, so a prefix starting with either can collide with a name the output
+    // adds. Checked before the macro rule, which matches every `RP_` name and would give a macro
+    // reason instead.
     if (component.rfind("rp_", 0) == 0 || component.rfind("RP_", 0) == 0) {
         return "uses RapidProto's own '" + std::string(component.substr(0, 3)) + "' prefix";
     }
     if (expands_as_macro(component)) {
         return "is a macro name";
     }
-    // Reserved to the implementation in every scope: `__x`, and `_X` with a capital. Some are
-    // ordinary identifiers, but the predefined macros live here too (`--namespace-prefix=__LINE__`
-    // emitted `namespace __LINE__::common::pkg`, which cannot compile), and no list would keep up
-    // with a toolchain's spellings. A proto NAME of this shape is data and stays sanitize()'s
-    // business; a prefix is an instruction, so it is refused.
+    // Reserved to the implementation in every scope: a leading `__`, or `_` and a capital. The
+    // predefined macros are among them (`--namespace-prefix=__LINE__` would emit
+    // `namespace __LINE__::common::pkg`, which can't compile), and no list keeps up with every
+    // toolchain's. Only the leading form is checked, though [lex.name] reserves `__` anywhere.
+    // sanitize() doesn't escape proto names of this shape.
     if (component.rfind("__", 0) == 0 ||
         (component.size() >= 2 && component[0] == '_' &&
          std::isupper(static_cast<unsigned char>(component[1])) != 0)) {
         return "is reserved to the C++ implementation";
     }
-    // The FIRST component becomes a global-namespace name, and [lex.name] reserves EVERY
-    // `_`-initial identifier there -- so `_x` is refused in that position and accepted after a dot
-    // (`my._x` is fine). The rule above covers the spellings reserved in all scopes; this one is
-    // the position-dependent remainder.
+    // The first component is a global name, where [lex.name] reserves every identifier starting
+    // with `_`; later ones need only the rule above (`my._x` is fine).
     if (first && !component.empty() && component[0] == '_') {
         return "starts with '_', which only a later component may";
     }
     if (component == "rapidproto") {
-        // A PACKAGE of this name is harmless under the roots (it lands at
-        // `<prefix>::arena::rapidproto`), but a prefix component would put generated code inside a
-        // namespace named like the runtime's own, where an unqualified `rapidproto::` in any
-        // hand-written code near it resolves to the wrong one.
+        // A package of this name is harmless under the roots, but a prefix component would put
+        // generated code in a namespace named like the runtime's, where an unqualified
+        // `rapidproto::` in hand-written code near it resolves to the wrong one.
         return "names the RapidProto runtime";
     }
     return {};
@@ -666,16 +603,14 @@ std::string enum_namespace(const CppNameTable& names, const FileNode& file) {
 CppNameTable build_cpp_names(const FileNode& file, const std::vector<FileNode>& all_files,
                              std::string ns_prefix, std::string model_namespace) {
     CppNameTable names;
-    // Substituted HERE as well as in the convenience overloads: this is a public entry point, and an
-    // empty prefix would put the model roots -- `arena`, `stream`, `common` -- at global scope, which
-    // is exactly what the CLI and the CMake helper refuse. A library caller should not be able to
-    // reach a layout the tools forbid.
+    // Substituted here as well as in the convenience overloads: this is a public entry point, and
+    // an empty prefix would put the roots `arena`, `stream` and `common` at global scope, a layout
+    // the CLI and the CMake helper refuse.
     names.ns_prefix = ns_prefix.empty() ? namespace_of(kDefaultNsPrefix) : std::move(ns_prefix);
     names.model_namespace = std::move(model_namespace);
     // One set of dedup scopes for the whole file set, so files sharing a package see each other's
-    // ids. Iteration order therefore decides who keeps a contested name and who gets the `_`; the
-    // resolved file set is in a fixed order, and every generator run indexes the same set, so the
-    // ids are stable across files and across models.
+    // ids. claim_toplevel_ids settles contested top-level names in FQN order, so the ids don't
+    // depend on file order and are the same across files and models.
     TakenByNamespace taken_by_ns;
     ClaimedIds claimed;
     std::vector<const FileNode*> file_set;
@@ -695,10 +630,7 @@ CppNameTable build_cpp_names(const FileNode& file, const std::vector<FileNode>& 
 
 std::string cpp_type_name(const CppNameTable& names, std::string_view fqn) {
     const auto found = names.absolute.find(std::string(fqn));
-    // build_cpp_names indexes every type in the file set and resolve() guarantees every reference
-    // lands in it, so the lookup hits for any schema we actually generate from. A miss is a bug in
-    // this library, not bad input, and there is no correct name to fall back to -- see
-    // unresolved_type_name.
+    // A miss is a bug in this library; see naming.hpp.
     return found != names.absolute.end() ? found->second : unresolved_type_name(fqn);
 }
 

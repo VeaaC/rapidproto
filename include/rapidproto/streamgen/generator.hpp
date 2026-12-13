@@ -1,7 +1,7 @@
 #pragma once
 
-// Streaming-decoder code generator: turns one analyzed FileNode into the C++ header text a
-// consumer includes to decode that file's messages.
+// The streaming-decoder generator: turns one analyzed FileNode into the text of the C++ header a
+// user includes to decode that file's messages.
 
 #include <optional>
 #include <string>
@@ -13,27 +13,26 @@
 
 namespace rapidproto::streamgen {
 
-// Generate the streaming-decoder header text for `file` from a prebuilt C++ name table. When
-// emitting a whole resolved set, build the table ONCE with `build_cpp_names(any_file, set.files,
-// effective_ns_prefix(prefix), std::string(kStreamRoot))` and call this per file -- the table is
-// identical for every file in the set, so this avoids an O(files^2) rebuild. The table also carries
-// the namespace prefix and the model root.
+// Generate the streaming-decoder header text for `file` from a prebuilt name table, which also
+// carries the namespace prefix and the model root. For a whole resolved set, build the table once
+// with `build_cpp_names(any_file, set.files, effective_ns_prefix(prefix),
+// std::string(kStreamRoot))` and call this per file: the table is the same for every file, and
+// rebuilding it per file costs O(files^2).
 //
-// Precondition: `file` (and every file the table was built from) has been ANALYZED -- run
-// `analyze()` on the ResolvedFileSet first; otherwise a field referencing a user-defined (message/
-// enum) type would emit an empty type name.
+// `file`, and every file the table was built from, must have been through `analyze()`. Otherwise a
+// field of a message or enum type names an undeclared `rp_type_not_in_name_table__` identifier,
+// and a debug build asserts.
 std::string generate_header(const FileNode& file, const codegen::CppNameTable& symbols);
 
-// Convenience: build the name table for `file` and emit. `all_files` is the whole resolved set
-// (topological order; a file's imports precede it, and `file` is one of them) so a field whose type
-// comes from an imported file resolves to that file's dedup-stable name. Pass
-// `ResolvedFileSet::files`.
+// Convenience: build the name table for `file` and emit. `all_files` is the whole resolved set in
+// topological order (a file's imports precede it, and `file` is among them), so a field whose type
+// comes from an imported file gets that file's dedup-stable name. Pass `ResolvedFileSet::files`.
 //
-// `namespace_prefix` (dot-separated, e.g. "rp" or "my.decoders") is the ROOT the generated code
-// lives under: a proto `package a.b` becomes `namespace prefix::stream::a::b`. Empty means the
-// default (`rp`), NOT "no prefix" -- see codegen::effective_ns_prefix, which substitutes it, and
-// cli::parse_args, which refuses an empty value at the CLI. Coexistence with protoc's headers
-// needs no flag: the roots keep every generated name clear of protoc's `a::b`.
+// `namespace_prefix` (dot-separated, e.g. "rp" or "my.decoders") is the root the generated code
+// lives under: `package a.b` becomes `namespace <prefix>::stream::a::b`. Empty means the default,
+// `rp`, which codegen::effective_ns_prefix substitutes; cli::parse_args refuses an empty value. The
+// roots keep generated names apart from protoc's `a::b`, with the exceptions listed in
+// docs/using-both-models.md#next-to-protoc-generated-code.
 std::string generate_header(const FileNode& file, const std::vector<FileNode>& all_files,
                             const std::string& namespace_prefix = {});
 

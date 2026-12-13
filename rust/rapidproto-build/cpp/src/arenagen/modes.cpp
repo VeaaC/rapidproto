@@ -60,8 +60,8 @@ const char* mode_word(FieldMode mode) {
             return "raw";
         case FieldMode::Drop:
             return "drop";
-        case FieldMode::Materialize:  // apply_entry rejects it before any path that stores a mode,
-            break;                    // but a total mapping must not silently mislabel it "drop"
+        case FieldMode::Materialize:  // apply_entry rejects it before any mode is stored
+            break;
     }
     return "materialize";
 }
@@ -88,9 +88,8 @@ std::string quoted(std::string_view name) {
     return "'" + std::string(name) + "'";
 }
 
-// A dotted name normalized to the FQN spelling the symbol table uses (leading dot). Total on any
-// input, including empty -- callers reject empty names for their own reasons, but this function
-// must not be the thing that makes that guard load-bearing.
+// A dotted name in the symbol table's FQN spelling, with a leading dot. Defined for any input,
+// the empty name included; callers reject an empty name themselves.
 std::string normalize_name(std::string_view name) {
     return (!name.empty() && name.front() == '.') ? std::string(name) : "." + std::string(name);
 }
@@ -150,19 +149,19 @@ FieldHit find_field(const MessageNode& message, std::string_view name) {
     return {};
 }
 
-// Pass-1 state: the entry lists split by level, plus the canonical lines they came from
-// (appended at insert time -- the pointer-keyed maps are never iterated, keeping every
-// derived artifact deterministic).
+// Pass-1 state: the entry lists split by level, plus the canonical lines they came from,
+// appended at insert time. The pointer-keyed maps are never iterated, which keeps everything
+// derived from them deterministic.
 struct Selection {
-    std::map<std::string, FieldMode> type_modes;  // type FQN -> mode (ordered: iterated in pass 2)
+    std::map<std::string, FieldMode> type_modes;  // type FQN -> mode
     std::unordered_map<const FieldNode*, FieldMode> field_modes;
     std::unordered_map<const MapFieldNode*, FieldMode> map_modes;
     std::map<std::string, Origin> origins;  // canonical line -> first origin (for conflicts)
     std::vector<std::string> normalized;
 };
 
-// The hard errors an explicit FIELD entry can hit (a type entry has its own checks above its
-// insertion; type-level fan-out silently excludes these cases instead -- see apply_to_message).
+// The errors a field entry can hit. A type entry has its own checks in apply_entry, and its
+// fan-out passes over these cases instead (apply_to_message).
 std::optional<Error> field_entry_error(const ModeEntry& entry, const FieldHit& hit) {
     const bool raw = entry.mode == FieldMode::Raw;
     if (hit.in_oneof) {  // the discriminant owns a member's storage
@@ -170,13 +169,14 @@ std::optional<Error> field_entry_error(const ModeEntry& entry, const FieldHit& h
                         raw ? "cannot keep oneof member " + quoted(entry.name) + " raw"
                             : "cannot drop oneof member " + quoted(entry.name));
     }
-    // A dropped required field's presence check would be meaningless.
+    // The decoder still requires a dropped required field but never records it, so every decode
+    // would fail.
     if (!raw && hit.field != nullptr && hit.field->presence == FieldPresence::Required) {
         return error_at(entry.origin, "cannot drop required field " + quoted(entry.name));
     }
-    // Raw stores the payload for the field type's own decode(); only message-typed fields
-    // (groups included) have one. Scalars/strings/enums are cheap to materialize (or drop);
-    // a map's entry type is generated internals no consumer could decode.
+    // Raw keeps the payload for the field type's own decode(), so only message-typed fields,
+    // groups included, can be raw. Scalars, strings and enums are cheap to decode or drop, and a
+    // map's entry type is generated and has no decode() a user could call.
     if (raw && hit.map_field != nullptr) {
         return error_at(entry.origin, "cannot keep map " + quoted(entry.name) + " raw");
     }
@@ -229,8 +229,8 @@ std::string_view directive_takes(std::string_view directive) {
     return {};
 }
 
-// Split an FQN into (parent message, leaf) and look the leaf up as a field of the parent -- the
-// one resolution rule both the mode entries and the unknown-fields entries use.
+// Splits an FQN into (parent message, leaf) and looks the leaf up as a field of the parent. Mode
+// entries and unknown-fields entries both resolve fields this way.
 FieldHit find_field_by_fqn(const SymbolTable& symbols, const std::string& fqn) {
     const std::size_t dot = fqn.rfind('.');
     const std::string parent = dot == 0 ? std::string{} : fqn.substr(0, dot);
@@ -333,8 +333,7 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
         sel.origins.emplace(line, entry.origin);
         sel.normalized.push_back(line);
     };
-    // A type? (message or enum -- one namespace per message scope, so a dotted name is never
-    // ambiguous between a type and a field.)
+    // A message or enum type; ModeEntry says why a name can't also be a field.
     if (symbols.messages.count(fqn) != 0 || symbols.enums.count(fqn) != 0) {
         if (entry.mode == FieldMode::Raw && symbols.messages.count(fqn) == 0) {
             return error_at(entry.origin, "cannot keep enum " + quoted(entry.name) + " raw");
@@ -348,7 +347,6 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
         }
         return std::nullopt;
     }
-    // A field: parent FQN + field name.
     const FieldHit hit = find_field_by_fqn(symbols, fqn);
     if (hit.field == nullptr && hit.map_field == nullptr) {
         return unknown_name(entry.origin, entry.name, symbols, false);
@@ -375,10 +373,9 @@ std::optional<Error> apply_entry(const ModeEntry& entry, const SymbolTable& symb
     return std::nullopt;
 }
 
-// Pass 2: fan type-level modes out to every matching field, with explicit entries winning.
-// Type-level modes silently leave oneof members and required+drop combinations materialized:
-// with no `materialize` directive to narrow a type entry per field, a hard error there would
-// make type-level selection unusable on such schemas.
+// Pass 2: applies type entries to the fields and maps of `message`; a field entry wins. Oneof
+// members aren't visited, and the required and map exclusions are below; resolve_field_modes'
+// comment in modes.hpp says why a type entry passes over them.
 void apply_to_message(const Selection& sel, const MessageNode& message, FieldModes& out) {
     const auto type_mode_for = [&](const std::string& type_fqn) -> const FieldMode* {
         const auto it = sel.type_modes.find(type_fqn);
@@ -408,9 +405,8 @@ void apply_to_message(const Selection& sel, const MessageNode& message, FieldMod
         if (map.resolved_value_type_fqn.empty()) {
             continue;
         }
-        // Raw never applies to maps (their entry type is generated internals); a type-level raw
-        // on the VALUE type silently leaves the map materialized, like the other type-entry
-        // exclusions. Only drop fans out to maps.
+        // A type `raw` on the value type leaves the map decoded, like the other type-entry
+        // exclusions; only `drop` reaches maps.
         const FieldMode* tm = type_mode_for(map.resolved_value_type_fqn);
         if (tm != nullptr && *tm != FieldMode::Raw) {
             out.maps[&map] = *tm;
@@ -418,10 +414,8 @@ void apply_to_message(const Selection& sel, const MessageNode& message, FieldMod
     }
 }
 
-// Visit every message in the set -- top-level and (recursively) nested -- in an unspecified but
-// deterministic order. The single traversal shared by the type-mode fan-out and the global
-// `--unknown-present` walk. `fn` is by value (copied once, then invoked per message): a callable
-// called N times, so NOT a forwarding reference.
+// Visits every message in the set, nested ones included, in an unspecified but deterministic
+// order. The type-entry fan-out and `--unknown-present` both walk the set with it.
 template <class Fn>
 void for_each_message(const ResolvedFileSet& set, Fn fn) {
     for (const FileNode& file : set.files) {
@@ -445,8 +439,8 @@ void apply_selection(const Selection& sel, const ResolvedFileSet& set, FieldMode
     for_each_message(set, [&](const MessageNode& message) { apply_to_message(sel, message, out); });
 }
 
-// Resolve one `unknown-fields <msg>` entry: it must name a MESSAGE (unknown-field detection reserves
-// that message's has_unknown_fields() bit). Records the message and, if newly seen, appends its
+// Resolves one `unknown-fields <msg>` entry, which must name a message, since the bit and
+// has_unknown_fields() belong to a message. Records the message and, if newly seen, appends its
 // canonical line to `lines`; nullopt on success.
 std::optional<Error> apply_unknown_entry(const UnknownEntry& entry, const SymbolTable& symbols,
                                          FieldModes& out, std::vector<std::string>& lines) {
@@ -460,8 +454,7 @@ std::optional<Error> apply_unknown_entry(const UnknownEntry& entry, const Symbol
         if (symbols.enums.count(fqn) != 0) {
             return error_at(entry.origin, quoted(entry.name) + " is an enum, not a message");
         }
-        // An existing FIELD name? Say so, rather than claiming the whole name is unknown -- the
-        // fix is to name its parent message instead.
+        // A field gets its own error, which names the field's message as the fix.
         const FieldHit hit = find_field_by_fqn(symbols, fqn);
         if (hit.field != nullptr || hit.map_field != nullptr) {
             Error error = error_at(entry.origin, quoted(entry.name) + " is a field, not a message");
@@ -534,10 +527,9 @@ Result<FieldModes> resolve_field_modes(const FieldModesSpec& spec, const Resolve
     }
     apply_selection(sel, set, out);
 
-    // Unknown-fields entries resolve independently of drop/raw. Explicit entries are validated even
-    // under --unknown-present (so a typo'd name still errors), but the global flag then subsumes them
-    // with a single stable `unknown *` id line -- so the flag's identity never shifts as the schema
-    // gains messages, and `--unknown-present --unknown=X` yields the same id as `--unknown-present`.
+    // Explicit unknown-fields entries are checked even under --unknown-present, so a misspelled
+    // name still fails. The one `unknown *` line then replaces their lines, which gives
+    // `--unknown-present --unknown X` the same id as `--unknown-present` alone.
     std::vector<std::string> unknown_lines;
     for (const UnknownEntry& entry : spec.unknowns) {
         if (auto err = apply_unknown_entry(entry, symbols, out, unknown_lines)) {
@@ -558,10 +550,9 @@ Result<FieldModes> resolve_field_modes(const FieldModesSpec& spec, const Resolve
     }
     out.normalized = std::move(sel.normalized);
     std::sort(out.normalized.begin(), out.normalized.end());
-    // A named profile still carries a content-hash suffix: the name alone would let two DIFFERENT
-    // selections that share a name link silently -- the exact ODR hole the id exists to close.
-    // The name is for humans (banner, mangled-symbol readability); the hash is the identity.
-    // 8 hex (32 bits) suffices: it guards against accidents, not adversaries.
+    // A named id keeps 8 hex digits of the hash, so two profiles that share a name still differ
+    // when their content does. The name makes the banner and mangled names readable; the hash is
+    // the identity. 32 bits guard against accidents, not adversaries.
     constexpr std::size_t kNameHashHexChars = 8;
     out.profile_id =
         spec.profile_name.empty()

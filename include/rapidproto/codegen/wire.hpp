@@ -2,11 +2,12 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// Generator-agnostic wire-format codegen facts used by BOTH streamgen and arenagen: how to read a
-// scalar, whether a wire type is packable, and the import-header naming rule. (Each generator decides
-// the wire type of a non-scalar field itself, interleaved with its own value handling, so that
-// decision is not shared here.) The conversion pre/post strings name ::rapidproto:: helpers that both
-// runtimes expose identically.
+// Wire-format facts the C++ generators share: how to read each scalar, which wire types can be
+// packed, and the file names of the headers a generated header includes. Each generator picks a
+// non-scalar field's wire type itself. The conversion strings name ::rapidproto helpers defined in
+// runtime.hpp, which arena_runtime.hpp includes.
+//
+// rust/rapidproto-build/cpp/ has a copy of this file (see emit.hpp).
 
 #include <string>
 #include <string_view>
@@ -14,19 +15,16 @@
 
 namespace rapidproto::codegen {
 
-// Wire-format facts for a scalar proto type: the wire type and the value-conversion wrapping the raw
-// read result. (The string/bytes value type stays each generator's own -- streamgen's callback
-// std::string_view vs arena's ArenaString storage; the one value-typed column that IS identical for
-// every C++ generator, the numeric C++ type, is shared separately via cpp_numeric_type below.)
+// Wire facts for a scalar proto type: its wire type, and the conversion that wraps the raw read.
 struct ScalarWire {
     std::string_view
         wire;  // WireType enumerator; the reader is derived from it (each generator emits
                // the matching rapidproto::wire::read_* call)
     std::string_view pre;   // conversion prefix wrapping the raw read
     std::string_view post;  // conversion suffix
-    // For the Varint scalar types: the NAMED rapidproto::wire:: conversion functor the packed-varint
-    // kernel is templated on (so decode_packed_varints instantiates once per type, not per field --
-    // see runtime.hpp). Empty for non-Varint types (their packed paths don't use the kernel).
+    // For the varint types: the rapidproto::wire:: conversion functor the arena decoder's
+    // packed-varint kernel is templated on, so decode_packed_varints instantiates once per type,
+    // not per field (see runtime.hpp). Empty for the other types, whose packed paths skip it.
     std::string_view packed_conv;
 };
 
@@ -59,12 +57,9 @@ inline const ScalarWire* find_scalar_wire(std::string_view type) {
     return it != kTable.end() ? &it->second : nullptr;
 }
 
-// The C++ type of a NUMERIC/bool proto scalar (int32 -> std::int32_t, fixed64 -> std::uint64_t, ...),
-// or "" if `type` is not a numeric scalar keyword. string/bytes are excluded ON PURPOSE: their C++
-// type is each generator's own (streamgen's callback `std::string_view` vs arena's `ArenaString`
-// storage), so the shared layer commits only to the numeric mapping -- which IS identical for every
-// C++ generator. (This is the one value-typed column the generators genuinely share; the wire facts
-// above and this together replace the per-generator scalar -> C++-type tables.)
+// The C++ type of a numeric or bool proto scalar (int32 -> std::int32_t, fixed64 -> std::uint64_t,
+// ...), or "" for anything else. string and bytes are left out because their C++ type differs per
+// generator (streamgen's `std::string_view`, the arena's `ArenaString`).
 inline std::string_view cpp_numeric_type(std::string_view type) {
     static const std::unordered_map<std::string_view, std::string_view> kTable = {
         {"int32", "std::int32_t"},
@@ -85,17 +80,14 @@ inline std::string_view cpp_numeric_type(std::string_view type) {
     return it != kTable.end() ? it->second : std::string_view{};
 }
 
-// Whether a repeated element of the given wire type may also arrive packed in a single LEN payload
-// (the numeric scalars and enums -- everything that is neither length-delimited nor a group).
+// Whether a repeated element of this wire type may also arrive packed in one Len payload: the
+// numeric scalars and enums, everything but length-delimited types and groups.
 inline bool is_packable_wire(std::string_view wire) {
     return wire != "Len" && wire != "SGroup";
 }
 
-// The wire-enumerator -> {scalar reader, raw local type} mapping for the three numeric wire
-// shapes. One home for a fact both decode generators and the streaming skip arm used to spell
-// independently. Callers handle Len (and groups) themselves -- those have dedicated readers --
-// and any string other than I32/I64 falls through to the varint row rather than being refused:
-// exactly the fallthrough the skip arm's old copy had, kept so the two stay behavior-identical.
+// The rapidproto::wire:: reader and the raw local type for the three numeric wire types. Callers
+// handle Len and groups themselves; anything other than I32 and I64 gets the varint reader.
 struct WireRead {
     std::string_view reader;    // ::rapidproto::wire::<reader>
     std::string_view raw_type;  // the local integer the reader fills
@@ -120,12 +112,11 @@ inline std::string import_header(std::string_view path, std::string_view extensi
     return std::string(path) + std::string(extension);
 }
 
-// The shared "common header" include a generated decoder emits for its OWN enums. The decoder and its
-// common are always written into the SAME directory (cli::header_path gives both the same stem), so
-// reference the common by BASENAME -- a same-directory quote-include that resolves with no -I
-// dependency, even when the decoder is nested under a subdir (e.g. a well-known type under
-// google/protobuf/). `filename` is the file's import path (possibly subdir'd or absolute); its last
-// path component names the sibling.
+// The include for a header generated beside the current one: `filename`'s last path component,
+// with ".proto" swapped for `extension`. A schema's decoders, common header and dumper are written
+// into one directory (cli::header_path gives them one stem), so a quote-include by basename
+// resolves with no -I, even under a subdirectory such as google/protobuf/. `filename` is the
+// file's import path, possibly with directories or absolute.
 inline std::string sibling_include(std::string_view filename, std::string_view extension) {
     const auto slash = filename.find_last_of('/');
     if (slash != std::string_view::npos) {

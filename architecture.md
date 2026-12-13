@@ -414,7 +414,7 @@ The flatten budget, `LayoutOptions::flatten_budget` in layout.hpp, is 4 decode a
 is the code one field, map field or oneof member adds to a decode body. The budget decides which
 message decoders the layout planner marks to stay out of line rather than be inlined into their
 callers. A smaller budget means less forced inlining and shorter compiles. The comment beside the
-budget explains the mechanism, the totals and the known gap. layout.cpp applies the budget.
+budget explains the mechanism and the known gap. layout.cpp applies the budget.
 Unless the budget is 0, it also marks one message in every cycle.
 
 The budget comes from a sample of eight googleapis schemas with 1 to 288 messages each,

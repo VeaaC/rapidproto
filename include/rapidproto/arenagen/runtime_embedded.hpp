@@ -1,10 +1,9 @@
 #pragma once
 
-// Access to the embedded arena runtime header. include/rapidproto/arena_runtime.hpp is amalgamated
-// into a generated translation unit at build time (cmake/embed_runtime.cmake), so the CLI can drop a
-// self-contained copy next to its output (<out-dir>/rapidproto/arena_runtime.hpp). The arena runtime
-// itself depends on rapidproto/runtime.hpp, which the CLI also drops (reusing the codegen layer's
-// runtime_header() embed).
+// The arena runtime header as text. cmake/embed_runtime.cmake embeds the text of
+// include/rapidproto/arena_runtime.hpp in rapidprotoc at build time, so the CLI can write a copy
+// to <out-dir>/rapidproto/arena_runtime.hpp. That header includes rapidproto/runtime.hpp, which
+// the CLI writes too, from codegen::runtime_header().
 
 #include <string_view>
 
