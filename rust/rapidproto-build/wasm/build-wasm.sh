@@ -1,25 +1,24 @@
 #!/usr/bin/env bash
-# Build the Rust generator the way rapidproto-build ships it, from the C++ sources in this repository:
+# Builds the Rust generator in the two forms rapidproto-build ships, from this repository's C++
+# sources:
 #   * wasm/rustgen.wasm, a standalone wasm32-wasi command module (the `wasm` feature), and
-#   * cpp/, the translation units and project headers its build script compiles (the `native`
-#     feature), so the crate builds natively wherever it comes from.
-# Both are committed; check-wasm.sh rebuilds them in CI and diffs them against the committed ones.
+#   * cpp/, the source files and project headers its build script compiles (the `native` feature),
+#     so the crate builds natively wherever it comes from.
+# Both are committed; check-wasm.sh rebuilds them in CI and compares them with the committed ones.
 #
-# The blob is byte-reproducible -- same inputs, same bytes. Reproducibility rests on:
-#   * -ffile-prefix-map, which rewrites the embedded repo and sysroot paths to fixed stand-ins, and
-#   * -Wl,--strip-all, which drops the timestamps/paths a symbol table would carry.
-# wasmi (the build crate's interpreter) has no wasm exception-handling, so the front-end is built
-# -fno-exceptions (it already uses Result, never throws).
+# The blob is byte-reproducible: -ffile-prefix-map replaces the repository and sysroot paths with
+# fixed ones, and -Wl,--strip-all drops the name and debug sections. The generator is built with
+# -fno-exceptions because wasmi, the build crate's interpreter, has no wasm exception handling (the
+# sources return Result and never throw).
 #
 # Usage: build-wasm.sh [OUT_DIR]   (default: the crate directory)
 # Env:   WASI_SDK   wasi-sdk install prefix (default: /opt/wasi-sdk)
 set -euo pipefail
 
-# The pinned wasi-sdk. The blob bytes are tied to this toolchain, so the build must use exactly it:
-# a different wasi-sdk produces different bytes, which would otherwise surface downstream as a
-# confusing "blob is stale" (it is not -- the generator source is fine, the toolchain differs).
-# Bumping this changes the blob, and bumping project(VERSION) changes the version.hpp copied to
-# cpp/. Regenerate and commit after either.
+# The pinned wasi-sdk. The blob's bytes depend on the toolchain, so another wasi-sdk would make
+# check-wasm.sh report a stale blob when the generator hasn't changed. Bumping this changes the
+# blob, and bumping project(VERSION) changes the version.hpp copied to cpp/; rebuild and commit
+# after either.
 EXPECTED_WASI_SDK="34.0"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,13 +32,13 @@ if [[ ! -x "$cxx" ]]; then
     exit 1
 fi
 
-# Version file is one line, e.g. "34.0" (first field only; later lines carry component hashes).
+# The VERSION file's first line starts with the version, such as "34.0"; later lines hold the
+# components' hashes.
 have_wasi="$(sed -n '1p' "$wasi/VERSION" 2>/dev/null | cut -d' ' -f1)"
 if [[ "$have_wasi" != "$EXPECTED_WASI_SDK" ]]; then
-    echo "error: wasi-sdk at $wasi is version '${have_wasi:-unknown}', but the blob is pinned to" \
-         "$EXPECTED_WASI_SDK." >&2
-    echo "  install wasi-sdk $EXPECTED_WASI_SDK (or point WASI_SDK at it). A mismatched toolchain" \
-         "would produce a blob that fails the staleness gate for the wrong reason." >&2
+    echo "error: wasi-sdk at $wasi is version '${have_wasi:-unknown}'; rustgen.wasm is built" \
+         "with $EXPECTED_WASI_SDK" >&2
+    echo "note: install wasi-sdk $EXPECTED_WASI_SDK, or point WASI_SDK at it" >&2
     exit 1
 fi
 
@@ -64,9 +63,8 @@ generator=(
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Synthesize the one cmake-generated header the closure needs (version.hpp) from the same two
-# sources cmake uses -- the template and the VERSION in project() -- so there is a single source of
-# truth and the build needs no cmake configure step.
+# version.hpp, the one cmake-generated header the sources need, made from the template and the
+# project(VERSION) that cmake uses, so no configure step is needed.
 version="$(sed -n 's/^project([^)]*VERSION \([0-9][0-9.]*\).*/\1/p' "$repo/CMakeLists.txt")"
 if [[ -z "$version" ]]; then
     echo "error: could not read project(VERSION ...) from CMakeLists.txt" >&2
@@ -89,9 +87,9 @@ for tu in "${generator[@]}" src/rustgen/wasm_entry.cpp; do
     "$cxx" "${flags[@]}" -c "$repo/$tu" -o "$obj"
     objs+=("$obj")
 done
-# Default wasm stack is 64 KiB -- too small for the parser/resolver recursion on a deep schema. Give
-# it 8 MiB (matches a typical native thread stack); the depth caps (parser, resolver) stay the real
-# safety floor, this just keeps a legal-but-deep schema from tripping the guard page first.
+# wasm-ld's default stack of 64 KiB is too small for the parser's and resolver's recursion on a
+# deep schema; 8 MiB matches a typical native thread stack. Their depth limits bound the recursion,
+# and the larger stack lets a deep but legal schema reach them without overflowing first.
 blob="$out_dir/wasm/rustgen.wasm"
 mkdir -p "$(dirname "$blob")"
 "$cxx" "${flags[@]}" -Wl,--strip-all -Wl,-z,stack-size=8388608 "${objs[@]}" -o "$blob"
@@ -108,7 +106,7 @@ while read -r dep; do
     case "$dep" in
         "$repo"/*) rel="${dep#"$repo"/}" ;;
         "$work/gen-include"/*) rel="include/${dep#"$work/gen-include"/}" ;;
-        *) echo "error: unexpected dependency $dep" >&2; exit 1 ;;
+        *) echo "error: dependency outside the repository: $dep" >&2; exit 1 ;;
     esac
     mkdir -p "$(dirname "$cpp/$rel")"
     cp "$dep" "$cpp/$rel"

@@ -29,15 +29,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # same pattern as compile_bench itself
-import compile_bench  # noqa: E402  -- the one home for the compile-cost machinery this tool embeds
+import compile_bench  # noqa: E402  (owns the compile-cost machinery this tool embeds)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BENCHES = [("stream", "rapidproto_bench"), ("arena", "rapidproto_arena_bench")]
-# Runs per snapshot. See build_and_run for the measurement that picked 5.
+# Runs per snapshot; build_and_run says why five.
 DEFAULT_REPEAT = 5
 
 
-# ── run: build + execute + collect ────────────────────────────────────────────────────────────────
+# run: build, execute, collect
 
 def compiler_label(build_dir):
     """Read CMAKE_CXX_COMPILER out of the build dir's cache; basename is a good short label."""
@@ -61,13 +61,11 @@ def git_rev():
 
 
 def check_machine(core):
-    """Warn about box settings that make a measurement untrustworthy, with the exact fix.
+    """Warn about machine settings that make a measurement untrustworthy, each with its fix.
 
-    None of these persist across a reboot, and every one of them is silent: the bench still prints
-    confident-looking numbers. Each was measured to matter on this bench (docs/benchmark-method.md) --
-    SMT matters because whether the pinned core's sibling takes work is a per-run coin flip, which
-    makes affected arms read as if they were bimodal. `tests/bench_box.sh setup` applies all of
-    these and saves the previous values; `restore` puts them back."""
+    None of them survives a reboot, and the bench prints numbers either way. Each was measured to
+    matter (docs/benchmark-method.md). `tests/bench_box.sh setup` applies them all and saves the
+    previous values; `restore` puts them back."""
     def read(path):
         try:
             with open(path) as f:
@@ -77,8 +75,8 @@ def check_machine(core):
 
     problems = []
     paranoid = read("/proc/sys/kernel/perf_event_paranoid")
-    # The harness opens a PER-TASK event with exclude_kernel=1, which levels 0-2 all permit; only
-    # level 3+ (an extra level Debian/Ubuntu carry) denies perf_event_open outright.
+    # The harness opens a per-task event with exclude_kernel=1, which levels 0 to 2 permit; only
+    # level 3 and above (an extra level Debian and Ubuntu carry) deny perf_event_open.
     if paranoid is not None and paranoid.lstrip("-").isdigit() and int(paranoid) >= 3:
         problems.append(("hardware counters are blocked; cyc/B and ins/B will be n/a",
                          "sudo sysctl -w kernel.perf_event_paranoid=2"))
@@ -107,22 +105,15 @@ def build_and_run(build_dir, core, repeat=DEFAULT_REPEAT):
     """Build both bench targets in build_dir and run each pinned (core='none'/'' skips pinning)
     `repeat` times, returning (records, protobuf_version) with every record tagged by its decoder.
 
-    Why repeat at all: one run's converged number is not reproducible ACROSS PROCESS LAUNCHES. Each
-    run already medians many rotated rounds to a confident CI (bench_harness.hpp), but a few arms
-    still land ~14% apart run to run on a quiesced box, so at repeat=1 two snapshots of
-    IDENTICAL code differ by ~14% (p95) -- above any threshold worth gating on. Bootstrapped from 40
-    repeated runs of the worst arm, that identical-code p95 falls to ~9% at 3 runs, ~8% at 5, ~6% at
-    7: roughly 0.8pp per added run beyond 3, with no knee. 5 is a cost/benefit pick (7 would buy
-    another ~2pp for 40% more wall time), measured on the WORST arm so it over-samples the rest.
+    One run's number doesn't reproduce across process launches, although each run already takes
+    the median of many rotated rounds (bench_harness.hpp), so a snapshot repeats the run. Each arm
+    keeps its median run, with every run's GB/s beside it in run order, so a snapshot can be
+    analyzed again without measuring. The fastest run would keep upward flukes that the next
+    snapshot has no reason to repeat. docs/benchmark-method.md ("Five runs and the median") has
+    the measurements behind five runs and the median.
 
-    Each arm keeps its MEDIAN run, and every run's GB/s is kept in run order alongside it so a
-    snapshot can be re-analysed without re-measuring. Not the FASTEST run, tempting as the
-    "interference only subtracts throughput" argument is: across two snapshots of one binary the
-    fastest-run estimator moved the worst arm -46.9% where the median moved +0.35%, because it
-    records upward flukes the next snapshot has no reason to repeat.
-
-    The median's sampling variance falls with K, so two snapshots are only comparable at equal
-    `repeat`, which `diff` enforces."""
+    The median's sampling variance falls with the run count, so two snapshots compare only at
+    equal `repeat`, which `diff` enforces."""
     check_machine(core)
     targets = [t for _, t in BENCHES]
     print(f"building {', '.join(targets)} in {build_dir} ...", file=sys.stderr)
@@ -143,9 +134,9 @@ def build_and_run(build_dir, core, repeat=DEFAULT_REPEAT):
             try:
                 out = subprocess.check_output([*pin, binary], env=env, text=True)
             except subprocess.CalledProcessError as e:
-                # The binaries exit nonzero on a checksum mismatch, and WHICH scenario/arm diverged
-                # is in their captured output ('"ok":false' per arm in json mode) -- without this
-                # echo, a red CI bench run would say only "exit status 1".
+                # The binaries exit nonzero on a checksum mismatch, and which scenario and arm
+                # diverged is in their captured output ('"ok":false' per arm in JSON mode).
+                # Without this echo, a failed CI bench run would say only "exit status 1".
                 sys.stderr.write(e.output or "")
                 raise
             for line in out.splitlines():
@@ -171,26 +162,22 @@ def build_and_run(build_dir, core, repeat=DEFAULT_REPEAT):
     for key, records in runs_by_key.items():
         v = [r["gb_s"] for r in records]  # run order
         ordered = sorted(range(len(v)), key=lambda i: v[i])
-        # The median RUN, so the record carries that run's own cyc/ins/verdict rather than a value
-        # interpolated across runs. At even K this is the upper of the two middle runs.
+        # The median run, so the record carries that run's own cyc/ins/verdict rather than a value
+        # interpolated across runs. At an even count this is the upper of the two middle runs.
         chosen = records[ordered[len(ordered) // 2]]
         chosen_by_key[key] = chosen
         chosen["runs"] = len(v)
         chosen["gb_s_runs"] = v  # run order, not sorted: a whole-run effect is visible only in order
-        # No mismatch handling here: a binary with ANY mismatched arm exits nonzero, so check_output
-        # raises above and no snapshot is written. (`render` still reads "ok" -- older snapshots,
-        # written before the binaries' verdicts reached their exit codes, can carry ok:false.)
-        # Two-sided dispersion about the median: the interquartile range, relative to the median.
+        # No mismatch handling here: a binary with any mismatched arm exits nonzero, so
+        # check_output raises above and no snapshot is written. (`render` still reads "ok", since
+        # older snapshots, written before the verdicts reached the exit codes, can carry ok:false.)
         #
-        # The recorded value is the median, so what matters is how much the MIDDLE of the
-        # distribution moves, not how far the extremes reach. An IQR ignores one outlier in either
-        # direction.
-        #
-        # Requires >= 5 runs, and that is not a style preference: statistics.quantiles INTERPOLATES,
-        # so at K=3 the "IQR" is exactly half the full range and at K=4 the extremes still carry
-        # weight. Only from K=5 is it v[-2] - v[1]. Below 5 the arm reports 0.0 and `diff` falls
-        # back to the flat threshold
-        # and says so, rather than gating on a number that does not mean what it claims.
+        # Two-sided dispersion about the median: the interquartile range relative to the median.
+        # The recorded value is the median, so what matters is how much the middle of the
+        # distribution moves; an IQR ignores one outlier in either direction. It needs at least 5
+        # runs, because statistics.quantiles interpolates: at 3 runs the "IQR" is half the full
+        # range, and at 4 the extremes still weigh in. From 5 it is v[-2] - v[1]. Below 5 the arm
+        # reports 0.0, and `diff` falls back to the flat threshold and says so.
         chosen["spread_pct"] = 0.0
         if len(v) >= 5:
             q1, med, q3 = statistics.quantiles(sorted(v), n=4, method="inclusive")
@@ -212,8 +199,8 @@ def write_snapshot(records, protobuf_version, build_dir, core, out_path, extra_h
         # A filtered snapshot covers only part of the suite; `diff` refuses to gate on one.
         "scenario_filter": os.environ.get("RAPIDPROTO_BENCH_ONLY") or None,
     }
-    # Merged AFTER so a collision would be visible in review; every extra key is compile_-prefixed
-    # by contract (collect_compile), so none can shadow the fields above.
+    # Merged last, so a collision would show in review; collect_compile prefixes every extra key
+    # with compile_, so none can shadow the fields above.
     header.update(extra_header or {})
     out_path = out_path or os.path.join(
         REPO, "bench_snapshots", f"{header['compiler']}-{header['git_rev']}.ndjson")
@@ -227,10 +214,10 @@ def write_snapshot(records, protobuf_version, build_dir, core, out_path, extra_h
 
 
 def compile_preflight(enabled):
-    """The cheap availability checks, BEFORE any expensive measuring (the same rule experiment
-    applies to RAPIDPROTO_BENCH_ONLY): a box without /usr/bin/time or a pinned
-    compiler must refuse up front, not after a multi-minute bench run. Returns (cases, skipped)
-    or (None, None) when the sweep is disabled."""
+    """The cheap availability checks, run before any measuring (as experiment does for
+    RAPIDPROTO_BENCH_ONLY): a machine without /usr/bin/time or a pinned compiler is refused up
+    front rather than after a bench run of several minutes. Returns (cases, skipped), or
+    (None, None) when the sweep is off."""
     if not enabled:
         return None, None
     compile_bench.check_tools(compile_bench.DEFAULT_COMPILERS)
@@ -238,17 +225,16 @@ def compile_preflight(enabled):
 
 
 def collect_compile(build_dir, cases, skipped):
-    """Build rapidprotoc in build_dir (so an `experiment` measures each REF's own generator) and
-    run the prepared compile-cost cases, returning (records, header_fields).
-    tests/compile_bench.py is the one home for the machinery; this embeds its records --
-    rec:"compile" -- into the decode snapshot so `table` and `diff` can show what the throughput
-    COSTS. Full sweep measured at ~2 min, beside a multi-minute bench run.
+    """Build rapidprotoc in build_dir (so `experiment` measures each ref's own generator) and run
+    the prepared compile-cost cases, returning (records, header_fields). The records
+    (rec:"compile") go into the decode snapshot, so `table` and `diff` can show what the
+    throughput costs; tests/compile_bench.py owns the machinery.
 
-    Provenance is deliberately MIXED and pinned at import: the harness, cases, flags and chain
-    synthesis are the INVOKER's compile_bench (bound in sys.modules before any experiment
-    checkout, so both refs are measured by one methodology); the generator and the tests/corpus
-    schemas are the CHECKED-OUT ref's; descriptor/compute come from the shared build/corpus.
-    An edit to a tests/corpus schema in the variant therefore shows up as a compile delta."""
+    The pieces come from two places, fixed at import: the harness, cases, flags and chain
+    synthesis are the invoking checkout's compile_bench (bound in sys.modules before any
+    experiment checkout, so both refs are measured the same way); the generator and the
+    tests/corpus schemas are the checked-out ref's; descriptor and compute come from the shared
+    build/corpus. An edit to a tests/corpus schema in the variant shows as a compile delta."""
     subprocess.check_call(["cmake", "--build", build_dir, "--target", "rapidprotoc"])
     tool = Path(build_dir) / "rapidprotoc"
     if not tool.is_file():
@@ -277,9 +263,9 @@ def run(args):
     records, pv = build_and_run(args.build_dir, args.core, args.repeat)
     extra_header = {}
     if cases is not None:
-        # Degrade, never abort, same as experiment: a sweep failure after the multi-minute bench
-        # run must not discard the throughput snapshot (preflight covers only the cheap classes;
-        # generation/compile failures surface here).
+        # Degrade rather than abort, as experiment does: a sweep failure after the bench run
+        # mustn't discard the throughput snapshot (the preflight covers only the cheap failures;
+        # generation and compile failures show here).
         try:
             compile_records, extra_header = collect_compile(args.build_dir, cases, skipped)
             records = records + compile_records
@@ -290,7 +276,7 @@ def run(args):
     write_snapshot(records, pv, args.build_dir, args.core, args.out, extra_header)
 
 
-# ── table: render / compare ───────────────────────────────────────────────────────────────────────
+# table: render and compare
 
 def load(path):
     header, arms, mems, compiles = None, [], [], []
@@ -357,11 +343,12 @@ def render_one(path):
 
 
 def render_compare(paths):
-    """Multiple snapshots side by side, keyed on (decoder, scenario, arm). GB/s is the primary metric --
-    measured decode throughput -- so its cross-snapshot delta (and winner) is computed: this IS the
-    cross-compiler / cross-backend comparison (higher is better). GB/s is same-machine and carries some
-    placement/frequency noise, so read small deltas with care. ins/B is shown below as deterministic
-    context (lower = less retired work; a rough proxy, not measured time)."""
+    """Several snapshots side by side, keyed on (decoder, scenario, arm). GB/s, the measured decode
+    throughput, is the primary metric, so its delta between snapshots and the winner are computed:
+    this is the cross-compiler and cross-backend comparison (higher is better). GB/s is
+    same-machine and carries some placement and frequency noise, so read small deltas with care.
+    ins/B is shown below as deterministic context (lower is less retired work; a rough proxy, not
+    measured time)."""
     snaps = [load(p) for p in paths]
     labels = [(h or {}).get("compiler", os.path.basename(p)) for (h, *_), p in zip(snaps, paths)]
     for lab, p in zip(labels, paths):
@@ -409,15 +396,15 @@ def render_compare(paths):
     print("\nins/B  (instructions retired per byte, lower is better)")
     print_rows("ins_b", delta=True, higher_better=False)
 
-    # Compile cost side by side, keyed like compile_bench does (case, model, compiler): what the
-    # throughput above COSTS. Only when every snapshot carries embedded compile records --
-    # a mixed set would render a half-empty table that reads as data.
+    # Compile cost side by side, keyed like compile_bench (case, model, compiler): what the
+    # throughput above costs. Only when every snapshot carries compile records; a mixed set would
+    # render a half-empty table that reads as data.
     if all(comp for (_, _, _, comp) in snaps):
         by_key = [{compile_bench.key(r): r for r in comp} for (_, _, _, comp) in snaps]
         ckeys = sorted({k for m in by_key for k in m})
-        # Columns labeled by git rev (falling back to the file name), NOT by the decode-build
+        # Columns are labeled by git rev (or the file name) rather than by the decode build's
         # compiler: the embedded sweep always measures the same pinned compiler pair, so in a
-        # gcc-vs-clang decode comparison two `g++-13` headings over identical rows would read as
+        # gcc-vs-clang decode comparison two `g++-13` headings over identical rows would look like
         # a comparison while showing one measurement twice. Rows carry their own compiler column.
         clabels = [(h or {}).get("git_rev") or os.path.basename(p)
                    for (h, *_), p in zip(snaps, paths)]
@@ -448,32 +435,31 @@ def table(args):
 
 
 def overhead_dominated(scenario):
-    """The repeated-varint sweep's tiniest rows (n<=100 -> buffers of tens to hundreds of bytes) are
-    excluded from pass/fail (still shown in the report): with one buffer per sample, per-op timer
-    overhead dominated their GB/s, which swung far more than the placement floor. Whole-pool, batched
-    samples amortize that overhead, and their snapshots now carry a spread, but no cross-build floor
-    has been measured for them. The deterministic ins/B column compares them fine. Only the sweep uses
-    this `rv <dist> <count>` naming."""
+    """The repeated-varint sweep's smallest rows (n <= 100, buffers of tens to hundreds of bytes)
+    are shown but left out of pass/fail: with one buffer per sample, per-call timer overhead
+    dominated their GB/s, which swung far more than the placement floor. Whole-pool batched
+    samples amortize that overhead, but no cross-build floor has been measured for them. The
+    deterministic ins/B column compares them fine. Only the sweep uses this `rv <dist> <count>`
+    naming."""
     return scenario.startswith("rv ") and scenario.rsplit(" ", 1)[-1] in ("10", "100")
 
 
 def diff_compile(old_header, new_header, old_records, new_records, requested=False):
-    """Gate the embedded compile records (if both snapshots carry them). Returns a status pair
-    (fail_line or None, ungated_reason or None): at most one is non-None, and (None, None) means
-    either a clean gate or a deliberately unmeasured pair (the FYI branch below). The comparison
-    itself is compile_bench.compare, the one home for what a compile regression means.
-    Asymmetric or non-comparable snapshots report and skip rather than gate: an archived baseline
-    predating the embedding must not fail every diff against it. `requested` says the caller
-    ASKED for the sweep (experiment --compile), so records missing on both sides is a failure to
-    disclose in the verdict, not an opt-out."""
+    """Gate the embedded compile records if both snapshots carry them. Returns (fail_line or None,
+    ungated_reason or None): at most one is non-None, and (None, None) means a clean gate or a
+    pair that both ran without --compile (the note branch below). compile_bench.compare does the
+    comparison. One-sided or incomparable snapshots report and skip rather than gate, so an
+    archived baseline from before the embedding doesn't fail every diff against it. `requested`
+    means the caller asked for the sweep (experiment --compile), so records missing on both sides
+    are a failure the verdict must mention, not an opt-out."""
     if not old_records and not new_records:
         if requested:
             print("\nnote: neither snapshot has the compile-cost sweep, which failed at both "
                   "commits (see the warnings above)")
             return None, "the sweep failed at both commits"
-        # Both sides deliberately ran without --compile: one low-key FYI line, and a clean
-        # verdict -- stamping the verdict itself "not checked" on every throughput-only diff
-        # would teach readers to ignore the tail that matters in the asymmetric cases below.
+        # Both sides ran without --compile: one note and a clean verdict. Marking every
+        # throughput-only verdict "not checked" would teach readers to ignore that tail in the
+        # one-sided cases below, where it matters.
         print("\nnote: neither snapshot has the compile-cost sweep; --compile adds it")
         return None, None
     side = "old" if not old_records else "new"
@@ -501,31 +487,32 @@ def diff_compile(old_header, new_header, old_records, new_records, requested=Fal
         print("  note: the two sweeps share no measurement to compare")
         return None, "no measurement appears in both sweeps"
     if regressions:
-        return (f"FAIL: {len(regressions)} compile-cost regression(s) past their metric's "
+        return (f"failed: {len(regressions)} compile-cost regression(s) past their metric's "
                 f"threshold (listed above); GB/s passed"), None
     if vanished:
-        return (f"FAIL: {len(vanished)} compile-cost measurement(s) of the old snapshot are "
+        return (f"failed: {len(vanished)} compile-cost measurement(s) of the old snapshot are "
                 f"missing from the new one"), None
-    print(f"  OK: {compared} pairs compared, no compile regression past the per-metric "
+    print(f"  passed: {compared} pairs compared, no compile regression past the per-metric "
           f"thresholds")
     return None, None
 
 
 def diff(args):
-    """Regression check between two snapshots (old -> new), keyed on (decoder, scenario, arm). Gates on
-    GB/s -- measured decode throughput, the real-performance signal (it catches what ins/B cannot: branch
-    mispredictions, cache/memory stalls). Exits 1 if any arm's GB/s DROPPED past the gate.
+    """Regression check between two snapshots (old -> new), keyed on (decoder, scenario, arm). It
+    gates on GB/s, the measured decode throughput, which catches what ins/B can't (branch
+    mispredictions, cache and memory stalls), and exits 1 if any arm's GB/s dropped past the gate.
 
-    An arm fails only past BOTH the flat threshold (--threshold, default 10% -- conservative
-    against the calibrated per-arm placement floors, ~6% worst-arm on the alignment-pinned
-    builds; docs/benchmark-method.md) and its own measured spread_pct. Arms that moved past the flat threshold but stayed inside
-    their own noise are listed separately and never gated -- an arm that noisy cannot resolve a change
-    that size, which is information rather than a pass.
+    An arm fails only past both the flat threshold (--threshold, 10% by default, above the
+    worst-arm placement floor of the alignment-pinned builds; docs/benchmark-method.md) and its
+    own measured spread_pct. Arms that moved past the flat threshold but stayed within their own
+    noise are listed on their own and never fail: an arm that noisy can't resolve a change that
+    size.
 
-    For a sub-floor change, read the deterministic ins/B column, or the within-run `vs <baseline>`
-    verdict in the PRETTY bench output, which is placement-robust because it ratios arms back-to-back
-    in one binary. Run both snapshots pinned to a quiesced box (tests/bench_box.sh). The sweep's
-    n<=100 scenarios are excluded from pass/fail (see overhead_dominated)."""
+    For a change below the floor, read the deterministic ins/B column, or the within-run
+    `vs <baseline>` verdict in the benchmark's human-readable output, which placement doesn't
+    move because it compares arms back to back in one binary. Run both snapshots pinned on a
+    quiesced machine (tests/bench_box.sh). The sweep's n <= 100 scenarios are left out of
+    pass/fail (see overhead_dominated)."""
     if args.threshold < 0:  # a negative threshold would make the regression/improvement sets overlap
         sys.exit("--threshold must be at least 0")
     (ho, ao, _, co), (hn, an, _, cn) = load(args.old), load(args.new)
@@ -539,22 +526,22 @@ def diff(args):
     by_key = lambda arms: {(a["decoder"], a["scenario"], a["arm"]): a for a in arms}
     old_i, new_i = by_key(ao), by_key(an)
 
-    # Both snapshots must use the same `repeat`. The median's sampling variance falls with K, and at
-    # even K the harness keeps the UPPER of the two middle runs, so a mixed-K pair compares two
-    # differently-behaved estimators -- one noisier, one slightly biased against the other. Refuse
-    # rather than print a number nobody should act on.
+    # Both snapshots must use the same `repeat`. The median's sampling variance falls with the run
+    # count, and at an even count the harness keeps the upper of the two middle runs, so a mixed
+    # pair compares two estimators that behave differently. Refuse rather than print a number
+    # nobody should act on.
     runs = lambda arms: {a.get("runs") for a in arms if a.get("gb_s")} or {None}
     ro, rn = runs(ao), runs(an)
-    # Only refuse when BOTH sides state a K and they disagree. A snapshot written before `runs` was
-    # recorded states nothing; refusing there would make every archived snapshot permanently
-    # un-diffable, so those fall through to the flat threshold and the note below.
+    # Refuse only when both sides state a count and they disagree. A snapshot written before
+    # `runs` was recorded states none, and refusing it would make every archived snapshot
+    # impossible to diff, so those fall through to the flat threshold and the note below.
     if None not in ro and None not in rn and ro != rn:
         counts = lambda ks: "/".join(str(k) for k in sorted(ks))
         sys.exit(f"the snapshots were made with different --repeat counts ({counts(ro)} and "
                  f"{counts(rn)})\nnote: use one --repeat for both")
 
-    # (gb_s delta%, decoder, scenario, arm, old_gb, new_gb, old_ins, new_ins). Delta is signed as a
-    # PERFORMANCE change: positive = faster (GB/s up), negative = slower (a regression).
+    # (gb_s delta%, decoder, scenario, arm, old_gb, new_gb, old_ins, new_ins). The delta is signed
+    # as a performance change: positive is faster (GB/s up), negative is slower (a regression).
     rows = []
     excluded = 0
     for k, a in new_i.items():
@@ -567,20 +554,19 @@ def diff(args):
             continue
         oi = (old_i.get(k) or {}).get("ins_b")
         ni = a.get("ins_b")
-        # This arm's own demonstrated noise: the wider of the two snapshots' run-to-run spreads.
-        # An arm that moved less than that has not shown anything the repeated runs did not already
-        # show on unchanged code, so it is reported but never failed on.
+        # This arm's own measured noise: the wider of the two snapshots' run-to-run spreads. An
+        # arm that moved less than that showed nothing the repeated runs didn't already show on
+        # unchanged code, so it is reported but never fails.
         noise = max((old_i.get(k) or {}).get("spread_pct") or 0.0, a.get("spread_pct") or 0.0)
         rows.append(((ng - og) / og * 100, k[0], k[1], k[2], og, ng, oi, ni, noise))
     added = [k for k in new_i if k not in old_i]
     removed = [k for k in old_i if k not in new_i]
 
     t = args.threshold
-    # Gate an arm only when it clears BOTH the flat threshold and its own measured spread. A single
-    # global threshold is wrong in both directions here: measured spreads across arms range from
-    # under 1% to ~14%, so one number is too tight for the noisy arms and too loose for the
-    # quiet ones. Snapshots without spread data (repeat=1, or written before it was recorded) score
-    # 0 noise and fall back to the flat threshold alone.
+    # Gate an arm only when it clears both the flat threshold and its own measured spread. Spreads
+    # differ widely between arms, so one global number would be too tight for the noisy arms and
+    # too loose for the quiet ones. Snapshots without spread data (repeat=1, or older ones) score 0
+    # noise and fall back to the flat threshold alone.
     def gate(r):
         return max(t, r[8])
 
@@ -607,10 +593,10 @@ def diff(args):
     show(f"improvements (GB/s up, beyond {t:.1f}% and the arm's own noise)", impr)
     show(f"moved more than {t:.1f}% but within their own noise (these pass)", muted)
 
-    # BEFORE the scenario-filter / no-rows / removed-arm refusals below: those abort the GB/s
-    # verdict, and the measured compile data should still have been reported by then rather than
-    # silently discarded. (The earlier mixed---repeat refusal fires before this point; that pair
-    # is not comparable at all, compile records included.)
+    # Before the scenario-filter, no-rows and removed-arm refusals below: those abort the GB/s
+    # verdict, and the measured compile data should be reported by then rather than dropped. (The
+    # mixed --repeat refusal fires earlier; that pair doesn't compare at all, compile records
+    # included.)
     compile_fail_line, compile_ungated = diff_compile(
         ho, hn, co, cn, requested=getattr(args, "compile_requested", False))
 
@@ -629,9 +615,9 @@ def diff(args):
     extra = f"; {len(added)} added" if added else ""  # removed arms were refused above
     quiet = len(rows) - len(regr) - len(impr) - len(muted)
     print(f"\n{quiet} arms unchanged (|delta| <= {t:.1f}%){ex}{extra}")
-    # Fires when EITHER side cannot supply usable per-arm noise -- no `spread_pct` at all (an
-    # archived snapshot), or fewer than 5 runs, where the statistic is not defined. Such a pair gates
-    # on the flat threshold alone, and asymmetrically if only one side is short, so say so.
+    # Fires when either side has no usable per-arm noise: no `spread_pct` at all (an archived
+    # snapshot), or fewer than 5 runs, where the statistic isn't defined. Such a pair gates on the
+    # flat threshold alone, and one-sidedly if only one side is short, so say so.
     gated_keys = {(r[1], r[2], r[3]) for r in rows}
     thin = [a for a in (*ao, *an)
             if (a.get("decoder"), a.get("scenario"), a.get("arm")) in gated_keys
@@ -640,24 +626,23 @@ def diff(args):
         print("note: some arms lack a noise figure in one or both snapshots (fewer than 5 runs, "
               "or an older snapshot); --repeat 5 or more gives every arm one")
     if regr:
-        print(f"\nFAIL: {len(regr)} GB/s regression(s) exceed {t:.1f}%")
+        print(f"\nfailed: {len(regr)} GB/s regression(s) exceed {t:.1f}%")
         sys.exit(1)
     if compile_fail_line:
         print(f"\n{compile_fail_line}")
         sys.exit(1)
-    # The gate's one-line verdict must say when half of it did not run: an "OK" over a snapshot
-    # pair that could not compare compile cost is not the promise the CHANGELOG makes.
+    # The verdict line says when the compile half of the check didn't run.
     tail_note = f" (compile cost not checked: {compile_ungated})" if compile_ungated else ""
     if muted:
-        print(f"\nOK: no GB/s regression beyond {t:.1f}% and each arm's own noise{tail_note}")
+        print(f"\npassed: no GB/s regression beyond {t:.1f}% and each arm's own noise{tail_note}")
         print(f"note: {len(muted)} arm(s) moved more than {t:.1f}% within their own noise (listed "
               f"above), where a real regression would pass too")
     else:
-        print(f"\nOK: no GB/s regression beyond {t:.1f}%{tail_note}")
+        print(f"\npassed: no GB/s regression beyond {t:.1f}%{tail_note}")
 
 
 def current_ref():
-    """The branch name if on one, else the detached-HEAD commit sha -- what to restore to afterwards."""
+    """The branch name if on one, else the detached-HEAD commit sha: what to restore afterwards."""
     try:
         branch = subprocess.check_output(
             ["git", "-C", REPO, "symbolic-ref", "-q", "--short", "HEAD"], text=True).strip()
@@ -669,16 +654,16 @@ def current_ref():
 
 
 def experiment(args):
-    """Build+snapshot two git refs (baseline, then variant) in the same build dir and diff them on GB/s
-    via diff() -- measured throughput, the real-performance signal. The two are independent builds with
-    different code placement, so a small GB/s delta can be layout/frequency noise (the pinned
-    builds' calibrated worst-arm floor is ~6%; the diff threshold defaults to a conservative
-    10%); keep the box quiesced and pinned, and for a change in the noise band read the
-    deterministic ins/B column or re-run the PRETTY bench and read its within-run `vs <baseline>` verdict.
-    Refuses to run on a dirty working tree (it checks out refs) and always restores the original ref."""
+    """Build and snapshot two git refs (baseline, then variant) in the same build directory and
+    compare them on GB/s with diff(). The two are independent builds with different code
+    placement, so a small GB/s delta can be layout or frequency noise (the 10% default threshold
+    sits above the pinned builds' worst-arm floor). Keep the machine quiesced and pinned; for a
+    change in the noise band, read the deterministic ins/B column, or run the benchmark again in
+    its human-readable mode and read its within-run `vs <baseline>` verdict. Refuses a dirty
+    working tree (it checks out refs) and always restores the original ref."""
     if args.repeat < 1:
         sys.exit("--repeat must be at least 1")
-    # Check before measuring: a filtered snapshot cannot be gated, and finding that out after ten
+    # Checked before measuring: a filtered snapshot can't be gated, and finding that out after ten
     # runs across two checkouts wastes tens of minutes.
     if os.environ.get("RAPIDPROTO_BENCH_ONLY"):
         sys.exit("RAPIDPROTO_BENCH_ONLY is set, and diff refuses snapshots of part of the suite\n"
@@ -694,8 +679,8 @@ def experiment(args):
     original = current_ref()
     snapdir = os.path.join(REPO, "bench_snapshots")
 
-    def resolve(ref):  # pin to an immutable sha BEFORE any checkout -- HEAD-relative refs (HEAD, HEAD^)
-        try:  # would otherwise shift as we move HEAD, silently comparing a ref against itself
+    def resolve(ref):  # pin to a sha before any checkout: HEAD-relative refs (HEAD, HEAD^)
+        try:  # would otherwise move with HEAD and compare a ref with itself
             return subprocess.check_output(
                 ["git", "-C", REPO, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], text=True).strip()
         except subprocess.CalledProcessError:
@@ -713,12 +698,12 @@ def experiment(args):
                      f"older than their NDJSON output")
         extra_header = {}
         if compile_cases is not None:
-            # The checked-out ref's OWN generator and headers: rapidprotoc is rebuilt in this
-            # build dir per ref, so the compile diff below measures the change's codegen cost.
-            # Degrade, never abort: a ref predating the current generated-code shape (the per-
-            # model roots, say) makes the invoker's sweep refuse -- that must not throw away the
-            # bench run that just finished. diff_compile reports the resulting one-sided
-            # snapshot as "compile cost not checked" rather than failing.
+            # The checked-out ref's own generator and headers: rapidprotoc is rebuilt in this
+            # build directory per ref, so the compile diff below measures the change's codegen
+            # cost. Degrade rather than abort: a ref older than the current generated-code shape
+            # (the per-decoder namespace roots, say) makes the invoking checkout's sweep refuse,
+            # which mustn't throw away the bench run that just finished. diff_compile reports
+            # the one-sided snapshot as "compile cost not checked" rather than failing.
             try:
                 compile_records, extra_header = collect_compile(
                     args.build_dir, compile_cases, compile_skipped)
@@ -737,19 +722,19 @@ def experiment(args):
         try:
             subprocess.check_call(["git", "-C", REPO, "checkout", "-q", original])
             print(f"restored {original}", file=sys.stderr)
-        except subprocess.CalledProcessError:  # make a stranded checkout loud, not a raw traceback
+        except subprocess.CalledProcessError:  # a stranded checkout warns, not a raw traceback
             print(f"warning: could not check out {original} again; run 'git checkout {original}'",
                   file=sys.stderr)
 
     print()
-    # compile_requested: with --compile, records missing from BOTH snapshots means the sweep
-    # failed at both refs (warned above) -- diff must disclose that in its verdict rather than
-    # read it as a deliberate opt-out.
+    # compile_requested: with --compile, records missing from both snapshots mean the sweep failed
+    # at both refs (warned above), and diff says so in its verdict rather than reading it as an
+    # opt-out.
     diff(argparse.Namespace(old=base_snap, new=var_snap, threshold=args.threshold,
                             compile_requested=args.compile))
 
 
-# ── cli ─────────────────────────────────────────────────────────────────────────────────────────
+# cli
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

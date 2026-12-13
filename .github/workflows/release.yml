@@ -1,24 +1,20 @@
-# Release: on a version tag, verify the tagged commit is on main -- the branch where every push runs
-# ci.yml's full matrix (corpus sweep, arm64, macos, sanitizers, tidy shards, consumer); tags don't
-# trigger ci.yml, so this check is what stops a tag on an unvetted commit from shipping. Ancestry
-# proves the commit went through main, not that its matrix run finished green (a push superseded
-# quickly enough gets its run cancelled, and stays an ancestor) -- confirming the run is on whoever
-# tags. Then re-run the gate against the commit, build an optimized rapidprotoc per
-# platform/architecture, and publish ONE GitHub Release carrying every binary (the source
-# archive is GitHub's own).
+# Release, on a version tag. Tags don't trigger ci.yml, so this first checks that the tagged commit
+# is on main, where every push runs ci.yml's full matrix. That proves the commit went through main,
+# not that its CI run passed (a push superseded quickly enough has its run cancelled); checking the
+# run is up to whoever tags. Then each platform reruns its checks on the commit and builds an
+# optimized rapidprotoc, and one GitHub Release carries every binary (GitHub adds the source
+# archive).
 #
-# Split into a build matrix + a publish job: the platform/arch legs live once, in the matrix, and
-# publish waits on all of them -- so a failed build leg blocks the whole release instead of
-# publishing without its binary (two independent `gh release create` calls would race, and the
-# loser's upload could be lost with the release already public).
+# A build matrix and a publish job that waits for every build, so a failed build stops the release
+# instead of publishing it without that binary.
 name: Release
 
 on:
   push:
     tags: ['v*']
 
-# Least privilege: only publish creates the release; the build legs run the whole gate (fuzz
-# harnesses, downloaded toolchain) and must not hold a write token they never use.
+# Least privilege: only publish creates the release. The build jobs run the whole gate (fuzz
+# harnesses, a downloaded toolchain) and must not hold a write token they never use.
 permissions:
   contents: read
 
@@ -26,22 +22,15 @@ jobs:
   build:
     name: build (${{ matrix.os }}-${{ matrix.arch }})
     strategy:
-      # Every leg's verdict in one run: a release tag is expensive to re-cut, and nothing ships
-      # on failure anyway, so letting the other legs finish costs nothing and saves a re-tag
-      # cycle when several would have failed.
+      # Every build's result in one run: nothing ships on a failure anyway, and seeing all the
+      # failures at once saves re-tagging once per failure.
       fail-fast: false
       matrix:
         include:
-          # verify: the command that verifies the tag on this runner. linux-x86_64 runs the full
-          # default gate (a bare ./check.sh); linux-arm64 the architecture-sensitive subset --
-          # `compilers` is check.sh's name for it, the same mode ci.yml's arm64 job runs, so that
-          # stage list lives once in check.sh; macos runs tests/system_build_test.sh, the one
-          # home for the system-compiler sequence shared with ci.yml's macos job (check.sh needs
-          # bash >= 4.4 and pinned compilers; macOS runners have neither). windows carries no
-          # `verify` value: bash-only check.sh can't run there, so its own steps below
-          # configure/build/test with the MSVC generator (mirroring ci.yml's windows job) before
-          # packaging. Everything architecture- and platform-independent (format, tidy, docs, ...)
-          # runs on the linux-x86_64 leg.
+          # verify: the command that checks the tag on this runner. linux-x86_64 runs the default
+          # gate, linux-arm64 `./check.sh compilers` and macos tests/system_build_test.sh, as
+          # ci.yml's arm64 and macos jobs do. windows has no verify value: its MSVC steps below
+          # configure, build and test, as ci.yml's windows job does.
           - os: linux
             arch: x86_64
             runner: ubuntu-24.04
@@ -63,24 +52,24 @@ jobs:
         with:
           fetch-depth: 0  # the ancestor check below needs main's history, not a depth-1 tag
       - name: Require the tagged commit to be on main (ci.yml's matrix gated it there)
-        # HEAD, not GITHUB_SHA: on an annotated-tag push the latter can name the TAG OBJECT;
-        # checkout has already peeled HEAD to the commit, so HEAD sidesteps the quirk entirely.
+        # HEAD, because on an annotated-tag push GITHUB_SHA can name the tag object; checkout has
+        # already peeled HEAD to the commit.
         shell: bash  # Git Bash on the windows runner; the default shell everywhere else
         run: |
           git merge-base --is-ancestor HEAD origin/main || {
-            echo "::error::tag ${GITHUB_REF_NAME} points at $(git rev-parse HEAD), which is not on"
-            echo "::error::main -- no full CI matrix has gated it; merge it via a PR first."
+            echo "::error::tag ${GITHUB_REF_NAME} points at $(git rev-parse HEAD), which is not" \
+                 "on main; merge it through a pull request, then tag the merge commit"
             exit 1
           }
       - uses: ./.github/actions/setup-toolchain
-        # apt-based; the macos leg's verify script needs only the image's cmake + AppleClang, and
-        # the windows leg only the image's MSVC + cmake.
+        # apt-based; macOS needs only the image's cmake and AppleClang, Windows only its MSVC and
+        # cmake.
         if: runner.os == 'Linux'
-      # --- Unix legs (bash, tarball) ---
+      # Linux and macOS: verify with bash, package a tarball.
       - name: Verify the tag (${{ matrix.verify }})
-        # The expression is substituted into the script TEXT before the shell runs -- which also
-        # means a verify value with shell metacharacters would be injected verbatim. All values
-        # are literals in this file; keep them that way.
+        # The expression is pasted into the script text before the shell runs, so a verify value
+        # with shell metacharacters would run as shell code. All values are literals in this file;
+        # keep them that way.
         if: runner.os != 'Windows'
         run: ${{ matrix.verify }}
       - name: Build the release binary
@@ -95,16 +84,14 @@ jobs:
           cmake --build build/rel -j"$(getconf _NPROCESSORS_ONLN)"
           # A mis-tagged push must not ship a binary whose --version contradicts its tag.
           test "$(./build/rel/rapidprotoc --version)" = "rapidprotoc ${GITHUB_REF_NAME#v}"
-          # Apache-2.0: the NOTICE and attributions travel with the redistributed binary.
-          # COPYFILE_DISABLE: macOS bsdtar otherwise embeds AppleDouble ._ metadata entries
-          # (com.apple.provenance from the --version run above), breaking the same-layout-
-          # everywhere property. A no-op on Linux.
+          # Apache-2.0: the NOTICE and attributions ship with the binary. COPYFILE_DISABLE stops
+          # macOS's bsdtar from adding AppleDouble ._ entries (com.apple.provenance, from the
+          # --version run above), so every archive has the same layout; Linux ignores it.
           COPYFILE_DISABLE=1 \
           tar -czf "rapidprotoc-${GITHUB_REF_NAME}-${{ matrix.os }}-${{ matrix.arch }}.tar.gz" \
             -C build/rel rapidprotoc -C "$GITHUB_WORKSPACE" LICENSE NOTICE THIRD_PARTY_NOTICES.md
-      # --- Windows leg (MSVC generator, .zip) --- check.sh is bash-only, so this leg verifies with
-      # the Visual Studio generator as ci.yml's windows job does, then builds the optimized exe and
-      # packages a .zip (the Windows-native archive) instead of a tarball.
+      # Windows: check.sh needs bash, so verify with the Visual Studio generator, as ci.yml's
+      # windows job does, then build the optimized exe and package a .zip.
       - name: Verify the tag (MSVC configure + build + test)
         if: runner.os == 'Windows'
         run: |
@@ -119,20 +106,19 @@ jobs:
           cmake -S . -B build/rel -G "Visual Studio 17 2022" -A x64 \
             -DRAPIDPROTO_BUILD_TESTS=OFF -DRAPIDPROTO_WERROR=OFF
           cmake --build build/rel --config Release -j
-          # A mis-tagged push must not ship a binary whose --version contradicts its tag.
-          # --version prints the invoked basename, which on Windows keeps the .exe suffix
-          # (path::filename), so the expected string carries it too. tr -d '\r': the exe's stdout
-          # is CRLF on Windows; strip it before the compare.
+          # The --version check, as above. --version prints the invoked file name, which keeps its
+          # .exe here (path::filename), and the exe's output ends lines with CRLF, so tr strips the
+          # \r before the compare.
           ver="$(./build/rel/Release/rapidprotoc.exe --version | tr -d '\r')"
           test "$ver" = "rapidprotoc.exe ${GITHUB_REF_NAME#v}"
-          # Flat staging dir so the .zip stores the exe and the Apache-2.0 files at its root -- the
-          # same layout as the Unix tarballs. 7z ships on the windows runner image.
+          # A flat staging directory, so the .zip holds the exe and the Apache-2.0 files at its
+          # root, as the tarballs do. 7z ships on the windows runner image.
           mkdir stage
           cp build/rel/Release/rapidprotoc.exe LICENSE NOTICE THIRD_PARTY_NOTICES.md stage/
           (cd stage && 7z a "../rapidprotoc-${GITHUB_REF_NAME}-${{ matrix.os }}-${{ matrix.arch }}.zip" ./*)
       - uses: actions/upload-artifact@v4
         with:
-          # os AND arch: linux-arm64 and macos-arm64 must not collide on one artifact name.
+          # os and arch, so linux-arm64 and macos-arm64 don't collide on one artifact name.
           name: rapidprotoc-${{ matrix.os }}-${{ matrix.arch }}
           path: |
             rapidprotoc-*.tar.gz
@@ -140,7 +126,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build  # every matrix leg -- a failed build is a failed release, not a thinner one
+    needs: build  # every matrix entry: a failed build fails the release
     runs-on: ubuntu-24.04
     permissions:
       contents: write  # gh release create

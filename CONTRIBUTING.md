@@ -93,8 +93,8 @@ RAPIDPROTO_GATE_SKIP='tidy' ./check.sh
 Separate keys with spaces. Setting both variables is an error. `corpus` and `differential` build
 the binaries they need in `build/gcc`, so they also run without `gcc`. Both can skip without
 turning the gate red: `differential` when `protoc` or the protobuf bindings are missing,
-`corpus` when nothing has been fetched. The summary reports such a stage as "ran but self-skipped
-(missing tool or data)".
+`corpus` when nothing has been fetched. The summary lists such a stage as "self-skipped (missing
+tool or data)".
 
 The default gate is one tier, a fixed set of checks. Given an argument, `check.sh` runs `fix` or
 one of three other tiers:

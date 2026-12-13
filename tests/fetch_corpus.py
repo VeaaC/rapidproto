@@ -37,17 +37,15 @@ class Source:
     """One pinned upstream checkout.
 
     `ref` is what we ask the server for (a tag, or a SHA when upstream has no tag worth
-    pinning). `sha` is that ref resolved at the time it was pinned -- recorded so a moved
-    tag is visible as a mismatch rather than silently changing the corpus.
+    pinning). `sha` is that ref resolved when it was pinned, so a moved tag shows as a mismatch
+    rather than changing the corpus.
 
-    `patterns` are git sparse-checkout patterns. NON-cone mode is required, not preferred:
-    cone mode matches whole DIRECTORIES only, and we need file globs (`*.proto`, and single
-    named files) to avoid dragging in protobuf's entire C++ source tree. Git documents
-    non-cone as deprecated, so if a future git drops it these patterns must be reworked --
-    the fallback is a cone checkout of the parent directories plus a prune pass.
+    `patterns` are git sparse-checkout patterns in non-cone mode, because cone mode matches only
+    whole directories and these need file globs (`*.proto`, single named files) to keep out
+    protobuf's C++ source tree. Git documents non-cone mode as deprecated.
 
-    `include_root` is the path (relative to the checkout) to put on rapidprotoc's `-I`
-    line, i.e. the directory an `import "..."` in these schemas resolves against.
+    `include_root` is the path, relative to the checkout, to put on rapidprotoc's `-I` line:
+    the directory an `import "..."` in these schemas resolves against.
     """
 
     name: str
@@ -59,9 +57,8 @@ class Source:
     license: str
     why: str
     probe: str  # must exist after a good fetch; its absence means the patterns went stale
-    # True for sources that carry no .proto files (bench baselines riding the corpus fetcher):
-    # they contribute nothing to the parse sweep, so their ABSENCE must not fail corpus_gate's
-    # completeness check -- an old corpus without them still swept every schema it claims to.
+    # True for sources with no .proto files (benchmark baselines that ride the corpus fetcher):
+    # they add nothing to the sweep, so their absence doesn't make the corpus incomplete.
     protoless: bool = False
 
 
@@ -72,11 +69,10 @@ SOURCES: list[Source] = [
         ref="v35.1",
         sha="35cd01f9fe9afbeea38cc7b979a3b6bfcde82c03",
         patterns=[
-            # The conformance suite's message schemas: the canonical "every feature the
-            # format has" set, one per syntax level. test_messages_edition2023.proto is the
-            # only real-world EDITIONS schema published anywhere -- RapidProto's editions
-            # support is otherwise tested solely against its own synthetic corpus. (There is
-            # no editions-2024 equivalent upstream at any tag; that stays synthetic-only.)
+            # The conformance suite's message schemas: every feature the format has, one per
+            # syntax level. Its editions schemas are the upstream ones the editions support is
+            # tested against; otherwise only our own test schemas cover it. There is no
+            # editions-2024 conformance schema at this pin.
             "/conformance/conformance.proto",
             "/conformance/test_protos/*.proto",
             "/src/google/protobuf/test_messages_proto2.proto",
@@ -84,24 +80,21 @@ SOURCES: list[Source] = [
             # The two schemas real tooling consumes.
             "/src/google/protobuf/descriptor.proto",
             "/src/google/protobuf/compiler/plugin.proto",
-            # The upb C runtime + its pre-generated bootstrap (upb/reflection/cmake/) and the
-            # utf8_range dependency: the arena bench's upb baseline arm compiles these AT THE
-            # SAME PIN as the schemas above, so runtime and schemas move together on a bump.
-            # Source only -- nothing here is linked into the library or its output, exactly
-            # like protozero. The NEGATION keeps upstream's test .proto fixtures out of the
-            # tree: corpus_gate sweeps every fetched .proto under a must-parse assertion, and
-            # upb's fixtures include imports resolvable only in upstream's own build (the same
-            # reason the unittest*.proto family above is excluded).
+            # The upb C runtime with its pre-generated bootstrap (upb/reflection/cmake/) and the
+            # utf8_range dependency: the arena benchmark's upb baseline compiles them at the
+            # same pin as the schemas above, so runtime and schemas move together on a bump.
+            # Nothing here is linked into the library or its output. The negation keeps upb's
+            # test .proto files out: the sweep expects every fetched .proto to parse, and these
+            # import files that resolve only in upstream's own build.
             "/upb/**",
             "!/upb/**/*.proto",
             "/third_party/utf8_range/*.c",
             "/third_party/utf8_range/*.h",
         ],
-        # Import paths resolve against src/ (`google/protobuf/descriptor.proto`). The
-        # conformance schemas are entries with no imports of their own (checked), and
-        # test_messages_proto3.proto's seven WKT imports resolve from the EMBEDDED
-        # well-known types rather than disk -- the resolver searches include paths first
-        # and falls back to them -- so upstream's WKT copies are deliberately not fetched.
+        # Imports resolve against src/ (`google/protobuf/descriptor.proto`). The conformance
+        # schemas import nothing, and test_messages_proto3.proto's seven well-known-type imports
+        # resolve from the embedded well-known types (the resolver searches the include paths
+        # first, then falls back to them), so upstream's copies aren't fetched.
         include_root="src",
         license="BSD-3-Clause",
         why=(
@@ -185,11 +178,8 @@ SOURCES: list[Source] = [
 
 
 def run(args: list[str], cwd: Path | None = None) -> None:
-    """Run a git command, turning a failure into a message rather than a traceback.
-
-    The overwhelmingly likely failure here is "no network" or "host unreachable", which a
-    stack trace only obscures -- git has already printed the real reason to stderr.
-    """
+    """Run a git command, turning a failure into a message rather than a traceback; git has
+    already printed the reason to stderr."""
     try:
         subprocess.run(args, cwd=cwd, check=True, stdout=subprocess.DEVNULL)
     except subprocess.CalledProcessError as exc:
@@ -219,9 +209,8 @@ def stamp_path(dest: Path, source: Source) -> Path:
 
 
 def stale_reason(dest: Path, source: Source) -> str:
-    """Human words for WHY is_current() said no -- a wrong-pin checkout and a right-pin
-    checkout fetched with older patterns need different advice, and calling the second
-    'not at the pinned commit' (as the consumers once did) misdiagnoses it."""
+    """Words for why is_current() said no. A checkout at the wrong pin and one at the right pin
+    fetched with older patterns need different advice, so callers name the cause per source."""
     stamp = stamp_path(dest, source)
     if not stamp.is_file() or not (dest / source.name / source.probe).is_file():
         return "not fetched"
@@ -239,11 +228,9 @@ def stale_reason(dest: Path, source: Source) -> str:
 def is_current(dest: Path, source: Source) -> bool:
     """True when this source is already checked out at the pinned commit.
 
-    The stamp alone is NOT trusted: it records what we meant to fetch, and a checkout that
-    was interrupted, truncated, or left behind by a failed pin bump can disagree with it
-    while still looking plausible. `git rev-parse HEAD` in the checkout is the ground truth,
-    so ask it -- a corpus silently disagreeing with its pin is exactly the hidden variable
-    the pin policy exists to prevent.
+    The stamp alone isn't trusted: it records what we meant to fetch, and a checkout that was
+    interrupted, truncated or left behind by a failed pin bump can disagree with it while
+    looking plausible. `git rev-parse HEAD` in the checkout decides.
     """
     work = dest / source.name
     stamp = stamp_path(dest, source)
@@ -255,9 +242,9 @@ def is_current(dest: Path, source: Source) -> bool:
         return False
     if recorded.get("ref") != source.ref or recorded.get("sha") != source.sha:
         return False
-    # The PATTERNS are part of what "fetched" means: widening them (the upb sources joining the
-    # protobuf entry, say) must refetch, or every existing corpus silently lacks the new paths
-    # while reporting up-to-date. Old stamps carry no patterns and correctly read as stale.
+    # The patterns are part of what "fetched" means: widening them (the upb sources joining the
+    # protobuf entry, say) must refetch, or every existing corpus would lack the new paths while
+    # reporting up to date. Old stamps carry no patterns and read as stale.
     if recorded.get("patterns") != source.patterns:
         return False
     try:
@@ -272,11 +259,10 @@ def is_current(dest: Path, source: Source) -> bool:
 def fetched_sources(dest: Path) -> "tuple[list[Source], list[str], list[str]]":
     """Split SOURCES into (present-and-at-their-pin, stale, absent) under `dest`.
 
-    THE answer to "which corpus sources are usable" -- corpus_gate, corpus_compile and
-    compile_bench all ask here rather than re-deriving it (one of them used to trust a bare
-    directory listing, which sampled a stale or half-fetched corpus silently). Stale and absent
-    stay separate because they mean opposite things: nothing fetched is a legitimate skip, a
-    checkout at the wrong commit is the loudest failure the corpus consumers have.
+    The one answer to which corpus sources are usable: corpus_gate and corpus_compile call it,
+    and compile_bench asks is_current per source. Stale and absent stay apart because they mean
+    opposite things: nothing fetched is a legitimate skip, a checkout at the wrong commit is an
+    error.
     """
     present, stale, absent = [], [], []
     for source in SOURCES:
@@ -290,23 +276,20 @@ def fetched_sources(dest: Path) -> "tuple[list[Source], list[str], list[str]]":
 
 
 def include_root_for(dest: Path, proto: Path) -> Path:
-    """The -I root a corpus file is generated with, in ONE place.
+    """The -I root a corpus file is generated with, decided in one place.
 
-    The source's DECLARED include_root (protobuf's schemas import relative to `src`, the
-    benchmarks' to `benchmarks`), falling back to the source's checkout root for files that live
-    OUTSIDE it (protobuf keeps its editions/conformance schemas beside `src`, and those import
-    relative to the checkout). corpus_gate and corpus_compile used to answer this independently
-    and differed on exactly the outside-root files -- unifying MOVED corpus_gate's root for the
-    three protobuf conformance schemas beside src/ (from .../protobuf/src to .../protobuf;
-    verified: identical accept/reject results, and the expected-failure reasons carry no paths).
+    The source's declared include_root (protobuf's schemas import relative to `src`, the
+    benchmarks' to `benchmarks`), or the source's checkout root for files outside it (protobuf
+    keeps its editions and conformance schemas beside `src`, and those import relative to the
+    checkout).
     """
     rel = proto.relative_to(dest)
     source_dir = dest / rel.parts[0]
     declared_rel = next((s.include_root for s in SOURCES if s.name == rel.parts[0]), ".")
     declared = source_dir / declared_rel
-    # Resolve INSIDE the containment test only (symlink-safe there), and return the UNRESOLVED
-    # path: callers do `proto.relative_to(root)` on unresolved protos, which a resolved return
-    # value breaks the moment build/ is a symlink.
+    # Resolved only inside the containment test, where it makes symlinks safe; the returned path
+    # stays unresolved, because callers call `proto.relative_to(root)` on unresolved paths, which
+    # a resolved root breaks when build/ is a symlink.
     inside = declared.resolve() in proto.resolve().parents
     return declared if inside else source_dir
 
@@ -321,10 +304,10 @@ def is_ours(path: Path) -> bool:
 def checkout(work: Path, source: Source) -> None:
     """Populate the (empty) staging directory `work` with `source` at its pinned commit.
 
-    Fetch-then-checkout (rather than `git clone --branch`) because a pinned SHA is not a
-    branch name; sparse patterns are set BEFORE checkout so the unwanted blobs are never
-    materialized in the first place. Returns only once the commit and the probe both check
-    out, so a caller that swaps this in cannot publish a wrong or truncated tree.
+    Fetch, then checkout, because `git clone --branch` can't take a pinned SHA. The sparse
+    patterns are set before the checkout, so unwanted blobs are never written. Returns only once
+    the commit and the probe both check out, so a caller that swaps this in can't publish a wrong
+    or truncated tree.
     """
     run(["git", "init", "-q"], cwd=work)
     run(["git", "remote", "add", "origin", source.repo], cwd=work)
@@ -336,8 +319,8 @@ def checkout(work: Path, source: Source) -> None:
     run(["git", "checkout", "-q", "FETCH_HEAD"], cwd=work)
 
     resolved = capture(["git", "rev-parse", "HEAD"], cwd=work)
-    # A pinned sha is the commit, not an annotated tag's own object, which `git ls-remote --tags`
-    # also lists.
+    # `sha` pins the commit. For an annotated tag, `git ls-remote --tags` also lists the tag
+    # object's own sha, which won't match.
     if resolved != source.sha:
         raise SystemExit(
             f"{source.name}: '{source.ref}' resolved to {resolved}, but its pinned sha is "
@@ -354,11 +337,10 @@ def checkout(work: Path, source: Source) -> None:
 def fetch(dest: Path, source: Source) -> None:
     """Fetch one source at its pinned ref and publish it as `dest/<name>`.
 
-    Staged into a sibling `<name>.partial` and swapped in only once the commit and the probe
-    both check out. `git checkout` is NOT atomic over the working tree -- interrupt it, or
-    run out of disk, and it leaves a partial tree behind -- so building in place would let a
-    truncated corpus inherit a valid-looking stamp. It also means a failed refetch (bad pin,
-    no network) leaves the previous good corpus untouched instead of destroying it first.
+    Staged in a sibling `<name>.partial` and swapped in only once the commit and the probe both
+    check out. `git checkout` isn't atomic over the working tree (an interrupt or a full disk
+    leaves a partial tree), so building in place could give a truncated corpus a valid-looking
+    stamp. A failed refetch (bad pin, no network) also leaves the previous corpus untouched.
     """
     final = dest / source.name
     work = dest / f"{source.name}.partial"
@@ -375,13 +357,13 @@ def fetch(dest: Path, source: Source) -> None:
     try:
         checkout(work, source)
     except BaseException:  # including SystemExit / KeyboardInterrupt
-        # Don't strand the staging tree: for googleapis that is ~100 MB of garbage whose only
-        # other cleanup is the next run of this script.
+        # Don't strand the staging tree: for googleapis it's about 100 MB, which nothing else
+        # removes until the next run.
         shutil.rmtree(work, ignore_errors=True)
         raise
 
-    # Drop the old stamp BEFORE swapping: if the process dies mid-swap, the next run must see
-    # "not current" and refetch, never inherit a stamp that outlived its tree.
+    # Drop the old stamp before the swap: if the process dies mid-swap, the next run sees "not
+    # current" and refetches rather than inheriting a stamp that outlived its tree.
     stamp = stamp_path(dest, source)
     stamp.unlink(missing_ok=True)
     if final.exists():

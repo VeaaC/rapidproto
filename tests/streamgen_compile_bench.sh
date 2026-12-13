@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Christian Vetter
 #
-# Compile-time stress benchmark for the generated dispatch gate. The gate emits ~O(fields *
-# callbacks) compile-time work (a fold of static_asserts per field over the whole callback pack), and
-# decode() is instantiated per call-site, so a message decoded with many specific callbacks is the
-# worst case. This builds a message with N int32 fields and a consumer that decodes it with N
-# specific callbacks, then either times the compile (default, MANUAL) or just checks it builds.
+# Compile-time stress test for the streaming decoder's dispatch guards. The guards cost compile
+# time on the order of fields times handlers (a fold of static_asserts per field over the whole
+# handler pack), and decode() is instantiated per call site, so a message decoded with many
+# specific handlers is the worst case. This builds a message with N int32 fields and a file that
+# decodes it with N specific handlers, then times the compile, or with --check only compiles it.
 #
-#   tests/streamgen_compile_bench.sh [compiler]          # compile + report wall-clock (manual)
-#   tests/streamgen_compile_bench.sh --check [compiler]  # compile-only, for the gate (no timing)
-#   N=128 tests/streamgen_compile_bench.sh               # scale the field/callback count
+#   tests/streamgen_compile_bench.sh [compiler]          # compile and report wall-clock time
+#   tests/streamgen_compile_bench.sh --check [compiler]  # compile only, for the gate
+#   N=128 tests/streamgen_compile_bench.sh               # scale the field and handler count
 #
-# Uniform int32 fields are intentional: the cost being measured is the dispatch cross-product
-# (fields x callbacks), not value-type variety (the proto2/proto3/wire_all goldens cover that).
+# The fields are all int32 because the cost measured is fields times handlers; the
+# proto2/proto3/wire_all goldens cover value-type variety.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/build/gcc/rapidprotoc"
 N="${N:-48}"
-# Validated: N is what makes this a STRESS compile. `N=1 ./check.sh` printed "1-field x 1-callback
-# decoder builds" and passed green with the dispatch-gate check doing nothing.
+# A small N would let the gate pass with the guards doing next to nothing.
 if [[ ! $N =~ ^[0-9]+$ ]] || [[ $((10#$N)) -lt 8 ]]; then
-  echo "stress-bench: N must be an integer >= 8 (got '$N')" >&2
+  echo "stress-bench: error: N must be an integer of at least 8, not '$N'" >&2
   exit 1
 fi
 N=$((10#$N))
@@ -30,11 +31,11 @@ for arg in "$@"; do
   case "$arg" in
     --check) mode="check" ;;
     *)
-      # An option this script doesn't know, or a second compiler: refused, not taken as the
-      # compiler (which fell back to c++ when it wasn't found and timed that instead).
+      # An unknown option or a second compiler is refused rather than taken as the compiler,
+      # which falls back to c++ when it isn't found.
       if [[ "$arg" == -* || -n "$CXX" ]]; then
-        echo "stress-bench: unexpected argument '$arg'" \
-             "(usage: tests/streamgen_compile_bench.sh [--check] [compiler])" >&2
+        echo "stress-bench: error: unexpected argument '$arg'" >&2
+        echo "usage: tests/streamgen_compile_bench.sh [--check] [compiler]" >&2
         exit 2
       fi
       CXX="$arg" ;;
@@ -44,15 +45,15 @@ CXX="${CXX:-c++}"
 command -v "$CXX" >/dev/null 2>&1 || CXX="c++"
 
 if [[ ! -x "$BIN" ]]; then
-  echo "stress-bench: $BIN not built (run the gcc build first)" >&2
+  echo "stress-bench: error: $BIN is not built" >&2
+  echo "note: build the gcc preset first" >&2
   exit 1
 fi
 
-# Checked: this script runs under `set -uo pipefail` without -e, and it is called from the gate's
-# gcc stage -- an unusable TMPDIR otherwise turned every later step into its own error against a
-# path of `/`, burying the cause under four unrelated failures.
+# Checked because the script runs without -e: an unusable TMPDIR would otherwise turn every later
+# step into its own error against a path of `/`.
 if ! tmp="$(mktemp -d)"; then
-  echo "stress-bench: cannot create a temporary directory" >&2
+  echo "stress-bench: error: cannot create a temporary directory" >&2
   exit 1
 fi
 trap 'rm -rf "$tmp"' EXIT
@@ -67,12 +68,12 @@ trap 'rm -rf "$tmp"' EXIT
 } >"$tmp/stress.proto"
 
 if ! "$BIN" --stream -I"$tmp" --out-dir="$tmp/out" "$tmp/stress.proto" >/dev/null 2>"$tmp/gen_err"; then
-  echo "stress-bench: failed to generate stress header:" >&2
+  echo "stress-bench: error: rapidprotoc failed on the stress schema:" >&2
   cat "$tmp/gen_err" >&2
   exit 1
 fi
 
-# A consumer that decodes Stress with one specific callback per field.
+# A file that decodes Stress with one specific handler per field.
 {
   echo '#include "stress.rp.stream.hpp"'
   echo '#include <cstdint>'
@@ -90,16 +91,16 @@ fi
 FLAGS=(-std=c++17 -fsyntax-only -I"$ROOT/include" -I"$tmp/out")
 
 compile_failed() {
-  echo "stress-compile FAILED (${N} fields x ${N} callbacks):"
+  echo "stress-bench: error: the ${N}-field, ${N}-handler decoder doesn't compile:"
   head -20 "$tmp/err"
   exit 1
 }
 
 if [[ "$mode" == "check" ]]; then
   "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>"$tmp/err" || compile_failed
-  echo "stress-compile: ${N}-field x ${N}-callback decoder builds"
+  echo "stress-bench: ${N}-field, ${N}-handler decoder compiles"
 else
-  echo "compiling a ${N}-field x ${N}-callback stress decoder with $CXX ..."
+  echo "compiling a ${N}-field, ${N}-handler stress decoder with $CXX ..."
   if command -v /usr/bin/time >/dev/null 2>&1; then
     # The report shares stderr with the compiler's errors, so it is filtered out only after the
     # status says the compile succeeded.

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Validate the markdown docs' relative links: every target file must exist, and every #fragment must
-match a GitHub-style anchor of a heading in the target. The docs are split across README / docs/ /
-architecture.md with heavy cross-linking, so a renamed heading or a moved page rots silently without
-a mechanical check. External (http/https/mailto) links are not checked -- this is a structure check,
-not a reachability probe."""
+"""Check the relative links in the markdown docs: every target is a tracked file, and every
+#fragment matches a GitHub-style anchor of a heading in the target, since a renamed heading or a
+moved page breaks links without notice. Absolute links into this repo's main branch on github.com
+are checked like relative ones; other external links (http, https, mailto) are skipped. Both
+manual indexes must link every docs/ page."""
 import os
 import re
 import subprocess
@@ -52,9 +52,9 @@ def strip_fenced(text):
 
 
 def strip_code(text):
-    """Additionally drop inline code spans (which may wrap across lines): lambda syntax like
-    `[](Tag, T v){}` is not a markdown link. Only for link extraction -- headings keep their span
-    TEXT in the anchor, so anchors_of must not use this."""
+    """Also drop inline code spans (which may wrap across lines): lambda syntax like
+    `[](Tag, T v){}` is not a markdown link. For link extraction only; a heading's anchor keeps
+    its code span's text, so anchors_of must not use this."""
     return re.sub(r"`[^`]*`", "", strip_fenced(text))
 
 
@@ -81,10 +81,9 @@ def anchors_of(path, cache={}):
 
 
 def check_index_coverage(tracked):
-    """Both manual indexes -- README.md's Documentation list and docs/README.md's list -- must
-    link every docs/*.md page. The two carry independently-phrased descriptions on purpose (each
-    serves its own reader), so wording is free; what must not drift is COVERAGE: a new page
-    forgotten in either index is unreachable from that entry point, silently."""
+    """Both manual indexes, README.md's Documentation list and docs/README.md's list, link every
+    docs/*.md page. Their descriptions may differ, since each serves its own reader, but a page
+    missing from either index can't be reached from it."""
     errors = 0
     pages = {os.path.basename(p) for p in tracked
              if os.path.dirname(p) == "docs" and p.endswith(".md")} - {"README.md"}
@@ -95,8 +94,8 @@ def check_index_coverage(tracked):
         rel = os.path.relpath(index, ROOT)
         for page in sorted(pages):
             if "](" + link_shape.format(page=page) not in text:
-                print(f">> {rel}: does not link {page} -- every docs/ page must appear in both "
-                      "manual indexes (descriptions may differ; coverage may not)")
+                print(f"{rel}: error: no link to {page}")
+                print("note: every docs/ page needs an entry in README.md and docs/README.md")
                 errors += 1
     return errors
 
@@ -106,10 +105,10 @@ def main():
     errors = check_index_coverage(tracked)
     checked = 0
     files = doc_files()
-    # A zero-file run is a broken invocation, not a pass: the gate stage would report success
-    # having checked nothing (the same case tests/check_fixture_coverage.sh guards).
+    # A run over no files is a broken invocation, not a pass (check_fixture_coverage.sh guards
+    # the same case).
     if not files:
-        print(">> no documentation files found -- check_doc_links.py is looking in the wrong place")
+        print("error: git ls-files found no markdown files")
         return 1
     for path in files:
         rel = os.path.relpath(path, ROOT)
@@ -118,21 +117,20 @@ def main():
             text = strip_code(f.read())
         for m in re.finditer(r"\]\(([^)\s]+)\)", text):
             target = m.group(1)
-            # Absolute links into THIS repo's main branch are how the manual reaches the
-            # contributor docs the Pages site does not publish (they must work from both
-            # github.com and the rendered site). They point at local files, so check them like
-            # relative links -- otherwise the rewrite would have silently dropped the anchor
-            # gate on exactly the links that used to have it.
+            # Absolute links into this repo's main branch are how the manual reaches the
+            # contributor docs the Pages site doesn't publish, so that they work from github.com
+            # and from the site. They point at local files, so they are checked like relative
+            # links.
             own = re.match(r"https://github\.com/VeaaC/rapidproto/blob/main/([^#]+)(#.*)?$", target)
             if own:
                 tfile = os.path.normpath(os.path.join(ROOT, own.group(1)))
                 frag = own.group(2)[1:] if own.group(2) else None
                 checked += 1
                 if not exists_tracked(tfile, tracked):
-                    print(f">> {rel}: broken link ({target}): no such file on main")
+                    print(f"{rel}: error: broken link '{target}': no such tracked file")
                     errors += 1
                 elif frag is not None and tfile.endswith(".md") and frag not in anchors_of(tfile):
-                    print(f">> {rel}: broken link ({target}): no such anchor")
+                    print(f"{rel}: error: broken link '{target}': no such anchor")
                     errors += 1
                 continue
             if target.startswith(("http://", "https://", "mailto:")):
@@ -146,23 +144,19 @@ def main():
                 tfile, frag = os.path.normpath(os.path.join(base, target)), None
             checked += 1
             if not exists_tracked(tfile, tracked):
-                print(f">> {rel}: broken link ({target}): no such tracked file")
+                print(f"{rel}: error: broken link '{target}': no such tracked file")
                 errors += 1
             elif frag is not None and tfile.endswith(".md") and frag not in anchors_of(tfile):
-                print(f">> {rel}: broken link ({target}): no such anchor")
+                print(f"{rel}: error: broken link '{target}': no such anchor")
                 errors += 1
     if errors:
         return 1
-    # A LINK floor, not only the file floor above: the docs cross-link heavily (hundreds of
-    # links), and a migration to reference-style links -- which the inline `](...)` pattern does
-    # not match -- would leave this green having validated nothing. 100, not a comfortable 50:
-    # architecture.md alone carries more than 50, so a lower floor tolerated losing every OTHER
-    # page's links. (A per-file floor would be stronger still, but some files --
-    # THIRD_PARTY_NOTICES.md, the published crates' READMEs -- legitimately carry no links this
-    # check sees.)
+    # A link floor as well as the file floor: a move to reference-style links, which the inline
+    # `](...)` pattern doesn't match, would leave this green having checked nothing. It is 100
+    # because architecture.md alone has more than 50 links. The floor is a total, since some files
+    # (THIRD_PARTY_NOTICES.md, the crates' READMEs) have no links this check sees.
     if checked < 100:
-        print(f">> only {checked} relative links matched the inline pattern -- the docs' link "
-              "style changed, and this check no longer sees them")
+        print(f"error: only {checked} links match the inline ](...) pattern, expected at least 100")
         return 1
     print(f"doc links ok ({len(files)} files, {checked} links)")
     return 0

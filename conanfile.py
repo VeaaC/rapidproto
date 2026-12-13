@@ -8,12 +8,11 @@ from conan.tools.files import load
 
 class RapidprotoConan(ConanFile):
     name = "rapidproto"
-    # A code-generator TOOL, nothing else to consume: generated code is self-contained (rapidprotoc
-    # drops its own copy of the std-only runtime headers beside its output), so a consumer never links
-    # or `requires` a runtime package -- it only `tool_requires` the generator and calls
-    # rapidproto_generate() at build time. The runtime headers ship inside this package because the
-    # tool emits them, not as a separate dependency. Hence one package, consumed via tool_requires
-    # (build context) even when cross-compiling; the tool runs on the build host, the output is portable.
+    # A code-generator tool and nothing else: generated code is self-contained, since rapidprotoc
+    # writes its own copy of the std-only runtime headers beside its output. A consumer never links
+    # or `requires` a runtime package; it only `tool_requires` the generator and calls
+    # rapidproto_generate() at build time. That holds when cross-compiling too: the tool runs on the
+    # build host, and its output is portable.
     package_type = "application"
     license = "Apache-2.0"
     homepage = "https://github.com/VeaaC/rapidproto"
@@ -25,13 +24,13 @@ class RapidprotoConan(ConanFile):
     topics = ("protobuf", "protocol-buffers", "code-generator", "decoder", "cpp17", "header-only")
 
     settings = "os", "arch", "compiler", "build_type"
-    # No options: the runtime is header-only and the generator is a standalone executable -- there is
-    # nothing to build shared, and no fPIC surface.
+    # No options: the runtime is header-only and the generator is a standalone executable, so there
+    # is nothing to build shared and no fPIC to set.
 
-    # The generator's build inputs only (tests/, examples/, docs/ are not needed to build + install
-    # rapidprotoc with RAPIDPROTO_BUILD_TESTS=OFF). The vendored wellknown/*.proto sources are NOT
-    # exported: the build compiles the checked-in src/wellknown_generated.cpp (their embedded form),
-    # and embed_wellknown.py -- which reads wellknown/ -- is not wired into the build.
+    # The generator's build inputs only; tests/, examples/ and docs/ aren't needed to build and
+    # install rapidprotoc with RAPIDPROTO_BUILD_TESTS=OFF. The vendored wellknown/*.proto sources
+    # aren't exported either: the build compiles their committed embedded form,
+    # src/wellknown_generated.cpp, and nothing in the build runs embed_wellknown.py.
     exports_sources = (
         "CMakeLists.txt",
         "cmake/*",
@@ -43,8 +42,8 @@ class RapidprotoConan(ConanFile):
     )
 
     def set_version(self):
-        # Single source of truth: project(rapidproto VERSION x.y.z) in CMakeLists.txt, so the recipe
-        # version can never drift from the library's.
+        # The version comes from project(rapidproto VERSION x.y.z) in CMakeLists.txt, so the recipe
+        # can't drift from the library.
         text = load(self, os.path.join(self.recipe_folder, "CMakeLists.txt"))
         match = re.search(r"project\(rapidproto\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)", text)
         if not match:
@@ -70,11 +69,11 @@ class RapidprotoConan(ConanFile):
         cmake.install()
 
     def package_info(self):
-        # Reuse the library's OWN installed CMake package (rapidprotoConfig.cmake + the imported
-        # rapidproto::rapidprotoc target + the rapidproto_generate() helper), rather than letting
-        # CMakeDeps generate a competing config that would define neither the executable target nor
-        # the helper. cmake_find_mode=none suppresses that generation; putting the config dir on the
-        # build path makes the consumer's find_package(rapidproto) resolve the shipped config.
+        # Use the library's own installed CMake package (rapidprotoConfig.cmake, the imported
+        # rapidproto::rapidprotoc target and the rapidproto_generate() helper). A config that
+        # CMakeDeps generated would define neither the executable target nor the helper;
+        # cmake_find_mode=none turns it off, and the config directory on the build path makes the
+        # consumer's find_package(rapidproto) find the installed one.
         self.cpp_info.set_property("cmake_find_mode", "none")
         self.cpp_info.builddirs = [os.path.join("lib", "cmake", "rapidproto")]
         self.cpp_info.includedirs = ["include"]

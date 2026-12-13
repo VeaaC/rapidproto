@@ -1,22 +1,21 @@
-# Jekyll configuration for the GitHub Pages site. tests/site_stage.sh copies it to the root of a
-# STAGED site source consumed by .github/workflows/pages.yml -- the site is the USER MANUAL
-# (README as index, docs/, the consumer example, the license files), not the whole repo, so this
-# file deliberately lives outside the repo root where Jekyll would find it. Contributor docs
-# (architecture.md, CONTRIBUTING.md, ...) stay on github.com; the manual links them absolutely.
+# Jekyll configuration for the GitHub Pages site. tests/site_stage.sh copies it to the root of the
+# staged site source that .github/workflows/pages.yml builds. The site is the user manual (the
+# README as index, docs/, the consumer example, the license files), not the whole repo, so this file
+# stays out of the repo root, where Jekyll would pick it up. Contributor docs (architecture.md,
+# CONTRIBUTING.md) stay on github.com, and the manual links them with absolute URLs.
 #
-# The build runs GitHub's own pages container (the github-pages gem), whose plugin set makes the
-# markdown behave the way it reads on github.com: relative .md links are rewritten to the rendered
-# pages (jekyll-relative-links), each directory's README.md serves as its index
-# (jekyll-readme-index), and pages need no front matter (jekyll-optional-front-matter,
-# jekyll-default-layout -- which assigns _layouts/default.html, the sidebar layout --
-# jekyll-titles-from-headings). Those five are github-pages defaults; named here so the file
-# states what the site relies on. jekyll-seo-tag (which emits each page's <title> and og:* block
-# from the layout's {% seo %}) is NOT a default -- themes normally pull it in, and this site has
-# no theme -- so it must be listed or the build fails on the unknown tag.
+# The build runs GitHub's own pages container (the github-pages gem), whose plugins make the
+# markdown behave as it does on github.com: relative .md links point at the rendered pages
+# (jekyll-relative-links), each directory's README.md is its index (jekyll-readme-index), and
+# pages need no front matter (jekyll-optional-front-matter, jekyll-titles-from-headings, and
+# jekyll-default-layout, which assigns the sidebar layout _layouts/default.html). Those five are
+# github-pages defaults, listed so this file says what the site relies on. jekyll-seo-tag writes
+# each page's <title> and og:* tags from the layout's {% seo %}. It is no default (themes usually
+# bring it, and this site has no theme), so without it here the build fails on the unknown tag.
 title: RapidProto
 description: Fast Protobuf decoders for C++ and Rust
-# Project site: served under github.io/<repo>/. The gem does not infer this outside the real Pages
-# build, so it is pinned -- tests/site_check.py fails any site-absolute URL that escapes it.
+# Project site: served under github.io/<repo>/. The gem doesn't infer this outside the real Pages
+# build, so it is set here, and tests/site_check.py fails any site-absolute URL outside it.
 baseurl: /rapidproto
 url: https://veaac.github.io
 # Nothing on the site reads site.github.*, but jekyll-github-metadata always loads with the
@@ -33,8 +32,8 @@ plugins:
   - jekyll-default-layout
   - jekyll-titles-from-headings
   - jekyll-seo-tag
-# Ship only the rendered pages -- without this, every page's raw .md source is also published
-# beside its .html (the plugins keep originals by default).
+# Ship only the rendered pages. Without this, every page's .md source is also published beside its
+# .html, since the plugins keep the originals by default.
 optional_front_matter:
   remove_originals: true
 readme_index:

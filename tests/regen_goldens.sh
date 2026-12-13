@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Christian Vetter
 #
-# Regenerate every checked-in golden after an INTENTIONAL change to the generator, the AST dumper, or
-# the wire dumper -- then `./check.sh` to confirm, and review the diff.
+# Regenerate every checked-in golden after an intentional change to a generator, the AST dumper
+# or the wire dumper, then review the diff and run ./check.sh. Covers the streaming, arena, dump,
+# coexistence, AST, wire, arena-layout, common and Rust goldens.
 #
 #   tests/regen_goldens.sh
 #
-# Why a script instead of just `RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests`:
-# test_streamgen.cpp `#include`s the generated headers, so when a change makes the OLD streamgen
-# goldens no longer compile (e.g. a runtime symbol was renamed), the test binary won't build --
-# exactly when you need to regenerate. This drives rapidprotoc (--stream) DIRECTLY (build-independent) for
-# those goldens, then runs the test binary for the AST/wire goldens (which it can build once the
-# streamgen goldens are fresh).
+# The streaming, arena and dump goldens come from rapidprotoc directly rather than from
+# `RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests`: the test binary #includes them, so a
+# change that stops the old ones compiling (a renamed runtime symbol, say) would keep it from
+# building. Once they are fresh, the test binary builds and regenerates the rest.
 #
-# NOTE: the AST goldens have no behavioral backstop (see test_golden.cpp) -- review the diff.
+# The AST goldens have no behavioral check behind them (see test_golden.cpp); read their diff.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=tests/regen_lib.sh
@@ -22,16 +23,16 @@ JOBS="$(nproc 2>/dev/null || echo 4)"
 GOLDEN=tests/streamgen_golden
 BIN=build/gcc/rapidprotoc
 
-echo "[1/5] building rapidprotoc ..."
+echo "[1/6] building rapidprotoc ..."
 ensure_rapidprotoc
 
-echo "[2/5] regenerating streamgen goldens via the CLI ..."
+echo "[2/6] regenerating the streaming goldens with rapidprotoc ..."
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 
-# Generate each entry's whole import closure into $T. Shared imports are regenerated (identically) by
-# every entry that depends on them; the WKT closure comes from usewkt; cross-file deps from main /
-# weakmain. xref_prefixed is xref re-generated under a namespace prefix into its own subdir.
+# Each entry's whole import closure goes into $T; a shared import is regenerated, identically, by
+# every entry that uses it. usewkt brings the well-known types, main and weakmain the cross-file
+# dependencies. xref_prefixed is xref under a namespace prefix, in its own subdirectory.
 "$BIN" --stream -Itests/corpus --out-dir="$T" tests/corpus/proto2.proto >/dev/null
 "$BIN" --stream -Itests/corpus --out-dir="$T" tests/corpus/proto3.proto >/dev/null
 "$BIN" --stream -Itests/corpus --out-dir="$T" tests/corpus/xref.proto >/dev/null
@@ -42,16 +43,16 @@ trap 'rm -rf "$T"' EXIT
 "$BIN" --stream -Itests/corpus --out-dir="$T" tests/corpus/editions2024.proto >/dev/null
 "$BIN" --stream -Itests/corpus/imports --out-dir="$T" tests/corpus/imports/main.proto >/dev/null
 "$BIN" --stream -Itests/corpus/imports --out-dir="$T" tests/corpus/imports/weakmain.proto >/dev/null
-# Package SHAPES the rest of the corpus never exercises (every other entry has a single-component
-# package): a dotted package -> namespace com::example::deep::stream, and NO package at all -> a
-# `rp::stream` with no package component. xpkg pulls deep, pinning a cross-file reference into a
-# dotted package.
+# Package shapes: the dotted `com.example.deep` becomes `rp::stream::com::example::deep`, and a
+# schema with no package puts its types straight into `rp::stream`. xpkg pulls deep, pinning a
+# cross-file reference into a dotted package.
 "$BIN" --stream -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/nopkg.proto >/dev/null
 "$BIN" --stream -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/xpkg.proto >/dev/null
-# A package named `std` -> `namespace std_`, never `namespace std` (which would be UB).
+# A package named `std` becomes `std_`. Generated code writes `std::` unrooted, and a
+# `rp::stream::std` would capture it, so the header wouldn't compile (src/codegen/naming.cpp).
 "$BIN" --stream -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/stdpkg.proto >/dev/null
-# A package named `rapidproto` keeps its spelling: under the roots it sits three levels below
-# the runtime's own namespace and cannot merge into it.
+# A package named `rapidproto` keeps its spelling: it becomes `rp::stream::rapidproto`, which is
+# apart from the runtime's `::rapidproto`.
 "$BIN" --stream -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/rppkg.proto >/dev/null
 # Names shaped like the Rust stream glue (`rp_rt`, `Sized`, `Foo` beside `FooStream`);
 # pulls gluenames_sub (package `gluenames.rp_rt`).
@@ -60,35 +61,32 @@ trap 'rm -rf "$T"' EXIT
 # collide_option / collide_visitor (packages `collide.Option`, `collide.NodeVisitor`).
 "$BIN" --stream -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/collide.proto >/dev/null
 "$BIN" --stream -Itests/wire_fixtures --out-dir="$T" tests/wire_fixtures/wire_all.proto >/dev/null
-# xref under a namespace prefix -> its own subdir golden, isolating its prefixed common header (rp::xr
-# enums) from the un-prefixed xref's common of the same stem (see regen_arenagen_goldens.sh).
+# xref under a namespace prefix, in its own subdirectory so that its prefixed common header
+# (enums in pfx::common::xr) doesn't collide with the plain xref's common header of the same
+# name (see regen_arenagen_goldens.sh).
 "$BIN" --stream -Itests/corpus --namespace-prefix=pfx --out-dir="$T/xref_prefixed" tests/corpus/xref.proto >/dev/null
 
-# Sync (regen_lib.sh): fresh over checked-in .rp.stream.hpp, orphans loud, zero-match loud; then
-# co-locate each decoder's shared common beside it, mirroring the CLI's real output.
+# See sync_goldens in regen_lib.sh. Each decoder's common header sits beside it, as rapidprotoc
+# writes them.
 sync_goldens "$GOLDEN" "$T" '*.rp.stream.hpp' '*.rp.common.hpp'
-echo "    $(find "$GOLDEN" -name '*.rp.stream.hpp' | wc -l) streamgen goldens regenerated"
+echo "    $(find "$GOLDEN" -name '*.rp.stream.hpp' | wc -l) streaming goldens regenerated"
 
-echo "[3/5] regenerating arenagen + dumpgen goldens via rapidprotoc --arena / --dump ..."
-# Same chicken-and-egg as streamgen (test_arenagen.cpp / test_dumpgen.cpp #include these), so drive
-# the CLI directly.
+echo "[3/6] regenerating the arena and dump goldens with rapidprotoc ..."
 tests/regen_arenagen_goldens.sh >/dev/null
 tests/regen_dumpgen_goldens.sh >/dev/null
 
-# [3b/5] Coexistence goldens: BOTH models from ONE invocation into ONE dir, which is what a consumer
-# does and the only shape with a single shared common header. Generating them per-model instead gives
-# two copies of that header, and a TU including both fails on duplicate enum definitions -- which is
-# exactly what tests/test_coexistence.cpp holds in one TU.
+# Coexistence goldens: both decoders from one invocation into one directory, as a user would
+# generate them, so there is a single shared common header. Generated per decoder, there would be
+# two copies of it, and tests/test_coexistence.cpp, which includes both in one file, would fail
+# on duplicate enum definitions.
 #
-# BEFORE [4/5], and generating into "$T" first, for two reasons that both bit:
-#   - test_coexistence.cpp is compiled INTO the test binary, so a generator change that stops the old
-#     coexist goldens compiling fails [4/5] -- and a step after it would never run, exactly when you
-#     need it. Same chicken-and-egg this script's header describes for streamgen.
-#   - `rm -rf` on the tracked directory before generating destroys checked-in goldens the moment any
-#     schema fails, under `set -e`. Stage into the trap-cleaned temp dir and swap in only on success.
-echo "[3b/5] coexistence goldens (both models, one out-dir)"
-# Listed one per line, not looped over stems: check_fixture_coverage.sh greps this file for each
-# fixture's path, and a loop variable would hide them from it.
+# This runs before the test binary is built because test_coexistence.cpp is compiled into it, and
+# a change that stops the old coexistence goldens compiling would block the build. The goldens are
+# generated in $T and copied over only on success, so a failing schema leaves the checked-in ones
+# alone.
+echo "[4/6] regenerating the coexistence goldens (both decoders, one out-dir) ..."
+# One entry per line rather than a loop over stems: check_fixture_coverage.sh greps this file for
+# each fixture's path.
 for entry in tests/corpus/nsedge/rootnames.proto \
              tests/corpus/nsedge/rootenum.proto \
              tests/corpus/nsedge/sibparent.proto \
@@ -97,31 +95,29 @@ for entry in tests/corpus/nsedge/rootnames.proto \
              tests/corpus/nsedge/pkgalias.proto; do
   "$BIN" --arena --stream -Itests/corpus/nsedge --out-dir="$T/coexist" "$entry" >/dev/null
 done
-rm -rf "$T/coexist/rapidproto"  # the runtime copy; the test TU uses the repo's own headers
+rm -rf "$T/coexist/rapidproto"  # the runtime copy; the test file uses the repo's own headers
 rm -rf tests/coexist_golden
 cp -a "$T/coexist" tests/coexist_golden
 
-echo "[4/5] building the test binary (the fresh streamgen + arenagen + dumpgen goldens now compile) ..."
+echo "[5/6] building the test binary ..."
 ensure_gcc_target rapidproto_tests
 
-echo "[5/5] regenerating AST + wire + arena-layout + common goldens via the test binary ..."
-# Status kept: `| grep -i regenerated || true` discarded it, so a suite that crashed part-way
-# through regeneration reported the goldens as regenerated and left the rest at their old contents.
-# `|| regen_rc=$?` and not a following `regen_rc=$?`: this script runs under errexit, which aborts
-# at a failing assignment, so the separate-statement form made the branch below unreachable.
+echo "[6/6] regenerating the AST, wire, arena-layout, common and Rust goldens (test binary) ..."
+# The status is kept, so a suite that crashes part-way fails here rather than leaving the rest of
+# the goldens at their old contents. `|| regen_rc=$?` because errexit aborts at a failing
+# assignment, before a separate `regen_rc=$?` could run.
 regen_rc=0
 regen_out=$(RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests \
   "[golden],[wire-golden],[arena-layout],[common],[rustgen-golden]" 2>&1) || regen_rc=$?
 grep -i "regenerated" <<<"$regen_out" || true
 if [[ $regen_rc -ne 0 ]]; then
-  echo ">> golden regeneration failed (exit $regen_rc) -- goldens are incomplete:"
+  echo "error: the test binary failed while regenerating goldens (exit $regen_rc); some are stale:"
   tail -20 <<<"$regen_out"
   exit 1
 fi
 
-# The reverse of the orphan check at [2/5], which only flags a golden that exists but was not
-# regenerated: this catches a fixture with no golden at all. Shared with check.sh (the `fixtures`
-# gate stage, which CI runs) so it holds even when nobody runs this script.
+# sync_goldens flags a golden that exists but wasn't regenerated; this catches a fixture with no
+# golden at all. The fixtures stage runs it too, so it holds when nobody runs this script.
 tests/check_fixture_coverage.sh
 
-echo "done -- review the diff (git diff), then run ./check.sh to confirm."
+echo "done; review git diff, then run ./check.sh"

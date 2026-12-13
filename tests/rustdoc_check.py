@@ -96,13 +96,13 @@ def main(doc_dir, crates):
             for name in names
             if name.endswith(".html")
         ]
-        # A wrong path must fail, or this check would silently stop checking anything.
+        # A wrong path must fail, or this check would pass having checked nothing.
         if not paths:
-            errors.append(f"{crate}: no rendered pages under {doc_dir}")
+            errors.append(f"error: no rendered pages for {crate} under {doc_dir}")
         for path in sorted(paths):
             current = page(path)
             for link in current.literal_links:
-                errors.append(f"{path}: unresolved link {link}")
+                errors.append(f"{path}: error: unresolved link {link}")
             for href in current.hrefs:
                 target, _, fragment = href.split("?")[0].partition("#")
                 if EXTERNAL.match(target):
@@ -113,9 +113,9 @@ def main(doc_dir, crates):
                 if os.path.exists(file):
                     file = landing(file)
                 if not os.path.exists(file):
-                    errors.append(f"{path}: dead link {href}")
+                    errors.append(f"{path}: error: dead link {href}")
                 elif fragment and file.endswith(".html") and fragment not in page(file).ids:
-                    errors.append(f"{path}: dead anchor {href}")
+                    errors.append(f"{path}: error: dead anchor {href}")
 
     for error in errors:
         print(error)
@@ -125,5 +125,5 @@ def main(doc_dir, crates):
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
-        sys.exit(__doc__)
+        sys.exit("usage: rustdoc_check.py DOC_DIR CRATE...")
     sys.exit(main(sys.argv[1], sys.argv[2:]))

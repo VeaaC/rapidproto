@@ -5,15 +5,14 @@
 # Set this machine up for benchmarking, and put it back afterwards.
 #
 #   tests/bench_box.sh setup     # apply the settings, saving the values they replace
-#   tests/bench_box.sh restore   # put back exactly what setup found
+#   tests/bench_box.sh restore   # put back the values setup found
 #   tests/bench_box.sh status    # show the current values without changing them
 #
-# These settings do NOT survive a reboot, which is the whole reason this exists: the bench otherwise
-# produces confident-looking numbers on a box that cannot support them. `tests/bench.py` checks the
-# same four settings on every run and points here.
+# These settings don't survive a reboot, and the bench prints numbers without them, so
+# `tests/bench.py` checks the same four on every run and points here.
 #
-# `restore` replays the SAVED values rather than assuming defaults -- guessing "the default" would
-# silently change a machine that was deliberately configured. With no saved state it refuses.
+# `restore` puts back the saved values rather than assumed defaults, which could differ from how
+# the machine was set up. With no saved state it refuses.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,9 +23,9 @@ SKIPPED=0  # nodes that were absent or offline, so their saved value could not b
 SMT=/sys/devices/system/cpu/smt/control
 TURBO=/sys/devices/system/cpu/intel_pstate/no_turbo
 PARANOID=/proc/sys/kernel/perf_event_paranoid
-# Only ONLINE cpus: an offline cpu (which is what `smt=off` leaves behind) keeps its cpufreq
-# directory but the nodes are unreadable and unwritable, so including them fails the whole run.
-# cpu0 has no `online` node and is always online.
+# Only online CPUs: an offline CPU (which `smt=off` leaves behind) keeps its cpufreq directory,
+# but its nodes can't be read or written, so including them fails the whole run. cpu0 has no
+# `online` node and is always online.
 governors() {
     local cpu online
     for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
@@ -47,8 +46,8 @@ put() {
         SKIPPED=$((SKIPPED + 1))
         return 0
     }
-    # Present but unreadable = an offline cpu's cpufreq node. `-r` tests permission bits only and
-    # PASSES on those (mode 0644); the read itself fails EBUSY. Probe with an actual read.
+    # Present but unreadable means an offline CPU's cpufreq node. `-r` tests permission bits only
+    # and passes on those (mode 0644), while the read itself fails with EBUSY, so probe with a read.
     cat "$path" >/dev/null 2>&1 || {
         echo "  skip   $path (offline)"
         SKIPPED=$((SKIPPED + 1))
@@ -57,7 +56,7 @@ put() {
     if [[ "$(get "$path")" == "$value" ]]; then echo "  ok     $path = $value"; return 0; fi
     if ! sudo -n sh -c "echo $value > $path" 2>/dev/null && ! sudo sh -c "echo $value > $path"; then
         echo "  failed $path = $value (needs root)" >&2
-        FAILED=$((FAILED + 1))  # accumulate: aborting here would leave the box half-configured
+        FAILED=$((FAILED + 1))  # accumulate: aborting here would leave the machine half set up
         return 0
     fi
     echo "  set    $path = $value"
@@ -115,7 +114,7 @@ restore)
     [[ -f "$STATE" ]] || { echo "error: nothing to restore, $STATE doesn't exist" >&2; exit 1; }
     echo "restoring from $STATE:"
     # `|| [[ -n ... ]]`: read returns false on a final line with no trailing newline, which would
-    # silently drop that setting -- and the file is deleted afterwards, so it would be lost for good.
+    # drop that setting, and the file is deleted afterwards.
     while IFS='=' read -r key value || [[ -n "${key:-}" ]]; do
         [[ -n "${key:-}" && "$value" != "-" ]] || continue
         case "$key" in
@@ -142,14 +141,14 @@ restore)
 status)
     status
     # Not `[[ -f ]] && echo` as the branch's last command: a false test would become the script's
-    # exit status, so `if bench_box.sh status` would report failure on a clean state dir.
+    # exit status, so `if bench_box.sh status` would fail when nothing is saved.
     if [[ -f "$STATE" ]]; then
         echo "  (saved pre-benchmark state present: $STATE)"
     fi
     ;;
 *)
-    # Print the header's usage block BY CONTENT, not by line number: a comment added above it
-    # used to shift a hardcoded '5,9p' onto the wrong lines with nothing noticing.
+    # The header's usage block, found by its first and last lines rather than by line numbers,
+    # so a comment added above it can't shift it.
     sed -n '/^# Set this machine up/,/bench_box.sh status/p' "${BASH_SOURCE[0]}" \
         | sed 's/^# \{0,1\}//'
     echo

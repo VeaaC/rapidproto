@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Christian Vetter
 """Encode the wire-format test fixtures with protoc.
 
 For each (schema, message, textproto input) below, runs
     protoc --encode=<message> -I<dirs> <schema> < <input>.txtpb > <name>.bin
-and writes the binary fixture next to this script. The .bin files are checked in; the
-tests read them directly and never invoke protoc. protoc is needed ONLY to regenerate
-fixtures (a dev/CI dependency), so this script is the only thing that depends on it.
+and writes the binary fixture next to this script. The .bin files are checked in, and the tests
+that read them never run protoc; it is needed only to regenerate them.
 
 Run from anywhere:
     python3 tests/wire_fixtures/generate.py
@@ -31,11 +32,7 @@ FIXTURES = {
 def main() -> int:
     protoc = shutil.which("protoc")
     if protoc is None:
-        print(
-            "protoc not found on PATH. It is required ONLY to regenerate the wire "
-            "fixtures; the checked-in .bin files let the tests run without it.",
-            file=sys.stderr,
-        )
+        print("error: protoc not found on PATH", file=sys.stderr)
         return 1
 
     for name, (schema, message, includes, txtpb) in FIXTURES.items():
@@ -51,7 +48,7 @@ def main() -> int:
             with txtpb.open("rb") as stdin, tmp.open("wb") as stdout:
                 result = subprocess.run(cmd, stdin=stdin, stdout=stdout, check=False)
             if result.returncode != 0:
-                print(f"protoc failed for {name} ({message})", file=sys.stderr)
+                print(f"error: protoc failed on {name} ({message})", file=sys.stderr)
                 return result.returncode
             tmp.replace(out)
         finally:

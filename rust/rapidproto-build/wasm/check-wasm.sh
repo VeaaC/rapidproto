@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Staleness gate for the generator rapidproto-build ships: rebuild the wasm blob and the C++ copy
-# (build-wasm.sh) into a scratch directory and diff them against the committed ones. A difference
-# means the C++ generator changed without them being regenerated, so the crate would ship stale
-# codegen. The fix is always to run build-wasm.sh and commit the result.
+# Checks that the generator rapidproto-build ships is current: rebuilds the wasm blob and the C++
+# copy (build-wasm.sh) in a scratch directory and compares them with the committed ones. A
+# difference means the C++ generator changed without them being rebuilt, and the fix is to run
+# build-wasm.sh and commit the result.
 #
-# The blob build is byte-reproducible, so the diff is exact. Requires wasi-sdk (set WASI_SDK, or
-# install at /opt/wasi-sdk).
+# The blob build is byte-reproducible, so the comparison is exact. Needs wasi-sdk (WASI_SDK, or
+# /opt/wasi-sdk).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +23,6 @@ if [[ ${#stale[@]} -eq 0 ]]; then
     exit 0
 fi
 
-echo "error: stale in rust/rapidproto-build: ${stale[*]}" >&2
-echo "  the C++ generator changed without regenerating them. Regenerate and commit:" >&2
-echo "    rust/rapidproto-build/wasm/build-wasm.sh" >&2
+echo "error: rust/rapidproto-build's copies of the C++ generator are out of date: ${stale[*]}" >&2
+echo "note: run rust/rapidproto-build/wasm/build-wasm.sh and commit the result" >&2
 exit 1
