@@ -154,11 +154,11 @@ them.
 - An active [decode profile](docs/profiles.md#several-profiles-in-one-program) wraps every arena
   class in `inline namespace rp_modes_<id>`, with an id that
   [modes.hpp](include/rapidproto/arenagen/modes.hpp) computes from the profile's name and entries.
-  Passing a generated type between code built with different profiles then fails to link instead
-  of breaking the one-definition rule. [tests/arena_modes_link.sh](tests/arena_modes_link.sh)
-  links code built with two profiles and checks that it fails. The
-  [common header](docs/integration.md#the-output-directory) stays outside that namespace, which
-  lets a profiled arena header work beside the streaming header.
+  Passing a generated type between code built with different profiles then usually fails to link,
+  though some mix-ups get past the linker.
+  [tests/arena_modes_link.sh](tests/arena_modes_link.sh) links code built with two profiles and
+  checks that it fails. The [common header](docs/integration.md#the-output-directory) stays
+  outside that namespace, which lets a profiled arena header work beside the streaming header.
 - A model's output is the same bytes whether it's generated alone or beside the other.
   [tests/test_coexistence.cpp](tests/test_coexistence.cpp) and
   [tests/test_common_header.cpp](tests/test_common_header.cpp) check it.
@@ -388,7 +388,9 @@ Every message gets a private `rp_decode_into`, the wire loop that fills a messag
 allocated. The public `decode()` allocates the root message and calls its `rp_decode_into`
 directly. A parent's decoder reaches a sub-message's private `rp_decode_into` through the
 `arena_detail::decode_into` forwarder. All class shells come before the first `rp_decode_into`,
-which makes forward and cyclic references complete where they're used.
+which makes forward and cyclic references complete where they're used. A nested message that stores
+an enclosing message by value is defined after the enclosing class, as `class Outer::Inner`, since
+the enclosing class is incomplete inside its own body.
 
 A field the loop threads gets its code from the threading hooks, `emit_fast_singular_value`,
 `emit_repeated_element` and their siblings. `emit_singular_arm`, `emit_repeated_arm` and

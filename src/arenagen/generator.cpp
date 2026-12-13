@@ -635,7 +635,58 @@ std::optional<std::pair<const MessageNode*, const MessageNode*>> sibling_order_c
     return cycle;
 }
 
-void emit_message_body(const Emit& emit, const MessageNode& message);  // recursion
+// Where a class definition sits. A nested class is defined inside its enclosing class unless it
+// needs a class that is still incomplete there: an enclosing class it, or a class nested in it,
+// stores by value (`message Point { message Segment { Point from = 1; } }`), or a class put off
+// already. Such a class is put off and defined after the top-level class, as `class
+// Point::Segment { ... };`, once what it stores is complete.
+struct Nesting {
+    std::vector<std::string> open;  // FQNs of the classes being defined around this point
+    // The classes put off and not defined yet, each with its path from the namespace.
+    std::vector<std::pair<const MessageNode*, std::string>>* pending;
+};
+
+// Whether `target` is `root` or a type nested in it.
+bool at_or_under(const std::string& target, const std::string& root) {
+    return target == root ||
+           (target.size() > root.size() && target.compare(0, root.size(), root) == 0 &&
+            target[root.size()] == '.');
+}
+
+// Whether `message` can't be defined at `at` (see Nesting). `skip` is a pending class not to count,
+// the one about to be defined.
+bool needs_later_definition(const LayoutSet& layouts, const MessageNode& message, const Nesting& at,
+                            const MessageNode* skip = nullptr) {
+    std::unordered_set<std::string> complete;
+    std::unordered_set<std::string> enclosing;
+    collect_must_precede(layouts, message, complete, enclosing);
+    for (const std::string& t : complete) {
+        if (std::find(at.open.begin(), at.open.end(), t) != at.open.end()) {
+            return true;
+        }
+    }
+    for (const auto& entry : *at.pending) {
+        if (entry.first == skip) {
+            continue;
+        }
+        // A pending class is declared, so a pointer to it is fine; a type nested in it isn't yet.
+        const std::string& root = entry.first->fqn;
+        const auto stored = [&root](const std::string& t) { return at_or_under(t, root); };
+        const auto nested = [&root](const std::string& t) {
+            return t != root && at_or_under(t, root);
+        };
+        if (std::any_of(complete.begin(), complete.end(), stored) ||
+            std::any_of(enclosing.begin(), enclosing.end(), nested)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// `path` is the class's path from the namespace, such as `Outer::Inner`. A class defined after its
+// enclosing class (`later`) is introduced by that path, one defined inside it by its bare name.
+void emit_message_body(const Emit& emit, const MessageNode& message, const std::string& path,
+                       bool later, Nesting& at);  // recursion
 
 // Index a layout's members by their field/map node pointer, for accessor/arm lookup by node.
 std::unordered_map<const void*, const MemberPlan*> by_node_map(const MessageLayout& layout) {
@@ -648,12 +699,14 @@ std::unordered_map<const void*, const MemberPlan*> by_node_map(const MessageLayo
     return by_node;
 }
 
-void emit_message_body(const Emit& emit, const MessageNode& message) {
+void emit_message_body(const Emit& emit, const MessageNode& message, const std::string& path,
+                       bool later, Nesting& at) {
     Printer& p = emit.printer;
     const MessageLayout& layout = *emit.layouts.find(message.fqn);
     const std::string type = emit.names.local.at(&message);
 
-    p.print("class $T$ {\n", {{"T", type}});
+    p.print("class $T$ {\n", {{"T", later ? path : type}});
+    at.open.push_back(message.fqn);
     p.print(" public:\n");
     p.indent();
 
@@ -672,7 +725,14 @@ void emit_message_body(const Emit& emit, const MessageNode& message) {
         p.print("class $N$;\n", {{"N", emit.names.local.at(&nested)}});
     }
     for (const MessageNode* nested : ordered_siblings(emit.layouts, message.nested_messages)) {
-        emit_message_body(emit, *nested);
+        std::string nested_path = path;
+        nested_path += "::";
+        nested_path += emit.names.local.at(nested);
+        if (needs_later_definition(emit.layouts, *nested, at)) {
+            at.pending->emplace_back(nested, std::move(nested_path));
+        } else {
+            emit_message_body(emit, *nested, nested_path, false, at);
+        }
     }
     for (const OneofPlan& o : layout.oneofs) {
         emit_oneof_visit_tags(emit, o);
@@ -732,6 +792,27 @@ void emit_message_body(const Emit& emit, const MessageNode& message) {
     emit_storage(emit, layout);
     p.outdent();
     p.print("};\n");
+    at.open.pop_back();
+}
+
+// Define the classes put off while defining a top-level class (see Nesting), each once nothing it
+// needs is still pending. A class defined here can put off classes nested in it in turn.
+void emit_later_definitions(const Emit& emit,
+                            std::vector<std::pair<const MessageNode*, std::string>>& pending) {
+    while (!pending.empty()) {
+        Nesting at{{}, &pending};
+        std::size_t next = 0;
+        for (std::size_t i = 0; i < pending.size(); ++i) {
+            if (!needs_later_definition(emit.layouts, *pending[i].first, at, pending[i].first)) {
+                next = i;
+                break;
+            }
+        }
+        const auto [message, path] = pending[next];
+        pending.erase(pending.begin() + static_cast<std::ptrdiff_t>(next));
+        emit.printer.print("\n");
+        emit_message_body(emit, *message, path, true, at);
+    }
 }
 
 // Assign every synthesized identifier for `message` a name unique within its class scope (seeded
@@ -1036,8 +1117,8 @@ void emit_repeated_element(const Emit& emit, const FieldNode& field) {
     }
 }
 
-// Packed fill, from the span the caller read into `rp_p`. The array grows once to hold the span's
-// element count, exact for fixed-width elements (span.size() / width) and an upper bound for
+// Packed fill, from the span the caller read into `rp_p`. The array grows at most once to hold the
+// span's element count, exact for fixed-width elements (span.size() / width) and an upper bound for
 // varints (at least one byte each, so span.size()), and the fill then runs without per-element
 // capacity checks. A varint array is trimmed to its length afterwards with Arena::shrink_last,
 // which does nothing if anything was allocated after the array, and rp_cap is reset so a later
@@ -1197,11 +1278,11 @@ void emit_raw_setup(const Emit& emit, const MemberPlan& m) {
     }
 }
 
-// A raw field's case. It decodes like the stored field would, with the same wire-type check (a
+// A raw field's case. It decodes as the field would if decoded, with the same wire-type check (a
 // mismatched record falls to the shared skip), RepeatedSingularMessage rejection and required bit,
 // but keeps the payload as an ArenaString that borrows from the input, like a string or bytes
-// field, for the user to pass to the field type's own decode(). The payload is the
-// length-delimited body, or a group's body without its SGROUP/EGROUP tags.
+// field, for the user to pass to the field type's own decode(). The payload is the length-delimited
+// body, or a group's body without its SGROUP/EGROUP tags.
 void emit_raw_arm(const Emit& emit, const MessageLayout& layout, const MemberPlan& m,
                   const std::unordered_map<const FieldNode*, int>& required_bit) {
     Printer& p = emit.printer;
@@ -1678,8 +1759,8 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
         "if (depth > ::rapidproto::kMaxDecodeDepth) { ::rapidproto::rp_fail_recursion(err);"
         " return false; }\n");
     // Setup, in declaration order (layout.members is in memory order): a growable array for each
-    // repeated field and map, of payload views for a repeated raw field. A singular raw field and a
-    // dropped one, which has no plan, need none.
+    // repeated field and map; for a repeated raw field, an array of payload views. A singular raw
+    // field and a dropped one, which has no plan, need none.
     for (const FieldNode& f : message.fields) {
         const auto it = by_node.find(&f);
         if (it == by_node.end()) {
@@ -1910,10 +1991,10 @@ void emit_decode_def(const Emit& emit, const MessageNode& message) {
     p.print(
         "// NOLINTNEXTLINE(readability-function-cognitive-complexity): generated field dispatch\n");
     // out/arena are [[maybe_unused]]: an empty message writes nothing to `out`, and a scalar-only
-    // message allocates nothing from `arena`. RP_FLATTEN on every decoder, which decode speed
-    // depends on (docs/optimizations.md), plus RP_NOINLINE when the flatten budget marked the
-    // message (layout.cpp): a parent's flatten then stops here, and this decoder still inlines its
-    // own callees, with GCC down to the next marked message.
+    // message allocates nothing from `arena`. RP_FLATTEN on every decoder (layout.cpp's flatten
+    // budget says why), plus RP_NOINLINE when the flatten budget marked the message (layout.cpp): a
+    // parent's flatten then stops here, and this decoder still inlines its own callees, with GCC
+    // down to the next marked message.
     p.print(
         "RP_FLATTEN $NI$inline bool $Q$::rp_decode_into([[maybe_unused]] $Q$& out,"
         " ::rapidproto::ByteView body, [[maybe_unused]] ::rapidproto::Arena& arena,"
@@ -2012,9 +2093,12 @@ std::string generate_header(const FileNode& file, const CppNameTable& names,
         printer.print("\n");
     }
     for (const MessageNode* message : ordered_siblings(emit.layouts, file.messages)) {
-        emit_message_body(emit, *message);
-        printer.print("static_assert(::std::is_trivially_destructible_v<$T$>);\n\n",
-                      {{"T", names.local.at(message)}});
+        const std::string name = names.local.at(message);
+        std::vector<std::pair<const MessageNode*, std::string>> pending;
+        Nesting at{{}, &pending};
+        emit_message_body(emit, *message, name, false, at);
+        emit_later_definitions(emit, pending);
+        printer.print("static_assert(::std::is_trivially_destructible_v<$T$>);\n\n", {{"T", name}});
     }
     for (const MessageNode* message : ordered_siblings(emit.layouts, file.messages)) {
         emit_decode_def(emit, *message);

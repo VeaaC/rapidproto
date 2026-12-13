@@ -3,8 +3,8 @@
 #pragma once
 
 // rapidprotoc's driver: flag parsing, the resolve -> analyze pipeline, the output plan (every path
-// a run writes, in an order build systems rely on; plan_outputs), and writing the headers and the
-// depfile under the out-dir. rapidprotoc's main keeps what fills each planned file, its own input
+// a run writes, in an order build systems rely on; plan_outputs), and writing the headers under the
+// out-dir and the depfile. rapidprotoc's main keeps what fills each planned file, its own input
 // refusals, the depfile targets and the --list-inputs normalization.
 
 #include <algorithm>
@@ -353,9 +353,10 @@ inline std::filesystem::path header_path(const std::string& out_dir, const FileN
                        [](const std::filesystem::path& part) { return part == ".."; });
 }
 
-// `path` made absolute against the cwd and lexically normalized, without resolving symlinks, the
-// way CMake and Ninja canonicalize depfile paths. A depfile entry made this way compares equal to
-// the same file as CMake and Ninja name it, so the dependency edge connects.
+// `path` made absolute against the cwd (left relative when the cwd can't be read) and lexically
+// normalized, without resolving symlinks, the way CMake and Ninja canonicalize depfile paths. A
+// depfile entry made this way compares equal to the same file as CMake and Ninja name it, so the
+// dependency edge connects.
 inline std::filesystem::path lexically_absolute(const std::filesystem::path& path) {
     std::error_code error;
     const std::filesystem::path abs = std::filesystem::absolute(path, error);
@@ -393,13 +394,14 @@ struct PlannedOutput {
 // Everything one run writes, in the order it writes it. The write loop, --list-outputs and the
 // depfile's targets all come from this list, so they can't disagree.
 //
-// The order is a contract. Listed entries come first, in `entries` order and deduplicated, then
-// the other resolved files; per file the selected decoders, then the common header; the runtime
-// copies last. So the first planned path is the first entry's first selected decoder header. The
-// depfile names it as its first target (Ninja accepts a depfile only when its first target is the
-// rule's first output), and write_file writes it, so its mtime advances every run (a rule anchored
-// on a skip-identical write_shared_file output re-runs forever under Make once an input is newer).
-// The CMake helper anchors its custom command on line 1 of --list-outputs, which prints this list.
+// The order is a contract. Listed entries come first, in `entries` order and deduplicated, then the
+// other resolved files; per file the selected decoders and the dumper, then the common header; the
+// runtime copies last. So the first planned path is the first entry's first selected decoder
+// header. The depfile names it as its first target (Ninja accepts a depfile only when its first
+// target is the rule's first output), and write_file writes it, so its mtime advances every run (a
+// rule anchored on a skip-identical write_shared_file output re-runs forever under Make once an
+// input is newer). The CMake helper anchors its custom command on line 1 of --list-outputs, which
+// prints this list.
 inline std::vector<PlannedOutput> plan_outputs(const Options& opts, const ResolvedFileSet& set,
                                                SelectedModels models) {
     std::vector<PlannedOutput> plan;

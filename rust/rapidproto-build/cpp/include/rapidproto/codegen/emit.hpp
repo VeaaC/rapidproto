@@ -152,8 +152,8 @@ inline bool holds_enum(const MessageNode& message) {
 // Mirror `message`'s nesting as namespaces holding its nested enums, the one home both decoders
 // alias. Namespaces because a namespace can't be named as a type, so nothing here can be mistaken
 // for the message. The ids are the model's, escapes included (`message Outer { message Outer {} }`
-// mirrors to `Outer::Outer_`), so a mirror path is the model path under the common root and needs
-// no second dedup.
+// mirrors to `Outer::Outer_`). A mirror path is therefore the model path under the common root and
+// needs no second dedup.
 inline void emit_enum_mirror(Printer& printer, const CppNameTable& names,
                              const MessageNode& message) {
     if (!holds_enum(message)) {
@@ -170,9 +170,9 @@ inline void emit_enum_mirror(Printer& printer, const CppNameTable& names,
 }
 
 // One include line per direct import except option-only ones, matching the resolver: a weak
-// import's types are still usable, so its header is still needed. Every generated header includes
-// its own direct imports, so types reached through a public import are visible too. The common,
-// arena, streaming and dump headers all call this with their own `extension`.
+// import's types are still usable, so its header is still needed. Since every generated header
+// includes its own direct imports, types reached through a public import are visible too. The
+// common, arena, streaming and dump headers all call this with their own `extension`.
 inline void emit_import_includes(Printer& printer, const FileNode& file,
                                  std::string_view extension) {
     for (const auto& import : file.imports) {
@@ -386,7 +386,7 @@ inline int wire_enum_num(const std::string& w) {
 // field number with a 1- or 2-byte tag, and not a group (any delimited message). A group's decode
 // reads `rp_tag.field_number` to find its end tag, and a label is entered without rp_tag set, so a
 // threaded group would look for the wrong end tag. The stream, arena and Rust generators all call
-// this, so they agree on what threads.
+// this and agree on what threads.
 inline bool is_threadable_singular(const FieldNode& field) {
     assert(!field.is_repeated && "is_threadable_singular: callers gate repeated fields themselves");
     if (field.number < 1 || field.number > kMaxTwoByteTagField) {
@@ -451,8 +451,8 @@ inline void emit_one_probe(Printer& p, const ThreadField& s) {
 // `threaded` being sorted by field number. They are alternatives tested against the same next
 // tag, so a field that's absent costs one compare, and if both miss `continue` goes to the hub.
 // The field's own oneof siblings are skipped (ThreadField::oneof). The members of a following
-// oneof are probed like any field, so one oneof can take both probes though at most one member
-// can hit. A field that isn't threaded isn't in `threaded`; the probes step over it as over an
+// oneof are probed like any field: one oneof can take both probes, though at most one member can
+// hit. A field that isn't threaded isn't in `threaded`; the probes step over it as over an
 // absent field, which lowers the hit rate on input that has it but never decodes wrongly.
 inline void emit_thread_probes(Printer& p, const std::vector<ThreadField>& threaded,
                                std::size_t pos) {
@@ -499,8 +499,7 @@ inline void emit_hub_and_labels(Printer& p, std::vector<ThreadField> threaded,
                "emit_hub_and_labels: group wires must never thread");
     }
     // The hub has cases only for 1-byte tags; a 2-byte tag reaches its label through the general
-    // path or a probe. A miss (a longer tag, an unknown field, a wrong wire type, or a non-minimal
-    // encoding of a threaded field's tag) goes to the general path.
+    // path or a probe.
     p.print("if (rp_c >= rp_cend) { $e$ }\n", {{"e", on_end}});
     p.print("switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label\n");
     p.indent();

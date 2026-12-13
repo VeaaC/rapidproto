@@ -14,8 +14,9 @@ message Holder {
   int32 n = 2;
 }
 
-// A field that takes the accessor's name: the accessor becomes has_unknown_fields_(), and the
-// dumper keys the marker by that name, so the two keys differ.
+// A field that takes the accessor's name: in the C++ arena header the unknown-fields accessor
+// becomes has_unknown_fields_(), and the dumper keys the marker by that name, so the two keys
+// differ.
 message Clash {
   bool has_unknown_fields = 1;
 }

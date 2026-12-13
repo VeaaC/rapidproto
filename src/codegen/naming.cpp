@@ -172,17 +172,20 @@ bool expands_as_macro(std::string_view name) {
     // includes defines them. The list covers names a SCREAMING_SNAKE enum value is likely to hit,
     // not every macro.
     //
-    // Two groups break whatever the user includes, so they're listed in full:
-    //  - <cstdint>'s macros, since every generated header includes <cstdint>. The limit macros
-    //    (`INT32_MAX`, `SIZE_MAX`, ...) expand anywhere; the function-like `INT8_C(x)` family
-    //    expands where the name is followed by `(`, as in an accessor declaration
-    //    (`std::int32_t INT8_C() const`) or a generated constructor.
+    // Two groups break whatever the user includes, so they're listed:
+    //  - <cstdint>'s macros, since every generated header includes <cstdint>, except glibc's
+    //    `*_WIDTH` family (`SIZE_WIDTH`, ...), which g++'s default `_GNU_SOURCE` turns on. The
+    //    limit macros (`INT32_MAX`, `SIZE_MAX`, ...) expand anywhere; the function-like
+    //    `INT8_C(x)` family expands where the name is followed by `(`, as in an accessor
+    //    declaration (`std::int32_t INT8_C() const`) or a generated constructor.
     //  - `linux` and `unix`: gcc and clang predefine them in GNU mode, the default when no `-std`
     //    is given. They're lowercase, so a package or field of that name hits them:
     //    `namespace linux` and `int linux;` become `namespace 1` and `int 1;`.
-    // The runtime's own includes define a few more that aren't listed: `assert` (<cassert>),
-    // `offsetof` (<cstddef>), on libstdc++ <cerrno>'s `E*` codes through <string>, and in the
-    // dumper's header <climits>'s limits (`INT_MAX`, `LONG_MAX`, ...) through dump_runtime.hpp.
+    // The runtime's own includes define many more that aren't listed: `assert` (<cassert>),
+    // `offsetof` (<cstddef>), in the dumper's header <climits>'s limits (`INT_MAX`, `LONG_MAX`,
+    // ...) through dump_runtime.hpp, and on glibc, through libstdc++'s <string> and <cstdlib>,
+    // <cerrno>'s `E*` codes, `BIG_ENDIAN`, `LITTLE_ENDIAN`, the `LC_*` locale categories,
+    // `FD_SETSIZE` and others.
     //
     // enum_prefix_strippable keeps the prefix on an enum whose stripped name would land here, so
     // one `*_ERROR` value keeps its whole enum's full names.

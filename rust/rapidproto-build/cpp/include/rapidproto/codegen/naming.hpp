@@ -18,8 +18,8 @@
 namespace rapidproto::codegen {
 
 // Make `name` unique within `taken` by appending `_` until it is, then record and return it. A
-// trailing `_` keeps it a lexically valid identifier, though a second one makes a name with `__`,
-// which [lex.name] reserves. Only the C++ generators use it; rustgen has
+// trailing `_` keeps it a lexically valid identifier, though appending one to a name that ends in
+// `_` makes `__`, which [lex.name] reserves. Only the C++ generators use it; rustgen has
 // dedup_ident, which compares identifiers rather than spellings, so `r#type` meets `type`.
 inline std::string dedup_suffix(std::unordered_set<std::string>& taken, std::string name) {
     while (!taken.insert(name).second) {

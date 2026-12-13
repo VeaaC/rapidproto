@@ -83,6 +83,10 @@ inline void rp_dump_write(const ::rp::arena::xr::CousinB& m, ::rapidproto::dump_
 inline void rp_dump_write(const ::rp::arena::xr::Left::Leaf& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::rp::arena::xr::Left& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::rp::arena::xr::Right& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::rp::arena::xr::Tick::Span::Note& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::rp::arena::xr::Tick::Span& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::rp::arena::xr::Tick::Track& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::rp::arena::xr::Tick& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::rp::arena::xr::ReservedNames& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::rp::arena::xr::IntWrap& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::rp::arena::xr::BoolWrap& m, ::rapidproto::dump_detail::Writer& w);
@@ -537,6 +541,71 @@ inline void rp_dump_write(const ::rp::arena::xr::Right& m, ::rapidproto::dump_de
   });
 }
 
+inline void rp_dump_write(const ::rp::arena::xr::Tick::Span::Note& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (const auto* rp_p = m.of()) {
+      if (w.begin_field(rp_first, "of")) {
+        w.push_path("of");
+        ::rp::arena::xr::rp_dump_detail::rp_dump_write(*rp_p, w);
+        w.pop_path();
+      }
+    }
+    (void)rp_first;
+  });
+}
+
+inline void rp_dump_write(const ::rp::arena::xr::Tick::Span& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (const auto* rp_p = m.from()) {
+      if (w.begin_field(rp_first, "from")) {
+        w.push_path("from");
+        ::rp::arena::xr::rp_dump_detail::rp_dump_write(*rp_p, w);
+        w.pop_path();
+      }
+    }
+    if (const auto* rp_p = m.to()) {
+      if (w.begin_field(rp_first, "to")) {
+        w.push_path("to");
+        ::rp::arena::xr::rp_dump_detail::rp_dump_write(*rp_p, w);
+        w.pop_path();
+      }
+    }
+    (void)rp_first;
+  });
+}
+
+inline void rp_dump_write(const ::rp::arena::xr::Tick::Track& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (const auto* rp_p = m.first()) {
+      if (w.begin_field(rp_first, "first")) {
+        w.push_path("first");
+        ::rp::arena::xr::rp_dump_detail::rp_dump_write(*rp_p, w);
+        w.pop_path();
+      }
+    }
+    (void)rp_first;
+  });
+}
+
+inline void rp_dump_write(const ::rp::arena::xr::Tick& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (const auto rp_v = m.at(); rp_v != decltype(rp_v){}) {
+      if (w.begin_field(rp_first, "at")) {
+        ::rapidproto::dump_detail::write_int(w.os(), rp_v);
+      }
+    }
+    (void)rp_first;
+  });
+}
+
 inline void rp_dump_write(const ::rp::arena::xr::ReservedNames& m, ::rapidproto::dump_detail::Writer& w) {
   (void)m;
   w.group('{', '}', [&] {
@@ -713,6 +782,26 @@ struct dumper<::rp::arena::xr::Left> {
 template <>
 struct dumper<::rp::arena::xr::Right> {
   static void write(const ::rp::arena::xr::Right& m, Writer& w) { ::rp::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::rp::arena::xr::Tick::Span::Note> {
+  static void write(const ::rp::arena::xr::Tick::Span::Note& m, Writer& w) { ::rp::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::rp::arena::xr::Tick::Span> {
+  static void write(const ::rp::arena::xr::Tick::Span& m, Writer& w) { ::rp::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::rp::arena::xr::Tick::Track> {
+  static void write(const ::rp::arena::xr::Tick::Track& m, Writer& w) { ::rp::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::rp::arena::xr::Tick> {
+  static void write(const ::rp::arena::xr::Tick& m, Writer& w) { ::rp::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
 };
 
 template <>

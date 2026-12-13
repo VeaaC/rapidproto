@@ -1,4 +1,4 @@
-// Mutually-referential messages: exercises out-of-line read() so each field type is complete.
+// Mutually-referential messages, which name each other through forward declarations.
 syntax = "proto3";
 
 package xr;
@@ -39,7 +39,7 @@ message Nested {
     int32 n = 2;
   }
 
-  // Cyclic nesting: P <-> Q, which the inline-dependency ordering cannot resolve.
+  // P and Q refer to each other, which their forward declarations cover.
   message P {
     Q q = 1;
   }
@@ -48,9 +48,9 @@ message Nested {
   }
 }
 
-// Message references to a later-declared sibling in every kind, with no nested type to force ordering --
-// so the forward declarations (not reordering) are what make these compile. Target has a string, hence is not
-// fixed-size, so the singular reference is a pointer.
+// Message references to a later-declared sibling in every kind, with no nested type to force
+// ordering, so the forward declarations, not reordering, are what make these compile. Target has a
+// string, hence isn't fixed-size, so the singular reference is a pointer.
 message FwdMsg {
   message Ref {
     Target one = 1;
@@ -82,9 +82,9 @@ message CousinB {
 }
 
 // A nested enum orders nothing, since the headers name enums through the common header. Left uses
-// enums nested in Right, in every kind, and Right uses a message nested in Left, so Left has to come
-// first. Counting the enums as well would make the two a cycle, and rapidprotoc would refuse the
-// schema.
+// enums nested in Right, in every kind, and Right uses a message nested in Left, so Left has to
+// come first. Counting the enums as well would make the two a cycle, and rapidprotoc would refuse
+// the schema.
 message Left {
   Right.Side side = 1;
   repeated Right.Side sides = 2;
@@ -97,6 +97,22 @@ message Left {
 message Right {
   Left.Leaf leaf = 1;
   enum Side { SIDE_LOW = 0; SIDE_HIGH = 1; }
+}
+
+// A nested message that stores its enclosing message by value can't be defined inside it, where the
+// enclosing class is still incomplete, so the arena header defines it afterwards, as
+// `class Tick::Span`. Track stores Span by value and moves out with it, and Span::Note stores Span
+// by value, so it is defined after Span in turn.
+message Tick {
+  int32 at = 1;
+  message Span {
+    Tick from = 1;
+    Tick to = 2;
+    message Note { Span of = 1; }
+  }
+  message Track {
+    Span first = 1;
+  }
 }
 
 // Formerly over-reserved identifiers, now freed: a field of any of these names keeps its name (no `_`

@@ -1,9 +1,9 @@
 #pragma once
 
 // The arena runtime header as text. cmake/embed_runtime.cmake embeds the text of
-// include/rapidproto/arena_runtime.hpp in rapidprotoc at build time, so the CLI can write a copy
-// to <out-dir>/rapidproto/arena_runtime.hpp. That header includes rapidproto/runtime.hpp, which
-// the CLI writes too, from codegen::runtime_header().
+// include/rapidproto/arena_runtime.hpp in the arenagen library at build time, so the CLI can write
+// a copy to <out-dir>/rapidproto/arena_runtime.hpp. That header includes rapidproto/runtime.hpp,
+// which the CLI writes too, from codegen::runtime_header().
 
 #include <string_view>
 

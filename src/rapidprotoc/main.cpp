@@ -172,8 +172,7 @@ int main(int argc, char** argv) {
     const rapidproto::SymbolTable& symbols = analyzed->second;
 
     // These three inputs are refused before any file is written, so a refused run leaves nothing
-    // behind.
-    // Each would otherwise drop, overwrite or misplace a header without an error.
+    // behind. Each would otherwise drop, overwrite or misplace a header without an error.
     //
     // Two distinct schemas must not resolve to one canonical name. Files are deduplicated by that
     // name, which is how a shared import parses once, so the second of two colliding files would be
@@ -379,7 +378,7 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
-    std::vector<std::filesystem::path> targets;  // entry decoder headers: the depfile's targets
+    std::vector<std::filesystem::path> targets;  // the entries' headers: the depfile's targets
     std::vector<std::filesystem::path> prereqs;  // every input .proto (+ profiles): prerequisites
     if (!opts->depfile.empty() && !set.files.empty()) {
         // The depfile's targets are the entries' selected decoder and dumper headers, one rule
@@ -388,8 +387,8 @@ int main(int argc, char** argv) {
         // anchor plan_outputs describes. In query mode the CMake helper declares every listed path
         // as an OUTPUT; only the first has to match.
         for (const rapidproto::cli::PlannedOutput& out : plan) {
-            // Only the decoder kinds can be targets, so a per-file kind added to plan_outputs
-            // stays out until it's added here.
+            // Only the decoder and dumper kinds can be targets, so a per-file kind added to
+            // plan_outputs stays out until it's added here.
             const bool decoder = out.kind == rapidproto::cli::OutputKind::Arena ||
                                  out.kind == rapidproto::cli::OutputKind::Stream ||
                                  out.kind == rapidproto::cli::OutputKind::Dump;

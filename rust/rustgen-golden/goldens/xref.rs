@@ -2791,6 +2791,493 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Right);
 
+    /// A `xr.Tick` message, decoded into an arena by [`decode`](Self::decode).
+    pub struct Tick<'a> {
+      at: i32,
+      _marker: ::core::marker::PhantomData<&'a ()>,
+    }
+
+    impl<'a> Tick<'a> {
+      /// Returns the `at` field, which is 0 when it is absent.
+      pub fn at(&self) -> i32 {
+        self.at
+      }
+    }
+
+    impl<'a> ::core::fmt::Debug for Tick<'a> {
+      fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        let mut rp_s = rp_f.debug_struct("Tick");
+        {
+          let rp_v = self.at();
+          if rp_v != 0 {
+            rp_s.field("at", &rp_v);
+          }
+        }
+        rp_s.finish()
+      }
+    }
+
+    impl<'a> ::rapidproto::serde::Serialize for Tick<'a> {
+      fn serialize<RpS>(&self, rp_ser: RpS) -> ::core::result::Result<RpS::Ok, RpS::Error>
+      where
+        RpS: ::rapidproto::serde::Serializer,
+      {
+        use ::rapidproto::serde::ser::SerializeMap as _;
+        let mut rp_map = rp_ser.serialize_map(::core::option::Option::None)?;
+        {
+          let rp_v = self.at();
+          if rp_v != 0 {
+            rp_map.serialize_entry("at", &rp_v)?;
+          }
+        }
+        rp_map.end()
+      }
+    }
+
+    ::rapidproto::impl_decode_owned!(Tick);
+
+    /// Types declared in `xr.Tick`.
+    pub mod tick {
+      /// A `xr.Tick.Span` message, decoded into an arena by [`decode`](Self::decode).
+      pub struct Span<'a> {
+        from: crate::xref::arena::xr::Tick<'a>,
+        to: crate::xref::arena::xr::Tick<'a>,
+        rp_presence: u8,
+      }
+
+      impl<'a> Span<'a> {
+        /// Returns the `from` message, or `None` when it is absent.
+        pub fn from(&self) -> ::core::option::Option<&crate::xref::arena::xr::Tick<'a>> {
+          ((self.rp_presence & (1 << 0)) != 0).then_some(&self.from)
+        }
+        /// Returns the `to` message, or `None` when it is absent.
+        pub fn to(&self) -> ::core::option::Option<&crate::xref::arena::xr::Tick<'a>> {
+          ((self.rp_presence & (1 << 1)) != 0).then_some(&self.to)
+        }
+      }
+
+      impl<'a> ::core::fmt::Debug for Span<'a> {
+        fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+          let mut rp_s = rp_f.debug_struct("Span");
+          {
+            if let ::core::option::Option::Some(rp_v) = self.from() {
+              rp_s.field("from", &rp_v);
+            }
+          }
+          {
+            if let ::core::option::Option::Some(rp_v) = self.to() {
+              rp_s.field("to", &rp_v);
+            }
+          }
+          rp_s.finish()
+        }
+      }
+
+      impl<'a> ::rapidproto::serde::Serialize for Span<'a> {
+        fn serialize<RpS>(&self, rp_ser: RpS) -> ::core::result::Result<RpS::Ok, RpS::Error>
+        where
+          RpS: ::rapidproto::serde::Serializer,
+        {
+          use ::rapidproto::serde::ser::SerializeMap as _;
+          let mut rp_map = rp_ser.serialize_map(::core::option::Option::None)?;
+          {
+            if let ::core::option::Option::Some(rp_v) = self.from() {
+              rp_map.serialize_entry("from", &rp_v)?;
+            }
+          }
+          {
+            if let ::core::option::Option::Some(rp_v) = self.to() {
+              rp_map.serialize_entry("to", &rp_v)?;
+            }
+          }
+          rp_map.end()
+        }
+      }
+
+      ::rapidproto::impl_decode_owned!(Span);
+
+      /// Types declared in `xr.Tick.Span`.
+      pub mod span {
+        /// A `xr.Tick.Span.Note` message, decoded into an arena by [`decode`](Self::decode).
+        pub struct Note<'a> {
+          of: crate::xref::arena::xr::tick::Span<'a>,
+          rp_presence: u8,
+        }
+
+        impl<'a> Note<'a> {
+          /// Returns the `of` message, or `None` when it is absent.
+          pub fn of(&self) -> ::core::option::Option<&crate::xref::arena::xr::tick::Span<'a>> {
+            ((self.rp_presence & (1 << 0)) != 0).then_some(&self.of)
+          }
+        }
+
+        impl<'a> ::core::fmt::Debug for Note<'a> {
+          fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+            let mut rp_s = rp_f.debug_struct("Note");
+            {
+              if let ::core::option::Option::Some(rp_v) = self.of() {
+                rp_s.field("of", &rp_v);
+              }
+            }
+            rp_s.finish()
+          }
+        }
+
+        impl<'a> ::rapidproto::serde::Serialize for Note<'a> {
+          fn serialize<RpS>(&self, rp_ser: RpS) -> ::core::result::Result<RpS::Ok, RpS::Error>
+          where
+            RpS: ::rapidproto::serde::Serializer,
+          {
+            use ::rapidproto::serde::ser::SerializeMap as _;
+            let mut rp_map = rp_ser.serialize_map(::core::option::Option::None)?;
+            {
+              if let ::core::option::Option::Some(rp_v) = self.of() {
+                rp_map.serialize_entry("of", &rp_v)?;
+              }
+            }
+            rp_map.end()
+          }
+        }
+
+        ::rapidproto::impl_decode_owned!(Note);
+
+        impl<'a> Note<'a> {
+          /// Decodes `input` into `arena` and returns the message.
+          ///
+          /// Fails if the input is malformed, breaks a decoding rule such as a missing
+          /// `required` field, or needs more memory than `arena` can give. Fails with
+          /// `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+          pub fn decode(input: &'a [u8], arena: &'a ::rapidproto::Arena<'a>) -> ::core::result::Result<&'a Note<'a>, ::rapidproto::DecodeError> {
+            if input.len() > u32::MAX as usize {
+              return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+            }
+            let rp_root = arena.emplace(|rp_out| Self::rp_decode_into(rp_out, input, arena, 0))?;
+            ::core::result::Result::Ok(&*rp_root)
+          }
+
+          #[inline(never)]
+          #[doc(hidden)]
+          pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Note<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+            if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
+              return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
+            }
+            let mut rp_presence: u8 = 0;
+            let mut rp_field_1: crate::xref::arena::xr::tick::Span<'a> = <crate::xref::arena::xr::tick::Span<'a>>::rp_default();
+            let mut rp_rest: &'a [u8] = rp_body;
+            if rp_rest.first() == ::core::option::Option::Some(&10u8) {
+              rp_rest = &rp_rest[1..];
+              if (rp_presence & (1 << 0)) != 0 {
+                return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::RepeatedSingularMessage, rp_body.len() - rp_rest.len()).with_field(1));
+              }
+              let mut rp_p: &[u8] = &[];
+              rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              rp_field_1 = ::rapidproto::decode_value(|rp_out| crate::xref::arena::xr::tick::Span::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;
+              rp_presence |= 1 << 0;
+            }
+            loop {
+              let rp_b = match rp_rest.first() {
+                ::core::option::Option::Some(&rp_b) => rp_b,
+                ::core::option::Option::None => break,
+              };
+              let rp_tagkey: u32 = if rp_b < 0x80 {
+                rp_rest = &rp_rest[1..];
+                rp_b as u32
+              } else {
+                let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+                rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                (rp_tag.field << 3) | rp_tag.wire as u32
+              };
+              match rp_tagkey {
+                10u32 => {
+                  if (rp_presence & (1 << 0)) != 0 {
+                    return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::RepeatedSingularMessage, rp_body.len() - rp_rest.len()).with_field(1));
+                  }
+                  let mut rp_p: &[u8] = &[];
+                  rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                    ::core::result::Result::Ok(r) => r,
+                    ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                  };
+                  rp_field_1 = ::rapidproto::decode_value(|rp_out| crate::xref::arena::xr::tick::Span::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;
+                  rp_presence |= 1 << 0;
+                }
+                _ => {
+                  rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                    ::core::result::Result::Ok(r) => r,
+                    ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                  };
+                }
+              }
+            }
+            ::core::result::Result::Ok(rp_out.write(Note {
+              of: rp_field_1,
+              rp_presence,
+            }))
+          }
+
+          #[inline(always)]
+          pub(in crate::xref::arena) fn rp_default() -> Self {
+            Note {
+              of: <crate::xref::arena::xr::tick::Span<'a>>::rp_default(),
+              rp_presence: 0,
+            }
+          }
+        }
+      }
+
+      /// A `xr.Tick.Track` message, decoded into an arena by [`decode`](Self::decode).
+      pub struct Track<'a> {
+        first: crate::xref::arena::xr::tick::Span<'a>,
+        rp_presence: u8,
+      }
+
+      impl<'a> Track<'a> {
+        /// Returns the `first` message, or `None` when it is absent.
+        pub fn first(&self) -> ::core::option::Option<&crate::xref::arena::xr::tick::Span<'a>> {
+          ((self.rp_presence & (1 << 0)) != 0).then_some(&self.first)
+        }
+      }
+
+      impl<'a> ::core::fmt::Debug for Track<'a> {
+        fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+          let mut rp_s = rp_f.debug_struct("Track");
+          {
+            if let ::core::option::Option::Some(rp_v) = self.first() {
+              rp_s.field("first", &rp_v);
+            }
+          }
+          rp_s.finish()
+        }
+      }
+
+      impl<'a> ::rapidproto::serde::Serialize for Track<'a> {
+        fn serialize<RpS>(&self, rp_ser: RpS) -> ::core::result::Result<RpS::Ok, RpS::Error>
+        where
+          RpS: ::rapidproto::serde::Serializer,
+        {
+          use ::rapidproto::serde::ser::SerializeMap as _;
+          let mut rp_map = rp_ser.serialize_map(::core::option::Option::None)?;
+          {
+            if let ::core::option::Option::Some(rp_v) = self.first() {
+              rp_map.serialize_entry("first", &rp_v)?;
+            }
+          }
+          rp_map.end()
+        }
+      }
+
+      ::rapidproto::impl_decode_owned!(Track);
+
+      impl<'a> Span<'a> {
+        /// Decodes `input` into `arena` and returns the message.
+        ///
+        /// Fails if the input is malformed, breaks a decoding rule such as a missing
+        /// `required` field, or needs more memory than `arena` can give. Fails with
+        /// `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+        pub fn decode(input: &'a [u8], arena: &'a ::rapidproto::Arena<'a>) -> ::core::result::Result<&'a Span<'a>, ::rapidproto::DecodeError> {
+          if input.len() > u32::MAX as usize {
+            return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+          }
+          let rp_root = arena.emplace(|rp_out| Self::rp_decode_into(rp_out, input, arena, 0))?;
+          ::core::result::Result::Ok(&*rp_root)
+        }
+
+        #[inline(always)]
+        #[doc(hidden)]
+        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Span<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+          if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
+            return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
+          }
+          let mut rp_presence: u8 = 0;
+          let mut rp_field_1: crate::xref::arena::xr::Tick<'a> = <crate::xref::arena::xr::Tick<'a>>::rp_default();
+          let mut rp_field_2: crate::xref::arena::xr::Tick<'a> = <crate::xref::arena::xr::Tick<'a>>::rp_default();
+          let mut rp_rest: &'a [u8] = rp_body;
+          if rp_rest.first() == ::core::option::Option::Some(&10u8) {
+            rp_rest = &rp_rest[1..];
+            if (rp_presence & (1 << 0)) != 0 {
+              return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::RepeatedSingularMessage, rp_body.len() - rp_rest.len()).with_field(1));
+            }
+            let mut rp_p: &[u8] = &[];
+            rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+              ::core::result::Result::Ok(r) => r,
+              ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+            };
+            rp_field_1 = ::rapidproto::decode_value(|rp_out| crate::xref::arena::xr::Tick::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;
+            rp_presence |= 1 << 0;
+          }
+          if rp_rest.first() == ::core::option::Option::Some(&18u8) {
+            rp_rest = &rp_rest[1..];
+            if (rp_presence & (1 << 1)) != 0 {
+              return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::RepeatedSingularMessage, rp_body.len() - rp_rest.len()).with_field(2));
+            }
+            let mut rp_p: &[u8] = &[];
+            rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+              ::core::result::Result::Ok(r) => r,
+              ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+            };
+            rp_field_2 = ::rapidproto::decode_value(|rp_out| crate::xref::arena::xr::Tick::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;
+            rp_presence |= 1 << 1;
+          }
+          loop {
+            let rp_b = match rp_rest.first() {
+              ::core::option::Option::Some(&rp_b) => rp_b,
+              ::core::option::Option::None => break,
+            };
+            let rp_tagkey: u32 = if rp_b < 0x80 {
+              rp_rest = &rp_rest[1..];
+              rp_b as u32
+            } else {
+              let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+              rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              (rp_tag.field << 3) | rp_tag.wire as u32
+            };
+            match rp_tagkey {
+              10u32 => {
+                if (rp_presence & (1 << 0)) != 0 {
+                  return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::RepeatedSingularMessage, rp_body.len() - rp_rest.len()).with_field(1));
+                }
+                let mut rp_p: &[u8] = &[];
+                rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                rp_field_1 = ::rapidproto::decode_value(|rp_out| crate::xref::arena::xr::Tick::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;
+                rp_presence |= 1 << 0;
+              }
+              18u32 => {
+                if (rp_presence & (1 << 1)) != 0 {
+                  return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::RepeatedSingularMessage, rp_body.len() - rp_rest.len()).with_field(2));
+                }
+                let mut rp_p: &[u8] = &[];
+                rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                rp_field_2 = ::rapidproto::decode_value(|rp_out| crate::xref::arena::xr::Tick::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;
+                rp_presence |= 1 << 1;
+              }
+              _ => {
+                rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+              }
+            }
+          }
+          ::core::result::Result::Ok(rp_out.write(Span {
+            from: rp_field_1,
+            to: rp_field_2,
+            rp_presence,
+          }))
+        }
+
+        #[inline(always)]
+        pub(in crate::xref::arena) fn rp_default() -> Self {
+          Span {
+            from: <crate::xref::arena::xr::Tick<'a>>::rp_default(),
+            to: <crate::xref::arena::xr::Tick<'a>>::rp_default(),
+            rp_presence: 0,
+          }
+        }
+      }
+
+      impl<'a> Track<'a> {
+        /// Decodes `input` into `arena` and returns the message.
+        ///
+        /// Fails if the input is malformed, breaks a decoding rule such as a missing
+        /// `required` field, or needs more memory than `arena` can give. Fails with
+        /// `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+        pub fn decode(input: &'a [u8], arena: &'a ::rapidproto::Arena<'a>) -> ::core::result::Result<&'a Track<'a>, ::rapidproto::DecodeError> {
+          if input.len() > u32::MAX as usize {
+            return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+          }
+          let rp_root = arena.emplace(|rp_out| Self::rp_decode_into(rp_out, input, arena, 0))?;
+          ::core::result::Result::Ok(&*rp_root)
+        }
+
+        #[inline(never)]
+        #[doc(hidden)]
+        pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Track<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+          if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
+            return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
+          }
+          let mut rp_presence: u8 = 0;
+          let mut rp_field_1: crate::xref::arena::xr::tick::Span<'a> = <crate::xref::arena::xr::tick::Span<'a>>::rp_default();
+          let mut rp_rest: &'a [u8] = rp_body;
+          if rp_rest.first() == ::core::option::Option::Some(&10u8) {
+            rp_rest = &rp_rest[1..];
+            if (rp_presence & (1 << 0)) != 0 {
+              return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::RepeatedSingularMessage, rp_body.len() - rp_rest.len()).with_field(1));
+            }
+            let mut rp_p: &[u8] = &[];
+            rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+              ::core::result::Result::Ok(r) => r,
+              ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+            };
+            rp_field_1 = ::rapidproto::decode_value(|rp_out| crate::xref::arena::xr::tick::Span::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;
+            rp_presence |= 1 << 0;
+          }
+          loop {
+            let rp_b = match rp_rest.first() {
+              ::core::option::Option::Some(&rp_b) => rp_b,
+              ::core::option::Option::None => break,
+            };
+            let rp_tagkey: u32 = if rp_b < 0x80 {
+              rp_rest = &rp_rest[1..];
+              rp_b as u32
+            } else {
+              let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+              rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              (rp_tag.field << 3) | rp_tag.wire as u32
+            };
+            match rp_tagkey {
+              10u32 => {
+                if (rp_presence & (1 << 0)) != 0 {
+                  return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::RepeatedSingularMessage, rp_body.len() - rp_rest.len()).with_field(1));
+                }
+                let mut rp_p: &[u8] = &[];
+                rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                rp_field_1 = ::rapidproto::decode_value(|rp_out| crate::xref::arena::xr::tick::Span::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;
+                rp_presence |= 1 << 0;
+              }
+              _ => {
+                rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+              }
+            }
+          }
+          ::core::result::Result::Ok(rp_out.write(Track {
+            first: rp_field_1,
+            rp_presence,
+          }))
+        }
+
+        #[inline(always)]
+        pub(in crate::xref::arena) fn rp_default() -> Self {
+          Track {
+            first: <crate::xref::arena::xr::tick::Span<'a>>::rp_default(),
+            rp_presence: 0,
+          }
+        }
+      }
+    }
+
     /// A `xr.ReservedNames` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ReservedNames<'a> {
       value: i32,
@@ -3797,6 +4284,85 @@ pub mod arena {
         Right {
           leaf: <crate::xref::arena::xr::left::Leaf<'a>>::rp_default(),
           rp_presence: 0,
+        }
+      }
+    }
+
+    impl<'a> Tick<'a> {
+      /// Decodes `input` into `arena` and returns the message.
+      ///
+      /// Fails if the input is malformed, breaks a decoding rule such as a missing
+      /// `required` field, or needs more memory than `arena` can give. Fails with
+      /// `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+      pub fn decode(input: &'a [u8], arena: &'a ::rapidproto::Arena<'a>) -> ::core::result::Result<&'a Tick<'a>, ::rapidproto::DecodeError> {
+        if input.len() > u32::MAX as usize {
+          return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+        }
+        let rp_root = arena.emplace(|rp_out| Self::rp_decode_into(rp_out, input, arena, 0))?;
+        ::core::result::Result::Ok(&*rp_root)
+      }
+
+      #[inline(always)]
+      #[doc(hidden)]
+      pub(in crate::xref::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Tick<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+        if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
+          return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
+        }
+        let mut rp_field_1: i32 = 0;
+        let mut rp_rest: &'a [u8] = rp_body;
+        if rp_rest.first() == ::core::option::Option::Some(&8u8) {
+          rp_rest = &rp_rest[1..];
+          let mut rp_v = 0u64;
+          rp_rest = match ::rapidproto::wire::read_varint(rp_rest, &mut rp_v) {
+            ::core::result::Result::Ok(r) => r,
+            ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+          };
+          rp_field_1 = rp_v as i32;
+        }
+        loop {
+          let rp_b = match rp_rest.first() {
+            ::core::option::Option::Some(&rp_b) => rp_b,
+            ::core::option::Option::None => break,
+          };
+          let rp_tagkey: u32 = if rp_b < 0x80 {
+            rp_rest = &rp_rest[1..];
+            rp_b as u32
+          } else {
+            let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+            rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+              ::core::result::Result::Ok(r) => r,
+              ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+            };
+            (rp_tag.field << 3) | rp_tag.wire as u32
+          };
+          match rp_tagkey {
+            8u32 => {
+              let mut rp_v = 0u64;
+              rp_rest = match ::rapidproto::wire::read_varint(rp_rest, &mut rp_v) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              rp_field_1 = rp_v as i32;
+            }
+            _ => {
+              rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+            }
+          }
+        }
+        ::core::result::Result::Ok(rp_out.write(Tick {
+          at: rp_field_1,
+          _marker: ::core::marker::PhantomData,
+        }))
+      }
+
+      #[inline(always)]
+      pub(in crate::xref::arena) fn rp_default() -> Self {
+        Tick {
+          at: 0,
+          _marker: ::core::marker::PhantomData,
         }
       }
     }
@@ -8023,6 +8589,656 @@ pub mod stream {
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr5Right as right_stream;
+
+    /// Receives the selected fields of `xr.Tick`.
+    ///
+    /// Usually you build one with `tick_stream!`. To write one by hand, select a field
+    /// by setting its `WANT_<field>` constant to `true` and overriding `on_<field>`. If
+    /// `WANT_<field>` stays `false`, the decoder never calls `on_<field>`. To receive the
+    /// fields the schema does not declare, set `WANT_UNKNOWN` and override `on_unknown`.
+    pub trait TickVisitor<'a> {
+      /// Whether the decoder calls [`on_at`](Self::on_at).
+      const WANT_at: bool = false;
+      /// Handles the `at` field.
+      #[inline(always)]
+      fn on_at(&mut self, value: i32) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+      /// Whether the decoder calls [`on_unknown`](Self::on_unknown).
+      const WANT_UNKNOWN: bool = false;
+      /// Handles a field the schema does not declare.
+      #[inline(always)]
+      fn on_unknown(&mut self, value: ::rapidproto::stream::UnknownField<'a>) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+    }
+
+    /// An encoded `xr.Tick` message, read field by field with [`decode`](Self::decode).
+    #[derive(Clone, Copy)]
+    pub struct Tick<'a> {
+      rp_input: &'a [u8],
+    }
+
+    impl ::core::fmt::Debug for Tick<'_> {
+      fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        rp_f.debug_struct("Tick").field("len", &self.rp_input.len()).finish()
+      }
+    }
+
+    impl<'a> Tick<'a> {
+      /// Wraps an encoded message.
+      ///
+      /// Fails with `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+      #[inline(always)]
+      pub fn new(input: &'a [u8]) -> ::core::result::Result<Tick<'a>, ::rapidproto::DecodeError> {
+        if input.len() > u32::MAX as usize {
+          return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+        }
+        ::core::result::Result::Ok(Tick { rp_input: input })
+      }
+
+      #[inline(always)]
+      pub(in crate::xref::stream) fn rp_new(rp_input: &'a [u8]) -> Tick<'a> { Tick { rp_input } }
+
+      /// Returns the encoded message.
+      ///
+      /// To decode a sub-message whole, pass these bytes to the arena decoder's `decode`.
+      #[inline(always)]
+      pub fn bytes(&self) -> &'a [u8] { self.rp_input }
+
+      /// Decodes the message and passes each selected field to `visitor`.
+      ///
+      /// Returns `Flow::Stop` if a handler stopped the decode. Fails if a handler returns an
+      /// error or the message is malformed. A sub-message is checked only when a handler
+      /// decodes it, and a packed field or map entry only when the field has a handler.
+      pub fn decode<V: TickVisitor<'a>>(self, mut visitor: V) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> {
+        let rp_body: &'a [u8] = self.rp_input;
+        let mut rp_rest: &'a [u8] = rp_body;
+        if rp_rest.first() == ::core::option::Option::Some(&8u8) {
+          rp_rest = &rp_rest[1..];
+          if V::WANT_at {
+            let mut rp_v = 0u64;
+            rp_rest = match ::rapidproto::wire::read_varint_inline(rp_rest, &mut rp_v) {
+              ::core::result::Result::Ok(r) => r,
+              ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+            };
+            match visitor.on_at(rp_v as i32)? {
+              ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+              ::rapidproto::stream::Flow::Continue => {}
+            }
+          } else {
+            rp_rest = match ::rapidproto::wire::skip_field(rp_rest, 8u32) {
+              ::core::result::Result::Ok(r) => r,
+              ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+            };
+          }
+        }
+        loop {
+          let rp_b = match rp_rest.first() {
+            ::core::option::Option::Some(&rp_b) => rp_b,
+            ::core::option::Option::None => break,
+          };
+          let rp_tagkey: u32 = if rp_b < 0x80 {
+            rp_rest = &rp_rest[1..];
+            rp_b as u32
+          } else {
+            let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+            rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+              ::core::result::Result::Ok(r) => r,
+              ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+            };
+            (rp_tag.field << 3) | rp_tag.wire as u32
+          };
+          match rp_tagkey {
+            8u32 if V::WANT_at => {
+              let mut rp_v = 0u64;
+              rp_rest = match ::rapidproto::wire::read_varint_inline(rp_rest, &mut rp_v) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              match visitor.on_at(rp_v as i32)? {
+                ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                ::rapidproto::stream::Flow::Continue => {}
+              }
+            }
+            _ => {
+              if V::WANT_UNKNOWN && !::core::matches!(rp_tagkey >> 3, 1) {
+                let rp_before = rp_rest;
+                rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                let rp_u = ::rapidproto::stream::UnknownField::new(rp_tagkey, &rp_before[..rp_before.len() - rp_rest.len()]);
+                match visitor.on_unknown(rp_u)? {
+                  ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                  ::rapidproto::stream::Flow::Continue => {}
+                }
+              } else {
+                rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+              }
+            }
+          }
+        }
+        ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue)
+      }
+    }
+
+    /// Builds an implementation of [`TickVisitor`] from handlers, one per selected field.
+    ///
+    /// With `tick_stream! { field => |value| .. }`, each handler captures its own state.
+    /// With `tick_stream!(&mut state; { field => |state, value| .. })`, the handlers share
+    /// `state`. The key `unknown` selects the fields the schema does not declare.
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! __rp_4xref_2xr4Tick {
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick_stream!(@f [[]] $($f => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick_stream!(@f [[$s]] $($f => $c,)*) };
+      (@f [$($a:tt)*] at => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick_stream!(@f [$($a)* WANT_at on_at: ::core::primitive::i32 = $c;] $($r)*) };
+      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
+      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`tick_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `at`, `unknown`")) };
+      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::TickVisitor<'rp_a> $a) };
+    }
+    #[doc(inline)]
+    pub use __rp_4xref_2xr4Tick as tick_stream;
+
+    /// Types declared in `xr.Tick`.
+    pub mod tick {
+      /// Receives the selected fields of `xr.Tick.Span`.
+      ///
+      /// Usually you build one with `span_stream!`. To write one by hand, select a field
+      /// by setting its `WANT_<field>` constant to `true` and overriding `on_<field>`. If
+      /// `WANT_<field>` stays `false`, the decoder never calls `on_<field>`. To receive the
+      /// fields the schema does not declare, set `WANT_UNKNOWN` and override `on_unknown`.
+      pub trait SpanVisitor<'a> {
+        /// Whether the decoder calls [`on_from`](Self::on_from).
+        const WANT_from: bool = false;
+        /// Handles the `from` sub-message.
+        ///
+        /// Read its fields with `value.decode`.
+        #[inline(always)]
+        fn on_from(&mut self, value: crate::xref::stream::xr::Tick<'a>) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+        /// Whether the decoder calls [`on_to`](Self::on_to).
+        const WANT_to: bool = false;
+        /// Handles the `to` sub-message.
+        ///
+        /// Read its fields with `value.decode`.
+        #[inline(always)]
+        fn on_to(&mut self, value: crate::xref::stream::xr::Tick<'a>) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+        /// Whether the decoder calls [`on_unknown`](Self::on_unknown).
+        const WANT_UNKNOWN: bool = false;
+        /// Handles a field the schema does not declare.
+        #[inline(always)]
+        fn on_unknown(&mut self, value: ::rapidproto::stream::UnknownField<'a>) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+      }
+
+      /// An encoded `xr.Tick.Span` message, read field by field with [`decode`](Self::decode).
+      #[derive(Clone, Copy)]
+      pub struct Span<'a> {
+        rp_input: &'a [u8],
+      }
+
+      impl ::core::fmt::Debug for Span<'_> {
+        fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+          rp_f.debug_struct("Span").field("len", &self.rp_input.len()).finish()
+        }
+      }
+
+      impl<'a> Span<'a> {
+        /// Wraps an encoded message.
+        ///
+        /// Fails with `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+        #[inline(always)]
+        pub fn new(input: &'a [u8]) -> ::core::result::Result<Span<'a>, ::rapidproto::DecodeError> {
+          if input.len() > u32::MAX as usize {
+            return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+          }
+          ::core::result::Result::Ok(Span { rp_input: input })
+        }
+
+        #[inline(always)]
+        pub(in crate::xref::stream) fn rp_new(rp_input: &'a [u8]) -> Span<'a> { Span { rp_input } }
+
+        /// Returns the encoded message.
+        ///
+        /// To decode a sub-message whole, pass these bytes to the arena decoder's `decode`.
+        #[inline(always)]
+        pub fn bytes(&self) -> &'a [u8] { self.rp_input }
+
+        /// Decodes the message and passes each selected field to `visitor`.
+        ///
+        /// Returns `Flow::Stop` if a handler stopped the decode. Fails if a handler returns an
+        /// error or the message is malformed. A sub-message is checked only when a handler
+        /// decodes it, and a packed field or map entry only when the field has a handler.
+        pub fn decode<V: SpanVisitor<'a>>(self, mut visitor: V) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> {
+          let rp_body: &'a [u8] = self.rp_input;
+          let mut rp_rest: &'a [u8] = rp_body;
+          if rp_rest.first() == ::core::option::Option::Some(&10u8) {
+            rp_rest = &rp_rest[1..];
+            if V::WANT_from {
+              let mut rp_p: &[u8] = &[];
+              rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              match visitor.on_from(crate::xref::stream::xr::Tick::rp_new(rp_p))? {
+                ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                ::rapidproto::stream::Flow::Continue => {}
+              }
+            } else {
+              rp_rest = match ::rapidproto::wire::skip_field(rp_rest, 10u32) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+            }
+          }
+          if rp_rest.first() == ::core::option::Option::Some(&18u8) {
+            rp_rest = &rp_rest[1..];
+            if V::WANT_to {
+              let mut rp_p: &[u8] = &[];
+              rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              match visitor.on_to(crate::xref::stream::xr::Tick::rp_new(rp_p))? {
+                ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                ::rapidproto::stream::Flow::Continue => {}
+              }
+            } else {
+              rp_rest = match ::rapidproto::wire::skip_field(rp_rest, 18u32) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+            }
+          }
+          loop {
+            let rp_b = match rp_rest.first() {
+              ::core::option::Option::Some(&rp_b) => rp_b,
+              ::core::option::Option::None => break,
+            };
+            let rp_tagkey: u32 = if rp_b < 0x80 {
+              rp_rest = &rp_rest[1..];
+              rp_b as u32
+            } else {
+              let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+              rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              (rp_tag.field << 3) | rp_tag.wire as u32
+            };
+            match rp_tagkey {
+              10u32 if V::WANT_from => {
+                let mut rp_p: &[u8] = &[];
+                rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                match visitor.on_from(crate::xref::stream::xr::Tick::rp_new(rp_p))? {
+                  ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                  ::rapidproto::stream::Flow::Continue => {}
+                }
+              }
+              18u32 if V::WANT_to => {
+                let mut rp_p: &[u8] = &[];
+                rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                match visitor.on_to(crate::xref::stream::xr::Tick::rp_new(rp_p))? {
+                  ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                  ::rapidproto::stream::Flow::Continue => {}
+                }
+              }
+              _ => {
+                if V::WANT_UNKNOWN && !::core::matches!(rp_tagkey >> 3, 1 | 2) {
+                  let rp_before = rp_rest;
+                  rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                    ::core::result::Result::Ok(r) => r,
+                    ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                  };
+                  let rp_u = ::rapidproto::stream::UnknownField::new(rp_tagkey, &rp_before[..rp_before.len() - rp_rest.len()]);
+                  match visitor.on_unknown(rp_u)? {
+                    ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                    ::rapidproto::stream::Flow::Continue => {}
+                  }
+                } else {
+                  rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                    ::core::result::Result::Ok(r) => r,
+                    ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                  };
+                }
+              }
+            }
+          }
+          ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue)
+        }
+      }
+
+      /// Builds an implementation of [`SpanVisitor`] from handlers, one per selected field.
+      ///
+      /// With `span_stream! { field => |value| .. }`, each handler captures its own state.
+      /// With `span_stream!(&mut state; { field => |state, value| .. })`, the handlers share
+      /// `state`. The key `unknown` selects the fields the schema does not declare.
+      #[doc(hidden)]
+      #[macro_export]
+      macro_rules! __rp_4xref_2xr4Tick4Span {
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick::span_stream!(@f [[]] $($f => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick::span_stream!(@f [[$s]] $($f => $c,)*) };
+        (@f [$($a:tt)*] from => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span_stream!(@f [$($a)* WANT_from on_from: $crate::xref::stream::xr::Tick<'rp_a> = $c;] $($r)*) };
+        (@f [$($a:tt)*] to => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span_stream!(@f [$($a)* WANT_to on_to: $crate::xref::stream::xr::Tick<'rp_a> = $c;] $($r)*) };
+        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`span_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `from`, `to`, `unknown`")) };
+        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::SpanVisitor<'rp_a> $a) };
+      }
+      #[doc(inline)]
+      pub use __rp_4xref_2xr4Tick4Span as span_stream;
+
+      /// Types declared in `xr.Tick.Span`.
+      pub mod span {
+        /// Receives the selected fields of `xr.Tick.Span.Note`.
+        ///
+        /// Usually you build one with `note_stream!`. To write one by hand, select a field
+        /// by setting its `WANT_<field>` constant to `true` and overriding `on_<field>`. If
+        /// `WANT_<field>` stays `false`, the decoder never calls `on_<field>`. To receive the
+        /// fields the schema does not declare, set `WANT_UNKNOWN` and override `on_unknown`.
+        pub trait NoteVisitor<'a> {
+          /// Whether the decoder calls [`on_of`](Self::on_of).
+          const WANT_of: bool = false;
+          /// Handles the `of` sub-message.
+          ///
+          /// Read its fields with `value.decode`.
+          #[inline(always)]
+          fn on_of(&mut self, value: crate::xref::stream::xr::tick::Span<'a>) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+          /// Whether the decoder calls [`on_unknown`](Self::on_unknown).
+          const WANT_UNKNOWN: bool = false;
+          /// Handles a field the schema does not declare.
+          #[inline(always)]
+          fn on_unknown(&mut self, value: ::rapidproto::stream::UnknownField<'a>) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+        }
+
+        /// An encoded `xr.Tick.Span.Note` message, read field by field with [`decode`](Self::decode).
+        #[derive(Clone, Copy)]
+        pub struct Note<'a> {
+          rp_input: &'a [u8],
+        }
+
+        impl ::core::fmt::Debug for Note<'_> {
+          fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+            rp_f.debug_struct("Note").field("len", &self.rp_input.len()).finish()
+          }
+        }
+
+        impl<'a> Note<'a> {
+          /// Wraps an encoded message.
+          ///
+          /// Fails with `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+          #[inline(always)]
+          pub fn new(input: &'a [u8]) -> ::core::result::Result<Note<'a>, ::rapidproto::DecodeError> {
+            if input.len() > u32::MAX as usize {
+              return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+            }
+            ::core::result::Result::Ok(Note { rp_input: input })
+          }
+
+          #[inline(always)]
+          pub(in crate::xref::stream) fn rp_new(rp_input: &'a [u8]) -> Note<'a> { Note { rp_input } }
+
+          /// Returns the encoded message.
+          ///
+          /// To decode a sub-message whole, pass these bytes to the arena decoder's `decode`.
+          #[inline(always)]
+          pub fn bytes(&self) -> &'a [u8] { self.rp_input }
+
+          /// Decodes the message and passes each selected field to `visitor`.
+          ///
+          /// Returns `Flow::Stop` if a handler stopped the decode. Fails if a handler returns an
+          /// error or the message is malformed. A sub-message is checked only when a handler
+          /// decodes it, and a packed field or map entry only when the field has a handler.
+          pub fn decode<V: NoteVisitor<'a>>(self, mut visitor: V) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> {
+            let rp_body: &'a [u8] = self.rp_input;
+            let mut rp_rest: &'a [u8] = rp_body;
+            if rp_rest.first() == ::core::option::Option::Some(&10u8) {
+              rp_rest = &rp_rest[1..];
+              if V::WANT_of {
+                let mut rp_p: &[u8] = &[];
+                rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                match visitor.on_of(crate::xref::stream::xr::tick::Span::rp_new(rp_p))? {
+                  ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                  ::rapidproto::stream::Flow::Continue => {}
+                }
+              } else {
+                rp_rest = match ::rapidproto::wire::skip_field(rp_rest, 10u32) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+              }
+            }
+            loop {
+              let rp_b = match rp_rest.first() {
+                ::core::option::Option::Some(&rp_b) => rp_b,
+                ::core::option::Option::None => break,
+              };
+              let rp_tagkey: u32 = if rp_b < 0x80 {
+                rp_rest = &rp_rest[1..];
+                rp_b as u32
+              } else {
+                let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+                rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                (rp_tag.field << 3) | rp_tag.wire as u32
+              };
+              match rp_tagkey {
+                10u32 if V::WANT_of => {
+                  let mut rp_p: &[u8] = &[];
+                  rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                    ::core::result::Result::Ok(r) => r,
+                    ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                  };
+                  match visitor.on_of(crate::xref::stream::xr::tick::Span::rp_new(rp_p))? {
+                    ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                    ::rapidproto::stream::Flow::Continue => {}
+                  }
+                }
+                _ => {
+                  if V::WANT_UNKNOWN && !::core::matches!(rp_tagkey >> 3, 1) {
+                    let rp_before = rp_rest;
+                    rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                      ::core::result::Result::Ok(r) => r,
+                      ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                    };
+                    let rp_u = ::rapidproto::stream::UnknownField::new(rp_tagkey, &rp_before[..rp_before.len() - rp_rest.len()]);
+                    match visitor.on_unknown(rp_u)? {
+                      ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                      ::rapidproto::stream::Flow::Continue => {}
+                    }
+                  } else {
+                    rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                      ::core::result::Result::Ok(r) => r,
+                      ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                    };
+                  }
+                }
+              }
+            }
+            ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue)
+          }
+        }
+
+        /// Builds an implementation of [`NoteVisitor`] from handlers, one per selected field.
+        ///
+        /// With `note_stream! { field => |value| .. }`, each handler captures its own state.
+        /// With `note_stream!(&mut state; { field => |state, value| .. })`, the handlers share
+        /// `state`. The key `unknown` selects the fields the schema does not declare.
+        #[doc(hidden)]
+        #[macro_export]
+        macro_rules! __rp_4xref_2xr4Tick4Span4Note {
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick::span::note_stream!(@f [[]] $($f => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick::span::note_stream!(@f [[$s]] $($f => $c,)*) };
+          (@f [$($a:tt)*] of => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span::note_stream!(@f [$($a)* WANT_of on_of: $crate::xref::stream::xr::tick::Span<'rp_a> = $c;] $($r)*) };
+          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span::note_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
+          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`note_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `of`, `unknown`")) };
+          (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::span::NoteVisitor<'rp_a> $a) };
+        }
+        #[doc(inline)]
+        pub use __rp_4xref_2xr4Tick4Span4Note as note_stream;
+      }
+
+      /// Receives the selected fields of `xr.Tick.Track`.
+      ///
+      /// Usually you build one with `track_stream!`. To write one by hand, select a field
+      /// by setting its `WANT_<field>` constant to `true` and overriding `on_<field>`. If
+      /// `WANT_<field>` stays `false`, the decoder never calls `on_<field>`. To receive the
+      /// fields the schema does not declare, set `WANT_UNKNOWN` and override `on_unknown`.
+      pub trait TrackVisitor<'a> {
+        /// Whether the decoder calls [`on_first`](Self::on_first).
+        const WANT_first: bool = false;
+        /// Handles the `first` sub-message.
+        ///
+        /// Read its fields with `value.decode`.
+        #[inline(always)]
+        fn on_first(&mut self, value: crate::xref::stream::xr::tick::Span<'a>) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+        /// Whether the decoder calls [`on_unknown`](Self::on_unknown).
+        const WANT_UNKNOWN: bool = false;
+        /// Handles a field the schema does not declare.
+        #[inline(always)]
+        fn on_unknown(&mut self, value: ::rapidproto::stream::UnknownField<'a>) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> { ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue) }
+      }
+
+      /// An encoded `xr.Tick.Track` message, read field by field with [`decode`](Self::decode).
+      #[derive(Clone, Copy)]
+      pub struct Track<'a> {
+        rp_input: &'a [u8],
+      }
+
+      impl ::core::fmt::Debug for Track<'_> {
+        fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+          rp_f.debug_struct("Track").field("len", &self.rp_input.len()).finish()
+        }
+      }
+
+      impl<'a> Track<'a> {
+        /// Wraps an encoded message.
+        ///
+        /// Fails with `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+        #[inline(always)]
+        pub fn new(input: &'a [u8]) -> ::core::result::Result<Track<'a>, ::rapidproto::DecodeError> {
+          if input.len() > u32::MAX as usize {
+            return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+          }
+          ::core::result::Result::Ok(Track { rp_input: input })
+        }
+
+        #[inline(always)]
+        pub(in crate::xref::stream) fn rp_new(rp_input: &'a [u8]) -> Track<'a> { Track { rp_input } }
+
+        /// Returns the encoded message.
+        ///
+        /// To decode a sub-message whole, pass these bytes to the arena decoder's `decode`.
+        #[inline(always)]
+        pub fn bytes(&self) -> &'a [u8] { self.rp_input }
+
+        /// Decodes the message and passes each selected field to `visitor`.
+        ///
+        /// Returns `Flow::Stop` if a handler stopped the decode. Fails if a handler returns an
+        /// error or the message is malformed. A sub-message is checked only when a handler
+        /// decodes it, and a packed field or map entry only when the field has a handler.
+        pub fn decode<V: TrackVisitor<'a>>(self, mut visitor: V) -> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> {
+          let rp_body: &'a [u8] = self.rp_input;
+          let mut rp_rest: &'a [u8] = rp_body;
+          if rp_rest.first() == ::core::option::Option::Some(&10u8) {
+            rp_rest = &rp_rest[1..];
+            if V::WANT_first {
+              let mut rp_p: &[u8] = &[];
+              rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              match visitor.on_first(crate::xref::stream::xr::tick::Span::rp_new(rp_p))? {
+                ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                ::rapidproto::stream::Flow::Continue => {}
+              }
+            } else {
+              rp_rest = match ::rapidproto::wire::skip_field(rp_rest, 10u32) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+            }
+          }
+          loop {
+            let rp_b = match rp_rest.first() {
+              ::core::option::Option::Some(&rp_b) => rp_b,
+              ::core::option::Option::None => break,
+            };
+            let rp_tagkey: u32 = if rp_b < 0x80 {
+              rp_rest = &rp_rest[1..];
+              rp_b as u32
+            } else {
+              let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+              rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              (rp_tag.field << 3) | rp_tag.wire as u32
+            };
+            match rp_tagkey {
+              10u32 if V::WANT_first => {
+                let mut rp_p: &[u8] = &[];
+                rp_rest = match ::rapidproto::wire::read_length_delimited(rp_rest, &mut rp_p) {
+                  ::core::result::Result::Ok(r) => r,
+                  ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                };
+                match visitor.on_first(crate::xref::stream::xr::tick::Span::rp_new(rp_p))? {
+                  ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                  ::rapidproto::stream::Flow::Continue => {}
+                }
+              }
+              _ => {
+                if V::WANT_UNKNOWN && !::core::matches!(rp_tagkey >> 3, 1) {
+                  let rp_before = rp_rest;
+                  rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                    ::core::result::Result::Ok(r) => r,
+                    ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                  };
+                  let rp_u = ::rapidproto::stream::UnknownField::new(rp_tagkey, &rp_before[..rp_before.len() - rp_rest.len()]);
+                  match visitor.on_unknown(rp_u)? {
+                    ::rapidproto::stream::Flow::Stop => return ::core::result::Result::Ok(::rapidproto::stream::Flow::Stop),
+                    ::rapidproto::stream::Flow::Continue => {}
+                  }
+                } else {
+                  rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                    ::core::result::Result::Ok(r) => r,
+                    ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+                  };
+                }
+              }
+            }
+          }
+          ::core::result::Result::Ok(::rapidproto::stream::Flow::Continue)
+        }
+      }
+
+      /// Builds an implementation of [`TrackVisitor`] from handlers, one per selected field.
+      ///
+      /// With `track_stream! { field => |value| .. }`, each handler captures its own state.
+      /// With `track_stream!(&mut state; { field => |state, value| .. })`, the handlers share
+      /// `state`. The key `unknown` selects the fields the schema does not declare.
+      #[doc(hidden)]
+      #[macro_export]
+      macro_rules! __rp_4xref_2xr4Tick5Track {
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick::track_stream!(@f [[]] $($f => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick::track_stream!(@f [[$s]] $($f => $c,)*) };
+        (@f [$($a:tt)*] first => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::track_stream!(@f [$($a)* WANT_first on_first: $crate::xref::stream::xr::tick::Span<'rp_a> = $c;] $($r)*) };
+        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::track_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
+        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`track_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `first`, `unknown`")) };
+        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::TrackVisitor<'rp_a> $a) };
+      }
+      #[doc(inline)]
+      pub use __rp_4xref_2xr4Tick5Track as track_stream;
+    }
 
     /// Receives the selected fields of `xr.ReservedNames`.
     ///

@@ -31,9 +31,9 @@ using codegen::Printer;
 // emit as declared" (nullptr) in the member lookup below. Never dereferenced.
 const arenagen::MemberPlan kDropped;
 
-// The sub-namespace of the file's package namespace that holds the generated internals. Nothing
-// public goes in the package namespace itself: `rapidproto::dump` reaches a message through its
-// dumper<T> specialization in `rapidproto::dump_detail`.
+// The sub-namespace of the file's package namespace that holds the generated internals. The dump
+// header adds nothing public to the package namespace: `rapidproto::dump` reaches a message through
+// its dumper<T> specialization in `rapidproto::dump_detail`.
 constexpr std::string_view kDetailNs = "rp_dump_detail";
 
 // The namespace of a message type's core dumper (rp_dump_write, which takes the Writer): the
@@ -47,7 +47,7 @@ std::string dump_detail_ns(const CppNameTable& names, const std::string& fqn) {
     const auto it = names.type_ns.find(fqn);
     if (it == names.type_ns.end()) {
         // A generator bug (resolve() indexes every message), not bad input. The same policy as
-        // cpp_type_name's unresolved_type_name: no plausible-but-wrong qualified call -- an
+        // cpp_type_name's unresolved_type_name: no plausible-but-wrong qualified call; an
         // undeclared identifier carrying the FQN fails to compile at the use site instead.
         std::string loud = "rp_type_ns_not_in_name_table__";
         for (const char ch : fqn) {
@@ -492,8 +492,8 @@ void emit_message_core(Printer& p, const CppNameTable& names, const SynthNames& 
     // some but not what they were.
     const arenagen::MessageLayout* layout = layouts.find(m.fqn);
     if (layout != nullptr && layout->unknown_bit >= 0) {
-        // The key is the accessor's name: has_unknown_fields, with `_` appended when a field took
-        // that name.
+        // The key is the accessor's name: has_unknown_fields, with `_` appended when another member
+        // took that name.
         p.print(
             "if (m.$h$()) { w.entry_sep(rp_first);"
             " w.os() << \"\\\"$h$\\\": true\"; }\n",

@@ -8,7 +8,7 @@
 //   - Raw, for message-typed fields, groups included: the payload is stored as an ArenaString
 //     that borrows from the input, like a string or bytes field, and the accessor returns it as a
 //     ByteView for the field type's own decode(). Repeated raw is an ArrayView<ArenaString>, one
-//     payload per element. Raw decodes like the stored field would (presence,
+//     payload per element. Raw decodes as the field would if decoded (presence,
 //     RepeatedSingularMessage, required, the skip on a wrong wire type); only the storage differs.
 //     Raw on a scalar, string, enum or map is an error: the first three are cheap to decode or
 //     drop, and a map's entry type is generated;
@@ -107,7 +107,7 @@ struct FieldModes {
     // match nothing generates the default output, with no id and no inline namespace.
     std::string profile_id;
     // Canonical "drop .pkg.M.f" / "raw .pkg.T" / "unknown .pkg.M" (or "unknown *") lines, sorted
-    // and deduplicated -- the hash input and the generated banner's content.
+    // and deduplicated: the hash input and the generated banner's content.
     std::vector<std::string> normalized;
 
     [[nodiscard]] bool active() const noexcept {
