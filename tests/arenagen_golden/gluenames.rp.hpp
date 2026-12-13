@@ -146,7 +146,7 @@ RP_FLATTEN inline bool ::rp::arena::gluenames::RpRt::rp_decode_into([[maybe_unus
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -193,7 +193,7 @@ RP_FLATTEN inline bool ::rp::arena::gluenames::RpRt::X::rp_decode_into([[maybe_u
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -240,7 +240,7 @@ RP_FLATTEN inline bool ::rp::arena::gluenames::Sized::rp_decode_into([[maybe_unu
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -287,7 +287,7 @@ RP_FLATTEN inline bool ::rp::arena::gluenames::Foo::rp_decode_into([[maybe_unuse
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -334,7 +334,7 @@ RP_FLATTEN inline bool ::rp::arena::gluenames::FooStream::rp_decode_into([[maybe
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -381,7 +381,7 @@ RP_FLATTEN inline bool ::rp::arena::gluenames::FooStream::In::rp_decode_into([[m
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -459,7 +459,7 @@ RP_FLATTEN inline bool ::rp::arena::gluenames::rp_rest_::rp_decode_into([[maybe_
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::I32): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -506,7 +506,7 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::gluenames::Holder::rp_decode_int
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_1;
       case ::rapidproto::raw_tag(2, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_2;
       case ::rapidproto::raw_tag(3, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_3;

@@ -96,13 +96,15 @@ FloatClass classify(T value) {
 // which it always does by max_digits10; 3.141592653589793 keeps all 16 digits. The text isn't
 // always the shortest possible: the search never goes below digits10 and only produces the
 // correctly rounded form at each width, so a subnormal or an exact power of two can come out wider,
-// such as 4.94065645841247e-324 for 5e-324.
+// such as 4.94065645841247e-324 for 5e-324. std::to_chars would give the shortest text, but not
+// every supported standard library has it for floats, and a fallback would make the text differ
+// by toolchain.
 //
 // Both the rendering and the read-back use the classic locale, since an imbued one could write ','
 // as the decimal separator. The read-back's failbit differs between standard libraries, so the loop
 // compares the value read back: libc++ sets failbit for a subnormal it reads correctly. The one
-// failbit state it does heed is libstdc++ reading the 15-digit text of a double's +/-max(), which
-// rounds past the largest double, as +/-max(); other readers take that text as infinity.
+// failbit state it does heed is libstdc++ reading the 15- or 16-digit text of a double's +/-max(),
+// which rounds past the largest double, as +/-max(); other readers take that text as infinity.
 //
 // A program linked with -ffast-math or -Ofast flushes subnormals to zero, and there a subnormal
 // float prints as 0; doubles are unaffected.
@@ -252,15 +254,18 @@ inline void write_hex(std::ostream& os, std::string_view s) {
 }
 
 // Lays the JSON-like text out to a line width. Each object or array is a group(): the Writer first
-// renders it on one line into a scratch buffer, a probe, and splices that in if it fits in what is
-// left of the line. Otherwise it writes the group one entry per line, two spaces deeper, and each
-// entry makes its own one-line attempt. So a group breaks only when it, or something inside it,
-// doesn't fit, and its ancestors break with it. An array tries a grid of aligned columns (try_grid)
-// before one entry per line.
+// renders it on one line into a scratch buffer and splices that in if it fits in what is left of
+// the line. Otherwise it writes the group one entry per line, two spaces deeper, and each entry
+// makes its own one-line attempt. So a group breaks only when it, or something inside it, doesn't
+// fit, and its ancestors break with it. An array tries a grid of aligned columns (try_grid) before
+// one entry per line.
 //
-// A probe stops at its budget. Once it has failed, a nested group writes only its brackets,
-// string() and bytes() write only enough to fail it, and generated loops over repeated fields stop
-// when overflowed() is true. That keeps the total work linear in the size of the output.
+// An attempt stops writing once it can't succeed: a one-line attempt when it passes the width
+// left on the line, a grid attempt when a cell is wider than the line or the cells pass the
+// collection caps. After that, a nested group writes nothing, begin_field() skips its field,
+// string() and bytes() write only enough to fail the attempt, and generated loops over repeated
+// fields stop. So a dump costs about the size of its output plus the line width for each group
+// that breaks into lines.
 class Writer {
 public:
     static constexpr std::size_t kDefaultWidth = 120;  // the default line width
@@ -288,14 +293,12 @@ public:
     Writer(Writer&&) = delete;
     Writer& operator=(Writer&&) = delete;
 
-    // Where generated code writes a value: the scratch buffer during a probe, the caller's stream
-    // otherwise.
+    // Where generated code writes a value: the scratch buffer during an attempt, the caller's
+    // stream otherwise.
     std::ostream& os() noexcept { return *m_sink; }
 
-    // True once the current probe has passed its budget. Generated loops over repeated fields check
-    // it and stop, since the group will break anyway. While try_grid collects cells, the budget is
-    // its collection cap instead: a cell is small, but a huge array would otherwise be rendered in
-    // full before the grid is rejected.
+    // True once the current attempt can't succeed. Generated loops over repeated fields check it
+    // and stop. While try_grid collects cells, that is when grid_capped() rules the grid out.
     bool overflowed() noexcept {
         if (m_collecting) {
             return grid_capped();
@@ -303,10 +306,11 @@ public:
         return m_compact && static_cast<std::size_t>(m_buf.tellp()) > m_avail;
     }
 
-    // Writes a string value, quoted and escaped. In a probe the whole string would overflow, it
-    // writes only enough to fail it, so a long string isn't rendered once per enclosing group.
+    // Writes a string value, quoted and escaped. If the whole string can't fit in the current
+    // attempt, writes only enough of it to fail the attempt, so a long string isn't rendered once
+    // for every group around it.
     void string(std::string_view s) {
-        const std::size_t room = probe_room();
+        const std::size_t room = attempt_room();
         if (s.size() + 2 > room) {
             s = s.substr(0, room);
         }
@@ -315,9 +319,9 @@ public:
         *m_sink << '"';
     }
 
-    // Writes a bytes value as quoted hex, cut short in a probe like string().
+    // Writes a bytes value as quoted hex, cut short in an attempt like string().
     void bytes(std::string_view s) {
-        const std::size_t room = probe_room();
+        const std::size_t room = attempt_room();
         if (2 * s.size() + 2 > room) {
             s = s.substr(0, room);
         }
@@ -336,8 +340,9 @@ public:
 
     // Writes the separator before an entry: `, ` on one line, or `,`, a newline and the indent when
     // broken into lines. `first` is the group's own flag, which this clears; the first entry gets
-    // no separator.
+    // no comma, and on one line no space either.
     void entry_sep(bool& first) {
+        m_entered = true;
         if (m_compact) {
             // Collecting grid cells: an entry boundary closes the cell being built instead of
             // writing a separator, which render_grid supplies. try_grid closes the last cell once
@@ -396,6 +401,10 @@ public:
         if (skipped(name)) {
             return false;
         }
+        if (m_compact && overflowed()) {
+            m_entered = true;  // the group isn't empty, but a failed attempt needs no more of it
+            return false;
+        }
         entry_sep(first);
         key(name);
         return true;
@@ -414,18 +423,14 @@ public:
     }
 
     // Writes an object or array whose entries `body` writes: on one line if it fits, broken into
-    // lines if not. Inside a probe it renders straight into the scratch buffer. `body` can run
-    // three times, for the probe, for try_grid's collection and for the broken-up text, so it is
-    // taken by const reference and never moved from.
+    // lines if not. Inside an attempt it renders straight into the scratch buffer. `body` can run
+    // three times, for the one-line attempt, for try_grid's collection and for the broken-up text,
+    // so it is taken by const reference and never moved from.
     template <class Body>
     void group(char open_ch, char close_ch, const Body& body) {
         if (m_compact) {
             if (overflowed()) {
-                // This probe has already failed, so the body would only be thrown away. The
-                // brackets keep the buffer non-empty, which tells the caller the enclosing group
-                // has an entry.
-                *m_sink << open_ch << close_ch;
-                return;
+                return;  // the attempt has already failed, so the body would only be thrown away
             }
             // A nested group's entries aren't cells of the array being collected. Suspend
             // collection, so only the collecting body's entry_sep calls close a cell.
@@ -443,6 +448,7 @@ public:
         m_sink = &m_buf;
         m_compact = true;
         m_avail = avail;
+        m_entered = false;
         *m_sink << open_ch;
         body();
         *m_sink << close_ch;
@@ -454,9 +460,8 @@ public:
             m_column += s.size();
             return;
         }
-        // Too wide: break it into lines. The one-line form's length says whether the group is empty
-        // (just the two brackets), so an empty group still closes on the same line.
-        const bool any = s.size() > kEmptyGroupChars;
+        // Too wide: break it into lines. An empty group still closes on the same line.
+        const bool any = m_entered;
         // An array gets one more try before one entry per line: as many aligned columns as fit. An
         // object never does, since its `"key": value` entries read worse in columns. An array of
         // objects still can, as each element is one whole cell.
@@ -485,36 +490,41 @@ private:
     // ── Grid layout (arrays only) ────────────────────────────────────────────────────────────────
     // An array too wide for one line can go in aligned columns instead of one entry per line:
     // collect each entry as a cell (entry_sep marks where one ends), then use the most columns that
-    // fit. A cell that spans lines, an array past a collection cap, or room for fewer than two
-    // columns means one entry per line after all.
+    // fit. A cell that spans lines or is wider than the line, an array past a collection cap, or
+    // room for fewer than two columns means one entry per line after all.
 
-    // How many more characters make the current probe fail: what is left of the width budget, or of
-    // the grid collection's byte cap, plus one. Unlimited outside a probe.
-    std::size_t probe_room() noexcept {
+    // How many more characters make the current attempt fail, which is what is left of its budget
+    // plus one: the width left on the line, or for a grid, the line width for this cell and the
+    // collection's byte cap. Unlimited outside an attempt.
+    std::size_t attempt_room() noexcept {
         if (!m_compact) {
             return std::numeric_limits<std::size_t>::max();
         }
-        std::size_t used = static_cast<std::size_t>(m_buf.tellp());
-        std::size_t limit = m_avail;
-        if (m_collecting) {
-            used += m_cell_bytes;
-            limit = kMaxGridBytes;
+        const auto cell = static_cast<std::size_t>(m_buf.tellp());
+        if (!m_collecting) {
+            return cell <= m_avail ? m_avail - cell + 1 : 0;
         }
-        return used <= limit ? limit - used + 1 : 0;
+        const std::size_t total = m_cell_bytes + cell;
+        const std::size_t total_room = total <= kMaxGridBytes ? kMaxGridBytes - total + 1 : 0;
+        const std::size_t cell_room = cell <= m_cell_limit ? m_cell_limit - cell + 1 : 0;
+        return total_room < cell_room ? total_room : cell_room;
     }
 
-    // Whether collection has passed a cap, counting the cell still being built, so no one cell
-    // grows without bound either. Generated loops ask it to stop early and try_grid to reject the
-    // grid. The count never goes down while collecting, so a loop that stopped always gets its grid
-    // rejected, and a cut-short set of cells never reaches render_grid.
+    // Whether the grid is ruled out: a cell wider than the line, counting the one still being
+    // built, or more cells or bytes than the collection caps. Generated loops ask it to stop early
+    // and try_grid to reject the grid. Once true it stays true while collecting, so a loop that
+    // stopped always gets its grid rejected, and a cut-short set of cells never reaches
+    // render_grid.
     bool grid_capped() noexcept {
-        return m_cells.size() > kMaxGridCells ||
-               m_cell_bytes + static_cast<std::size_t>(m_buf.tellp()) > kMaxGridBytes;
+        const auto cell = static_cast<std::size_t>(m_buf.tellp());
+        return m_cell_too_wide || cell > m_cell_limit || m_cells.size() > kMaxGridCells ||
+               m_cell_bytes + cell > kMaxGridBytes;
     }
 
     // Close the cell currently in the scratch buffer and start a new one.
     void push_cell() {
         std::string cell = m_buf.str();
+        m_cell_too_wide = m_cell_too_wide || cell.size() > m_cell_limit;
         m_cell_bytes += cell.size();
         m_cells.push_back(std::move(cell));
         m_buf.str(std::string());
@@ -538,13 +548,17 @@ private:
     bool try_grid(const Body& body) {
         m_cells.clear();
         m_cell_bytes = 0;
+        // A cell wider than the line can't be in any grid.
+        const std::size_t line = static_cast<std::size_t>(m_indent + 1) * kIndentWidth;
+        m_cell_limit = m_width > line ? m_width - line : 0;
+        m_cell_too_wide = false;
         m_buf.str(std::string());
         m_buf.clear();
         m_sink = &m_buf;
         m_compact = true;
         m_collect = true;
         // Unlike m_collect, this stays set inside nested groups. While it is set, overflowed()
-        // means the collection cap, so the width never cuts a cell short.
+        // asks grid_capped(), so a cell is cut short only once the grid is ruled out.
         m_collecting = true;
         body();
         m_collecting = false;
@@ -647,27 +661,29 @@ private:
     // The collection caps: an array with more cells or bytes than this stays one entry per line.
     static constexpr std::size_t kMaxGridCells = 4096;
     static constexpr std::size_t kMaxGridBytes = std::size_t{64} * 1024;
-    static constexpr std::size_t kKeyPunctWidth = 4;    // the quotes, colon and space of `"key": `
-    static constexpr std::size_t kEmptyGroupChars = 2;  // an empty group on one line: `[]` or `{}`
+    static constexpr std::size_t kKeyPunctWidth = 4;  // the quotes, colon and space of `"key": `
 
     // The caller's stream, held for the Writer's lifetime.
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     std::ostream& m_out;
-    std::ostream* m_sink;      // where values go now: &m_out, or &m_buf during a probe
-    std::ostringstream m_buf;  // the scratch buffer for a probe
+    std::ostream* m_sink;      // where values go now: &m_out, or &m_buf during an attempt
+    std::ostringstream m_buf;  // the scratch buffer for an attempt
     std::size_t m_width;       // the line width
     const std::vector<std::string_view>*
         m_skip;               // the caller's skip paths (DumpOptions::skip), or null
-    std::size_t m_avail = 0;  // the width budget of the current probe
+    std::size_t m_avail = 0;  // the width left for the current one-line attempt
     std::size_t m_column;     // current column on the caller's stream (starts at the start indent)
     int m_indent;             // current nesting depth (starts at DumpOptions::indent)
-    bool m_compact = false;   // rendering a probe into m_buf
+    bool m_compact = false;   // rendering an attempt into m_buf
     bool m_collect = false;   // at a cell boundary: entry_sep closes a cell instead of separating
     bool m_collecting = false;  // anywhere inside a grid collection, nested groups included
+    bool m_entered = false;     // the current attempt has seen an entry: its group isn't empty
     std::string m_path;         // current dotted path prefix (no trailing dot)
     std::vector<std::size_t> m_path_stack;  // saved m_path lengths, for pop_path()
     std::vector<std::string> m_cells;       // the array entries collected for a grid
     std::size_t m_cell_bytes = 0;           // their total size, against kMaxGridBytes
+    std::size_t m_cell_limit = 0;           // the widest cell a grid could hold
+    bool m_cell_too_wide = false;           // a collected cell was wider than m_cell_limit
 };
 
 // What the generated dump headers specialize, once per message type. It is defined rather than only

@@ -56,7 +56,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus AllWire::decode(rp_Callbacks&&... rp_callb
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { return ::rapidproto::DecodeStatus::success(); }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       case ::rapidproto::raw_tag(2, ::rapidproto::WireType::I64): ++rp_c; goto rp_do_2;
       case ::rapidproto::raw_tag(3, ::rapidproto::WireType::I32): ++rp_c; goto rp_do_3;
@@ -366,7 +366,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus AllWire::G::decode(rp_Callbacks&&... rp_ca
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { return ::rapidproto::DecodeStatus::success(); }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(9, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_9;
       default: break;
     }

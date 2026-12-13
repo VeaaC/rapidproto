@@ -105,7 +105,7 @@ RP_FLATTEN inline bool ::rp::arena::collide::Option::Opt::rp_decode_into([[maybe
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -153,7 +153,7 @@ RP_FLATTEN inline bool ::rp::arena::collide::Option::U8::rp_decode_into([[maybe_
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -200,7 +200,7 @@ RP_FLATTEN inline bool ::rp::arena::collide::Option::U8::In::rp_decode_into([[ma
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -247,7 +247,7 @@ RP_FLATTEN inline bool ::rp::arena::collide::Option::U32::rp_decode_into([[maybe
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -294,7 +294,7 @@ RP_FLATTEN inline bool ::rp::arena::collide::Option::U32::In::rp_decode_into([[m
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -341,7 +341,7 @@ RP_FLATTEN inline bool ::rp::arena::collide::Option::Bool::rp_decode_into([[mayb
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_1;
       default: break;
     }
@@ -388,7 +388,7 @@ RP_FLATTEN inline bool ::rp::arena::collide::Option::Bool::In::rp_decode_into([[
   ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
   for (;;) {
     if (rp_c >= rp_cend) { break; }
-    switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
       case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
       default: break;
     }

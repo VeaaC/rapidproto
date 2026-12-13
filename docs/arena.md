@@ -327,7 +327,7 @@ struct ArenaDecodeError {
 | `StringTooLong` | reserved, never reported |
 
 For `Wire`, `wire` names the wire-format problem. `offset` is measured from where the innermost
-message or packed field begins, and `err` doesn't say which one that was. `MissingRequired` and
+message, packed field or map entry begins, and `err` doesn't say which one that was. `MissingRequired` and
 `RepeatedSingularMessage` name the field in `field_number`. `rapidproto::to_string(err)` turns all
 of this into one line of text, such as `missing required field 3`.
 

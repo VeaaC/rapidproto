@@ -362,8 +362,8 @@ public:
     // view by value, and GCC assumes the returned reference points into that temporary. It points
     // into the arena, which outlives both. Disabling the warning at this declaration silences it at
     // every call site. GCC 14's [[gnu::no_dangling]] would do the same for the class, but GCC 13
-    // ignores that attribute. The cost: indexing a view over storage that a temporary owns, as in
-    // `make_owner().values()[0]`, doesn't warn either. data(), begin() and end() return pointers,
+    // ignores that attribute. In exchange, indexing a view over storage that a temporary owns, as
+    // in `make_owner().values()[0]`, doesn't warn either. data(), begin() and end() return pointers,
     // which the warning never covers.
 #if defined(__GNUC__) && !defined(__clang__) && !defined(__NVCOMPILER) && __GNUC__ >= 13
 #pragma GCC diagnostic push
@@ -529,7 +529,8 @@ struct ArenaDecodeError {
 
     Code code = Code::None;
     WireError wire = WireError::None;  // set when code == Wire
-    // Where a Wire failure is, counted from the start of the innermost message or packed field.
+    // Where a Wire failure is, counted from the start of the innermost message, packed field or
+    // map entry.
     std::size_t offset = 0;
     std::uint32_t field_number = 0;  // for MissingRequired and RepeatedSingularMessage
 
@@ -653,9 +654,9 @@ inline constexpr bool kFixedIsNativeLE = wire::kIsLittleEndian;
 // which has room for one element per byte, and returns the element count. On a malformed varint
 // returns SIZE_MAX with `*err` set and the offset counted from `vp`.
 //
-// RP_NOINLINE because the generated decode() is flattened, and inlining this kernel at every packed
-// field would grow decode() with the field count. One instantiation per <Elem, Conv> serves every
-// field of that element type. The generated caller keeps growing the array, the loop for short
+// RP_NOINLINE because the generated decoder (each message's rp_decode_into) is flattened, and
+// inlining this kernel at every packed field would grow it with the field count. One instantiation
+// per <Elem, Conv>, that is per protobuf scalar type, serves every field of that type. The generated caller keeps growing the array, the loop for short
 // spans (decode_packed_varints_small) and the final trim inline.
 template <class Elem, class Conv>
 RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, const std::uint8_t* ve,
@@ -673,8 +674,8 @@ RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, cons
 // decode_packed_varints_large for a span under wire::kPackedKernelMinSpan, with the same contract.
 // It is the validating byte loop alone, the same loop decode_packed_varints ends with, since the
 // kernels never run on a span this short. Short packed fields are the common case, and the
-// flattened decode() inlines this loop with no call and no kernel setup. RP_FLATTEN pulls
-// read_varint into the loop, which Clang's flatten on decode() alone wouldn't reach.
+// flattened rp_decode_into inlines this loop with no call and no kernel setup. RP_FLATTEN pulls
+// read_varint into the loop, which Clang's flatten on rp_decode_into alone wouldn't reach.
 template <class Elem, class Conv>
 RP_FLATTEN std::size_t decode_packed_varints_small(const std::uint8_t* vp, const std::uint8_t* ve,
                                                    Elem* dst, ArenaDecodeError* err) noexcept {

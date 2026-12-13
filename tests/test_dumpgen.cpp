@@ -264,53 +264,72 @@ void check_hostile_stream_ignored(const std::string& text) {
     CHECK(text.find('*') == std::string::npos);  // the width and fill
 }
 
-// A chain of objects nested `depth` deep, each holding the next under "a", with `leaf` written as
-// a string (or as bytes) at the bottom. Counts how often the group bodies run and how often the
-// leaf is written in full.
+// A chain nested `depth` deep: objects that hold the next level under "a" and then `ints` integer
+// fields, or single-element arrays. The bottom level holds `leaf`, written as a string or as bytes.
+// Counts how often the group bodies run, how often the leaf is written in full and how many
+// integers are written.
 struct Chain {
     int depth = 0;
     std::string leaf;
     bool as_bytes = false;
+    bool arrays = false;
+    int ints = 0;
     int runs = 0;
     int full_leaf_writes = 0;
+    int ints_written = 0;
 
     void level(rapidproto::dump_detail::Writer& w, int d) {
-        w.group('{', '}', [&] {
+        w.group(arrays ? '[' : '{', arrays ? ']' : '}', [&] {
             ++runs;
             bool first = true;
-            if (!w.begin_field(first, "a")) {
+            if (arrays) {
+                w.entry_sep(first);
+                child(w, d);
                 return;
             }
-            if (d < depth) {
-                level(w, d + 1);
-                return;
+            if (w.begin_field(first, "a")) {
+                child(w, d);
             }
-            const auto before = w.os().tellp();
-            if (as_bytes) {
-                w.bytes(leaf);
-            } else {
-                w.string(leaf);
-            }
-            if (w.os().tellp() - before >= static_cast<std::streamoff>(leaf.size())) {
-                ++full_leaf_writes;
+            for (int i = 0; i < ints; ++i) {
+                if (w.begin_field(first, "n")) {
+                    w.os() << 12345;
+                    ++ints_written;
+                }
             }
         });
     }
+
+    void child(rapidproto::dump_detail::Writer& w, int d) {
+        if (d < depth) {
+            level(w, d + 1);
+            return;
+        }
+        const auto before = w.os().tellp();
+        if (as_bytes) {
+            w.bytes(leaf);
+        } else {
+            w.string(leaf);
+        }
+        if (w.os().tellp() - before >= static_cast<std::streamoff>(leaf.size())) {
+            ++full_leaf_writes;
+        }
+    }
 };
 
-// Dump a chain kDepth deep at width 120 and check that the leaf was written in full only once
-// and the bodies ran a number of times linear in the depth.
-void check_chain_stays_linear(bool as_bytes) {
-    constexpr int kDepth = 400;
-    Chain chain{kDepth, std::string(10000, 'w'), as_bytes};  // 'w' is 0x77, so its hex is all 7s
+// Dumps `chain` at width 120 and checks that the leaf was written in full only once, the bodies
+// ran far fewer than the depth²/2 times a chain costs when attempts don't stop at the width, and
+// the output holds every level and the leaf.
+void check_chain_stays_linear(Chain chain) {
     std::ostringstream os;
     rapidproto::dump_detail::Writer w(os, 120);
     chain.level(w, 0);
     CHECK(chain.full_leaf_writes == 1);
-    CHECK(chain.runs < 10 * (kDepth + 1));
+    CHECK(chain.runs < chain.depth * chain.depth / 10);
     const std::string out = os.str();
-    CHECK(std::count(out.begin(), out.end(), '{') == kDepth + 1);
-    const std::string leaf_text = as_bytes ? std::string(2 * chain.leaf.size(), '7') : chain.leaf;
+    CHECK(std::count(out.begin(), out.end(), chain.arrays ? '[' : '{') == chain.depth + 1);
+    // 'w' is 0x77, so its hex is all 7s.
+    const std::string leaf_text =
+        chain.as_bytes ? std::string(2 * chain.leaf.size(), '7') : chain.leaf;
     CHECK(out.find(leaf_text) != std::string::npos);
 }
 
@@ -762,10 +781,21 @@ TEST_CASE("dumpgen: an array past the cell cap falls back without dropping eleme
 TEST_CASE("dumpgen: a group too wide for one line stops its compact attempt at the width",
           "[dumpgen]") {
     // Each group is first rendered on one line and, if that's too wide, again one entry per line,
-    // where each child makes its own one-line attempt. If an attempt ran on past the width, a chain
-    // kDepth deep would run its bodies about kDepth²/2 times and write the leaf once per level.
-    check_chain_stays_linear(false);
-    check_chain_stays_linear(true);
+    // where each child makes its own one-line attempt; an array also tries a grid. If an attempt
+    // ran on past the width, a chain kDepth deep would run its bodies about kDepth²/2 times and
+    // write the leaf once per level.
+    constexpr int kDepth = 400;
+    const std::string leaf(10000, 'w');
+    check_chain_stays_linear(Chain{kDepth, leaf, false});
+    check_chain_stays_linear(Chain{kDepth, leaf, true});
+    check_chain_stays_linear(Chain{kDepth, std::string(60000, 'w'), false, true});
+
+    // An attempt that has failed skips the remaining fields of the groups it entered.
+    Chain chain{100, "w", false, false, 10};
+    std::ostringstream os;
+    rapidproto::dump_detail::Writer w(os, 120);
+    chain.level(w, 0);
+    CHECK(chain.ints_written < 2 * 10 * (chain.depth + 1));
 }
 
 TEST_CASE("dumpgen: a message with no set fields dumps as an empty object", "[dumpgen]") {

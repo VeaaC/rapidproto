@@ -487,7 +487,7 @@ inline void emit_hub_and_labels(Printer& p, std::vector<ThreadField> threaded,
     // label. A miss (multi-byte tag, unknown field, wrong wire type, or a non-minimal encoding of a
     // threaded field's tag) falls to the general path.
     p.print("if (rp_c >= rp_cend) { $e$ }\n", {{"e", on_end}});
-    p.print("switch (*rp_c) {  // peek the 1-byte tag; threaded fields jump to their label\n");
+    p.print("switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label\n");
     p.indent();
     for (const ThreadField& tf : threaded) {
         if (tf.number > kMaxOneByteTagField) {

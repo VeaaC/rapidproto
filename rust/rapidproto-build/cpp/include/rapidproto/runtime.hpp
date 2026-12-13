@@ -34,8 +34,8 @@
 
 // The `noinline` attribute on GCC and Clang, and nothing on other compilers. It keeps a function
 // out of the flattened decode functions. arena_detail::decode_packed_varints_large carries it, so
-// one copy of the packed-varint kernel serves every packed field; with GCC, flatten would otherwise
-// copy the kernel into each. So do the decoders of the messages that the generator's flatten budget
+// one copy of the packed-varint kernel per protobuf scalar type serves every packed field of that
+// type; with GCC, flatten would otherwise copy the kernel into each. So do the decoders of the messages that the generator's flatten budget
 // marks, which bounds how much of a large schema ends up in one decode function. Override it like
 // RP_FLATTEN.
 #ifndef RP_NOINLINE
@@ -138,7 +138,7 @@ inline ByteView byte_view(const std::uint8_t* data, std::size_t size) noexcept {
     return {reinterpret_cast<const char*>(data), size};
 }
 
-// The wire readers, which both decoders call for every value. Each is an inline, allocation-free
+// The wire readers, which both decoders call for every field. Each is an inline, allocation-free
 // function that takes the cursor and the end of the input and returns the cursor past what it read.
 // On malformed input it returns nullptr and writes the WireError to `*err`; the failure is at the
 // cursor the caller passed in. read_tag_or_end reports through `*state` instead. The group readers
@@ -204,7 +204,7 @@ inline constexpr bool kIsLittleEndian =
 // These kernels decode varints a 64-bit word at a time, without the per-byte continuation branch
 // that mispredicts on mixed widths, and with only multiplies, shifts and masks (no SIMD). They
 // serve packed repeated varints only. Each checks that enough of the span is left before it loads,
-// so no load reads past `end`; the scalar loop decodes the last few bytes.
+// so no load reads past `end`; the byte loop decodes whatever the kernels leave.
 
 namespace swar_detail {
 inline constexpr std::uint64_t kMSB = 0x8080808080808080ULL;   // MSB of each byte
@@ -292,7 +292,7 @@ inline const std::uint8_t* read_varint_packed(const std::uint8_t* p, const std::
 // every kernel decodes the same values.
 enum class PackedKernel : std::uint8_t {
     ByteLoop,  // the validating scalar loop: short spans, or a window of varints over 10 bytes
-    Swar,      // mixed widths, some over 5 bytes: one varint per 8-byte word, without branches
+    Swar,      // mixed widths, some over 5 bytes: one varint per 8-byte word, no per-byte branch
     Struct,    // mixed widths up to 5 bytes: one stop mask per 64-byte block, then compact7 each
     Bulk1,     // all 1 byte: widen 64 bytes at once (auto-vectorizes)
     Bulk2,     // all 2 bytes: four varints per 8-byte word
@@ -362,8 +362,7 @@ inline PackedKernel packed_strategy(const std::uint8_t* p, std::size_t span, int
 // ── Packed-varint output sinks ───────────────────────────────────────────────────────────────────
 // decode_packed_varints hands each element to a sink: put(i, raw) for one, and put2(i, r0, r1) for
 // two adjacent ones from a single load, so the two stores share one address computation. Both
-// return void, since the kernel never stops part-way through a span, which leaves the stores free
-// to vectorize. The arena decoder uses array_sink. The streaming decoder doesn't use the kernels:
+// return void, since a sink can't stop the decode, which leaves the stores free to vectorize. The arena decoder uses array_sink. The streaming decoder doesn't use the kernels:
 // it calls a handler per element, which can't vectorize.
 
 // Stores conv(raw) into the arena array at `out`.
@@ -687,8 +686,7 @@ inline const std::uint8_t* read_tag(const std::uint8_t* p, const std::uint8_t* e
 // Outcome of read_tag_or_end: a decoded tag, a clean end-of-buffer, or a malformed tag.
 enum class TagState : std::uint8_t { Tag, End, Error };
 
-// read_tag for the decode loop: it also detects the end of the input, so the loop needs no
-// `p < end` test of its own. Sets `*state` to End, Tag or Error. On Tag it writes `*out` and
+// read_tag that also reports a clean end of the input. Sets `*state` to End, Tag or Error. On Tag it writes `*out` and
 // returns the cursor past the tag; otherwise it returns `p` unchanged, with `*err` set on Error.
 inline const std::uint8_t* read_tag_or_end(const std::uint8_t* p, const std::uint8_t* end, Tag* out,
                                            WireError* err, TagState* state) noexcept {
@@ -707,7 +705,8 @@ inline const std::uint8_t* read_tag_or_end(const std::uint8_t* p, const std::uin
         }
     } else if (static_cast<std::size_t>(end - p) >= 2U &&
                static_cast<std::uint8_t>(p[1] - 1U) < 0x7FU) {
-        // A 2-byte tag, for fields 16 to 2047. p[0] continues (this is the `else`), and
+        // A 2-byte tag, for fields 16 to 2047, which this keeps off read_tag's general loop
+        // (docs/optimizations.md#fused-tag-reads). p[0] continues (this is the `else`), and
         // `p[1] - 1 < 0x7F` means p[1] is in 1..127, so it ends the varint and the value is at
         // least 128: the field is 16..2047, never 0 and in range. Only a reserved wire type can
         // still fail. Longer, non-canonical and invalid tags fall through to read_tag below.
@@ -935,7 +934,8 @@ namespace wire {
 
 // The conversion decode_packed_varints applies to each raw varint, one functor per protobuf scalar
 // type. A named type, where a lambda would be new for every field, makes the kernel instantiate
-// once per element type, shared by every field of that type and merged across translation units.
+// once per protobuf scalar type, shared by every field of that type and merged across translation
+// units.
 // The arena generator picks one through codegen::ScalarWire::packed_conv.
 struct conv_int32 {
     std::int32_t operator()(std::uint64_t r) const noexcept { return varint_to_int32(r); }
@@ -1034,7 +1034,9 @@ constexpr overloaded<std::decay_t<Fs>...> combine(Fs&&... fs) {
 // silently narrow a double field, and a `(Tag, std::optional<int32_t>)` one doesn't take an int32
 // field. A catch-all has a templated operator() and no fixed parameters: `[](auto, const auto&...)`
 // takes every field, and `[](auto, auto)` every field but a map. A handler that is generic in only
-// some parameters, such as `(auto, int32_t)` or `(Foo::id, auto)`, fails a generated static_assert.
+// some parameters, such as `(auto, int32_t)` or `(Foo::id, auto)`, fails a generated static_assert
+// if it accepts one of the message's fields. One that accepts none of them is never called, and
+// nothing reports it.
 
 // Converts to no protobuf value type, so only a templated value parameter accepts it. Probing with
 // it tells a catch-all `(auto, auto)`, which accepts it, from a partial generic `(auto, int32_t)`.
@@ -1043,8 +1045,8 @@ template <class>
 using as_generic_probe = generic_probe;  // map each value slot to a probe (preserves arity)
 
 // Stands in for a field tag type in the tag slot of a probe. It has a tag's kNumber and kName, so a
-// catch-all that reads `tag.kName` or `tag.kNumber` (the logging pattern in docs/streaming.md)
-// still compiles when probed; with generic_probe there, one with a deduced return type would not.
+// two-parameter catch-all with a deduced return type that reads `tag.kName` or `tag.kNumber` still
+// compiles when probed; with generic_probe there, it would not.
 // It converts to nothing, so a handler that pins the tag type doesn't accept it.
 struct tag_probe {
     static constexpr std::uint32_t kNumber = 0;
@@ -1117,7 +1119,8 @@ inline constexpr bool handles_one =
 
 // True when a generic handler accepts this field's (Tag, Vs...) but is no catch-all, because it
 // pins the tag or a value type, such as `(auto, int32_t)` or `(Foo::id, auto)`. A generated
-// static_assert rejects it for each handler, since it could silently convert a value. The test
+// static_assert rejects it for each handler, since the dispatch, which takes only exact types,
+// would otherwise never call it. The test
 // tries lvalue value arguments as well, so `(auto, auto&)`, which the catch-all probe rejects
 // because a decoded value is a prvalue, is reported here instead of being skipped silently.
 template <class Cb, class Tag, class... Vs>
