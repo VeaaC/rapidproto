@@ -3,7 +3,9 @@
 // Streaming-decoder code generator: turns one analyzed FileNode into the C++ header text a
 // consumer includes to decode that file's messages.
 
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "rapidproto/ast.hpp"
@@ -38,5 +40,10 @@ std::string generate_header(const FileNode& file, const std::vector<FileNode>& a
 // Convenience for a self-contained file with no cross-file type references (only `file` is
 // indexed).
 std::string generate_header(const FileNode& file);
+
+// Two sibling messages in `file`, at any depth, that each need the other defined first in the
+// streaming header, or nullopt. No order of them compiles, so rapidprotoc refuses the schema.
+std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_cycle(
+    const FileNode& file);
 
 }  // namespace rapidproto::streamgen

@@ -245,25 +245,25 @@ void emit_map_arm(Printer& printer, const CppNameTable& symbols, const MapFieldN
     printer.outdent();
 }
 
-// Every message or enum `message`'s subtree references, by FQN. Each appears in a field tag's
-// `using Value = <type>`. Naming a type NESTED inside a sibling needs that sibling complete (a nested
+// Every message `message`'s subtree references, by FQN. Each appears in a field tag's
+// `using Value = <type>`. Enums are named through the common header, so they order nothing. Naming a type NESTED inside a sibling needs that sibling complete (a nested
 // type has no out-of-class forward declaration), so the sibling must be emitted first; a direct-sibling
 // reference needs only the forward declaration, so depends_on only orders on a strictly-nested target.
 void collect_referenced_types(const MessageNode& message, std::unordered_set<std::string>& out) {
     for (const auto& field : message.fields) {
-        if (field.is_message_type || field.is_enum_type) {
+        if (field.is_message_type) {
             out.insert(field.resolved_type_fqn);
         }
     }
     for (const auto& oneof : message.oneofs) {
         for (const auto& field : oneof.fields) {
-            if (field.is_message_type || field.is_enum_type) {
+            if (field.is_message_type) {
                 out.insert(field.resolved_type_fqn);
             }
         }
     }
     for (const auto& map : message.map_fields) {
-        if (!map.resolved_value_type_fqn.empty()) {  // a message or enum map value
+        if (map.value_is_message) {
             out.insert(map.resolved_value_type_fqn);
         }
     }
@@ -276,7 +276,9 @@ void collect_referenced_types(const MessageNode& message, std::unordered_set<std
 // under a sibling forces ordering (it needs that sibling complete to be named); a direct sibling is
 // covered by its forward declaration, cycles included. Acyclic except for inherently-uncompilable
 // schemas (two siblings each naming a type nested in the other), which the active-set guard breaks.
-std::vector<const MessageNode*> ordered_siblings(const std::vector<MessageNode>& siblings) {
+std::vector<const MessageNode*> ordered_siblings(
+    const std::vector<MessageNode>& siblings,
+    std::optional<std::pair<const MessageNode*, const MessageNode*>>* cycle = nullptr) {
     std::vector<std::unordered_set<std::string>> refs(siblings.size());
     for (std::size_t i = 0; i < siblings.size(); ++i) {
         collect_referenced_types(siblings[i], refs[i]);
@@ -289,7 +291,25 @@ std::vector<const MessageNode*> ordered_siblings(const std::vector<MessageNode>&
                    t[root.size()] == '.';
         });
     };
-    return codegen::topo_order_siblings(siblings, depends_on);
+    std::vector<const MessageNode*> order = codegen::topo_order_siblings(siblings, depends_on);
+    if (cycle != nullptr) {
+        *cycle = codegen::find_order_violation(siblings, order, depends_on);
+    }
+    return order;
+}
+
+// The first pair of sibling messages, at any depth, that each need the other defined first.
+std::optional<std::pair<const MessageNode*, const MessageNode*>> sibling_order_cycle(
+    const std::vector<MessageNode>& siblings) {
+    std::optional<std::pair<const MessageNode*, const MessageNode*>> cycle;
+    ordered_siblings(siblings, &cycle);
+    for (const MessageNode& message : siblings) {
+        if (cycle.has_value()) {
+            break;
+        }
+        cycle = sibling_order_cycle(message.nested_messages);
+    }
+    return cycle;
 }
 
 // Emit the struct shell: constructor, nested enums/messages, field tags, the decode() DECLARATION,
@@ -837,6 +857,11 @@ std::string generate_header(const FileNode& file) {
     return generate_header(
         file, build_cpp_names(file, {}, codegen::effective_ns_prefix({}),
                               std::string(codegen::kStreamRoot)));  // single-file table
+}
+
+std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_cycle(
+    const FileNode& file) {
+    return sibling_order_cycle(file.messages);
 }
 
 }  // namespace rapidproto::streamgen

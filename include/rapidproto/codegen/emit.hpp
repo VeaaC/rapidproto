@@ -10,9 +10,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "rapidproto/ast.hpp"
@@ -261,8 +263,9 @@ inline void emit_dispatch_guards(Printer& printer, const std::string& pack, cons
 
 // Order sibling messages so every type that must be visible before a sibling's definition is
 // emitted first: post-order DFS over the "B must precede A" edges `depends_on(a, b)` answers.
-// Acyclic for valid schemas; the active-set guard breaks any cycle, which only an
-// inherently-uncompilable schema can form (two siblings each naming a type nested in the other).
+// A cycle means two siblings each need the other defined first, as when each uses a type nested in
+// the other; no order compiles then, and rapidprotoc refuses the schema (find_order_violation).
+// The active-set guard still breaks it.
 // Iterative (a frame is {node, next candidate to scan}): the dependency-chain length is unbounded
 // in a protoc-valid schema, so recursing per edge could overflow the native stack.
 template <class DependsOn>
@@ -304,6 +307,32 @@ std::vector<const MessageNode*> topo_order_siblings(const std::vector<MessageNod
         }
     }
     return order;
+}
+
+// Two siblings where the first comes before the second in `order`, topo_order_siblings' result,
+// yet needs the second defined first, or nullopt. topo_order_siblings misplaces a sibling only to
+// break a cycle, so such a pair exists exactly when the siblings form one, and both are on it.
+template <class DependsOn>
+std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_violation(
+    const std::vector<MessageNode>& siblings, const std::vector<const MessageNode*>& order,
+    const DependsOn& depends_on) {
+    std::vector<std::size_t> index(order.size());
+    for (std::size_t p = 0; p < order.size(); ++p) {
+        for (std::size_t s = 0; s < siblings.size(); ++s) {
+            if (&siblings[s] == order[p]) {
+                index[p] = s;
+                break;
+            }
+        }
+    }
+    for (std::size_t p = 0; p < order.size(); ++p) {
+        for (std::size_t q = p + 1; q < order.size(); ++q) {
+            if (depends_on(index[p], index[q])) {
+                return std::make_pair(order[p], order[q]);
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------

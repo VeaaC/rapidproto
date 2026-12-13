@@ -388,6 +388,9 @@ private:
         if (plan.union_align == 0) {
             plan.union_align = 1;
         }
+        // A union's size is a multiple of its alignment, as the compiler lays it out.
+        plan.union_size =
+            (plan.union_size + plan.union_align - 1) / plan.union_align * plan.union_align;
         return plan;
     }
 

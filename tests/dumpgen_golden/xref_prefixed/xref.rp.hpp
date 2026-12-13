@@ -23,6 +23,8 @@ class Nested;
 class FwdMsg;
 class CousinA;
 class CousinB;
+class Left;
+class Right;
 class ReservedNames;
 class IntWrap;
 class BoolWrap;
@@ -304,6 +306,84 @@ class CousinA {
   static bool rp_decode_into(CousinA& out, ::rapidproto::ByteView body, ::rapidproto::Arena& arena, int depth, ::rapidproto::ArenaDecodeError* err) noexcept;
 };
 static_assert(::std::is_trivially_destructible_v<CousinA>);
+
+class Left {
+ public:
+  class Leaf;
+  class Leaf {
+   public:
+    std::int32_t v() const noexcept { return m_v; }
+    [[nodiscard]] static const Leaf* decode(::rapidproto::ByteView input, ::rapidproto::Arena& arena, ::rapidproto::ArenaDecodeError* err = nullptr) noexcept;
+   private:
+    template <class rp_T> friend bool ::rapidproto::arena_detail::decode_into(rp_T&, ::rapidproto::ByteView, ::rapidproto::Arena&, int, ::rapidproto::ArenaDecodeError*) noexcept;
+    static bool rp_decode_into(Leaf& out, ::rapidproto::ByteView body, ::rapidproto::Arena& arena, int depth, ::rapidproto::ArenaDecodeError* err) noexcept;
+    std::int32_t m_v;
+  };
+  struct Pick {
+    struct chosen { using Value = ::pfx::common::xr::Right::Side; };
+  };
+  struct By_nameEntry {
+    std::string_view key() const noexcept { return rp_key.view(); }
+    ::pfx::common::xr::Right::Side value() const noexcept { return rp_value; }
+    friend class Left;
+   private:
+    ::rapidproto::ArenaString rp_key;
+    ::pfx::common::xr::Right::Side rp_value;
+  };
+  ::pfx::common::xr::Right::Side side() const noexcept { return m_side; }
+  ::rapidproto::ArrayView<::pfx::common::xr::Right::Side> sides() const noexcept { return m_sides; }
+  ::rapidproto::MapView<By_nameEntry> by_name() const noexcept { return m_by_name; }
+  template <class... rp_Fs> void pick(rp_Fs&&... rp_fs) const {
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, Pick::chosen, typename Pick::chosen::Value>)) <= 1U, "oneof member 'Left::Pick::chosen' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, Pick::chosen, typename Pick::chosen::Value>)) <= 1U, "oneof member 'Left::Pick::chosen' is matched by more than one catch-all handler");
+    static_assert((true && ... && !::rapidproto::is_partial_generic<rp_Fs, Pick::chosen, typename Pick::chosen::Value>), "a handler for oneof member 'Left::Pick::chosen' is partially generic; take (Left::Pick::chosen, Left::Pick::chosen::Value), or write a catch-all (auto, auto) -> void");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, Pick::chosen, typename Pick::chosen::Value> && !::rapidproto::specifically_handles<rp_Fs, Pick::chosen, typename Pick::chosen::Value>)), "a handler for oneof member 'Left::Pick::chosen' has the wrong value type (expected Left::Pick::chosen::Value)");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::specifically_handles<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Left::pick' has more than one handler");
+    static_assert((0U + ... + static_cast<unsigned>(::rapidproto::is_catch_all<rp_Fs, std::monostate>)) <= 1U, "the unset case of oneof 'Left::pick' is matched by more than one catch-all handler");
+    static_assert((true && ... && !(::rapidproto::targets<rp_Fs, std::monostate> && !::rapidproto::specifically_handles<rp_Fs, std::monostate>)), "a handler for the unset case of oneof 'Left::pick' must take exactly (std::monostate)");
+    static_assert((true && ... && !::rapidproto::is_stray_handler<rp_Fs, Pick::chosen, std::monostate>), "a handler matches no member of oneof 'Left::pick'");
+    auto rp_d = ::rapidproto::combine(static_cast<rp_Fs&&>(rp_fs)...);
+    switch (m_rp_pick_case) {
+      case 1:
+        if constexpr ((false || ... || ::rapidproto::handles_one<rp_Fs, Pick::chosen, typename Pick::chosen::Value>)) {
+        ::rapidproto::invoke_handler(rp_d, Pick::chosen{}, m_rp_pick.chosen);
+        }
+        break;
+      default:
+        if constexpr ((false || ... || ::rapidproto::handles_one<rp_Fs, std::monostate>)) {
+        ::rapidproto::invoke_handler(rp_d, std::monostate{});
+        }
+        break;
+    }
+  }
+  [[nodiscard]] static const Left* decode(::rapidproto::ByteView input, ::rapidproto::Arena& arena, ::rapidproto::ArenaDecodeError* err = nullptr) noexcept;
+ private:
+  template <class rp_T> friend bool ::rapidproto::arena_detail::decode_into(rp_T&, ::rapidproto::ByteView, ::rapidproto::Arena&, int, ::rapidproto::ArenaDecodeError*) noexcept;
+  static bool rp_decode_into(Left& out, ::rapidproto::ByteView body, ::rapidproto::Arena& arena, int depth, ::rapidproto::ArenaDecodeError* err) noexcept;
+  union rp_pick_union {
+    ::pfx::common::xr::Right::Side chosen;
+    rp_pick_union() noexcept {}
+  };
+  ::rapidproto::ArrayView<::pfx::common::xr::Right::Side> m_sides;
+  ::rapidproto::MapView<By_nameEntry> m_by_name;
+  ::pfx::common::xr::Right::Side m_side;
+  rp_pick_union m_rp_pick;
+  std::uint8_t m_rp_pick_case;
+};
+static_assert(::std::is_trivially_destructible_v<Left>);
+
+class Right {
+ public:
+  using Side = ::pfx::common::xr::Right::Side;
+  const ::pfx::arena::xr::Left::Leaf* leaf() const noexcept { return (m_rp_mask & (std::uint8_t{1} << 0)) != 0 ? &m_leaf : nullptr; }
+  [[nodiscard]] static const Right* decode(::rapidproto::ByteView input, ::rapidproto::Arena& arena, ::rapidproto::ArenaDecodeError* err = nullptr) noexcept;
+ private:
+  template <class rp_T> friend bool ::rapidproto::arena_detail::decode_into(rp_T&, ::rapidproto::ByteView, ::rapidproto::Arena&, int, ::rapidproto::ArenaDecodeError*) noexcept;
+  static bool rp_decode_into(Right& out, ::rapidproto::ByteView body, ::rapidproto::Arena& arena, int depth, ::rapidproto::ArenaDecodeError* err) noexcept;
+  ::pfx::arena::xr::Left::Leaf m_leaf;
+  std::uint8_t m_rp_mask;
+};
+static_assert(::std::is_trivially_destructible_v<Right>);
 
 class ReservedNames {
  public:
@@ -1468,6 +1548,272 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::CousinA::Use::rp_decode_int
 inline const ::pfx::arena::xr::CousinA::Use* ::pfx::arena::xr::CousinA::Use::decode(::rapidproto::ByteView input, ::rapidproto::Arena& arena, ::rapidproto::ArenaDecodeError* err) noexcept {
   if (input.size() > UINT32_MAX) { ::rapidproto::rp_fail_input_too_large(err); return nullptr; }
   ::pfx::arena::xr::CousinA::Use* const rp_root = arena.create<::pfx::arena::xr::CousinA::Use>();
+  if (rp_root == nullptr) { ::rapidproto::rp_fail_oom(err); return nullptr; }
+  if (!rp_decode_into(*rp_root, input, arena, 0, err)) { return nullptr; }
+  return rp_root;
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): generated field dispatch
+RP_FLATTEN inline bool ::pfx::arena::xr::Left::rp_decode_into([[maybe_unused]] ::pfx::arena::xr::Left& out, ::rapidproto::ByteView body, [[maybe_unused]] ::rapidproto::Arena& arena, int depth, ::rapidproto::ArenaDecodeError* err) noexcept {
+  if (depth > ::rapidproto::kMaxDecodeDepth) { ::rapidproto::rp_fail_recursion(err); return false; }
+  ::pfx::common::xr::Right::Side* rp_acc_sides = nullptr;
+  std::size_t rp_n_sides = 0;
+  std::size_t rp_cap_sides = 0;
+  const auto rp_slot_sides = [&]() noexcept -> ::pfx::common::xr::Right::Side* {
+    if (rp_n_sides == rp_cap_sides) {
+      const std::size_t rp_nc = rp_cap_sides == 0 ? std::size_t{4} : rp_cap_sides * 2;
+      ::pfx::common::xr::Right::Side* const rp_nb = arena.allocate_array<::pfx::common::xr::Right::Side>(rp_nc);
+      if (rp_nb == nullptr) { return nullptr; }
+      for (std::size_t rp_i = 0; rp_i < rp_n_sides; ++rp_i) { rp_nb[rp_i] = rp_acc_sides[rp_i]; }
+      rp_acc_sides = rp_nb;
+      rp_cap_sides = rp_nc;
+    }
+    return &rp_acc_sides[rp_n_sides++];
+  };
+  By_nameEntry* rp_acc_by_name = nullptr;
+  std::size_t rp_n_by_name = 0;
+  std::size_t rp_cap_by_name = 0;
+  const auto rp_slot_by_name = [&]() noexcept -> By_nameEntry* {
+    if (rp_n_by_name == rp_cap_by_name) {
+      const std::size_t rp_nc = rp_cap_by_name == 0 ? std::size_t{4} : rp_cap_by_name * 2;
+      By_nameEntry* const rp_nb = arena.allocate_array<By_nameEntry>(rp_nc);
+      if (rp_nb == nullptr) { return nullptr; }
+      for (std::size_t rp_i = 0; rp_i < rp_n_by_name; ++rp_i) { rp_nb[rp_i] = rp_acc_by_name[rp_i]; }
+      rp_acc_by_name = rp_nb;
+      rp_cap_by_name = rp_nc;
+    }
+    return &rp_acc_by_name[rp_n_by_name++];
+  };
+  const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(body);
+  const std::uint8_t* const rp_cend = rp_c + body.size();
+  ::rapidproto::Tag rp_tag{};
+  ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
+  for (;;) {
+    if (rp_c >= rp_cend) { break; }
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
+      case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
+      case ::rapidproto::raw_tag(2, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_2;
+      case ::rapidproto::raw_tag(2, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_2_p;
+      case ::rapidproto::raw_tag(4, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_4;
+      default: break;
+    }
+    goto rp_field_general;
+    rp_do_1: {
+      std::uint64_t rp_raw = 0;
+      const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      rp_c = rp_np;
+      out.m_side = static_cast<::pfx::common::xr::Right::Side>(::rapidproto::varint_to_int32(rp_raw));
+      if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_2_p; }
+      if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(4, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_4; }
+      continue;
+    }
+    rp_do_2: {
+      ::pfx::common::xr::Right::Side* const rp_slot = rp_slot_sides();
+      if (rp_slot == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
+      std::uint64_t rp_raw = 0;
+      const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      rp_c = rp_np;
+      *rp_slot = static_cast<::pfx::common::xr::Right::Side>(::rapidproto::varint_to_int32(rp_raw));
+      if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_2; }  // another element of the same field
+      if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(4, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_4; }
+      continue;
+    }
+    rp_do_2_p: {
+      ::rapidproto::ByteView rp_p;
+      { const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_p, &rp_we); if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; } rp_c = rp_np; }
+      const std::size_t rp_ub = rp_p.size();
+      if (rp_ub != 0 && rp_cap_sides < rp_n_sides + rp_ub) {
+        const std::size_t rp_nc = rp_n_sides + rp_ub;
+        ::pfx::common::xr::Right::Side* const rp_nb = arena.allocate_array<::pfx::common::xr::Right::Side>(rp_nc);
+        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
+        for (std::size_t rp_i = 0; rp_i < rp_n_sides; ++rp_i) { rp_nb[rp_i] = rp_acc_sides[rp_i]; }
+        rp_acc_sides = rp_nb;
+        rp_cap_sides = rp_nc;
+      }
+      const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
+      const std::uint8_t* const rp_ve = rp_vp + rp_p.size();
+      if (rp_p.size() >= ::rapidproto::wire::kPackedKernelMinSpan) {
+        const std::size_t rp_dc = ::rapidproto::arena_detail::decode_packed_varints_large<::pfx::common::xr::Right::Side, ::rapidproto::wire::conv_enum<::pfx::common::xr::Right::Side>>(rp_vp, rp_ve, rp_acc_sides + rp_n_sides, err);
+        if (rp_dc == static_cast<std::size_t>(-1)) { return false; }
+        rp_n_sides += rp_dc;
+      } else {
+        const std::size_t rp_dc = ::rapidproto::arena_detail::decode_packed_varints_small<::pfx::common::xr::Right::Side, ::rapidproto::wire::conv_enum<::pfx::common::xr::Right::Side>>(rp_vp, rp_ve, rp_acc_sides + rp_n_sides, err);
+        if (rp_dc == static_cast<std::size_t>(-1)) { return false; }
+        rp_n_sides += rp_dc;
+      }
+      arena.shrink_last(rp_acc_sides, rp_cap_sides * sizeof(::pfx::common::xr::Right::Side), rp_n_sides * sizeof(::pfx::common::xr::Right::Side));
+      rp_cap_sides = rp_n_sides;
+      if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(4, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_4; }
+      continue;
+    }
+    rp_do_4: {
+      std::uint64_t rp_raw = 0;
+      const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      rp_c = rp_np;
+      out.m_rp_pick.chosen = static_cast<::pfx::common::xr::Right::Side>(::rapidproto::varint_to_int32(rp_raw));
+      out.m_rp_pick_case = 1;
+      continue;
+    }
+    rp_field_general:;
+    ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
+    const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
+    if (rp_state == ::rapidproto::wire::TagState::End) { break; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+    rp_c = rp_tp;
+    switch (rp_tag.field_number) {
+      case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_1; } break; }
+      case 2: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_2; } if (rp_tag.wire_type == ::rapidproto::WireType::Len) { goto rp_do_2_p; } break; }
+      case 3: {
+        if (rp_tag.wire_type == ::rapidproto::WireType::Len) {
+          ::rapidproto::ByteView rp_ent;
+          { const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_ent, &rp_we); if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; } rp_c = rp_np; }
+          By_nameEntry* const rp_slot = rp_slot_by_name();
+          if (rp_slot == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
+          *rp_slot = By_nameEntry{};
+          const std::uint8_t* rp_ec = ::rapidproto::wire::byte_ptr(rp_ent);
+          const std::uint8_t* const rp_ee = rp_ec + rp_ent.size();
+          ::rapidproto::Tag rp_et{};
+          for (;;) {
+            ::rapidproto::wire::TagState rp_st = ::rapidproto::wire::TagState::End;
+            const std::uint8_t* const rp_etp = ::rapidproto::wire::read_tag_or_end(rp_ec, rp_ee, &rp_et, &rp_we, &rp_st);
+            if (rp_st == ::rapidproto::wire::TagState::End) { break; }
+            if (rp_st == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_ec - ::rapidproto::wire::byte_ptr(rp_ent))); return false; }
+            rp_ec = rp_etp;
+            if (rp_et.field_number == 1 && rp_et.wire_type == ::rapidproto::WireType::Len) {
+              ::rapidproto::ByteView rp_v;
+              const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_ec, rp_ee, &rp_v, &rp_we);
+              if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_ec - ::rapidproto::wire::byte_ptr(rp_ent))); return false; }
+              rp_ec = rp_np;
+              rp_slot->rp_key = ::rapidproto::ArenaString::make(rp_v, arena);
+            } else if (rp_et.field_number == 2 && rp_et.wire_type == ::rapidproto::WireType::Varint) {
+              std::uint64_t rp_raw = 0;
+              const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_ec, rp_ee, &rp_raw, &rp_we);
+              if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_ec - ::rapidproto::wire::byte_ptr(rp_ent))); return false; }
+              rp_ec = rp_np;
+              rp_slot->rp_value = static_cast<::pfx::common::xr::Right::Side>(::rapidproto::varint_to_int32(rp_raw));
+            } else {
+              std::size_t rp_fo = 0;
+              const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_ec, rp_ee, ::rapidproto::wire::byte_ptr(rp_ent), rp_et, 0, &rp_we, &rp_fo);
+              if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; }
+              rp_ec = rp_sp;
+            }
+          }
+          continue;
+        }
+        break;
+      }
+      case 4: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_4; } break; }
+      default: break;
+    }
+    std::size_t rp_fo = 0;
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(body), rp_tag, 0, &rp_we, &rp_fo);
+    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; }
+    rp_c = rp_sp;
+  }
+  out.m_sides = ::rapidproto::ArrayView<::pfx::common::xr::Right::Side>(rp_acc_sides, rp_n_sides);
+  out.m_by_name = ::rapidproto::MapView<By_nameEntry>(::rapidproto::ArrayView<By_nameEntry>(rp_acc_by_name, rp_n_by_name));
+  return true;
+}
+inline const ::pfx::arena::xr::Left* ::pfx::arena::xr::Left::decode(::rapidproto::ByteView input, ::rapidproto::Arena& arena, ::rapidproto::ArenaDecodeError* err) noexcept {
+  if (input.size() > UINT32_MAX) { ::rapidproto::rp_fail_input_too_large(err); return nullptr; }
+  ::pfx::arena::xr::Left* const rp_root = arena.create<::pfx::arena::xr::Left>();
+  if (rp_root == nullptr) { ::rapidproto::rp_fail_oom(err); return nullptr; }
+  if (!rp_decode_into(*rp_root, input, arena, 0, err)) { return nullptr; }
+  return rp_root;
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): generated field dispatch
+RP_FLATTEN inline bool ::pfx::arena::xr::Left::Leaf::rp_decode_into([[maybe_unused]] ::pfx::arena::xr::Left::Leaf& out, ::rapidproto::ByteView body, [[maybe_unused]] ::rapidproto::Arena& arena, int depth, ::rapidproto::ArenaDecodeError* err) noexcept {
+  if (depth > ::rapidproto::kMaxDecodeDepth) { ::rapidproto::rp_fail_recursion(err); return false; }
+  const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(body);
+  const std::uint8_t* const rp_cend = rp_c + body.size();
+  ::rapidproto::Tag rp_tag{};
+  ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
+  for (;;) {
+    if (rp_c >= rp_cend) { break; }
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
+      case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Varint): ++rp_c; goto rp_do_1;
+      default: break;
+    }
+    goto rp_field_general;
+    rp_do_1: {
+      std::uint64_t rp_raw = 0;
+      const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      rp_c = rp_np;
+      out.m_v = ::rapidproto::varint_to_int32(rp_raw);
+      continue;
+    }
+    rp_field_general:;
+    ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
+    const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
+    if (rp_state == ::rapidproto::wire::TagState::End) { break; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+    rp_c = rp_tp;
+    switch (rp_tag.field_number) {
+      case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_1; } break; }
+      default: break;
+    }
+    std::size_t rp_fo = 0;
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(body), rp_tag, 0, &rp_we, &rp_fo);
+    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; }
+    rp_c = rp_sp;
+  }
+  return true;
+}
+inline const ::pfx::arena::xr::Left::Leaf* ::pfx::arena::xr::Left::Leaf::decode(::rapidproto::ByteView input, ::rapidproto::Arena& arena, ::rapidproto::ArenaDecodeError* err) noexcept {
+  if (input.size() > UINT32_MAX) { ::rapidproto::rp_fail_input_too_large(err); return nullptr; }
+  ::pfx::arena::xr::Left::Leaf* const rp_root = arena.create<::pfx::arena::xr::Left::Leaf>();
+  if (rp_root == nullptr) { ::rapidproto::rp_fail_oom(err); return nullptr; }
+  if (!rp_decode_into(*rp_root, input, arena, 0, err)) { return nullptr; }
+  return rp_root;
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): generated field dispatch
+RP_FLATTEN inline bool ::pfx::arena::xr::Right::rp_decode_into([[maybe_unused]] ::pfx::arena::xr::Right& out, ::rapidproto::ByteView body, [[maybe_unused]] ::rapidproto::Arena& arena, int depth, ::rapidproto::ArenaDecodeError* err) noexcept {
+  if (depth > ::rapidproto::kMaxDecodeDepth) { ::rapidproto::rp_fail_recursion(err); return false; }
+  const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(body);
+  const std::uint8_t* const rp_cend = rp_c + body.size();
+  ::rapidproto::Tag rp_tag{};
+  ::rapidproto::WireError rp_we = ::rapidproto::WireError::None;
+  for (;;) {
+    if (rp_c >= rp_cend) { break; }
+    switch (*rp_c) {  // peek the 1-byte tag and jump to its field's label
+      case ::rapidproto::raw_tag(1, ::rapidproto::WireType::Len): ++rp_c; goto rp_do_1;
+      default: break;
+    }
+    goto rp_field_general;
+    rp_do_1: {
+      if ((out.m_rp_mask & (std::uint8_t{1} << 0)) != 0) { ::rapidproto::rp_fail_repeated_singular(err, 1); return false; }
+      ::rapidproto::ByteView rp_v;
+      { const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_v, &rp_we); if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; } rp_c = rp_np; }
+      if (!::rapidproto::arena_detail::decode_into(out.m_leaf, rp_v, arena, depth + 1, err)) { return false; }
+      out.m_rp_mask = static_cast<std::uint8_t>(out.m_rp_mask | (std::uint8_t{1} << 0));
+      continue;
+    }
+    rp_field_general:;
+    ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
+    const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
+    if (rp_state == ::rapidproto::wire::TagState::End) { break; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+    rp_c = rp_tp;
+    switch (rp_tag.field_number) {
+      case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Len) { goto rp_do_1; } break; }
+      default: break;
+    }
+    std::size_t rp_fo = 0;
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(body), rp_tag, 0, &rp_we, &rp_fo);
+    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; }
+    rp_c = rp_sp;
+  }
+  return true;
+}
+inline const ::pfx::arena::xr::Right* ::pfx::arena::xr::Right::decode(::rapidproto::ByteView input, ::rapidproto::Arena& arena, ::rapidproto::ArenaDecodeError* err) noexcept {
+  if (input.size() > UINT32_MAX) { ::rapidproto::rp_fail_input_too_large(err); return nullptr; }
+  ::pfx::arena::xr::Right* const rp_root = arena.create<::pfx::arena::xr::Right>();
   if (rp_root == nullptr) { ::rapidproto::rp_fail_oom(err); return nullptr; }
   if (!rp_decode_into(*rp_root, input, arena, 0, err)) { return nullptr; }
   return rp_root;

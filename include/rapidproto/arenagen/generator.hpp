@@ -8,8 +8,10 @@
 // presence/value flags, read-only value/optional accessors, and a static decode() entry point.
 // Generated code depends only on the header-only arena runtime (rapidproto/arena_runtime.hpp).
 
+#include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "rapidproto/arenagen/layout.hpp"
@@ -67,5 +69,10 @@ std::string generate_header(const FileNode& file, const codegen::CppNameTable& n
 // instead build names/layouts once and use the (file, names, layouts) overload per file.
 std::string generate_header(const FileNode& file, const ResolvedFileSet& set,
                             const SymbolTable& symbols, const std::string& namespace_prefix = {});
+
+// Two sibling messages in `file`, at any depth, that each need the other defined first in the arena
+// header, or nullopt. No order of them compiles, so rapidprotoc refuses the schema.
+std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_cycle(
+    const FileNode& file, const LayoutSet& layouts);
 
 }  // namespace rapidproto::arenagen

@@ -51,6 +51,14 @@ inline const char* rp_dump_enum_name(::pfx::common::xr::CousinB::Tag rp_e) {
   return nullptr;  // unknown (open enum): the caller renders UNKNOWN(<n>)
 }
 
+inline const char* rp_dump_enum_name(::pfx::common::xr::Right::Side rp_e) {
+  switch (static_cast<std::int32_t>(rp_e)) {
+    case 0: return "LOW";
+    case 1: return "HIGH";
+  }
+  return nullptr;  // unknown (open enum): the caller renders UNKNOWN(<n>)
+}
+
 }  // namespace rapidproto::dump_detail
 
 namespace pfx::arena::xr {
@@ -72,6 +80,9 @@ inline void rp_dump_write(const ::pfx::arena::xr::CousinA::Use& m, ::rapidproto:
 inline void rp_dump_write(const ::pfx::arena::xr::CousinA& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::CousinB::Thing& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::CousinB& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::pfx::arena::xr::Left::Leaf& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::pfx::arena::xr::Left& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::pfx::arena::xr::Right& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::ReservedNames& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::IntWrap& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::BoolWrap& m, ::rapidproto::dump_detail::Writer& w);
@@ -444,6 +455,88 @@ inline void rp_dump_write(const ::pfx::arena::xr::CousinB& m, ::rapidproto::dump
   });
 }
 
+inline void rp_dump_write(const ::pfx::arena::xr::Left::Leaf& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (const auto rp_v = m.v(); rp_v != decltype(rp_v){}) {
+      if (w.begin_field(rp_first, "v")) {
+        ::rapidproto::dump_detail::write_int(w.os(), rp_v);
+      }
+    }
+    (void)rp_first;
+  });
+}
+
+inline void rp_dump_write(const ::pfx::arena::xr::Left& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (const auto rp_v = m.side(); rp_v != decltype(rp_v){}) {
+      if (w.begin_field(rp_first, "side")) {
+        { const auto rp_e = rp_v;
+        if (const char* rp_nm = ::rapidproto::dump_detail::rp_dump_enum_name(rp_e)) { w.os() << '"' << rp_nm << '"'; }
+        else { w.os() << "\"UNKNOWN("; ::rapidproto::dump_detail::write_int(w.os(), static_cast<std::int32_t>(rp_e)); w.os() << ")\""; } }
+      }
+    }
+    if (const auto& rp_r = m.sides(); !rp_r.empty()) {
+      if (w.begin_field(rp_first, "sides")) {
+        w.group('[', ']', [&] {
+          bool rp_efirst = true;
+          for (const auto& rp_el : rp_r) {
+            w.entry_sep(rp_efirst);
+            { const auto rp_e = rp_el;
+            if (const char* rp_nm = ::rapidproto::dump_detail::rp_dump_enum_name(rp_e)) { w.os() << '"' << rp_nm << '"'; }
+            else { w.os() << "\"UNKNOWN("; ::rapidproto::dump_detail::write_int(w.os(), static_cast<std::int32_t>(rp_e)); w.os() << ")\""; } }
+            if (w.overflowed()) { break; }
+          }
+        });
+      }
+    }
+    if (const auto& rp_mp = m.by_name(); !rp_mp.empty()) {
+      if (w.begin_field(rp_first, "by_name")) {
+        w.group('{', '}', [&] {
+          bool rp_efirst = true;
+          for (const auto& rp_ent : rp_mp) {
+            w.entry_sep(rp_efirst);
+            w.string(rp_ent.key()); w.os() << ": ";
+            { const auto rp_e = rp_ent.value();
+            if (const char* rp_nm = ::rapidproto::dump_detail::rp_dump_enum_name(rp_e)) { w.os() << '"' << rp_nm << '"'; }
+            else { w.os() << "\"UNKNOWN("; ::rapidproto::dump_detail::write_int(w.os(), static_cast<std::int32_t>(rp_e)); w.os() << ")\""; } }
+            if (w.overflowed()) { break; }
+          }
+        });
+      }
+    }
+    m.pick([&](auto rp_tag, const auto& rp_v) {
+      using rp_Tag = std::decay_t<decltype(rp_tag)>;
+      if constexpr (std::is_same_v<rp_Tag, ::pfx::arena::xr::Left::Pick::chosen>) {
+        if (w.begin_field(rp_first, "chosen")) {
+          { const auto rp_e = rp_v;
+          if (const char* rp_nm = ::rapidproto::dump_detail::rp_dump_enum_name(rp_e)) { w.os() << '"' << rp_nm << '"'; }
+          else { w.os() << "\"UNKNOWN("; ::rapidproto::dump_detail::write_int(w.os(), static_cast<std::int32_t>(rp_e)); w.os() << ")\""; } }
+        }
+      }
+    });
+    (void)rp_first;
+  });
+}
+
+inline void rp_dump_write(const ::pfx::arena::xr::Right& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (const auto* rp_p = m.leaf()) {
+      if (w.begin_field(rp_first, "leaf")) {
+        w.push_path("leaf");
+        ::pfx::arena::xr::rp_dump_detail::rp_dump_write(*rp_p, w);
+        w.pop_path();
+      }
+    }
+    (void)rp_first;
+  });
+}
+
 inline void rp_dump_write(const ::pfx::arena::xr::ReservedNames& m, ::rapidproto::dump_detail::Writer& w) {
   (void)m;
   w.group('{', '}', [&] {
@@ -605,6 +698,21 @@ struct dumper<::pfx::arena::xr::CousinB::Thing> {
 template <>
 struct dumper<::pfx::arena::xr::CousinB> {
   static void write(const ::pfx::arena::xr::CousinB& m, Writer& w) { ::pfx::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::pfx::arena::xr::Left::Leaf> {
+  static void write(const ::pfx::arena::xr::Left::Leaf& m, Writer& w) { ::pfx::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::pfx::arena::xr::Left> {
+  static void write(const ::pfx::arena::xr::Left& m, Writer& w) { ::pfx::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::pfx::arena::xr::Right> {
+  static void write(const ::pfx::arena::xr::Right& m, Writer& w) { ::pfx::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
 };
 
 template <>

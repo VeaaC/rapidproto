@@ -498,9 +498,10 @@ void emit_message_core(Printer& p, const CppNameTable& names, const SynthNames& 
     // It is BIT-ONLY: no unknown field DATA is retained, so we can only report presence, not contents.
     const arenagen::MessageLayout* layout = layouts.find(m.fqn);
     if (layout != nullptr && layout->unknown_bit >= 0) {
+        // The key is the accessor's name, which a field named has_unknown_fields pushes aside.
         p.print(
             "if (m.$h$()) { w.entry_sep(rp_first);"
-            " w.os() << \"\\\"has_unknown_fields\\\": true\"; }\n",
+            " w.os() << \"\\\"$h$\\\": true\"; }\n",
             {{"h", synth.unknown.at(&m)}});
     }
     emit_fields_and_maps(p, names, m, layout);

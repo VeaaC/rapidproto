@@ -10,9 +10,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "rapidproto/ast.hpp"
@@ -261,13 +263,15 @@ inline void emit_dispatch_guards(Printer& printer, const std::string& pack, cons
 
 // Order sibling messages so every type that must be visible before a sibling's definition is
 // emitted first: post-order DFS over the "B must precede A" edges `depends_on(a, b)` answers.
-// Acyclic for valid schemas; the active-set guard breaks any cycle, which only an
-// inherently-uncompilable schema can form (two siblings each naming a type nested in the other).
+// A cycle means two siblings each need the other defined first, as when each uses a type nested in
+// the other; no order compiles then, and rapidprotoc refuses the schema. The active-set guard still
+// breaks it, and `cycle`, if given, receives the first pair found on one.
 // Iterative (a frame is {node, next candidate to scan}): the dependency-chain length is unbounded
 // in a protoc-valid schema, so recursing per edge could overflow the native stack.
 template <class DependsOn>
-std::vector<const MessageNode*> topo_order_siblings(const std::vector<MessageNode>& siblings,
-                                                    const DependsOn& depends_on) {
+std::vector<const MessageNode*> topo_order_siblings(
+    const std::vector<MessageNode>& siblings, const DependsOn& depends_on,
+    std::optional<std::pair<const MessageNode*, const MessageNode*>>* cycle = nullptr) {
     std::vector<const MessageNode*> order;
     std::vector<bool> done(siblings.size(), false);
     std::vector<bool> active(siblings.size(), false);
@@ -287,7 +291,16 @@ std::vector<const MessageNode*> topo_order_siblings(const std::vector<MessageNod
             std::size_t child = siblings.size();
             while (stack.back().next < siblings.size()) {
                 const std::size_t j = stack.back().next++;
-                if (j != i && !done[j] && !active[j] && depends_on(i, j)) {
+                if (j == i || done[j]) {
+                    continue;
+                }
+                if (active[j]) {
+                    if (cycle != nullptr && !cycle->has_value() && depends_on(i, j)) {
+                        *cycle = std::make_pair(&siblings[j], &siblings[i]);
+                    }
+                    continue;
+                }
+                if (depends_on(i, j)) {
                     child = j;
                     break;
                 }

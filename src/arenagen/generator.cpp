@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -544,17 +545,19 @@ void emit_storage(const Emit& emit, const MessageLayout& layout) {
 
 // Types that must be visible before `message`'s subtree is emitted, split by HOW visible they must be:
 //  - `complete`: a sub-message inlined by value -- the exact type must already be DEFINED.
-//  - `enclosing`: a pointer / repeated / map / oneof sub-message, or any referenced enum -- the type
-//    only needs to be NAMEABLE. A direct sibling is named through its forward declaration, but a type
+//  - `enclosing`: a pointer / repeated / map / oneof sub-message -- the type only needs to be
+//    NAMEABLE. Enums are named through the common header, so they order nothing. A direct sibling is named through its forward declaration, but a type
 //    NESTED inside a sibling (`Sibling::Inner`) can only be named once that sibling is COMPLETE. So an
 //    `enclosing` entry forces ordering only when nested under a sibling, never for a direct-sibling
 //    target -- which is what keeps mutually-referential siblings compiling via their forward decls.
-void collect_must_precede(const Emit& emit, const MessageNode& message,
+void collect_must_precede(const LayoutSet& layouts, const MessageNode& message,
                           std::unordered_set<std::string>& complete,
                           std::unordered_set<std::string>& enclosing) {
-    const MessageLayout& layout = *emit.layouts.find(message.fqn);
-    const auto classify = [&](FieldKind kind, const std::string& fqn) {
-        if (fqn.empty()) {
+    const MessageLayout& layout = *layouts.find(message.fqn);
+    // `is_enum` marks an enum target, which the header names through the common header, so it
+    // orders nothing.
+    const auto classify = [&](FieldKind kind, const std::string& fqn, bool is_enum) {
+        if (fqn.empty() || is_enum) {
             return;
         }
         switch (kind) {
@@ -562,10 +565,10 @@ void collect_must_precede(const Emit& emit, const MessageNode& message,
                 complete.insert(fqn);
                 break;
             case FieldKind::PointerSubMsg:
-            case FieldKind::Repeated:    // ArrayView<T>: T (message or enum) must be nameable
-            case FieldKind::InlineEnum:  // a nested enum needs its enclosing message complete
+            case FieldKind::Repeated:  // ArrayView<T>: T must be nameable
                 enclosing.insert(fqn);
                 break;
+            case FieldKind::InlineEnum:
             case FieldKind::InlineScalar:
             case FieldKind::BorrowString:
             case FieldKind::Map:  // the caller classifies the entry's VALUE kind separately
@@ -574,30 +577,33 @@ void collect_must_precede(const Emit& emit, const MessageNode& message,
         }
     };
     for (const MemberPlan& m : layout.members) {
-        classify(m.kind, m.target_fqn);
+        classify(m.kind, m.target_fqn, m.field != nullptr && m.field->is_enum_type);
         if (m.kind == FieldKind::Map && m.entry.has_value()) {
-            classify(m.entry->value_kind, m.entry->value_fqn);  // map key is always scalar
+            classify(m.entry->value_kind, m.entry->value_fqn,  // map key is always scalar
+                     m.map_field != nullptr && m.map_field->value_is_enum);
         }
     }
     for (const OneofPlan& o : layout.oneofs) {
         for (const OneofMemberPlan& member : o.members) {
-            classify(member.kind, member.target_fqn);
+            classify(member.kind, member.target_fqn,
+                     member.field != nullptr && member.field->is_enum_type);
         }
     }
     for (const MessageNode& nested : message.nested_messages) {
-        collect_must_precede(emit, nested, complete, enclosing);
+        collect_must_precede(layouts, nested, complete, enclosing);
     }
 }
 
 // Order sibling messages so every type that must be visible here is emitted first. Acyclic for valid
 // schemas; the active-set guard breaks any cycle, which only an inherently-uncompilable schema can form
 // (two siblings each naming a type nested in the other). DFS post-order over the "B must precede A" edges.
-std::vector<const MessageNode*> ordered_siblings(const Emit& emit,
-                                                 const std::vector<MessageNode>& siblings) {
+std::vector<const MessageNode*> ordered_siblings(
+    const LayoutSet& layouts, const std::vector<MessageNode>& siblings,
+    std::optional<std::pair<const MessageNode*, const MessageNode*>>* cycle = nullptr) {
     std::vector<std::unordered_set<std::string>> complete(siblings.size());
     std::vector<std::unordered_set<std::string>> enclosing(siblings.size());
     for (std::size_t i = 0; i < siblings.size(); ++i) {
-        collect_must_precede(emit, siblings[i], complete[i], enclosing[i]);
+        collect_must_precede(layouts, siblings[i], complete[i], enclosing[i]);
     }
     const auto depends_on = [&](std::size_t a, std::size_t b) {  // must B precede A?
         const std::string& root = siblings[b].fqn;
@@ -611,7 +617,25 @@ std::vector<const MessageNode*> ordered_siblings(const Emit& emit,
                            [&](const std::string& t) { return t == root || under(t); }) ||
                std::any_of(enclosing[a].begin(), enclosing[a].end(), under);
     };
-    return codegen::topo_order_siblings(siblings, depends_on);
+    std::vector<const MessageNode*> order = codegen::topo_order_siblings(siblings, depends_on);
+    if (cycle != nullptr) {
+        *cycle = codegen::find_order_violation(siblings, order, depends_on);
+    }
+    return order;
+}
+
+// The first pair of sibling messages, at any depth, that each need the other defined first.
+std::optional<std::pair<const MessageNode*, const MessageNode*>> sibling_order_cycle(
+    const LayoutSet& layouts, const std::vector<MessageNode>& siblings) {
+    std::optional<std::pair<const MessageNode*, const MessageNode*>> cycle;
+    ordered_siblings(layouts, siblings, &cycle);
+    for (const MessageNode& message : siblings) {
+        if (cycle.has_value()) {
+            break;
+        }
+        cycle = sibling_order_cycle(layouts, message.nested_messages);
+    }
+    return cycle;
 }
 
 void emit_message_body(const Emit& emit, const MessageNode& message);  // recursion
@@ -650,7 +674,7 @@ void emit_message_body(const Emit& emit, const MessageNode& message) {
     for (const MessageNode& nested : message.nested_messages) {
         p.print("class $N$;\n", {{"N", emit.names.local.at(&nested)}});
     }
-    for (const MessageNode* nested : ordered_siblings(emit, message.nested_messages)) {
+    for (const MessageNode* nested : ordered_siblings(emit.layouts, message.nested_messages)) {
         emit_message_body(emit, *nested);
     }
     for (const OneofPlan& o : layout.oneofs) {
@@ -2053,14 +2077,14 @@ std::string generate_header(const FileNode& file, const CppNameTable& names,
     if (!file.messages.empty()) {
         printer.print("\n");
     }
-    for (const MessageNode* message : ordered_siblings(emit, file.messages)) {
+    for (const MessageNode* message : ordered_siblings(emit.layouts, file.messages)) {
         emit_message_body(emit, *message);
         printer.print("static_assert(::std::is_trivially_destructible_v<$T$>);\n\n",
                       {{"T", names.local.at(message)}});
     }
     // Out-of-line decode()/rp_decode_into() definitions, after every class shell so all field types are
     // complete (handles forward + cyclic references).
-    for (const MessageNode* message : ordered_siblings(emit, file.messages)) {
+    for (const MessageNode* message : ordered_siblings(emit.layouts, file.messages)) {
         emit_decode_def(emit, *message);
     }
     if (profiled) {
@@ -2077,6 +2101,11 @@ std::string generate_header(const FileNode& file, const ResolvedFileSet& set,
                                  std::string(codegen::kArenaRoot));
     const LayoutSet layouts = plan_layouts(set, symbols);
     return generate_header(file, names, layouts);
+}
+
+std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_cycle(
+    const FileNode& file, const LayoutSet& layouts) {
+    return sibling_order_cycle(layouts, file.messages);
 }
 
 }  // namespace rapidproto::arenagen

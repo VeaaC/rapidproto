@@ -522,6 +522,11 @@ Some features are out of scope, and some behavior differs from protobuf.
   ([docs/semantics.md](docs/semantics.md#fields-that-appear-more-than-once)).
 - Closed enums decode as open. The schema reader resolves `EnumOpenness`, but no generator reads
   it ([enums](docs/semantics.md#enums)).
+- The C++ generators write a nested message as a nested class, which can't be named before its
+  enclosing class is defined. So two sibling messages that each use a type nested in the other
+  have no order that compiles, and `rapidprotoc` refuses them. In the arena decoder the same holds
+  when one stores the other by value and the other uses a type nested in it. The Rust generator
+  handles both.
 - Type resolution searches scopes progressively, where protobuf binds the first name component.
   Valid input resolves the same way, and the shadowing cases protoc rejects go undiagnosed.
 - The parser accepts more than protoc. It takes `optional` and `required` in editions, and

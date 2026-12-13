@@ -46,6 +46,19 @@ message .xr.CousinA.Use size=24 align=8 fixed=no decode=noinline cost=5
 message .xr.CousinB size=1 align=1 fixed=yes decode=flatten cost=0
 message .xr.CousinB.Thing size=12 align=4 fixed=no decode=flatten cost=1
   field s num=1 borrow-string ArenaString off=0 size=12 align=4 presence=none
+message .xr.Left size=36 align=4 fixed=no decode=flatten cost=4
+  field sides num=2 repeated ArrayView<.xr.Right.Side> off=0 size=12 align=4 presence=empty
+  map by_name num=3 off=12 size=12 align=4 presence=empty
+    entry key=borrow-string:ArenaString value=inline-enum:.xr.Right.Side size=16 align=4
+  field side num=1 inline-enum .xr.Right.Side off=24 size=4 align=4 presence=none
+  oneof pick disc-off=32 union-off=28 union-size=4 union-align=4
+    member chosen num=4 inline-enum .xr.Right.Side size=4 align=4
+message .xr.Left.Leaf size=4 align=4 fixed=yes decode=flatten cost=1
+  field v num=1 inline-scalar int32 off=0 size=4 align=4 presence=none
+message .xr.Right size=8 align=4 fixed=yes decode=flatten cost=2
+  field leaf num=1 inline-submsg .xr.Left.Leaf off=0 size=4 align=4 presence=bit0
+  mask off=4 size=1 align=1 bits=1
+    bit 0 presence leaf
 message .xr.ReservedNames size=28 align=4 fixed=yes decode=flatten cost=7
   field value num=1 inline-scalar int32 off=0 size=4 align=4 presence=none
   field tag num=2 inline-scalar int32 off=4 size=4 align=4 presence=none

@@ -161,8 +161,9 @@ printf 'syntax = "proto3";\nmessage C2 { int32 b = 1; }\n' >"$WORK/c2/dup.proto"
 printf 'syntax = "proto3";\nmessage U { int32 x = 1; }\n' >"$WORK/iup/u.proto"
 printf 'syntax = "proto3";\nimport "../iup/u.proto";\nmessage R { U u = 1; }\n' >"$WORK/isub/root.proto"
 printf '# lean\ndrop C1.nope\n' >"$WORK/c1/bad.modes"
+printf 'syntax = "proto3";\nmessage A { B.Inner x = 1; message Inner {} }\nmessage B { A.Inner y = 1; message Inner {} }\n' >"$WORK/c1/nest.proto"
 
-# The last three are refusals of another kind that only a run of the CLI reaches.
+# The last four are refusals of another kind that only a run of the CLI reaches.
 # <label>|<expected error fragment>|<expected note fragment, or empty>|<args...>
 refusals=(
   "two schemas, one header|both generate|note: add an -I directory|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
@@ -171,6 +172,7 @@ refusals=(
   "profile flag without the arena decoder|applies only to the arena decoder|note: add --arena|--stream --drop C1.a --out-dir $WORK/cwd/o4 $WORK/c1/dup.proto"
   "directory as a decode profile|is a directory||--field-modes $WORK/c1 --out-dir $WORK/cwd/o5 $WORK/c1/dup.proto"
   "decode profile entry naming nothing|bad.modes:2:6: error: no field or type named 'C1.nope'||--field-modes $WORK/c1/bad.modes --out-dir $WORK/cwd/o6 $WORK/c1/dup.proto"
+  "siblings using each other's nested types|'A' and 'B' each need the other defined first|note: move a type|--stream --out-dir $WORK/cwd/o7 $WORK/c1/nest.proto"
 )
 for spec in "${refusals[@]}"; do
   IFS='|' read -r label want note args <<<"$spec"
