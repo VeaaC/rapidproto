@@ -7,19 +7,19 @@
 //! The decode entry point is `M::from_reader(&mut BytesReader, bytes)`, the top-level read with no
 //! length prefix; `deserialize_from_slice` would read a length prefix the bare payloads don't have.
 //!
-//! Reading its borrowed packed fixed-width fields is undefined behavior. For every packed
-//! fixed-width field (wire types 1 and 5; in bench.proto only `Big.reals`, `repeated double`) pb-rs
-//! emits a `Cow<'a, [T]>` filled by `BytesReader::read_packed_fixed`, which does
-//! `slice::from_raw_parts(input_ptr as *const T, n)` with no alignment handling: a `&[f64]` into
-//! the align-1 input, misaligned whenever the input puts the data off an 8-byte boundary. It works
-//! on x86 in a release build, where the alignment check is compiled out, but a debug build aborts
-//! on it and a big-endian host would misread it. Miri rejects it twice: the default Stacked Borrows
-//! model on any input where the field is non-empty (the slice is cast from a one-byte `&u8`, so its
-//! provenance covers one byte), and Tree Borrows on the unaligned `&[f64]`. So this arm's decoders
-//! for `BigSet` and `Big` are unsound, and the runner treats every scenario that decodes them as UB
-//! (`has_unaligned_fixed_slice_ub`): it drops the arm there in a debug build and flags its rows in
-//! release; the `bigset` agreement test is release-only. Strings (`Cow<str>`, align 1) and
-//! varint-packed integers (`Vec`, decoded) are sound.
+//! Decoding its packed fixed-width fields into borrowed slices is undefined behavior. For every
+//! packed fixed-width field (wire types 1 and 5; in bench.proto only `Big.reals`,
+//! `repeated double`) pb-rs emits a `Cow<'a, [T]>` filled by `BytesReader::read_packed_fixed`,
+//! which does `slice::from_raw_parts(input_ptr as *const T, n)` with no alignment handling: a
+//! `&[f64]` into the align-1 input, misaligned whenever the input puts the data off an 8-byte
+//! boundary. It works on x86 in a release build, where the alignment check is compiled out, but a
+//! debug build aborts on it and a big-endian host would misread it. Miri rejects it twice: the
+//! default Stacked Borrows model on any input where the field is non-empty (the slice is cast from
+//! a one-byte `&u8`, so its provenance covers one byte), and Tree Borrows on the unaligned
+//! `&[f64]`. So this arm's decoders for `BigSet` and `Big` are unsound, and the runner treats every
+//! scenario that decodes them as UB (`has_unaligned_fixed_slice_ub`): it drops the arm there in a
+//! debug build and flags its rows in release; the `bigset` agreement test is release-only. Strings
+//! (`Cow<str>`, align 1) and varint-packed integers (`Vec`, decoded) are sound.
 //!
 //! pb-rs generates closed enums: `From<i32>` maps any unknown value to the default
 //! (`_ => Self::default()`), so an unknown proto3 enum value is lost. The shared shapes carry only

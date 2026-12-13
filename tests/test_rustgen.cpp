@@ -1299,6 +1299,7 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
             REQUIRE(out.good());
             out << lib;
         } else {
+            INFO(lib_path << " is stale; regenerate with tests/regen_goldens.sh");
             CHECK(read_file(lib_path) == lib);
         }
     }

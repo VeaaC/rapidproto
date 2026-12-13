@@ -249,11 +249,11 @@ macro_rules! rp_abi {
 ///
 /// The `unsafe` in the call vouches that `$msg` meets [`ArenaDecode`]'s contract, which the macro
 /// can't check. A type that breaks it, such as one holding a `Cell<&'a [u8]>`, would let safe code
-/// read freed memory through `Owned::get`. A generated message meets it: it holds the input and
-/// the arena only through shared `&'a` references and values built from them (`ProtoStr`,
-/// `ProtoBytes`, `PackedSlice`, `MapView`, sub-messages by value or by `&`), so it is covariant in
-/// `'a`, has the same layout at every lifetime, has no interior mutability over the borrow, and
-/// never points at the `Arena` value.
+/// read freed memory through `Owned::get`. A generated message meets it: it points into the input
+/// and the arena's memory only through shared `&'a` references and values built from them
+/// (`ProtoStr`, `ProtoBytes`, `PackedSlice`, `MapView`, sub-messages by value or by `&`), so it is
+/// covariant in `'a`, has the same layout at every lifetime and has no interior mutability over
+/// the borrow. It never holds the `Arena` value itself.
 ///
 /// ```
 /// # use rapidproto::{Arena, DecodeError};

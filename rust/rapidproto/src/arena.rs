@@ -27,7 +27,8 @@ use core::mem::MaybeUninit;
 
 /// The alignment of each chunk's usable region; `alloc_bytes` pads for a larger `align`. Every
 /// generated type's alignment is at most this (protobuf scalars top out at 8). `with_buffer`
-/// ignores a buffer of this size or smaller, and its docs give the size in bytes.
+/// ignores a buffer of this size or smaller, and its docs say 16 bytes, so a change here changes
+/// them.
 const MAX_ALIGN: usize = 16;
 
 #[cfg(feature = "alloc")]
@@ -98,7 +99,7 @@ pub struct Arena<'buf> {
     reserved: Cell<usize>,
     #[cfg(feature = "alloc")]
     grow: RefCell<Grow>,
-    // In the no-allocator tier the seed is the only region; remember it to rewind on reset.
+    // Without `alloc` the seed is the only region; remember it to rewind on reset.
     #[cfg(not(feature = "alloc"))]
     seed: Cell<Option<(NonNull<u8>, NonNull<u8>)>>,
     _marker: PhantomData<&'buf mut [u8]>,
@@ -821,7 +822,7 @@ mod tests {
 
     #[test]
     fn emplace_initializes_in_place_on_ok_and_abandons_on_err() {
-        // `with_buffer` so this also runs on the no-allocator (`--no-default-features`) Miri tier.
+        // `with_buffer` so this also runs in the no-allocator (`--no-default-features`) Miri job.
         let mut buf = [0u8; 64];
         let a = Arena::with_buffer(&mut buf);
         // Ok: the slot is written in place; `emplace` hands back a `&mut` to the initialized value.

@@ -774,7 +774,7 @@ mod tests {
 
     #[test]
     fn skip_group_depth_is_capped() {
-        // A run of group-start tags with no ends must hit the depth cap, not recurse unboundedly.
+        // A run of group-start tags with no ends must hit the depth limit, not recurse unboundedly.
         let starts = vec![0x0b_u8; (MAX_GROUP_DEPTH as usize) + 5];
         assert_eq!(
             skip(&starts, tag(1, WireType::SGroup)),
@@ -828,7 +828,7 @@ mod tests {
             read_group(&[0x14], 1, &mut body).unwrap_err(),
             ErrorKind::InvalidWireType
         );
-        // A run of start tags with no ends hits the depth cap, never recursing unboundedly.
+        // A run of start tags with no ends hits the depth limit, never recursing unboundedly.
         let starts = vec![0x0b_u8; (MAX_GROUP_DEPTH as usize) + 5];
         assert_eq!(
             read_group(&starts, 1, &mut body).unwrap_err(),

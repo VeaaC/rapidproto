@@ -717,7 +717,7 @@ fn malformed_tag_is_an_error() {
     let arena = Arena::new();
     // A malformed one-byte tag (0x00, field number 0) is InvalidTag. The decode loop's hub takes a
     // one-byte tag without validating it, and the catch-all's `skip_field` rejects the bad field
-    // after it, so the offset is one byte past the tag (1), not the tag start.
+    // only after the hub has advanced past the tag, so the offset is 1, not the tag start.
     let err = Msg::decode(&[0x00u8], &arena).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidTag);
     assert_eq!(err.offset(), 1);
@@ -1296,7 +1296,7 @@ fn dropped_maps_in_field_order_are_skipped() {
 }
 
 #[test]
-fn cross_file_imported_submessages_decode_through_the_forwarder() {
+fn cross_file_imported_submessages_decode() {
     // Main's fields are imported dep.Dep types: singular (d), repeated (ds), map value (dm), oneof
     // member (od). The generated file carries its own copy of dep.Dep's decoder and calls its
     // `rp_decode_into` directly.

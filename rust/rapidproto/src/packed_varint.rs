@@ -5,12 +5,12 @@
 //! include/rapidproto/runtime.hpp has the same kernels and thresholds.
 //!
 //! The kernels load 8 or 64 bytes at a time through raw pointers, past the end of the current
-//! varint, so every such load sits inside a window the caller has bounds-checked (`end - q >= 8`,
-//! `>= 64` or `>= 72`). The scalar tail and the 9- and 10-byte varints in `Struct` and `Swar` go
-//! through `wire::read_varint_full`, which checks truncation and overflow. `fixed_fill_wide` and
-//! `wire::PackedVarints::read` repeat its 10th-byte overflow rule, so a change to that rule
-//! touches all three. Only a malformed varint stops a kernel, never a store, so the stores stay
-//! vectorizable.
+//! varint, so every such load must sit inside a window the caller has bounds-checked
+//! (`end - q >= 8`, `>= 64` or `>= 72`). The scalar tail and the 9- and 10-byte varints in `Struct`
+//! and `Swar` go through `wire::read_varint_full`, which checks truncation and overflow.
+//! `fixed_fill_wide` and `wire::PackedVarints::read` repeat its 10th-byte overflow rule, so a
+//! change to that rule touches all three. Only a malformed varint stops a kernel, never a store, so
+//! the stores stay vectorizable.
 //!
 //! The streaming decoder doesn't use this, because its handler call per element can't be
 //! vectorized. Generated code calls [`DecodeVec::fill_packed_varints`].
@@ -644,9 +644,11 @@ mod tests {
         ];
         for (w, base) in per_width {
             let vals: alloc::vec::Vec<u64> = (0..runs(1500)).map(|i| base + (i & 0x3F)).collect();
-            let mut probe = alloc::vec::Vec::new();
-            put_varint(&mut probe, vals[vals.len() - 1]);
-            assert_eq!(probe.len(), w);
+            for v in [vals[0], vals[vals.len() - 1]] {
+                let mut probe = alloc::vec::Vec::new();
+                put_varint(&mut probe, v);
+                assert_eq!(probe.len(), w);
+            }
             check(&vals);
         }
     }

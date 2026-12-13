@@ -38,7 +38,7 @@ fn check(stem: &str, generated: &str, backend: Backend, verified: &mut BTreeSet<
     assert!(
         generated == committed,
         "{backend:?} output for golden '{stem}' differs from the committed golden {}.\n\
-         The build's generator drifted from native rustgen, or a golden was not regenerated.",
+         The build's generator drifted from the native generator, or a golden was not regenerated.",
         path.display()
     );
     verified.insert(stem.to_owned());
@@ -197,6 +197,6 @@ fn goldens_match(backend: Backend) {
     let unverified: Vec<_> = committed.difference(&verified).collect();
     assert!(
         unverified.is_empty(),
-        "committed goldens not covered by this gate ({backend:?}): {unverified:?}"
+        "committed goldens not covered by this test ({backend:?}): {unverified:?}"
     );
 }
