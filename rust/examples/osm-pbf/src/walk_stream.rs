@@ -1,38 +1,34 @@
-//! The STREAMING walk: compute the same [`Stats`] as [`walk_arena`](crate::walk_arena), but with the streaming
-//! visitor model instead of materialized arena views -- nothing is allocated for the message, each
-//! field is handled by a callback as it is decoded.
+//! The streaming walk: compute the same [`Stats`] as [`walk_arena`](crate::walk_arena) with the
+//! streaming decoder, which builds no message and hands each field to a handler as it is decoded.
 //!
-//! Two things this example shows about streaming a real schema:
+//! Each block takes two passes. Tag keys index the stringtable and coordinates need the block's
+//! scaling fields, but the wire doesn't guarantee those come before the groups that use them, and a
+//! streaming decoder can't look back. So pass 1 collects only the stringtable and the scaling,
+//! skipping everything else, which costs little; pass 2 walks the groups.
 //!
-//! * **Two passes per block.** Tag keys index the stringtable and coordinates need the block's scaling
-//!   fields, but the wire does not guarantee those precede the groups that use them -- and a streaming
-//!   decoder cannot look back. So pass 1 collects just the stringtable + scaling (skipping everything
-//!   else, which is exactly what streaming is cheap at), and pass 2 walks the groups.
+//! Pass 1 fills disjoint locals, so it uses the plain `*_stream!` macro. Pass 2 aggregates every
+//! entity into one [`Agg`], so it uses the macro's shared-state form,
+//! `*_stream!(&mut agg; { field => |agg, value| .. })`: the decoder lends the same `&mut agg` to
+//! every handler at every nesting level (passed on with `&mut *agg`), which closures that each
+//! capture it by `&mut` can't do. The whole walk is one nested expression shaped like the message:
+//! block -> group -> entity -> metadata. The only explicit struct is [`Dense`], holding the
+//! per-group delta accumulators that reset at each `DenseNodes`.
 //!
-//! * **One shared accumulator, not a visitor per message.** Pass 1 fills disjoint locals, so it uses
-//!   the plain `*_stream!` macro. Pass 2 aggregates every entity into one [`Agg`], so it uses the
-//!   macro's shared-state form, `*_stream!(&mut agg; { field => |agg, value| .. })`: the decoder lends
-//!   the same `&mut agg` to every handler at every nesting level (re-threaded with `&mut *agg`), which
-//!   exclusive-`&mut` closure captures could not do. The whole walk is one nested expression that
-//!   mirrors the message tree -- block -> group -> entity -> metadata. The only explicit struct is
-//!   [`Dense`], holding the per-group delta accumulators that reset at each `DenseNodes` (there is no
-//!   enclosing scope to park them in, the way a nested closure walk would have).
+//! The tag-key histogram is counted index-wise into a `Vec<u64>` (no key strings on the hot path)
+//! and resolved against the stringtable once per block, as the arena walk does.
 //!
-//! The tag-key histogram is counted index-wise into a `Vec<u64>` (no key strings on the hot path) and
-//! resolved against the stringtable once per block, identically to the arena walk.
-//!
-//! The two models print identical statistics for any protoc-valid file. They can differ only on input
-//! protoc never produces: streaming is a raw per-occurrence field visit, so (unlike the arena, which
-//! materializes and resolves singular fields) it does not reject a missing `required` field and counts
-//! a duplicated singular message field more than once. Neither can crash or read out of bounds.
+//! The two walks print identical statistics for any protoc-valid file. They can differ only on
+//! input protoc never produces: the streaming decoder visits each field occurrence, so unlike the
+//! arena decoder it doesn't reject a missing `required` field, and it counts a duplicated singular
+//! message field more than once.
 
 use rapidproto::DecodeError;
 
 use crate::osm::stream::*;
 use crate::stats::{coord_nano, feature_supported, wrap_add, Stats};
 
-/// Count one use of stringtable entry `k` as a tag key. Indexes come off the wire, so an out-of-range
-/// one still counts as a tag (it just names no key) -- never an out-of-bounds panic.
+/// Count one use of stringtable entry `k` as a tag key. Indexes come off the wire, so an
+/// out-of-range one still counts as a tag (it just names no key) instead of panicking.
 fn count_key(keys: &mut [u64], k: usize) {
     if let Some(slot) = keys.get_mut(k) {
         *slot += 1;
@@ -50,8 +46,8 @@ struct Agg<'s> {
 }
 
 /// A `DenseNodes` group's per-group state: the shared [`Agg`] plus the delta-coded id/lat/lon
-/// accumulators and the `keys_vals` cursor, all of which reset at each group (hence a fresh `Dense` per
-/// `on_dense`). `pending_key` holds a tag key awaiting its value in the `(key, val)*` stream.
+/// accumulators and the `keys_vals` cursor, all of which reset at each group (hence a fresh `Dense`
+/// per `on_dense`). `pending_key` holds a tag key awaiting its value in the `(key, val)*` stream.
 struct Dense<'a, 's> {
     agg: &'a mut Agg<'s>,
     id: u64,
@@ -60,7 +56,8 @@ struct Dense<'a, 's> {
     pending_key: Option<usize>,
 }
 
-/// Decode one OSMData `PrimitiveBlock` payload into a per-block [`Stats`] via the streaming model.
+/// Decode one OSMData `PrimitiveBlock` payload into a per-block [`Stats`] with the streaming
+/// decoder.
 pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, DecodeError> {
     let block = PrimitiveBlock::new(payload)?;
 
@@ -98,7 +95,8 @@ pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, DecodeError> {
                         lat => |agg, lat| agg.stats.see_lat(coord_nano(agg.lat_off, agg.gran, lat)),
                         lon => |agg, lon| agg.stats.see_lon(coord_nano(agg.lon_off, agg.gran, lon)),
                         keys => |agg, k| { agg.stats.node_tags += 1; count_key(agg.keys, k as usize); },
-                        info => |agg, _info| agg.stats.info_rows += 1, // presence only, like the arena walk
+                        // Presence only, like the arena walk.
+                        info => |agg, _info| agg.stats.info_rows += 1,
                     }))
                 },
                 // Way: an id, packed node refs (counted, not resolved), and tag keys.
@@ -121,9 +119,9 @@ pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, DecodeError> {
                         info => |agg, _info| agg.stats.info_rows += 1,
                     }))
                 },
-                // DenseNodes: delta-coded id/lat/lon columns and a 0-terminated (key, val) tag stream,
-                // accumulated in a per-group `Dense` (the columns arrive one whole packed array at a
-                // time; per-axis aggregates need no lat/lon pairing, matching the arena walk).
+                // DenseNodes: delta-coded id/lat/lon columns and a 0-terminated (key, val) tag
+                // stream, accumulated in a per-group `Dense`. Each column arrives as one packed
+                // array; as in the arena walk, per-axis aggregates need no lat/lon pairing.
                 dense => |agg, d| {
                     let mut den = Dense { agg, id: 0, lat: 0, lon: 0, pending_key: None };
                     d.decode(dense_nodes_stream!(&mut den; {
@@ -166,9 +164,9 @@ pub fn walk_block_stream(payload: &[u8]) -> Result<Stats, DecodeError> {
     Ok(stats)
 }
 
-/// Decode an OSMHeader `HeaderBlock` payload via streaming and return the first required feature we do
-/// not implement, as the arena header check in `main` does. One disjoint local, so the plain macro
-/// fits.
+/// Decode an OSMHeader `HeaderBlock` payload with the streaming decoder and return the first
+/// required feature we don't implement, as the arena header check in `main` does. One disjoint
+/// local, so the plain macro fits.
 pub fn unsupported_feature_stream(payload: &[u8]) -> Result<Option<String>, DecodeError> {
     let mut unsupported: Option<String> = None;
     HeaderBlock::new(payload)?.decode(header_block_stream! {

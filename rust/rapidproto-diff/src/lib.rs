@@ -1,17 +1,18 @@
-//! A serde `Serializer` that renders a decoded RapidProto message as ONE line of JSON, in the exact
-//! shape the differential test's Python side (`tests/differential.py`) canonicalizes against the
-//! protobuf descriptor and compares to the oracle. It is the Rust pendant of the C++ debug dumper's
-//! comparison surface.
+//! A serde `Serializer` that renders a decoded RapidProto message as one line of JSON, in the shape
+//! the differential test's Python side (`tests/differential.py`) canonicalizes against the protobuf
+//! descriptor and compares to the oracle. It plays the part the C++ debug dumper plays for the C++
+//! decoders.
 //!
 //! The contract (see `canon_dump`/`canon_dump_scalar` in differential.py): a JSON object keyed by
-//! proto field names; integers as bare digits; floats as a shortest round-trip decimal, or the quoted
-//! strings `"NaN"`/`"Infinity"`/`"-Infinity"` for non-finite (JSON has no literal for them); `bytes`
-//! as a quoted lowercase-hex string; an open enum as its bare `i32` (the oracle compares enums as
-//! numbers); strings quoted and JSON-escaped; repeated as arrays; maps as objects whose keys are
-//! quoted strings (so integer/bool keys round-trip). serde_json can't do this (it turns NaN/Inf into
-//! `null` and writes `bytes` as an array of numbers), which is why this is a bespoke serializer.
+//! proto field names; integers as bare digits; floats as a shortest round-trip decimal, or the
+//! quoted strings `"NaN"`/`"Infinity"`/`"-Infinity"` for non-finite values (JSON has no literal for
+//! them); `bytes` as a quoted lowercase-hex string; an open enum as its bare `i32` (the oracle
+//! compares enums as numbers); strings quoted and JSON-escaped; repeated fields as arrays; maps as
+//! objects whose keys are quoted strings (so integer and bool keys round-trip). serde_json can't do
+//! this (it turns NaN/Inf into `null` and writes `bytes` as an array of numbers), hence a
+//! serializer of its own.
 //!
-//! Not for shipping: it only formats, is dev/test-only, and makes no promises beyond this contract.
+//! Test-only: it only formats, and promises nothing beyond this contract.
 
 use std::fmt::{self, Display, Write};
 
@@ -250,8 +251,8 @@ impl<'a> Serializer for JsonSerializer<'a> {
 
 fn write_float(out: &mut String, v: f64, finite: bool, nan: bool, positive: bool) -> Result<()> {
     if finite {
-        // Rust's `{}` is a shortest round-trip decimal (no exponent form), valid JSON that Python's
-        // float() recovers exactly -- which is all the bit-pattern comparison needs.
+        // Rust's `{}` is a shortest round-trip decimal (no exponent form), valid JSON from which
+        // Python's float() recovers the same bits, as the bit-pattern comparison needs.
         write!(out, "{v}").map_err(io)
     } else {
         out.push_str(if nan {
@@ -411,9 +412,9 @@ impl SerializeStructVariant for MapWriter<'_> {
     }
 }
 
-/// Serializes a map KEY as a quoted JSON string, whatever its type -- so integer and bool keys become
-/// `"<n>"` / `"true"`, matching the dump contract (JSON object keys are strings). Only the scalar key
-/// kinds protobuf maps allow are supported.
+/// Serializes a map key as a quoted JSON string, whatever its type, so integer and bool keys become
+/// `"<n>"` / `"true"`, matching the dump contract (JSON object keys are strings). Only the scalar
+/// key kinds protobuf maps allow are supported.
 struct KeySerializer<'a> {
     out: &'a mut String,
 }

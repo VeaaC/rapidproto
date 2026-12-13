@@ -1,5 +1,5 @@
-// Write two calls of every `*_stream!` macro in the goldens, one per form, each selecting every field,
-// as one block.
+// Writes two calls of every `*_stream!` macro in the goldens, one per form, each selecting every
+// field, into one block.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

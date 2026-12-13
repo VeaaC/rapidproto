@@ -176,12 +176,12 @@ pub mod wire;
 // The generated code in `example` names this crate `::rapidproto`, as it does in a user's crate.
 #[cfg(doc)]
 extern crate self as rapidproto;
-// One doc example calls `Arena::new`, so without `alloc` the module stays out of the doctests.
+// The doc examples call `Arena::new`, so without `alloc` the module stays out of the doctests.
 #[cfg(doc)]
 #[cfg_attr(not(feature = "alloc"), cfg(not(doctest)))]
 pub mod example;
 
-// Generated `Serialize` impls name this, so a crate using them needs no serde dependency of its own.
+// Generated `Serialize` impls name this, so the user's crate needs no serde dependency.
 #[cfg(feature = "serde")]
 #[doc(hidden)]
 pub use serde;
@@ -194,8 +194,8 @@ pub use owned::{ArenaDecode, Owned};
 pub use proto_bytes::ProtoBytes;
 pub use proto_str::ProtoStr;
 
-// Generated code, which expands in the user's crate, and tests outside this crate build on these. So
-// they stay `pub`, but users never touch them.
+// Generated code, which expands in the user's crate, and tests outside this crate use these, so
+// they stay `pub`; users don't call them.
 #[doc(hidden)]
 pub use arena::ArenaExhausted;
 #[doc(hidden)]
@@ -208,30 +208,29 @@ pub use owned::decode_owned;
 #[doc(hidden)]
 pub use packed_slice::PackedSlice;
 
-/// Re-export of the standard `Box` (only with `alloc`), so a generated `decode_owned` can name
-/// `::rapidproto::Box<[u8]>` without the consumer crate spelling an `alloc`/`std` path itself.
-/// Internal to the generated glue, not part of the public API.
+/// `impl_decode_owned!` names `$crate::Box`, so the user's crate needs no `alloc` or `std` path.
 #[cfg(feature = "alloc")]
 #[doc(hidden)]
 pub use alloc::boxed::Box;
 
-// This crate's public items, under one module. Generated stream code re-exports it, so a stream
-// macro can name the runtime from a crate that does not depend on it directly. It cannot re-export the
-// crate itself: that does not compile in a crate that writes `extern crate rapidproto;`.
+// This crate's public items under one module. Generated stream code re-exports it, so a stream
+// macro can name the runtime from a crate that doesn't depend on it directly. A re-export of the
+// crate itself doesn't compile in a crate that writes `extern crate rapidproto;`.
 #[doc(hidden)]
 pub mod rp_rt {
     pub use crate::*;
 }
 
-// The version check of generated code. Each generated file calls this with its generator's number,
-// `kGeneratedAbi` in src/rustgen/generator.cpp. Any other input fails the build, whatever its shape,
-// so a later generator may change the call. rustc reports macro errors before name and type errors,
-// so a user who mixes versions of rapidproto and rapidproto-build sees this message first, not dozens
-// of errors about this crate's internals.
-// Bump both numbers when generated code needs an item that earlier versions lack, or when an item it
-// uses changes or goes away. This holds for public items as well as hidden ones. A change in
-// behavior counts too, even if everything still compiles. The goldens catch a bump on only one side.
-// Nothing catches a missing bump, so each release decides whether one is needed.
+// The version check of generated code. Each generated file calls this with its generator's
+// number, `kGeneratedAbi` in src/rustgen/generator.cpp. Any other input fails the build whatever
+// its shape, so a later generator may change the call. rustc reports macro errors before name and
+// type errors, so a user who mixes versions of rapidproto and rapidproto-build sees this message
+// first instead of dozens of errors about this crate's internals.
+//
+// Bump both numbers when generated code needs an item that earlier versions lack, or when an item
+// it uses changes or goes away, public or hidden. A change in behavior counts too, even if
+// everything still compiles. The goldens catch a bump on only one side. Nothing catches a missing
+// bump, so each release decides whether one is needed.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! rp_abi {
@@ -299,8 +298,9 @@ macro_rules! impl_decode_owned {
             // this crate's pages, and rustdoc then writes a link's raw path as its address.
             /// Decodes `input` into an `Owned`, which holds the input and the arena.
             ///
-            /// Pass a `Vec<u8>` or a `Box<[u8]>` to hand over the buffer. A `&[u8]` is copied, and a
-            /// `Vec` with spare capacity may be too. Read the message with `Owned::get`. Needs the `alloc` feature of `rapidproto`.
+            /// Pass a `Vec<u8>` or a `Box<[u8]>` to hand over the buffer. A `&[u8]` is copied, and
+            /// a `Vec` with spare capacity may be too. Read the message with `Owned::get`. Needs
+            /// the `alloc` feature of `rapidproto`.
             pub fn decode_owned(
                 input: impl ::core::convert::Into<$crate::Box<[u8]>>,
             ) -> ::core::result::Result<$crate::Owned<$msg<'static>>, $crate::DecodeError> {
@@ -310,8 +310,8 @@ macro_rules! impl_decode_owned {
     };
 }
 
-// Without `alloc` there is no owning handle: generated code invokes the macro on every tier, and it
-// expands to nothing here.
+// Without `alloc` there is no `Owned`, so the macro expands to nothing. Generated code calls it
+// whatever the features.
 #[cfg(not(feature = "alloc"))]
 #[macro_export]
 #[doc(hidden)]

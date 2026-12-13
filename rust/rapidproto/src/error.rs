@@ -82,7 +82,7 @@ impl DecodeError {
         }
     }
 
-    /// Attach the field number this error concerns (e.g. a missing `required` field).
+    /// Attaches the field number this error concerns, such as a missing `required` field's.
     #[doc(hidden)]
     #[inline]
     #[must_use]

@@ -1,7 +1,7 @@
-//! The statistics `osmstat` accumulates and prints -- plain aggregation, nothing protobuf-specific.
+//! The statistics `osmstat` accumulates and prints: plain aggregation, nothing protobuf-specific.
 //! Every aggregate is order-independent (counts sum, bbox per-axis min/max, key histogram merges by
-//! key), so the parallel path can reduce per-block partials in any order and match the sequential run
-//! ([`Stats::merge`] folds one partial into another).
+//! key), so the parallel path can reduce per-block partials in any order and match the sequential
+//! run ([`Stats::merge`] folds one partial into another).
 
 use std::collections::HashMap;
 use std::io::{self, Write};
@@ -20,9 +20,9 @@ pub struct Stats {
     pub relation_members: u64,
     /// Per-entity metadata rows seen (`Info` messages + `DenseInfo` columns).
     pub info_rows: u64,
-    /// Wrapping sum of every entity id -- a cheap correctness pin.
+    /// Wrapping sum of every entity id, a cheap correctness check.
     pub id_sum: u64,
-    /// Total decoded payload bytes (post-inflate) -- a timing denominator, not printed to stdout.
+    /// Total decoded payload bytes (after inflate), for the timing report; not printed to stdout.
     pub payload_bytes: u64,
     /// Bounding box in nanodegrees, per-axis (a bbox needs no lat/lon pairing).
     pub min_lat: i64,
@@ -105,7 +105,8 @@ impl Stats {
         }
     }
 
-    /// Print the statistics (labels left-justified to width 17); the fixture test pins this to a golden.
+    /// Print the statistics (labels left-justified to width 17); the fixture test compares the
+    /// output with a golden.
     pub fn print(&self, out: &mut impl Write) -> io::Result<()> {
         writeln!(out, "{:<17}{}", "blocks", self.blocks)?;
         writeln!(
@@ -144,7 +145,7 @@ impl Stats {
                 self.max_lon as f64 / 1e9
             )?;
         }
-        // Top tag keys, count-descending, key as tiebreak: deterministic across runs and models.
+        // Top tag keys, count-descending, key as tiebreak: deterministic across runs and decoders.
         let mut top: Vec<(&String, &u64)> = self.key_counts.iter().collect();
         top.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
         writeln!(out, "{:<17}{}", "distinct keys", top.len())?;
@@ -155,8 +156,8 @@ impl Stats {
     }
 }
 
-/// A reader must refuse a file whose `required_features` it does not implement; these three are what
-/// `osmstat` handles.
+/// A reader must refuse a file whose `required_features` it does not implement; these three are
+/// what `osmstat` handles.
 pub fn feature_supported(f: &str) -> bool {
     matches!(f, "OsmSchema-V0.6" | "DenseNodes" | "HistoricalInformation")
 }
@@ -169,8 +170,8 @@ pub fn mib_per_s(bytes: u64, seconds: f64) -> f64 {
     }
 }
 
-/// `a + b` with wraparound instead of signed overflow: the deltas come straight off the wire, so an
-/// adversarial file must wrap rather than panic in a release build.
+/// `a + b` with wraparound in every build: the deltas come straight off the wire, and a plain `+`
+/// would panic on a malformed file in a build with overflow checks (debug builds have them).
 pub fn wrap_add(a: i64, b: i64) -> i64 {
     (a as u64).wrapping_add(b as u64) as i64
 }

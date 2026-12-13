@@ -1,11 +1,11 @@
-//! Decode benchmark for the generated Rust streaming decoder: the scenarios of the C++ streaming bench
-//! (`rapidproto_bench`, `tests/bench_streamgen.cpp`), each timing its `generated` arm (see `src/stream.rs`)
-//! for a Rust-vs-Rust A/B of a streaming-decoder change against the shape it targets. The `stream`
-//! runner (`src/stream_main.rs`) is the arm comparison; this is the A/B.
+//! Decode benchmark for the generated Rust streaming decoder: the scenarios of the C++ streaming
+//! bench (`rapidproto_bench`, `tests/bench_streamgen.cpp`), each timing its `generated` arm (see
+//! `src/stream.rs`) for a Rust-vs-Rust A/B of a streaming-decoder change against the shape it
+//! targets. The `stream` runner (`src/stream_main.rs`) is the arm comparison; this is the A/B.
 //!
-//! Input: the shared payload directory, produced by the C++ bench's generator mode -- there is no Rust
-//! builder, so without `RAPIDPROTO_BENCH_DIR` the bench is skipped. rust/README.md shows how to write
-//! the payloads and run it.
+//! Input: the shared payload directory, produced by the C++ bench's generator mode. There is no
+//! Rust builder, so without `RAPIDPROTO_BENCH_DIR` the bench is skipped. rust/README.md shows how
+//! to write the payloads and run it.
 //!
 //! The 90 varint-sweep scenarios (group `stream_rv`) use shortened sample settings; select a subset
 //! with criterion's name filter (`cargo bench .. -- "rv fx3"`).

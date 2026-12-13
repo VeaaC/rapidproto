@@ -1,15 +1,15 @@
-//! `osmstat` -- decode an OpenStreetMap .osm.pbf file with RapidProto and print statistics (counts,
-//! tags, bounding box, top tag keys). A worked example of decoding bulky protobuf efficiently; the
-//! README walks through what it shows.
+//! `osmstat`: decode an OpenStreetMap .osm.pbf file with RapidProto and print statistics (counts,
+//! tags, bounding box, top tag keys). The README walks through what it shows.
 //!
-//! The same workload runs through BOTH decode models: the default arena model ([`walk_arena`], materialize a
-//! block then read borrowed views) and, with `--stream`, the streaming visitor model ([`walk_stream`],
-//! materialize nothing, one callback per field). Both print byte-identical statistics.
+//! The same workload runs through both decoders: the default arena decoder ([`walk_arena`], decode
+//! a block into an arena, then read it through accessors) and, with `--stream`, the streaming
+//! decoder ([`walk_stream`], one handler call per field, no message built). Both print
+//! byte-identical statistics.
 //!
-//! Each data Blob in the file holds an independent `PrimitiveBlock`, so blocks decode in parallel by
-//! default (stats merged order-independently); `--sequential` runs the same work on one thread. Framing
-//! and zlib inflate (not RapidProto-specific) are in [`pbf_input`]; [`process_block`] decodes and walks
-//! one block in the selected model.
+//! Each data Blob in the file holds an independent `PrimitiveBlock`, so blocks decode in parallel
+//! by default (the merged stats don't depend on block order); `--sequential` runs the same work on
+//! one thread. Framing and zlib inflate (not RapidProto-specific) are in [`pbf_input`];
+//! [`process_block`] decodes and walks one block with the selected decoder.
 
 mod osm;
 mod pbf_input;
@@ -56,10 +56,10 @@ fn blob_to_payload<'a>(
     Err(format!("unsupported blob compression '{scheme}'"))
 }
 
-// Decode one OSMData Blob (wire bytes) and walk its PrimitiveBlock into a per-block `Stats`, in the
-// selected model. Self-contained (own arenas + inflate buffer), so it runs on any thread. The Blob
-// container itself is decoded with the arena model either way -- `stream` selects the model for the
-// PrimitiveBlock, where all the data is.
+// Decode one OSMData Blob (encoded bytes) and walk its PrimitiveBlock into a per-block `Stats`,
+// with the selected decoder. Self-contained (its own arenas and inflate buffer), so it runs on any
+// thread. The Blob container itself is decoded with the arena decoder either way; `stream` selects
+// the decoder for the PrimitiveBlock, where all the data is.
 fn process_block(blob_offset: usize, blob_bytes: &[u8], stream: bool) -> Result<Stats, String> {
     let blob_arena = Arena::new();
     let mut inflated = Vec::new();
@@ -76,8 +76,8 @@ fn process_block(blob_offset: usize, blob_bytes: &[u8], stream: bool) -> Result<
     Ok(s)
 }
 
-// An OSMHeader block: decode it (in the selected model) and refuse any required feature we do not
-// implement.
+// An OSMHeader block: decode it (with the selected decoder) and refuse any required feature we
+// don't implement.
 fn check_header(blob_offset: usize, blob_bytes: &[u8], stream: bool) -> Result<(), String> {
     let blob_arena = Arena::new();
     let mut inflated = Vec::new();
@@ -134,9 +134,9 @@ fn run(args: &Args) -> Result<(), String> {
     let file = read_file(&args.path)?;
     let t_read = clock.take();
 
-    // Framing pass: decode each BlobHeader, feature-check the OSMHeader, collect each OSMData Blob's
-    // start offset and bytes (the bytes borrow `file`). Unknown blob types are reserved for future
-    // use, so they're skipped.
+    // Framing pass: decode each BlobHeader, feature-check the OSMHeader, collect each OSMData
+    // Blob's start offset and bytes (the bytes borrow `file`). Unknown blob types are reserved for
+    // future use, so they're skipped.
     let mut offset = 0;
     let mut data_blobs: Vec<(usize, &[u8])> = Vec::new();
     let mut header_seen = false;

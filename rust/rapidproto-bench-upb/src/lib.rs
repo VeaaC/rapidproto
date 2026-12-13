@@ -1,17 +1,15 @@
-//! The google-upb capstone arm's decoders + checksum walks, kept in this isolated crate so Google's
-//! upb-backed `protobuf` v4 owns `::protobuf::` here without clashing with stepancheg's v3 in
-//! `rapidproto-bench` (see Cargo.toml). This is the only true arena-vs-arena peer to RapidProto: a
-//! decoded message is a handle onto a upb arena, and every field read returns a borrowed `*View<'_>`
-//! over it -- exactly our arena-of-borrowed-views model, which is what makes it the capstone.
+//! The google-upb arm's decoders and checksum walks, in their own crate so Google's upb-backed
+//! `protobuf` v4 can own `::protobuf::` (Cargo.toml says why). A decoded message is a handle onto a
+//! upb arena, and every field read returns a borrowed `*View<'_>` over it.
 //!
-//! Each `pub fn <scenario>(bytes) -> u64` decodes with `Message::parse` and walks every field with the
-//! SAME convention as `rapidproto_bench::checksum`, the C++ arena bench's walk value for value
-//! (string/bytes -> byte length; every element of a repeated field or map read the same way; bool ->
-//! 0/1; double -> `to_bits`; enum -> raw i32; integers with C++'s casts; present-fields-only), so this
-//! arm agrees with every other arm and with C++, or the shared gate aborts. Reads go
-//! through `.as_view()` to exercise the borrowed-view path a upb consumer actually uses. Enums are open
-//! (`i32::from(Kind)` preserves unknowns); packed doubles are copied into the upb arena, so -- unlike
-//! quick-protobuf -- there is no unaligned-slice UB and no `‡`.
+//! Each `pub fn <scenario>(bytes) -> u64` decodes with `Message::parse` and walks every field with
+//! the same convention as `rapidproto_bench::checksum`, the C++ arena bench's walk value for value
+//! (string/bytes -> byte length; every element of a repeated field or map read the same way;
+//! bool -> 0/1; double -> `to_bits`; enum -> raw i32; integers with C++'s casts; present fields
+//! only), so this arm agrees with every other arm and with C++, or the shared gate aborts. Reads go
+//! through `.as_view()`, the borrowed-view path a upb user takes. Enums are open (`i32::from(Kind)`
+//! keeps unknown values); packed doubles are copied into the upb arena, so unlike quick-protobuf
+//! this arm has no unaligned-slice UB and no `‡`.
 
 use protobuf::prelude::*;
 
@@ -71,7 +69,7 @@ pub fn bigset(bytes: &[u8]) -> u64 {
         .fold(0u64, |sum, it| sum.wrapping_add(sum_big(it)))
 }
 
-/// One `Big` alone -- a varint-sweep payload.
+/// One `Big` alone: a varint-sweep payload.
 pub fn big(bytes: &[u8]) -> u64 {
     let m = Big::parse(bytes).expect("google-upb accepts the payload");
     sum_big(m.as_view())

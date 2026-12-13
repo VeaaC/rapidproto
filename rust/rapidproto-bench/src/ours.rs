@@ -1,6 +1,6 @@
-//! RapidProto's arms on the shared shapes, over the golden crate's generated code (what a consumer
-//! compiles): the cold and warm arena arms, plus the streaming decoder on `dataset`, all summing the
-//! same fields ([`checksum`](crate::checksum)).
+//! RapidProto's arms on the shared shapes, over the golden crate's generated code (what a user's
+//! build compiles): the cold and warm arena arms, plus the streaming decoder on `dataset`, all
+//! summing the same fields ([`checksum`](crate::checksum)).
 
 use rapidproto::Arena;
 use rustgen_golden::bench::arena::bench::{Big, BigSet, Dataset, ParticleSet, RecordSet, WideSet};
@@ -13,7 +13,8 @@ pub fn dataset() -> Vec<Arm> {
     arms
 }
 
-/// `dataset`'s memory report (see [`MemFn`](crate::runner::MemFn)), the C++ arena bench's `mem` record.
+/// `dataset`'s memory report (see [`MemFn`](crate::runner::MemFn)), the C++ arena bench's `mem`
+/// record.
 pub fn dataset_memory(b: &[u8]) -> (usize, usize) {
     let arena = Arena::new();
     Dataset::decode(b, &arena).expect("the arena decoder accepts the payload");
@@ -48,8 +49,8 @@ pub fn particleset() -> Vec<Arm> {
 }
 
 // `checksum_dataset` over the streaming decoder, visiting every field the C++ arena bench's
-// `streamgen` arm does (each Address and Attribute decoded whole). Every term is added, so the order
-// the fields arrive in does not matter.
+// `streamgen` arm does (each Address and Attribute decoded whole). Every term is added, so the
+// order the fields arrive in doesn't matter.
 fn stream_dataset(b: &[u8]) -> u64 {
     use rustgen_golden::bench::stream::bench::*;
     let add = |s: &mut u64, v: u64| *s = s.wrapping_add(v);

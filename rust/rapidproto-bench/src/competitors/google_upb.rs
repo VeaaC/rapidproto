@@ -1,14 +1,14 @@
-//! google-upb arm (the CAPSTONE) -- Google's official upb-backed `protobuf` crate (v4), the only true
-//! arena-vs-arena peer to RapidProto: a decoded message is a handle onto a upb C arena and every field
-//! read returns a borrowed `*View<'_>` over it, exactly our arena-of-borrowed-views model. The decode
-//! and field walk live in the sibling `rapidproto-bench-upb` crate, which owns `::protobuf::` = v4 in
-//! isolation (see that crate's `Cargo.toml`); here we only wrap each scenario's walk in an [`Arm`].
-//! The walks mirror the shared checksum convention, so this arm joins the agreement gate like any other.
+//! google-upb arm: Google's upb-backed `protobuf` crate (v4), the one competitor that decodes into
+//! an arena. A decoded message is a handle onto a upb C arena, and every field read returns a
+//! borrowed `*View<'_>` over it, as RapidProto's accessors borrow from theirs. The decode and field
+//! walk live in the sibling `rapidproto-bench-upb` crate (its `Cargo.toml` says why); this module
+//! wraps each scenario's walk in an [`Arm`]. The walks follow the shared checksum convention, so
+//! this arm joins the agreement gate like any other.
 //!
-//! Gated behind the off-by-default `google-upb` feature: building it pulls Google's v4 crate (upb C
-//! kernel, compiled by `cc`) and requires an exact-version `protoc` (36.2) at build time, so it never
-//! touches the default build/CI. Supports `map` (so it covers `dataset`, unlike femtopb),
-//! open enums (unknowns preserved), and sound packed doubles (copied into the upb arena -- no `‡`).
+//! Behind the off-by-default `google-upb` feature: building it compiles Google's v4 crate (the upb
+//! C kernel, through `cc`) and needs `protoc` 36.2 at build time, so the default build and CI never
+//! touch it. It supports `map` (so it covers `dataset`, unlike femtopb), keeps unknown enum values,
+//! and copies packed doubles into the upb arena, so it carries no `‡`.
 
 use crate::Arm;
 

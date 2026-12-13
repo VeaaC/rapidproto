@@ -1,6 +1,6 @@
-//! End-to-end smoke test: drive each generator backend this build has on the consumer example and
-//! check it produces plausible Rust, and reports errors the same way. Byte-for-byte parity with native
-//! rustgen is pinned separately by the golden tests; this just proves the runtime wiring works.
+//! End-to-end smoke test: runs each generator backend this build has on the consumer example and
+//! checks that it produces plausible Rust and reports errors the same way. The golden tests compare
+//! the output byte for byte; this one checks that each backend is wired up.
 
 use std::path::PathBuf;
 
@@ -8,8 +8,8 @@ use rapidproto_build::{
     fallback_reason, generate_with, GenError, Generated, Request, SourceFile, BACKENDS,
 };
 
-/// CI builds the crate once with a failing C++ compiler and sets `RAPIDPROTO_EXPECT_FALLBACK`, so the
-/// build must have fallen back to the wasm generator.
+/// CI builds the crate once with a failing C++ compiler and sets `RAPIDPROTO_EXPECT_FALLBACK`, so
+/// the build must have fallen back to the wasm generator.
 #[test]
 fn fell_back_when_expected() {
     if std::env::var_os("RAPIDPROTO_EXPECT_FALLBACK").is_some() {
@@ -18,8 +18,8 @@ fn fell_back_when_expected() {
     }
 }
 
-// `request` through every backend, which must agree: the same output and warnings, or the same error
-// code and message.
+// `request` through every backend, which must agree: the same output and warnings, or the same
+// error code and message.
 fn generate_each(request: &Request) -> Vec<Result<Generated, GenError>> {
     let results: Vec<_> = BACKENDS
         .iter()
@@ -55,7 +55,7 @@ fn generates_rust_for_the_consumer_example() {
     let request = Request {
         entries: vec!["message.proto".to_owned()],
         sources: vec![proto("message.proto"), proto("types.proto")],
-        stream: true, // exercise both models
+        stream: true, // both decoders
         ..Request::default()
     };
     for result in generate_each(&request) {

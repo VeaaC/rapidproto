@@ -9,9 +9,9 @@ repository = "https://github.com/VeaaC/rapidproto"
 readme = "README.md"
 keywords = ["protobuf", "protocol-buffers", "codegen", "build-dependencies", "wasm"]
 categories = ["development-tools::build-utils", "encoding"]
-# The integration tests are workspace-only dogfood gates (they regenerate the sibling
-# `rustgen-golden` goldens and drive the `examples/consumer` schema), so they cannot run from a
-# published tarball -- keep them out of the package rather than ship tests that can't build.
+# The integration tests read files from the rest of the repository: they compare generated code
+# with the `rustgen-golden` goldens and generate from the `examples/consumer` schema. They can't
+# run from the published package, so it leaves them out.
 exclude = ["tests"]
 
 [features]
@@ -23,12 +23,15 @@ native = ["dep:cc"]
 wasm = ["dep:wasmi", "dep:wasmi_wasi"]
 
 [dependencies]
-# The blob is loaded as binary and validated; we never parse the WebAssembly text format, so drop
-# wasmi's default `wat` feature (and its text-parser subtree: wat/wast/wasm-encoder/bumpalo/...).
-# `portable-dispatch` instead of wasmi's automatic choice: that picks tail-call dispatch for any
-# optimized build of wasmi, and with debug assertions on (an optimized dev-profile build script) the
-# tail calls are not eliminated, so the stack overflows. The generator uses only the minimal WASI
-# surface (stdin/stdout), so wasmi_wasi's preview-1 shim is all that is needed.
+# The generator blob is binary WebAssembly, validated on load, so wasmi's default `wat` feature
+# (the text-format parser and its dependencies) is off.
+#
+# `portable-dispatch` overrides wasmi's own choice, which is tail-call dispatch in any optimized
+# build of wasmi. With debug assertions on, as in an optimized dev-profile build script, the tail
+# calls aren't eliminated and the stack overflows.
+#
+# The generator uses WASI only for its standard streams, so wasmi_wasi's preview-1 shim is
+# enough.
 wasmi = { version = "2.0.0", optional = true, default-features = false, features = [
     "stable",
     "std",

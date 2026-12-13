@@ -18,7 +18,7 @@ fn run(args: &[&str]) -> Output {
         .expect("run rapidproto-rust")
 }
 
-/// Runs with exactly `args`.
+/// Runs with `args` and no others.
 fn run_bare(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_rapidproto-rust"))
         .args(args)

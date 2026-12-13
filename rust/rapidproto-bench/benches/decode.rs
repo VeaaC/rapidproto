@@ -1,24 +1,28 @@
-//! Criterion A/B bench for the generated Rust arena decoder over the C++ arena bench's scenarios, so a
-//! decoder change can be measured on the shape it targets. The shared shapes (`tests/bench/bench.proto`):
+//! Criterion A/B bench for the generated Rust arena decoder over the C++ arena bench's scenarios,
+//! so a decoder change can be measured on the shape it targets. The shared shapes
+//! (`tests/bench/bench.proto`):
 //!
-//! - `dataset`    -- realistic mixed records (scalars, strings, nested msg, repeated, map).
-//! - `big_varint` -- packed int64 runs (the packed-varint path).
-//! - `big_fixed`  -- packed double runs (the packed fixed-width path).
-//! - `big_osm`    -- packed sint64 deltas + a packed enum (narrow-mixed packed, OSM/vector-tile shape).
-//! - `big`        -- few messages, large packed arrays.
-//! - `wide`       -- many messages, each with tiny repeated arrays (repeated-field churn).
-//! - `records`    -- scalar-only records, 20 fields incl. 2-byte-tag nested sub-messages (dispatch-bound).
-//! - `particles`  -- small records with always-present fixed-size value sub-messages.
+//! - `dataset`: mixed records (scalars, strings, a nested message, repeated fields, a map).
+//! - `big_varint`: packed int64 runs (the packed-varint path).
+//! - `big_fixed`: packed double runs (the packed fixed-width path).
+//! - `big_osm`: packed sint64 deltas and a packed enum (narrow mixed widths, the OSM and
+//!   vector-tile shape).
+//! - `big`: few messages, large packed arrays.
+//! - `wide`: many messages, each with tiny repeated arrays (repeated-field churn).
+//! - `records`: scalar-only records, 20 fields including nested sub-messages with two-byte tags
+//!   (dispatch-bound).
+//! - `particles`: small records with always-present fixed-size value sub-messages.
 //!
 //! Plus `records sparse (dropped)`: the `records` payload under a drop profile that keeps 3 of the
-//! 20 fields (`tests/bench/records_sparse.modes`). Each shape runs cold (group `decode`) and warm (group `decode_warm`). Also: the repeated-varint
-//! sweeps `rv <dist> <count>`, `rv-zz ..`, `rv-enum ..` (group `decode_rv`: a single `Big` carrying one
-//! packed varint field, across element byte width x count) and the real-world datasets with every arm
-//! (group `decode_external`, see `rapidproto_bench::external`).
+//! 20 fields (`tests/bench/records_sparse.modes`). Each shape runs cold (group `decode`) and warm
+//! (group `decode_warm`). Also: the repeated-varint sweeps `rv <dist> <count>`, `rv-zz ..`,
+//! `rv-enum ..` (group `decode_rv`: a single `Big` carrying one packed varint field, across element
+//! byte width x count) and the real-world datasets with every arm (group `decode_external`, see
+//! `rapidproto_bench::external`).
 //!
-//! Input: the shared payload directory (`RAPIDPROTO_BENCH_DIR`), so this bench and the C++ one decode
-//! the same bytes. Without it the 8 shapes use built-in payloads (fine for a Rust A/B; not comparable
-//! to C++, since they are not protoc-canonical) and the other groups are skipped.
+//! Input: the shared payload directory (`RAPIDPROTO_BENCH_DIR`), so this bench and the C++ one
+//! decode the same bytes. Without it the 8 shapes use built-in payloads (fine for a Rust A/B; not
+//! comparable to C++, since they are not protoc-canonical) and the other groups are skipped.
 //!
 //! rust/README.md shows how to run it and how to read its numbers.
 #![allow(clippy::all)]
@@ -32,7 +36,7 @@ use rapidproto_bench::payloads::{self, Source};
 use rustgen_golden::bench::arena::bench::{Big, BigSet, Dataset, ParticleSet, RecordSet, WideSet};
 use rustgen_golden::bench_records_sparse::arena::bench::RecordSet as SparseRecordSet;
 
-// --- wire encoders (the decoder is the system under test, not these) ---
+// Wire encoders for the built-in payloads
 fn put_varint(b: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
         b.push(0x80 | (v & 0x7f) as u8);
@@ -88,7 +92,7 @@ fn zigzag32(n: i32) -> u64 {
     u64::from(((n << 1) ^ (n >> 31)) as u32)
 }
 
-// ── Dataset: the realistic mixed shape ───────────────────────────────────────────────────────────
+// Dataset: the mixed shape
 
 // bench.Attribute { key = 1, value = 2 }
 fn attribute(key: &str, value: &str) -> Vec<u8> {
@@ -115,7 +119,7 @@ fn counter_entry(key: &str, value: u64) -> Vec<u8> {
     e
 }
 
-// bench.Person: a realistic mix of every field kind.
+// bench.Person: a mix of every field kind.
 fn person(i: u64) -> Vec<u8> {
     let mut p = Vec::new();
     put_var_field(&mut p, 1, i); // id (int64)
@@ -155,7 +159,7 @@ fn dataset(people: u64) -> Vec<u8> {
     d
 }
 
-// ── Wide: many messages, each with tiny repeated arrays ──────────────────────────────────────────
+// Wide: many messages, each with tiny repeated arrays
 
 // bench.Wide { repeated int32 a=1,b=2,c=3,d=4 (packed); repeated string s=5,t=6 }
 fn wide_item(i: u64) -> Vec<u8> {
@@ -182,7 +186,7 @@ fn wideset(items: u64) -> Vec<u8> {
     d
 }
 
-// ── Big: packed numeric runs (varint / fixed / zigzag+enum) ──────────────────────────────────────
+// Big: packed numeric runs (varint, fixed, zigzag and enum)
 
 // bench.Big items wrapped into a BigSet { repeated Big items = 1 }; `build` fills one Big message.
 fn bigset(items: u64, build: impl Fn(u64) -> Vec<u8>) -> Vec<u8> {
@@ -220,9 +224,9 @@ fn big_both_item(i: u64, per: u64) -> Vec<u8> {
 }
 
 // bench.BigSet of OSM-shaped Big { repeated sint64 zz = 3 (packed, zigzag deltas) + repeated Kind
-// kinds = 4 (packed enum) }. Deterministic xorshift so the bytes are reproducible, mirroring the C++
-// make_big_osm: mostly small deltas (1-2 byte zigzag), 1-in-16 a larger jump (~3-byte), plus a narrow
-// enum run -- the narrow-mixed regime the packed kernels target.
+// kinds = 4 (packed enum) }, in the shape of the C++ make_big_osm, from a deterministic xorshift so
+// the bytes are reproducible: mostly small deltas (1-2 byte zigzag), 1 in 16 a larger jump (about 3
+// bytes), plus a narrow enum run, the narrow mixed widths the packed kernels target.
 fn big_osm(items: u64, per: u64) -> Vec<u8> {
     let mut rng: u64 = 0x9E37_79B9_7F4A_7C15;
     let mut next = || {
@@ -252,7 +256,7 @@ fn big_osm(items: u64, per: u64) -> Vec<u8> {
     set
 }
 
-// ── Record: scalar-only, dispatch-bound (20 fields incl. 2-byte-tag nested sub-messages) ──────────
+// Record: scalar-only, dispatch-bound (20 fields, with two-byte-tag nested sub-messages)
 
 // bench.Sample { int32 a=1, b=2; int64 c=3; sint32 d=4; bool e=5; uint32 f=6 }.
 fn sample(base: i64) -> Vec<u8> {
@@ -301,7 +305,7 @@ fn recordset(count: i64) -> Vec<u8> {
     d
 }
 
-// ── Particle: small records with always-present fixed-size value sub-messages ─────────────────────
+// Particle: small records with always-present fixed-size value sub-messages
 
 // bench.Vec3 { double x=1, y=2, z=3 }
 fn vec3(x: f64, y: f64, z: f64) -> Vec<u8> {
@@ -332,10 +336,11 @@ fn particleset(items: u64) -> Vec<u8> {
     d
 }
 
-// The payload for `name`: the shared protoc-canonical file `<RAPIDPROTO_BENCH_DIR>/<name>.bin` when the
-// directory is set (so this bench and the C++ arena bench decode byte-identical input), else the
-// built-in hand-built payload for a standalone Rust-vs-Rust A/B. Build the shared directory with the
-// C++ bench's generator mode: `RAPIDPROTO_BENCH_DUMP_DIR=<dir> ./build/<cfg>/rapidproto_arena_bench`.
+// The payload for `name`: the shared protoc-canonical file `<RAPIDPROTO_BENCH_DIR>/<name>.bin` when
+// the directory is set (so this bench and the C++ arena bench decode byte-identical input), else
+// the built-in hand-built payload for a standalone Rust-vs-Rust A/B. Build the shared directory
+// with the C++ bench's generator mode:
+// `RAPIDPROTO_BENCH_DUMP_DIR=<dir> ./build/<cfg>/rapidproto_arena_bench`.
 fn load_scenario(name: &str, fallback: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
     match std::env::var_os("RAPIDPROTO_BENCH_DIR") {
         Some(dir) => payloads::read(&std::path::Path::new(&dir).join(format!("{name}.bin"))),
@@ -344,7 +349,8 @@ fn load_scenario(name: &str, fallback: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
 }
 
 // One shape's bench, cold or warm. The payload is read whole before the timed loop, so the measured
-// region is decode only (no file I/O, no first-touch page faults).
+// region is the decode and the checksum walk (see the crate docs): no file I/O, no first-touch page
+// faults.
 macro_rules! scenario {
     ($group:ident, $warm:expr, $name:literal, $payload:expr, $ty:ty, $ck:path) => {{
         let payload: &[u8] = $payload;
@@ -373,8 +379,8 @@ macro_rules! scenario {
 }
 
 fn decode_bench(c: &mut Criterion) {
-    // Record counts match the C++ arena bench's arms, so the shared files (and the fallbacks) are the
-    // same shape and size on both sides.
+    // Record counts match the C++ arena bench's arms, so the shared files (and the fallbacks) are
+    // the same shape and size on both sides.
     let dataset_bin = load_scenario("dataset", || dataset(2000));
     let big_varint_bin = load_scenario("big_varint", || bigset(200, |i| big_varint_item(i, 1000)));
     let big_fixed_bin = load_scenario("big_fixed", || bigset(200, |_| big_fixed_item(1000)));
@@ -447,11 +453,12 @@ fn decode_bench(c: &mut Criterion) {
     }
 }
 
-// The repeated-varint sweeps of the C++ arena bench (arena-warm, as C++ measures them): each scenario
-// decodes a pool of distinct-seed single-`Big` buffers, one per iteration in rotation. The pools exist
-// only in the shared directory (there is no Rust builder), so without `RAPIDPROTO_BENCH_DIR` the group
-// is skipped. 110 scenarios: shortened sample settings keep the group to a few minutes; select a
-// subset with criterion's name filter (`cargo bench .. -- "rv fx3"`).
+// The repeated-varint sweeps of the C++ arena bench (arena-warm, as C++ measures them): each
+// scenario decodes a pool of distinct-seed single-`Big` buffers, one per iteration in rotation. The
+// pools exist only in the shared directory (there is no Rust builder), so without
+// `RAPIDPROTO_BENCH_DIR` the group is skipped. 110 scenarios: shortened sample settings keep the
+// group to a few minutes; select a subset with criterion's name filter
+// (`cargo bench .. -- "rv fx3"`).
 fn sweep_bench(c: &mut Criterion) {
     let Some(dir) = std::env::var_os("RAPIDPROTO_BENCH_DIR") else {
         eprintln!("note: skipping decode_rv: the sweep pools need RAPIDPROTO_BENCH_DIR");
@@ -496,9 +503,9 @@ fn sweep_bench(c: &mut Criterion) {
     group.finish();
 }
 
-// The real-world datasets (`rapidproto_bench::external`), every arm the `bench` runner times, skipping
-// what the payload directory or this build lacks. One call decodes a whole input (osm_blocks: every
-// block), so samples are few and long, like the sweeps'.
+// The real-world datasets (`rapidproto_bench::external`), every arm the `bench` runner times,
+// skipping what the payload directory or this build lacks. One call decodes a whole input
+// (osm_blocks: every block), so samples are few and long, like the sweeps'.
 fn external_bench(c: &mut Criterion) {
     let Some(dir) = std::env::var_os("RAPIDPROTO_BENCH_DIR") else {
         eprintln!("note: skipping decode_external: the datasets' inputs need RAPIDPROTO_BENCH_DIR");
@@ -515,8 +522,8 @@ fn external_bench(c: &mut Criterion) {
             );
             continue;
         }
-        // Loaded on first use (criterion runs only the benches its name filter selects), shared by the
-        // scenario's arms.
+        // Loaded on first use (criterion runs only the benches its name filter selects), shared by
+        // the scenario's arms.
         let inputs = OnceCell::new();
         group.throughput(Throughput::Bytes(
             payloads::bytes_per_call(&dir, &sc.source) as u64,

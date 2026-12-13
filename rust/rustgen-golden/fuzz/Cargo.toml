@@ -10,8 +10,8 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-# The decoder under test: the committed generated goldens (included by rustgen-golden's lib.rs) and
-# the runtime they use. Mirrors the C++ harness including the arenagen_golden headers.
+# The decoders under test: the committed goldens (included by rustgen-golden's lib.rs) and the
+# runtime they use.
 rapidproto = { path = "../../rapidproto" }
 rustgen-golden = { path = ".." }
 
@@ -22,7 +22,7 @@ test = false
 doc = false
 bench = false
 
-# A standalone workspace (own Cargo.lock): cargo-fuzz crates build only under `cargo fuzz` on
-# nightly with AddressSanitizer, so the parent `rust/` workspace -- whose CI lints and tests every
-# member on stable -- must never pull this in.
+# A standalone workspace with its own Cargo.lock: cargo-fuzz crates build only under `cargo fuzz`
+# on nightly with AddressSanitizer, so they stay out of the parent `rust/` workspace, whose CI lints
+# and tests every member on stable.
 [workspace]

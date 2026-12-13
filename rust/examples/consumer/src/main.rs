@@ -1,8 +1,8 @@
-// A minimal consumer of the generated decoders. `build.rs` turned `proto/message.proto` into Rust at
-// build time; here we include that code and decode the same message with BOTH models: the arena tree
-// (materialize, then read borrowed accessors) and the streaming visitor (one callback per field,
-// nothing materialized). The streaming pass also shows the mid-decode hybrid -- stream the outer
-// message, but materialize a chosen sub-message with the arena model from its bytes.
+// A minimal program using the generated decoders. `build.rs` turned `proto/message.proto` into Rust
+// at build time; here we include that code and decode the same message with both decoders: the
+// arena decoder (decode into an arena, then read borrowed accessors) and the streaming decoder (one
+// handler per field, no message built). The streaming pass also shows the two mixed: stream the
+// outer message, but decode a chosen sub-message from its bytes with the arena decoder.
 
 // The generated module: one file covers the whole schema (imports included).
 mod schema {
@@ -22,7 +22,7 @@ const SHAPE_WIRE: &[u8] = &[
 ];
 
 fn main() {
-    // A decoded message borrows from the arena, so the arena must outlive it.
+    // A decoded message borrows from the arena and the input, so both must outlive it.
     let arena = Arena::new();
     let shape = ArenaShape::decode(SHAPE_WIRE, &arena).expect("decode demo.Shape");
 
@@ -48,10 +48,11 @@ fn main() {
     // `Debug` prints the fields that are set.
     println!("decoded {shape:?}");
 
-    // --- The streaming model: visit each field as it is decoded, materializing nothing. The macro's
-    // shared-state form lends one `&mut parts` accumulator to every handler, so the whole message
-    // parses into a struct in a few lines. `origin` uses the mid-decode HYBRID: the stream hands the
-    // sub-message over as a reader handle, and `bytes()` feeds the ARENA decoder to materialize just it.
+    // The streaming decoder: each field goes to its handler as it is decoded, and no message is
+    // built. The macro's shared-state form lends one `&mut parts` accumulator to every handler, so
+    // the whole message decodes into a struct in a few lines. `origin` mixes the two decoders: the
+    // stream hands the sub-message over as a reader handle, and `bytes()` gives the arena decoder
+    // its bytes to decode.
     #[derive(Default)]
     struct ShapeParts {
         name: String,
@@ -82,15 +83,15 @@ fn main() {
         })
         .expect("stream demo.Shape");
 
-    // The two models agree field-for-field.
+    // The two decoders agree field for field.
     assert_eq!(parts.name, "hi");
     assert_eq!((parts.x, parts.y), (3, 4));
     assert_eq!(parts.kind, Kind::CIRCLE.0);
     assert_eq!(parts.sides_sum, sides_sum);
     println!("streamed the same demo.Shape; its fields agree with the arena decode");
 
-    // With this example's optional `serde` feature, build.rs generates `serde::Serialize` impls. Run
-    // with `--features serde` to also print the shape as JSON.
+    // With this example's optional `serde` feature, build.rs generates `serde::Serialize` impls.
+    // Run with `--features serde` to also print the shape as JSON.
     #[cfg(feature = "serde")]
     {
         let json = serde_json::to_string(shape).expect("serialize demo.Shape");

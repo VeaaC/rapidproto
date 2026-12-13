@@ -1,36 +1,31 @@
-//! The wire-decode primitives generated decoders build on: value-threaded free functions, and
+//! The wire-format readers generated decoders build on: value-threaded free functions, and
 //! [`PackedVarints`] for a packed varint run. Generated code and benches call them. Users see only
 //! [`WireType`], which `stream` re-exports for `UnknownField::wire_type`.
 //!
 //! # Value threading
 //!
-//! Each function takes the not-yet-consumed `&[u8]` BY VALUE and returns the slice past what it read
-//! (writing any decoded value to an out-param), reporting failure as a bare [`ErrorKind`]. Threading the
-//! slice keeps it in registers across the field loop, the way the C++ reader threads a bare pointer; a
-//! `&mut` cursor across a non-inlined call would spill it to the stack every field.
+//! Each reader takes the unread `&[u8]` by value and returns the slice past what it read, writing
+//! any decoded value to an out-parameter and reporting failure as a bare [`ErrorKind`]. Passing
+//! the slice through keeps it in registers across the field loop, where a `&mut` cursor passed to
+//! a call that isn't inlined would spill it to the stack on every field. [`PackedVarints`] is the
+//! exception: an iterator advanced through `&mut self`, with every method inlined.
 //!
-//! # Error byte offsets are relative to the decode frame's body
+//! # Error offsets
 //!
-//! A [`DecodeError`](crate::DecodeError)'s offset is relative to the message body currently being
-//! decoded -- for a failure inside a nested length-delimited sub-message it is relative to that
-//! sub-message, not the top-level input (matching the C++ decoder, which re-anchors the body start per
-//! sub-message and per map entry). The free functions deliberately carry no offset (they return only
-//! [`ErrorKind`]), leaving the caller to assign it from the frame's slice: a generated decoder working on
-//! a sub-message body computes `body.len() - rest.len()`. Keeping the offset off the hot path (computed
-//! only on failure) is why the readers thread just the slice.
+//! A [`DecodeError`](crate::DecodeError)'s offset is relative to the body being decoded. The
+//! readers carry no offset; the caller computes it from the slice it still holds, as
+//! `body.len() - rest.len()`, so the offset arithmetic runs only on failure.
 //!
-//! One deliberate divergence from the C++ reader: a failure *inside* a group -- whether being
-//! [`skip`]ped (an unknown/dropped field) or decoded via [`read_group`] (a materialized group field) --
-//! is reported at the group field's start, not at the deep byte where it was detected (the
-//! value-threaded readers return a bare kind and the caller still holds the field-start slice). C++
-//! reports the deep position within the body. The offset here is diagnostic only.
+//! A failure inside a group, whether [`skip`] skips it or [`read_group`] reads a group field, is
+//! reported at the start of the group's value, just after its start tag, and not where it was
+//! detected: the readers return a bare kind, and the caller holds the slice at the group. The C++
+//! readers report the deeper position. The offset is only for diagnostics.
 //!
-//! # Safety
+//! # Untrusted input
 //!
-//! Every reader returns `Result`, never panics, and never reads out of bounds on arbitrary input (the
-//! decoder runs on untrusted bytes) -- entirely in safe Rust, no `unsafe`. Values are returned raw;
-//! interpreting a varint as zigzag/bool, or a fixed field as a float, is the caller's step (see
-//! [`zigzag32`]/[`zigzag64`]).
+//! Every reader returns `Result`, never panics and never reads out of bounds, whatever the input;
+//! the module has no `unsafe`. Values come back raw: reading a varint as zigzag or `bool`, or fixed
+//! bits as a float, is the caller's step (see [`zigzag32`] and [`zigzag64`]).
 
 use crate::error::ErrorKind;
 
@@ -58,7 +53,7 @@ pub enum WireType {
 }
 
 impl WireType {
-    /// Map the low 3 bits of a tag to a wire type, or `None` for the two unused codes (6, 7).
+    /// Maps the low 3 bits of a tag to a wire type, or `None` for the two unused codes (6, 7).
     #[inline]
     pub(crate) fn from_bits(bits: u32) -> Option<WireType> {
         match bits {
@@ -82,43 +77,28 @@ pub struct Tag {
     pub wire: WireType,
 }
 
-/// The largest legal Protobuf field number (`2^29 - 1`); a tag above it is malformed, matching the
-/// C++ reader. (The 19000..=19999 reserved range is a schema rule, not a wire-decode one.)
+/// The largest legal field number (`2^29 - 1`); a tag above it is malformed. The reserved range
+/// 19000..=19999 is a schema rule, not a wire rule.
 const MAX_FIELD_NUMBER: u32 = (1 << 29) - 1;
 
-/// How deep [`skip`] and [`read_group`] let groups nest, counting the outermost group. Deeper
-/// nesting fails with [`ErrorKind::DepthLimitExceeded`], which bounds recursion on untrusted input.
-/// Matches the C++ reader's `kMaxGroupDepth`.
+/// How deep [`skip`] and [`read_group`] let groups nest, counting the outermost group. It follows
+/// `MAX_DECODE_DEPTH`, as the docs of [`ErrorKind::DepthLimitExceeded`] and `stream` promise.
+/// Deeper nesting fails with that error, which bounds recursion on untrusted input.
 const MAX_GROUP_DEPTH: u32 = crate::MAX_DECODE_DEPTH;
 
-// ── Value-threaded wire readers ────────────────────────────────────────────────────────────────
-// The hot decode primitives. Each takes the not-yet-consumed bytes BY VALUE and returns the slice past
-// what it read (writing any decoded value to an out-param), or the failing `ErrorKind`. Threading the
-// slice rather than a `&mut` cursor is what keeps it in registers across a field loop -- a mutable
-// reference would make the cursor's address escape and force ptr + len to the stack every field (the
-// C++ reader threads a bare pointer for the same reason). Generated `decode` bodies call these
-// directly. `#[inline]`, so the `Result` is folded into the caller's branches rather than returned
-// through memory. All safe Rust: no `unsafe`, no panic, no out-of-bounds read on arbitrary input. The
-// caller derives the error's byte offset from the slice it still holds (unchanged on the error path).
+// Value-threaded readers. Each is `#[inline]` or `#[inline(always)]`, so its `Result` folds into
+// the caller's branches instead of going through memory.
 
-/// Read a base-128 varint (up to 10 bytes). `take(10)` caps the trip count so the loop unrolls like
-/// the C++ reader's fixed 10-iteration one; the over-long check sits in the terminator branch (hit
-/// once for the only well-formed case). `Truncated` at end of input; `VarintOverflow` for an over-long
-/// encoding (10th byte above bit 0, or ten continuation bytes) -- a context-neutral kind, since this
-/// reads values and length prefixes, not only tags.
+/// Reads a base-128 varint of up to 10 bytes. Fails with `Truncated` at the end of the input, and
+/// with `VarintOverflow` for an over-long encoding (a 10th byte above 1, or ten continuation
+/// bytes). `VarintOverflow` names no context because this reads values and length prefixes as well
+/// as tags.
 #[inline(always)]
 pub fn read_varint<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorKind> {
-    // Single-byte fast path, kept tiny and `#[inline(always)]` so it folds into the caller's decode
-    // loop and keeps the value-threaded slice in registers (ptr+len), with no spill. This is the
-    // overwhelmingly common case (small scalar values and 1-byte length prefixes). It MUST stay small:
-    // a plain `#[inline]` on the full loop below does NOT inline at a message decoder's many call sites
-    // (LLVM's cost model declines the 10-iteration body in a large `rp_decode_into`), so every field would
-    // otherwise pay an out-of-line call + a stack round-trip of ptr/len/value -- defeating the
-    // value-threaded design. Multibyte and all error cases go out-of-line to `read_varint_cold`, which
-    // the `#[cold]` keeps off this hot path, so the fast path remains inline-sized. Like the C++
-    // reader's inline 1-byte fast path; C++ keeps its multibyte loop in the same body, whereas here it
-    // is outlined so the Rust fast path stays small enough for LLVM to inline it at every call site
-    // (`read_varint_inline` keeps it in the body, for decoders with few call sites).
+    // Only the 1-byte fast path, the common case, is inline; the rest goes to `read_varint_cold`.
+    // LLVM won't inline the whole loop at a decoder's many call sites, even with `#[inline]` (the
+    // C++ reader keeps it in one body), and then every field pays a call and spills ptr, len and
+    // value. `read_varint_inline` keeps the loop inline, for decoders with few call sites.
     if let Some((&b0, tail)) = rest.split_first() {
         if b0 & 0x80 == 0 {
             *out = u64::from(b0);
@@ -128,20 +108,19 @@ pub fn read_varint<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorK
     read_varint_cold(rest, out)
 }
 
-// The multibyte / empty / malformed continuation of `read_varint`: everything the 1-byte fast path did
-// not handle. `#[cold]` + `#[inline(never)]` so it stays out-of-line and the MAIN per-field decode loop
-// (`read_varint`'s many call sites) keeps only the tiny fast path inline. A thin wrapper over the fully
-// inlined [`read_varint_full`].
+// The rest of `read_varint`: multibyte, empty and malformed input. `#[cold]` and `#[inline(never)]`
+// keep it out of line, so `read_varint`'s call sites inline only the fast path.
 #[cold]
 #[inline(never)]
 fn read_varint_cold<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorKind> {
     read_varint_full(rest, out)
 }
 
-/// [`read_varint`] with the multibyte decode inline too, so a multibyte value costs no call. It makes
-/// every call site larger, which pays off in a decode loop with few of them: the generated stream
-/// decoders read values with it, since only the fields a visitor selects keep their reads, and
-/// [`skip_field`] skips varints with it. The arena decoders read every field and use [`read_varint`].
+/// [`read_varint`] with the multibyte decode inline too, so a multibyte value costs no call. It
+/// makes every call site larger, which pays off in a decode loop with few of them: the generated
+/// stream decoders read values with it, since only the fields a visitor selects keep their reads,
+/// and [`skip_field`] skips varints with it. The arena decoders read every field and use
+/// [`read_varint`].
 #[inline(always)]
 pub fn read_varint_inline<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorKind> {
     if let Some((&b0, tail)) = rest.split_first() {
@@ -153,19 +132,19 @@ pub fn read_varint_inline<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8],
     read_varint_full(rest, out)
 }
 
-/// The complete varint decode, fully inlined: one `#[inline(always)]` loop with no out-of-line
-/// `#[cold]` tail. The arena's per-element read over a packed span (`packed_varint`), where inlining
-/// the whole decode avoids the out-of-line call [`read_varint`] makes per multibyte value -- matching
-/// the C++ `RP_FLATTEN`ed small packed kernel -- and the multibyte half of [`read_varint_inline`].
-/// (The stream decoders' packed loops use [`PackedVarints`].) NOT for the arena's typed per-field
-/// reads: inlining the full loop at their many call sites spills the value-threaded slice (see
-/// `read_varint`). Re-reads from `rest` (including byte 0) so it is a correct standalone decode.
-/// `VarintOverflow` on an over-long encoding (10th byte above bit 0, or ten continuation bytes),
-/// `Truncated` if the input runs out mid-varint.
+/// The whole varint decode in one `#[inline(always)]` loop, with no out-of-line tail. It serves
+/// `read_varint_cold`, the multibyte half of [`read_varint_inline`], and the per-element read over
+/// an arena decoder's packed span (`packed_varint`), where it saves the call [`read_varint`] makes
+/// per multibyte value. Not for the arena decoders' per-field reads: inlined at their many call
+/// sites, it spills the value-threaded slice (see `read_varint`). It reads `rest` from byte 0, so
+/// it works on its own. `VarintOverflow` on an over-long encoding (a 10th byte above 1, or ten
+/// continuation bytes), `Truncated` if the input runs out mid-varint.
 #[inline(always)]
 pub(crate) fn read_varint_full<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorKind> {
     let mut result: u64 = 0;
     let mut shift: u32 = 0;
+    // `take(10)` bounds the trip count so the loop unrolls; the over-long check runs only on the
+    // terminating byte.
     for (i, &byte) in rest.iter().take(10).enumerate() {
         result |= u64::from(byte & 0x7f) << shift;
         if byte & 0x80 == 0 {
@@ -177,8 +156,8 @@ pub(crate) fn read_varint_full<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a 
         }
         shift += 7;
     }
-    // Fell through without a terminator: ten continuation bytes (an over-long encoding that cannot fit
-    // 64 bits) vs fewer bytes than the varint needs (the input ran out mid-varint).
+    // No terminator: either ten continuation bytes (an over-long encoding that can't fit 64 bits)
+    // or fewer bytes than the varint needs (the input ran out mid-varint).
     if rest.len() >= 10 {
         Err(ErrorKind::VarintOverflow)
     } else {
@@ -187,9 +166,10 @@ pub(crate) fn read_varint_full<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a 
 }
 
 /// The varints of a packed run (a packed repeated varint field's payload), read front to back; the
-/// generated stream decoders read packed varint fields with it. Use it rather than [`read_varint`] in a
-/// loop: it decodes multibyte varints inline, where `read_varint` calls out of line, and it walks the
-/// run with one pointer against an end pointer, where a `&[u8]` advances a pointer and a length.
+/// generated stream decoders read packed varint fields with it. Use it rather than [`read_varint`]
+/// in a loop: it decodes multibyte varints inline, where `read_varint` calls out of line, and it
+/// walks the run with one pointer against an end pointer, where a `&[u8]` advances a pointer and a
+/// length.
 pub struct PackedVarints<'a> {
     run: &'a [u8],
     rest: core::slice::Iter<'a, u8>,
@@ -207,7 +187,8 @@ impl<'a> PackedVarints<'a> {
     }
 
     /// The next varint, `Ok(None)` at the end of the run, or the error for a malformed one (as
-    /// [`read_varint`] reports it), after which [`remaining`](Self::remaining) starts at that varint.
+    /// [`read_varint`] reports it), after which [`remaining`](Self::remaining) starts at that
+    /// varint.
     #[inline(always)]
     pub fn read(&mut self) -> Result<Option<u64>, ErrorKind> {
         let Some(&b0) = self.rest.next() else {
@@ -240,7 +221,7 @@ impl<'a> PackedVarints<'a> {
         self.rest.as_slice()
     }
 
-    // Point `rest` back at the malformed varint, of which `consumed` bytes were read, for its error.
+    // Points `rest` back at the malformed varint, `consumed` bytes of which were read.
     #[inline(always)]
     fn rewind_by(&mut self, consumed: usize, kind: ErrorKind) -> ErrorKind {
         self.rest = rewind(self.run, self.rest.len(), consumed);
@@ -248,17 +229,17 @@ impl<'a> PackedVarints<'a> {
     }
 }
 
-// `run` from the malformed varint on, given the `left` bytes after its `consumed` ones. Out of line and
-// by value, so the reader itself never has its address taken and stays in registers.
+// `run` from the malformed varint on, given the `left` bytes after its `consumed` ones. Out of line
+// and by value, so the reader itself never has its address taken and stays in registers.
 #[cold]
 fn rewind(run: &[u8], left: usize, consumed: usize) -> core::slice::Iter<'_, u8> {
     run[run.len() - left - consumed..].iter()
 }
 
-/// Read the next field tag, or report clean end of input as `Ok(None)`. A single `split_first`
-/// distinguishes end from a tag (no separate `is_empty` the loop condition would duplicate), then the
-/// fused 1-byte / 2-byte decode runs inline. The hand-written bench decoders loop on this; generated
-/// decoders peek the tag byte and call [`read_tag`] for a longer tag.
+/// Reads the next field tag, or returns `Ok(None)` at the end of the input. One `split_first` tells
+/// the end from a tag, so the loop needs no separate `is_empty` check, and the fused 1-byte and
+/// 2-byte decode runs inline. The hand-written bench decoders loop on this; generated decoders peek
+/// the tag byte and call [`read_tag`] for a longer tag.
 #[inline]
 pub fn read_tag_or_end<'a>(rest: &'a [u8], out: &mut Tag) -> Result<Option<&'a [u8]>, ErrorKind> {
     match rest.split_first() {
@@ -267,9 +248,9 @@ pub fn read_tag_or_end<'a>(rest: &'a [u8], out: &mut Tag) -> Result<Option<&'a [
     }
 }
 
-/// Read a field tag, erroring (`Truncated`) at end of input. Same fused decode as
-/// [`read_tag_or_end`], for callers that require a tag.
-/// `InvalidTag` for field 0, a field above `2^29 - 1`, or a wire type of 6/7.
+/// Reads a field tag, failing with `Truncated` at the end of the input. The same fused decode as
+/// [`read_tag_or_end`], for callers that require a tag. `InvalidTag` for field 0, a field above
+/// `2^29 - 1`, or a wire type of 6 or 7.
 #[inline]
 pub fn read_tag<'a>(rest: &'a [u8], out: &mut Tag) -> Result<&'a [u8], ErrorKind> {
     match rest.split_first() {
@@ -278,10 +259,10 @@ pub fn read_tag<'a>(rest: &'a [u8], out: &mut Tag) -> Result<&'a [u8], ErrorKind
     }
 }
 
-/// The shared fused tag decode: `first`/`tail` are `rest.split_first()` (so `rest` is non-empty).
-/// Decodes a 1-byte tag (fields 1..=15) or a 2-byte tag (fields 16..=2047) inline -- the common cases
-/// -- and falls through to the general multibyte varint otherwise. Mirrors the C++ fused paths; the
-/// 2-byte fusion is measured -31% on a >15-field decode without it.
+/// The fused tag decode both readers share; `first` and `tail` are `rest.split_first()`, so `rest`
+/// isn't empty. A 1-byte tag (fields 1..=15) or a 2-byte tag (fields 16..=2047) decodes inline, and
+/// anything else falls through to the general varint read. Without the 2-byte path, decoding a
+/// message with more than 15 fields was 31% slower.
 #[inline]
 fn read_tag_from<'a>(
     first: u8,
@@ -300,10 +281,9 @@ fn read_tag_from<'a>(
         }
         // field 0 or a reserved wire type (6/7): fall through for a uniform error.
     } else if let Some((&second, rest2)) = tail.split_first() {
-        // Fused 2-byte tag: `first` has the continuation bit; `second - 1 < 0x7f` means the second
-        // byte terminates (no continuation) and is nonzero, so the value is 128..=16383 -> field
-        // 16..=2047, never 0 and within range. A reserved wire type (6/7) still falls through. Matches
-        // the C++ fused 2-byte path's `(u8)(p[1]-1) < 0x7F` guard.
+        // Fused 2-byte tag: `first` has the continuation bit, and `second - 1 < 0x7f` means the
+        // second byte ends the varint and isn't zero. The value is then 128..=16383, so the field
+        // is 16..=2047: never 0 and in range. A reserved wire type (6/7) still falls through.
         if second.wrapping_sub(1) < 0x7f {
             let value = (u32::from(first) & 0x7f) | (u32::from(second) << 7);
             if let Some(wire) = WireType::from_bits(value & 0x07) {
@@ -319,10 +299,10 @@ fn read_tag_from<'a>(
     read_tag_general(rest, out)
 }
 
-/// The tag general case: a 3+ byte tag, or a 1-/2-byte tag the fast paths rejected. Reads the full
-/// varint and range-checks it. `#[inline]` so the whole reader (incl. this cold path) folds into the
-/// caller -- that lets the `Tag` out-param scalarize to registers instead of escaping to the stack
-/// (the C++ reader gets the same via `flatten`); the cold multibyte code just sits after the return.
+/// The general tag read: a tag of 3 or more bytes, or a 1- or 2-byte tag the fast paths rejected.
+/// Reads the whole varint and checks its range. `#[inline]` so the whole reader, this cold path
+/// included, folds into the caller, which lets the `Tag` out-parameter live in registers instead of
+/// on the stack; the cold code sits after the return.
 #[inline]
 fn read_tag_general<'a>(rest: &'a [u8], out: &mut Tag) -> Result<&'a [u8], ErrorKind> {
     let mut raw = 0u64;
@@ -339,8 +319,8 @@ fn read_tag_general<'a>(rest: &'a [u8], out: &mut Tag) -> Result<&'a [u8], Error
     Ok(rest)
 }
 
-/// Read a fixed 32-bit little-endian value (fixed32/sfixed32/float bits). `Truncated` if fewer than 4
-/// bytes remain.
+/// Reads a fixed 32-bit little-endian value (fixed32, sfixed32 or float bits). `Truncated` if fewer
+/// than 4 bytes remain.
 #[inline]
 pub fn read_fixed32<'a>(rest: &'a [u8], out: &mut u32) -> Result<&'a [u8], ErrorKind> {
     match rest.first_chunk::<4>() {
@@ -352,8 +332,8 @@ pub fn read_fixed32<'a>(rest: &'a [u8], out: &mut u32) -> Result<&'a [u8], Error
     }
 }
 
-/// Read a fixed 64-bit little-endian value (fixed64/sfixed64/double bits). `Truncated` if fewer than 8
-/// bytes remain.
+/// Reads a fixed 64-bit little-endian value (fixed64, sfixed64 or double bits). `Truncated` if
+/// fewer than 8 bytes remain.
 #[inline]
 pub fn read_fixed64<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorKind> {
     match rest.first_chunk::<8>() {
@@ -365,8 +345,8 @@ pub fn read_fixed64<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], Error
     }
 }
 
-/// Read a length-delimited payload (a varint length then that many bytes), writing the borrowed
-/// payload to `out`. `Truncated` if the declared length does not fit the remaining input.
+/// Reads a length-delimited payload (a varint length, then that many bytes) and writes the
+/// borrowed payload to `out`. `Truncated` if the length doesn't fit the remaining input.
 #[inline]
 pub fn read_length_delimited<'a>(
     rest: &'a [u8],
@@ -384,10 +364,10 @@ pub fn read_length_delimited<'a>(
     Ok(tail)
 }
 
-/// Skip the value of the field whose `tag` was just read, such as an unknown or dropped field, and
-/// return the slice past it. A group ([`WireType::SGroup`]) is skipped through its matching end tag,
-/// the one with the same field number, as in the C++ reader. Groups nest at most
-/// `MAX_GROUP_DEPTH` deep. `tag.field` matters only for groups.
+/// Skips the value of the field whose `tag` was just read, such as an unknown or dropped field, and
+/// returns the slice past it. A group ([`WireType::SGroup`]) is skipped through its matching end
+/// tag, the one with the same field number. Groups nest at most `MAX_GROUP_DEPTH` deep.
+/// `tag.field` matters only for groups.
 pub fn skip(rest: &[u8], tag: Tag) -> Result<&[u8], ErrorKind> {
     skip_depth(rest, tag, 0)
 }
@@ -424,8 +404,8 @@ fn skip_depth(rest: &[u8], tag: Tag, depth: u32) -> Result<&[u8], ErrorKind> {
                 };
                 rest = read_tag(rest, &mut inner)?;
                 if inner.wire == WireType::EGroup {
-                    // The end tag must close THIS group: its field number must match. A mismatched end
-                    // group is a malformed nesting (the C++ reader rejects it too).
+                    // The end tag must close this group, so its field number must match; a
+                    // mismatched end group is malformed nesting.
                     if inner.field != tag.field {
                         return Err(ErrorKind::InvalidWireType);
                     }
@@ -438,12 +418,11 @@ fn skip_depth(rest: &[u8], tag: Tag, depth: u32) -> Result<&[u8], ErrorKind> {
     }
 }
 
-/// Read a proto2 group. `rest` starts at the group body, just past the start tag, and `field` is the
-/// group's field number. Scans to the matching end tag, the one with field number `field`; groups
-/// nest at most `MAX_GROUP_DEPTH` deep. Writes the group body, the bytes between the start tag and
-/// that end tag, to `out` and returns the slice past the end tag. The generated decoder then decodes
-/// `out` as the group message, as it decodes a length-delimited payload. Mirrors C++
-/// `wire::read_group`.
+/// Reads a proto2 group. `rest` starts at the group body, just past the start tag, and `field` is
+/// the group's field number. Scans to the matching end tag, the one with field number `field`;
+/// groups nest at most `MAX_GROUP_DEPTH` deep. Writes the group body, the bytes between the start
+/// tag and that end tag, to `out` and returns the slice past the end tag. The generated decoder
+/// then decodes `out` as the group message, as it decodes a length-delimited payload.
 #[inline]
 pub fn read_group<'a>(
     rest: &'a [u8],
@@ -461,37 +440,36 @@ pub fn read_group<'a>(
         };
         rest = read_tag(rest, &mut inner)?;
         if inner.wire == WireType::EGroup {
-            // The end tag must close THIS group (field number matches), like `skip` and the C++ reader.
+            // The end tag must close this group (same field number), as in `skip`.
             if inner.field != field {
                 return Err(ErrorKind::InvalidWireType);
             }
-            // Body = [body_start, the matching end-group tag): the content to decode as the message.
+            // Body = [body_start, the matching end tag): the bytes to decode as the message.
             let body_len = body_start.len() - at_tag.len();
             *out = &body_start[..body_len];
             break;
         }
-        // Advance past this inner field's value (nested groups skipped to their own end via `skip_depth`,
-        // capped by `MAX_GROUP_DEPTH`), so the scan stops only at THIS group's matching end and the nested
-        // content stays inside the returned body span. The cap bounds a group body's nesting; the
-        // generated decoder's own `rp_depth`/`MAX_DECODE_DEPTH` cap independently bounds decode recursion.
+        // Skip this inner field's value. `skip_depth` skips a nested group to its own end, up to
+        // `MAX_GROUP_DEPTH`, so the scan stops only at this group's end tag and nested content
+        // stays inside the returned body. The generated decoder's `rp_depth` check against
+        // `MAX_DECODE_DEPTH` bounds its own recursion separately.
         rest = skip_depth(rest, inner, 1)?;
     }
     Ok(rest)
 }
 
-/// Skip a field the generated decoder does not read, given its raw tag key (`field << 3 | wire_code`
-/// -- the value the decode loop's one-byte peek hub dispatches on, or the constant key of a stream
-/// decoder's unselected field or an arena decoder's dropped field). Reconstructs the wire type and
-/// skips the field's value, returning the slice past it.
+/// Skips a field the generated decoder doesn't read, given its raw tag key
+/// (`field << 3 | wire_code`): the key the decode loop dispatches on after peeking one tag byte, or
+/// the constant key of a stream decoder's unselected field or an arena decoder's dropped field.
+/// Recovers the wire type from the key and returns the slice past the field's value.
 ///
-/// `rest` is positioned at the field's VALUE (the tag already consumed), like [`skip`]. The key may
-/// be unvalidated: the hot loop's one-byte fast path builds it straight from the tag byte without the
-/// field/wire checks [`read_tag`] makes, so a malformed one-byte tag (field number 0, or a reserved
-/// wire code 6/7) reaches here and is rejected as `InvalidTag` -- the same kind [`read_tag`] would
-/// have raised, only detected after the tag byte rather than before it. (Multi-byte tags still go
-/// through [`read_tag`] in the hot loop, so a malformed one never reaches this function.)
+/// `rest` starts at the field's value, after the tag, as for [`skip`]. The key may be unvalidated:
+/// the loop's one-byte path builds it straight from the tag byte without the checks [`read_tag`]
+/// makes, so a malformed one-byte tag (field 0, or wire code 6 or 7) reaches here and fails with
+/// `InvalidTag`, the kind [`read_tag`] would have returned, only detected after the tag byte.
+/// Multi-byte tags still go through [`read_tag`], so a malformed one never gets here.
 ///
-/// The scalar wire types skip inline, failing as [`skip`] does; a group, a stray end-group and a
+/// The scalar wire types skip inline and fail as [`skip`] does; a group, a stray end-group and a
 /// malformed key go out of line.
 #[inline(always)]
 pub fn skip_field(rest: &[u8], key: u32) -> Result<&[u8], ErrorKind> {
@@ -528,14 +506,14 @@ fn skip_field_cold(rest: &[u8], key: u32) -> Result<&[u8], ErrorKind> {
     skip(rest, Tag { field, wire })
 }
 
-/// Decode a zigzag-encoded 32-bit signed integer (sint32) from its varint value.
+/// Decodes a zigzag-encoded 32-bit signed integer (sint32) from its varint value.
 #[inline]
 #[must_use]
 pub fn zigzag32(value: u32) -> i32 {
     ((value >> 1) as i32) ^ -((value & 1) as i32)
 }
 
-/// Decode a zigzag-encoded 64-bit signed integer (sint64) from its varint value.
+/// Decodes a zigzag-encoded 64-bit signed integer (sint64) from its varint value.
 #[inline]
 #[must_use]
 pub fn zigzag64(value: u64) -> i64 {
@@ -571,14 +549,13 @@ mod tests {
         assert_eq!(read_varint(&max, &mut v).unwrap(), &[] as &[u8]);
         assert_eq!(v, u64::MAX);
 
-        // The exact fast/cold split: 0x7f is the max single-byte value (inline fast path, 1 byte
-        // consumed); 0x80 0x01 == 128 is the smallest value that falls to the multibyte cold path
-        // (2 bytes). Pins the boundary the inline fast path introduces.
+        // The boundary of the inline fast path: 0x7f is the largest single-byte value (fast path, 1
+        // byte consumed), and 0x80 0x01 == 128 the smallest that falls to the cold path (2 bytes).
         assert_eq!(read_varint(&[0x7f], &mut v).unwrap(), &[] as &[u8]);
         assert_eq!(v, 127);
         assert_eq!(read_varint(&[0x80, 0x01], &mut v).unwrap(), &[] as &[u8]);
         assert_eq!(v, 128);
-        // A trailing byte after a single-byte value stays unconsumed (fast path advances exactly 1).
+        // A trailing byte after a single-byte value stays unconsumed (the fast path advances by 1).
         assert_eq!(read_varint(&[0x7f, 0xaa], &mut v).unwrap(), &[0xaa]);
         assert_eq!(v, 127);
     }
@@ -588,10 +565,10 @@ mod tests {
         assert_eq!(kind(&[]), ErrorKind::Truncated);
         assert_eq!(kind(&[0x80]), ErrorKind::Truncated); // continuation bit, no more bytes
         assert_eq!(kind(&[0x80; 5]), ErrorKind::Truncated);
-        // Ten continuation bytes: an over-long encoding that cannot fit 64 bits -> VarintOverflow,
-        // a context-neutral kind (not InvalidTag -- this reader also decodes values and lengths).
+        // Ten continuation bytes, an over-long encoding that can't fit 64 bits: VarintOverflow, not
+        // InvalidTag, since this reader also decodes values and lengths.
         assert_eq!(kind(&[0x80; 10]), ErrorKind::VarintOverflow);
-        // Tenth byte sets bits above bit 0 -> over-long.
+        // A tenth byte with bits above bit 0 set: over-long.
         assert_eq!(
             kind(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02]),
             ErrorKind::VarintOverflow
@@ -623,7 +600,7 @@ mod tests {
         }
     }
 
-    // Every varint of `run` through `PackedVarints`, then the error and its offset in `run`, if any.
+    // Every varint of `run` through `PackedVarints`, and the error and its offset in `run`, if any.
     fn packed_varints(run: &[u8]) -> (Vec<u64>, Option<(ErrorKind, usize)>) {
         let mut varints = PackedVarints::new(run);
         let mut values = Vec::new();
@@ -712,14 +689,14 @@ mod tests {
         assert_eq!(read_tag(&[0x0a, 0xff], &mut t).unwrap(), &[0xff]);
         assert_eq!(t, tag(1, WireType::Len));
 
-        // Fused 2-byte tag path: field 18 varint = (18 << 3) | 0 = 144 -> varint 0x90 0x01. The fused
-        // path and the general path must agree, and the trailing byte stays unconsumed.
+        // Fused 2-byte tag path: field 18, varint, is (18 << 3) | 0 = 144, encoded 0x90 0x01. The
+        // fused path and the general path must agree, and the trailing byte stays unconsumed.
         assert_eq!(read_tag(&[0x90, 0x01, 0x7f], &mut t).unwrap(), &[0x7f]);
         assert_eq!(t, tag(18, WireType::Varint));
-        // A 2-byte tag with a reserved wire type (6) falls through and is rejected: field 18 wire 6 =
-        // 150 -> 0x96 0x01.
+        // A 2-byte tag with a reserved wire type (6) falls through and is rejected: field 18, wire
+        // 6, is 150, encoded 0x96 0x01.
         assert_eq!(read(&[0x96, 0x01]), Err(ErrorKind::InvalidTag));
-        // A tag truncated mid-varint (continuation bit set, no next byte) is Truncated, not a panic.
+        // A tag cut off mid-varint (continuation bit set, no next byte) is Truncated, not a panic.
         assert_eq!(read(&[0x88]), Err(ErrorKind::Truncated));
     }
 
@@ -769,9 +746,9 @@ mod tests {
             Ok(&[0x7f][..])
         );
 
-        // A group: start-tag already consumed by the caller, so skip() is given the SGroup tag and
-        // consumes through the matching end. Body: field 1 varint (0x08 0x01), inner group (0x0b ...
-        // 0x0c), then this group's end (0x0c). Tags: SGroup=(f<<3)|3, EGroup=(f<<3)|4 -- all field 1.
+        // A group: the caller already read the start tag, so `skip` gets the SGroup tag and reads
+        // through the matching end. Body: field 1 varint (0x08 0x01), an inner group (0x0b ...
+        // 0x0c), then this group's end (0x0c). Tags: SGroup=(f<<3)|3, EGroup=(f<<3)|4, all field 1.
         let group = [
             0x08, 0x01, /*inner start f1*/ 0x0b, /*inner end f1*/ 0x0c,
             /*end f1*/ 0x0c,
@@ -784,9 +761,8 @@ mod tests {
             Err(ErrorKind::InvalidWireType)
         );
 
-        // A group closed by an end tag with a DIFFERENT field number is malformed (matches the C++
-        // reader, which pairs end groups by field number). Start field 1 (skip arg), end field 2
-        // (0x14 = (2<<3)|4) -> rejected.
+        // A group closed by an end tag with another field number is malformed: start field 1 (the
+        // `skip` argument), end field 2 (0x14 = (2<<3)|4).
         assert_eq!(
             skip(&[0x14], tag(1, WireType::SGroup)),
             Err(ErrorKind::InvalidWireType)
@@ -833,12 +809,12 @@ mod tests {
 
     #[test]
     fn read_group_returns_the_body_span_and_the_tail() {
-        // Start tag already consumed by the caller. Body: field-1 varint (0x08 0x01), a nested group
-        // field 2 (start 0x13, end 0x14), then THIS group's end (field 1 -> 0x0c); 0xde 0xad trail.
+        // The caller already read the start tag. Body: field-1 varint (0x08 0x01), a nested group
+        // field 2 (start 0x13, end 0x14), then this group's end (field 1, 0x0c); 0xde 0xad trail.
         let buf = [0x08, 0x01, 0x13, 0x14, 0x0c, 0xde, 0xad];
         let mut body: &[u8] = &[];
         let tail = read_group(&buf, 1, &mut body).unwrap();
-        // Body is everything up to (not including) the matching end tag -- the nested group included.
+        // The body is everything before the matching end tag, nested group included.
         assert_eq!(body, &[0x08, 0x01, 0x13, 0x14]);
         assert_eq!(tail, &[0xde, 0xad]);
     }
@@ -861,8 +837,8 @@ mod tests {
 
     #[test]
     fn skip_field_dispatches_on_the_raw_key() {
-        // A raw key is `field << 3 | wire_code`; skip_field reconstructs the wire type and skips the
-        // value at `rest` (the tag already consumed), agreeing with `skip` given the same tag.
+        // A raw key is `field << 3 | wire_code`; `skip_field` recovers the wire type and skips the
+        // value at `rest` (the tag already read), agreeing with `skip` given the same tag.
         let key = |field: u32, wire: WireType| (field << 3) | u32::from(wire as u8);
         // Varint value 300 (0xac 0x02) for field 1.
         assert_eq!(
@@ -874,7 +850,7 @@ mod tests {
             skip_field(&[0x02, b'h', b'i', 0xff], key(2, WireType::Len)).unwrap(),
             &[0xff]
         );
-        // I32 / I64 consume exactly 4 / 8 bytes.
+        // I32 and I64 consume 4 and 8 bytes.
         assert_eq!(
             skip_field(&[0; 4], key(3, WireType::I32)).unwrap(),
             &[] as &[u8]
@@ -884,10 +860,10 @@ mod tests {
             &[] as &[u8]
         );
 
-        // A field number of 0 (a malformed one-byte tag like 0x04 = field 0, wire 4) is InvalidTag --
-        // the kind read_tag raises for the same tag, just detected one byte later.
+        // A field number of 0 (a malformed one-byte tag such as 0x04, field 0, wire 4) is
+        // InvalidTag, the kind `read_tag` returns for the same tag, detected one byte later.
         assert_eq!(skip_field(&[], 0x04).unwrap_err(), ErrorKind::InvalidTag);
-        // A reserved wire code (7) is InvalidTag: field 1, wire 7 -> key 0x0f.
+        // A reserved wire code (7) is InvalidTag: field 1, wire 7 is key 0x0f.
         assert_eq!(skip_field(&[], 0x0f).unwrap_err(), ErrorKind::InvalidTag);
         // Field 0 with a scalar wire type is InvalidTag too, though its value would skip.
         for key in [0x00, 0x01, 0x02, 0x05] {
@@ -955,8 +931,8 @@ mod tests {
 
     #[test]
     fn never_panics_on_arbitrary_or_truncated_input() {
-        // Every prefix of a plausible message, and some adversarial byte runs, must yield Ok or Err
-        // -- never a panic (the decoder runs on untrusted bytes).
+        // Every prefix of a plausible message, and some malformed byte runs, must give Ok or Err,
+        // never a panic.
         let samples: &[&[u8]] = &[
             &[
                 0x08, 0xac, 0x02, 0x12, 0x03, b'a', b'b', b'c', 0x1d, 1, 2, 3, 4,
@@ -982,7 +958,7 @@ mod tests {
 
     #[test]
     fn wire_type_repr_is_the_wire_code() {
-        // `#[repr(u8)]` pins each variant to its on-wire code, so generated decoders can use it raw.
+        // `#[repr(u8)]` pins each variant to its wire code, so generated decoders can use it raw.
         assert_eq!(WireType::Varint as u8, 0);
         assert_eq!(WireType::I64 as u8, 1);
         assert_eq!(WireType::Len as u8, 2);
@@ -1002,14 +978,14 @@ mod tests {
             Some(&[0x00][..])
         );
         assert_eq!(t, tag(1, WireType::Len));
-        // 2-byte fused tag: field 18 varint = 0x90 0x01 (consumes exactly 2).
+        // 2-byte fused tag: field 18 varint is 0x90 0x01 (consumes 2 bytes).
         assert_eq!(
             read_tag_or_end(&[0x90, 0x01], &mut t).unwrap(),
             Some(&[][..])
         );
         assert_eq!(t, tag(18, WireType::Varint));
-        // 3-byte tag: field 2048 (just past the fused 2-byte range) via the general path. (2048 << 3)
-        // = 16384 -> 0x80 0x80 0x01, with a trailing byte.
+        // 3-byte tag: field 2048 (just past the fused 2-byte range) via the general path.
+        // (2048 << 3) = 16384, encoded 0x80 0x80 0x01, with a trailing byte.
         assert_eq!(
             read_tag_or_end(&[0x80, 0x80, 0x01, 0x42], &mut t).unwrap(),
             Some(&[0x42][..])
@@ -1024,10 +1000,10 @@ mod tests {
 
     #[test]
     fn fused_2byte_and_general_paths_agree_for_a_mid_range_field() {
-        // Field 18 varint, canonical 2-byte tag (0x90 0x01) goes through the fused 2-byte path; a
-        // NON-canonical 3-byte encoding of the same tag (0x90 0x81 0x00) fails the 2-byte guard
-        // (second byte 0x81 has the continuation bit) and goes through the general path. Both must
-        // decode to the identical tag -- the fast and general paths cannot disagree for 16..=2047.
+        // Field 18 varint: the canonical 2-byte tag (0x90 0x01) takes the fused 2-byte path, and a
+        // non-canonical 3-byte encoding of the same tag (0x90 0x81 0x00) fails the 2-byte guard
+        // (0x81 has the continuation bit) and takes the general path. Both must decode to the same
+        // tag; the fast and general paths can't disagree for fields 16..=2047.
         let mut fused = tag(0, WireType::Varint);
         let mut general = tag(0, WireType::Varint);
         assert!(read_tag(&[0x90, 0x01], &mut fused).unwrap().is_empty());
@@ -1040,8 +1016,8 @@ mod tests {
 
     #[test]
     fn varint_overflow_surfaces_through_read_tag() {
-        // An over-long tag varint (eleven continuation bytes) falls through to the general varint and
-        // overflows -> VarintOverflow (context-neutral), not InvalidTag.
+        // An over-long tag varint (eleven continuation bytes) falls through to the general varint
+        // read and overflows: VarintOverflow, not InvalidTag.
         let mut t = tag(0, WireType::Varint);
         assert_eq!(
             read_tag(&[0xff; 11], &mut t).unwrap_err(),
@@ -1066,13 +1042,13 @@ mod tests {
 
     #[test]
     fn skip_matches_nested_groups_with_differing_fields() {
-        // Outer group field 1; body = inner group field 2 (start 0x13, end 0x14), then the outer end
-        // (0x0c). Tags: f2 SGroup=(2<<3)|3=0x13, f2 EGroup=(2<<3)|4=0x14, f1 EGroup=0x0c.
+        // Outer group field 1; body = inner group field 2 (start 0x13, end 0x14), then the outer
+        // end (0x0c). Tags: f2 SGroup=(2<<3)|3=0x13, f2 EGroup=(2<<3)|4=0x14, f1 EGroup=0x0c.
         assert_eq!(
             skip(&[0x13, 0x14, 0x0c], tag(1, WireType::SGroup)),
             Ok(&[][..])
         );
-        // The inner (field-2) group closed by a field-1 end tag (0x0c) is a mismatch -> rejected.
+        // The inner (field-2) group closed by a field-1 end tag (0x0c) is a mismatch, rejected.
         assert_eq!(
             skip(&[0x13, 0x0c, 0x0c], tag(1, WireType::SGroup)),
             Err(ErrorKind::InvalidWireType)

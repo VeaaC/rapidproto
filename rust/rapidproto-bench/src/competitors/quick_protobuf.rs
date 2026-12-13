@@ -1,41 +1,39 @@
-//! quick-protobuf arm. The first NON-owned competitor: generated types borrow strings/bytes as
-//! `Cow<'a, _>` over the input and inline singular sub-messages as `Option<T>` (no `Box`, unlike
-//! rust-protobuf), and `reals` even borrows as `Cow<'a, [f64]>` (zero-copy packed doubles). But it
-//! still materializes a non-owning object tree: every repeated field is a heap `Vec`, and `Cow<str>`
-//! still UTF-8-validates (borrows, doesn't copy). So "borrowed-string, allocating-tree" -- closer to
-//! our arena than the owned crates, but not a no-allocation peer. The checksum walk reads every field
-//! so the tree build is paid for, not elided.
+//! quick-protobuf arm. Generated types borrow strings and bytes from the input as `Cow<'a, _>` and
+//! store singular sub-messages inline as `Option<T>` (no `Box`, unlike rust-protobuf); `reals` even
+//! borrows as `Cow<'a, [f64]>`. Every repeated field is still a heap `Vec`, and `Cow<str>` still
+//! validates UTF-8. So strings are borrowed but repeated fields allocate: closer to an arena than
+//! the owned crates, but not allocation-free.
 //!
-//! Decode entry is `M::from_reader(&mut BytesReader, bytes)` -- the top-level (non-length-delimited)
-//! read; `deserialize_from_slice` is NOT used, it reads a length prefix our bare payloads don't have.
+//! The decode entry point is `M::from_reader(&mut BytesReader, bytes)`, the top-level read with no
+//! length prefix; `deserialize_from_slice` would read a length prefix the bare payloads don't have.
 //!
-//! SOUNDNESS (UB): the zero-copy win on packed fixed-width fields is unsound. For every packed
-//! fixed-width field (wire types 1 and 5; in bench.proto only `Big.reals`, `repeated double`) pb-rs
-//! emits a `Cow<'a, [T]>` filled by `BytesReader::read_packed_fixed`, which does
-//! `slice::from_raw_parts(input_ptr as *const T, n)` with NO alignment handling -- a `&[f64]` into the
-//! align-1 input, misaligned whenever the input puts the data off an 8-byte boundary. It is correct on
-//! x86 in a release build (the alignment UB-check is compiled out) but genuine UB: it aborts under
-//! debug UB-checks and would misread on a big-endian host. Miri rejects it twice over: the default
-//! Stacked Borrows model on any input where the field is non-empty (the slice is cast from a one-byte
-//! `&u8`, so its provenance covers one byte), and Tree Borrows on the unaligned `&[f64]`. (Our arena
-//! decoder instead memcpy's packed fixed data into an aligned arena array -- sound, and the per-field
-//! `reals` checksum still agrees on x86.) So this arm's decoders for `BigSet` and `Big` are unsound,
-//! and the runner treats every scenario that decodes them as UB (`has_unaligned_fixed_slice_ub`): it
-//! drops the arm there in a debug build and flags its rows in release; the `bigset` agreement test is
-//! release-only. Strings (`Cow<str>`, align 1) and varint-packed ints (`Vec`, decoded) are fine.
+//! Its borrowed packed fixed-width fields are undefined behavior. For every packed fixed-width
+//! field (wire types 1 and 5; in bench.proto only `Big.reals`, `repeated double`) pb-rs emits a
+//! `Cow<'a, [T]>` filled by `BytesReader::read_packed_fixed`, which does
+//! `slice::from_raw_parts(input_ptr as *const T, n)` with no alignment handling: a `&[f64]` into
+//! the align-1 input, misaligned whenever the input puts the data off an 8-byte boundary. It works
+//! on x86 in a release build, where the alignment check is compiled out, but a debug build aborts
+//! on it and a big-endian host would misread it. Miri rejects it twice: the default Stacked Borrows
+//! model on any input where the field is non-empty (the slice is cast from a one-byte `&u8`, so its
+//! provenance covers one byte), and Tree Borrows on the unaligned `&[f64]`. So this arm's decoders
+//! for `BigSet` and `Big` are unsound, and the runner treats every scenario that decodes them as UB
+//! (`has_unaligned_fixed_slice_ub`): it drops the arm there in a debug build and flags its rows in
+//! release; the `bigset` agreement test is release-only. Strings (`Cow<str>`, align 1) and
+//! varint-packed integers (`Vec`, decoded) are sound.
 //!
-//! FEATURE GAP: pb-rs generates CLOSED enums -- `From<i32>` maps any unknown value to the default
-//! (`_ => Self::default()`), so an out-of-range proto3 open-enum value is silently lost. The shared
-//! payloads only carry defined `Kind` values (0/1), so the arms agree; see the agreement test for the
-//! one place this surfaces.
+//! pb-rs generates closed enums: `From<i32>` maps any unknown value to the default
+//! (`_ => Self::default()`), so an unknown proto3 enum value is lost. The shared shapes carry only
+//! defined `Kind` values (0 and 1), so the arms agree there; the `rv-enum` sweep, whose values
+//! aren't all `Kind`s, marks this arm unsupported, and the agreement test shows the gap.
 
 use quick_protobuf::{BytesReader, MessageRead};
 
 use crate::Arm;
 
-/// quick-protobuf's generated decoders for `bench.proto` (rendered by `build.rs` via pb-rs' pure
-/// parser). Its codegen emits a `mod.rs` (`pub mod bench;`); as with the rust-protobuf arm we include
-/// that attribute-free file and flatten `bench` up to `pb::` to match the other arms' paths.
+/// quick-protobuf's generated decoders for `bench.proto` (rendered by `build.rs` with pb-rs' pure
+/// parser). Its codegen emits a `mod.rs` (`pub mod bench;`); as with the rust-protobuf arm, this
+/// includes that attribute-free file and flattens `bench` up to `pb::` to match the other arms'
+/// paths.
 pub mod pb {
     include!(concat!(env!("OUT_DIR"), "/quick_protobuf_gen/mod.rs"));
     pub use self::bench::*;

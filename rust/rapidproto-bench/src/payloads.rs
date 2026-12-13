@@ -1,4 +1,4 @@
-//! The shared payload directory (`RAPIDPROTO_BENCH_DIR`) -- the bytes the C++ benches write in their
+//! The shared payload directory (`RAPIDPROTO_BENCH_DIR`): the bytes the C++ benches write in their
 //! dump mode (`RAPIDPROTO_BENCH_DUMP_DIR`, see `tests/bench_payloads.hpp`), so every Rust number is
 //! measured on byte-identical input to its C++ counterpart. The runners build none of them. Layout:
 //!
@@ -12,18 +12,18 @@
 //! <dir>/external/<stem>.sum  the C++ arms' checksum over that input (rapidproto_arena_bench)
 //! ```
 //!
-//! A `.pool` file holds a pool's buffers in order, each a 4-byte little-endian length and its bytes:
-//! the [`Source::Batch`] layout.
+//! A `.pool` file holds a pool's buffers in order, each a 4-byte little-endian length and its
+//! bytes: the [`Source::Batch`] layout.
 //!
-//! The varint sweeps decode a POOL of distinct-seed buffers per scenario, in whole passes, so no arm
-//! replays one memorized width sequence (the C++ rationale, `tests/bench_varint.hpp`). Their
-//! scenario names and axes are mirrored here from that header: the names must match the C++ tables.
+//! The varint sweeps decode a pool of distinct-seed buffers per scenario, in whole passes, so no
+//! arm replays one memorized width sequence. Their scenario names and axes follow
+//! `tests/bench_varint.hpp` and must change with it, since the names must match the C++ tables.
 //!
 //! A real-world dataset's input exists only when the C++ bench was built with that dataset fetched
 //! (`tests/fetch_corpus.py`; OSM's extract also `tests/fetch_osm_dataset.py`), so its scenarios are
-//! skipped without it ([`Source::is_external`]); every other payload is required. The Rust walks over
-//! those inputs and over the arena shapes are ported from the C++ ones field for field, so the runner
-//! holds them to the dumped C++ checksum ([`cpp_checksum`]).
+//! skipped without it ([`Source::is_external`]); every other payload is required. The Rust walks
+//! over those inputs and over the arena shapes are ported from the C++ ones field for field, so the
+//! runner holds them to the dumped C++ checksum ([`cpp_checksum`]).
 
 use std::io::{BufReader, Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
@@ -32,23 +32,23 @@ use std::path::{Path, PathBuf};
 /// buffer per call.
 pub struct Inputs {
     pub buffers: Vec<Vec<u8>>,
-    /// The bytes one decode call processes: the mean buffer size (a pool's calls rotate over all), or
-    /// a batch's buffers without their framing.
+    /// The bytes one decode call processes: the mean buffer size (a pool's calls rotate over all),
+    /// or a batch's buffers without their framing.
     pub bytes: f64,
 }
 
 /// Where a scenario's input lives under the payload directory.
 pub enum Source {
-    /// `<dir>/<stem>.bin` -- an arena scenario.
+    /// `<dir>/<stem>.bin`: an arena scenario.
     Arena(&'static str),
-    /// `<dir>/stream/<stem>.bin` -- a streaming scenario.
+    /// `<dir>/stream/<stem>.bin`: a streaming scenario.
     Stream(&'static str),
-    /// `<dir>/rv/<stem>.pool` -- a varint-sweep pool.
+    /// `<dir>/rv/<stem>.pool`: a varint-sweep pool.
     Pool(String),
-    /// `<dir>/external/<stem>.bin` -- a real-world dataset's input.
+    /// `<dir>/external/<stem>.bin`: a real-world dataset's input.
     External(&'static str),
-    /// `<dir>/external/<stem>.pool` -- a real-world dataset's pool decoded WHOLE per call (as the C++
-    /// `osm_blocks` arms loop over every block): loaded as ONE buffer, the file itself, whose
+    /// `<dir>/external/<stem>.pool`: a real-world dataset's pool decoded whole per call (as the C++
+    /// `osm_blocks` arms loop over every block). It loads as one buffer, the file itself, whose
     /// length-prefixed frames a decoder walks with [`frames`].
     Batch(&'static str),
 }
@@ -91,8 +91,8 @@ pub fn require_dir() -> PathBuf {
     }
 }
 
-/// Read one payload file, failing loudly on a missing or empty one (a 0-byte file would decode as an
-/// empty message and silently "measure" nothing).
+/// Read one payload file, failing loudly on a missing or empty one (a 0-byte file would decode as
+/// an empty message and silently "measure" nothing).
 pub fn read(path: &Path) -> Vec<u8> {
     let bytes =
         std::fs::read(path).unwrap_or_else(|e| panic!("cannot read '{}': {e}", path.display()));
@@ -163,8 +163,8 @@ pub fn batch(buffers: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
-/// The buffers of a `.pool` file's bytes (a [`Source::Batch`] input), in order. Panics on a malformed
-/// pool.
+/// The buffers of a `.pool` file's bytes (a [`Source::Batch`] input), in order. Panics on a
+/// malformed pool.
 pub fn frames(mut batch: &[u8]) -> impl Iterator<Item = &[u8]> {
     std::iter::from_fn(move || {
         if batch.is_empty() {
@@ -181,9 +181,9 @@ pub fn frames(mut batch: &[u8]) -> impl Iterator<Item = &[u8]> {
     })
 }
 
-/// The buffer count and total buffer size of the `.pool` file `path`, whose `size` bytes `pool` reads:
-/// only the length prefixes are read. Panics, naming `path`, on a malformed or empty pool or an empty
-/// buffer (which would decode as an empty message and silently "measure" nothing).
+/// The buffer count and total buffer size of the `.pool` file `path`, whose `size` bytes `pool`
+/// reads: only the length prefixes are read. Panics, naming `path`, on a malformed or empty pool or
+/// an empty buffer (which would decode as an empty message and silently "measure" nothing).
 fn pool_size(path: &Path, mut pool: impl Read + Seek, size: u64) -> (usize, u64) {
     let (mut n, mut at) = (0, 0);
     while at < size {
@@ -210,7 +210,7 @@ fn pool_size(path: &Path, mut pool: impl Read + Seek, size: u64) -> (usize, u64)
     (n, size - 4 * n as u64)
 }
 
-/// [`Inputs::bytes`] without loading the input -- for a caller that must state a throughput before it
+/// [`Inputs::bytes`] without loading the input, for a caller that must state a throughput before it
 /// loads it (criterion).
 pub fn bytes_per_call(dir: &Path, source: &Source) -> f64 {
     let path = source.path(dir);
@@ -233,14 +233,15 @@ pub fn bytes_per_call(dir: &Path, source: &Source) -> f64 {
 }
 
 /// One element-width distribution of the varint sweeps: its scenario-name label, and whether its
-/// values all fit an int32 (the enum sweep runs only those). Mirrors `rpbench::varint_dists()`.
+/// values all fit an int32 (the enum sweep runs only those). Keep in step with
+/// `rpbench::varint_dists()` in tests/bench_varint.hpp.
 pub struct VarintDist {
     pub label: &'static str,
     pub enum_narrow: bool,
 }
 
-/// The sweeps' distributions, in the C++ order: fixed width 1..10 bytes, uniform 1..10, a 90/10 skew,
-/// uniform 1..2 and 1..3, and 1..3 with a 1% 10-byte outlier.
+/// The sweeps' distributions, in the C++ order: fixed width 1..10 bytes, uniform 1..10, a 90/10
+/// skew, uniform 1..2 and 1..3, and 1..3 with a 1% 10-byte outlier.
 pub fn varint_dists() -> Vec<VarintDist> {
     const FIXED: [&str; 10] = [
         "fx1", "fx2", "fx3", "fx4", "fx5", "fx6", "fx7", "fx8", "fx9", "fx10",
@@ -282,12 +283,13 @@ pub fn length_tag(count: u32) -> String {
     }
 }
 
-/// `rv <dist> <count>` -- a packed int64 (`Big.numbers`) sweep scenario, named as in both C++ benches.
+/// `rv <dist> <count>`: a packed int64 (`Big.numbers`) sweep scenario, named as both C++ benches
+/// name it.
 pub fn rv_scenario_name(dist: &VarintDist, count: u32) -> String {
     format!("rv {} {}", dist.label, length_tag(count))
 }
 
-/// `rv-<tag> <dist> <count>` -- the arena bench's per-type sweep over the same varints carried by the
+/// `rv-<tag> <dist> <count>`: the arena bench's per-type sweep over the same varints carried by the
 /// sint64 (`zz`) or enum (`enum`) field.
 pub fn rv_type_scenario_name(tag: &str, dist: &VarintDist, count: u32) -> String {
     format!("rv-{tag} {} {}", dist.label, length_tag(count))

@@ -1,6 +1,6 @@
 // Cross-language perf harness for the streaming decoder: decode one C++ streaming-bench scenario
-// repeatedly under `perf stat`, for an instructions/byte comparison against the C++ bench's `ins/B` on
-// byte-identical input. Same arms as the `stream` runner.
+// repeatedly under `perf stat`, for an instructions/byte comparison against the C++ bench's `ins/B`
+// on byte-identical input. Same arms as the `stream` runner.
 //
 //   SCENARIO="records dense (stream)" RAPIDPROTO_BENCH_DIR=<dir> \
 //     perf stat -e instructions:u taskset -c 0 ./target/release/examples/perf_stream

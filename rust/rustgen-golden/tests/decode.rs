@@ -1,32 +1,10 @@
-//! Decode round-trip tests for the Rust generator's emitted `decode` bodies.
+//! Decode tests for the arena decoders the Rust generator writes.
 //!
-//! These decode the schemas the C++ tests use (the global corpus, plus the wire-fixture schema
-//! tests/wire_fixtures/wire_all.proto) -- there are no Rust-local fixture protos -- and assert the
-//! behaviors the C++ arena decode test (`tests/test_arena_decode.cpp`) asserts, so the two languages
-//! stay in lockstep. Where the C++ test decodes a checked-in protoc-encoded fixture
-//! (tests/wire_fixtures/*.bin), so does this one, from the very same bytes. The generated code under
-//! test is the committed goldens (included by the crate's `lib.rs`); the tiny wire encoders below are
-//! test scaffolding, not the system under test.
-//!
-//! Coverage by message:
-//!   p3::Msg          -- presence (implicit/explicit), singular message + recursion cap, repeated
-//!                       scalar/enum (packed + unpacked), maps (scalar keys/values, bool key), oneof
-//!                       (scalar/string/bool/double), skip + error edges.
-//!   xp::Expanded     -- sint64 (zigzag), fixed64, sfixed32, bool, enum element conversions.
-//!   p2::Scalars      -- every scalar type (the protoc fixture + hand-built edge values), `required`
-//!                       read bare, absent optionals None (proto2 defaults not materialized).
-//!   p2::Container    -- message-valued map, enum-valued map, oneof with a message variant, repeated
-//!                       message, the in-entry repeated-singular-message rejection.
-//!   mr::ManyRequired -- proto2 `required`: all-present ok, a missing field -> MissingRequired.
-//!   al::Layout       -- inlined small fixed-size sub-messages (bare `T` + presence bit, decoded in
-//!                       place) vs pointer sub-messages (over the cutoff / not fixed-size), plus a
-//!                       repeated inlined-message array.
-//!   mr::ReqInline    -- a `required` small fixed-size message: inlined by value with NO resting
-//!                       presence bit (always-present), present-ok + missing -> MissingRequired.
-//!   collide::Holder  -- names shaped like what generated code refers to (prelude and primitive type
-//!                       names, `V`, `type`, `Some`/`rp_out` fields), each reading back its own field.
-//!   wire::AllWire    -- every wire type, a nested message, packed varints, a group and a oneof, from
-//!                       the protoc-encoded fixture.
+//! They decode the test schemas the C++ tests use, plus tests/wire_fixtures/wire_all.proto. Where
+//! `tests/test_arena_decode.cpp` decodes a protoc-encoded fixture (tests/wire_fixtures/*.bin), this
+//! file decodes the same bytes, and a test that pairs with a C++ case names it, minus its
+//! `arena-decode: ` or `arena: ` prefix, in a `C++: "<case>"` note. The code under test is the
+//! committed goldens, which the crate's `lib.rs` includes.
 
 use rapidproto::{Arena, ErrorKind, ProtoStr};
 
@@ -56,7 +34,8 @@ use rustgen_golden::proto2::common::p2::Color;
 use rustgen_golden::proto3::arena::p3::msg::Pick;
 use rustgen_golden::proto3::arena::p3::Msg;
 use rustgen_golden::proto3::common::p3::State;
-// The field-modes golden: proto3's Msg generated under `drop name`, `raw self`, `unknown p3.Msg`.
+// The decode-profile golden: proto3's Msg with `name`, `flags` and `blobs` dropped, `self` raw, and
+// unknown-field tracking.
 use rustgen_golden::proto3_modes::arena::p3::Msg as ModedMsg;
 use rustgen_golden::wire_all::arena::wire::all_wire::Pick as AllWirePick;
 use rustgen_golden::wire_all::arena::wire::AllWire;
@@ -68,7 +47,7 @@ const MSG_BIN: &[u8] = include_bytes!("../../../tests/wire_fixtures/msg.bin");
 const CONTAINER_BIN: &[u8] = include_bytes!("../../../tests/wire_fixtures/container.bin");
 const ALL_WIRE_BIN: &[u8] = include_bytes!("../../../tests/wire_fixtures/all_wire.bin");
 
-// --- minimal protobuf wire encoders (the decoder is the system under test, not these) ---
+// Minimal protobuf wire encoders
 fn put_varint(b: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
         b.push(0x80 | (v & 0x7f) as u8);
@@ -151,11 +130,11 @@ fn singular_scalar_last_occurrence_wins() {
 
 #[test]
 fn threaded_fields_decode_regardless_of_wire_order() {
-    // The decode loop threads singular scalar/enum fields with an ascending-order straight-line
-    // prologue, probing a one-byte tag for fields 1 implicit_i / 2 explicit_i / 4 state and a TWO-byte
-    // tag for fields 20 ratio (fixed64) / 21 scale (fixed32). Fields written OUT OF ORDER (descending
-    // here) make the prologue probes mostly miss, so the general hub loop must decode them to the same
-    // result -- the one- and two-byte fast paths and the fallback cannot disagree.
+    // The decode loop threads singular scalar and enum fields with a straight-line prologue in
+    // ascending field order: a one-byte tag probe for fields 1 implicit_i, 2 explicit_i and 4
+    // state, and a two-byte probe for 20 ratio (fixed64) and 21 scale (fixed32). Fields written in
+    // descending order make most prologue probes miss, so the hub loop decodes them, and it must
+    // reach the same result as the one- and two-byte fast paths.
     let arena = Arena::new();
     let put_f64 = |b: &mut Vec<u8>, field: u32, v: f64| {
         put_tag(b, field, 1);
@@ -190,11 +169,11 @@ fn threaded_fields_decode_regardless_of_wire_order() {
 
 #[test]
 fn threaded_repeated_oneof_and_message_match_fallback() {
-    // Threading covers every field kind, not just scalars: a repeated field self-loops on its own
-    // element tag (nums, 6), a oneof member is threaded (pick::a, 10), and a singular sub-message is
-    // threaded (self, 5). Decoding the SAME fields ascending (prologue threads them) vs scrambled
-    // (prologue misses, the hub loop decodes them) must agree -- the self-loop, oneof slot, and
-    // in-place message decode cannot diverge from the fallback.
+    // Threading covers every field kind: a repeated field loops on its own element tag (nums, 6), a
+    // oneof member is threaded (pick::a, 10), and so is a singular sub-message (self, 5). The same
+    // fields ascending (the prologue threads them) and scrambled (the probes miss and the hub loop
+    // decodes them) must decode alike, so the self-loop, the oneof slot and the in-place message
+    // decode agree with the fallback.
     let arena = Arena::new();
     let mut nested = Vec::new();
     put_var(&mut nested, 1, 9); // self.implicit_i = 9
@@ -204,7 +183,7 @@ fn threaded_repeated_oneof_and_message_match_fallback() {
     put_var(&mut ascending, 6, 100); // nums[0] (repeated, unpacked)
     put_var(&mut ascending, 6, 200); // nums[1]
     put_var(&mut ascending, 6, 300); // nums[2]
-    map_entry(&mut ascending, 9, &len_field(1, b"p"), &varint_field(2, 1)); // counts (map) self-loop
+    map_entry(&mut ascending, 9, &len_field(1, b"p"), &varint_field(2, 1)); // counts: map self-loop
     map_entry(&mut ascending, 9, &len_field(1, b"q"), &varint_field(2, 2));
     put_var(&mut ascending, 10, 42); // pick::a (oneof)
 
@@ -306,8 +285,8 @@ fn singular_message_and_recursion_cap() {
     assert_eq!(m.self_().expect("self present").implicit_i(), 9);
     assert!(Msg::decode(&[], &arena).unwrap().self_().is_none());
 
-    // Wrap `levels` self (field 5) layers; the deepest rp_decode_into runs at depth == levels, and the
-    // cap rejects at depth > MAX_DECODE_DEPTH (100).
+    // Wraps `levels` layers of `self` (field 5). The deepest `rp_decode_into` runs at depth
+    // `levels`, and the decode fails past MAX_DECODE_DEPTH (100).
     fn nest(levels: u32) -> Vec<u8> {
         let mut buf = Vec::new();
         for _ in 0..levels {
@@ -316,12 +295,9 @@ fn singular_message_and_recursion_cap() {
         }
         buf
     }
-    // Decoding to MAX_DECODE_DEPTH recurses that deep. In a RELEASE build the cap holds within a
-    // default stack -- 100-deep fits even a 1 MiB thread stack (measured) -- so a real consumer on
-    // any default thread stack gets DepthLimitExceeded, never a stack overflow: the cap does its job.
-    // A DEBUG build's unoptimized `rp_decode_into` frames are several times larger, so ~100 levels
-    // exceed the default 2 MiB TEST-thread stack. Give the (debug) test thread headroom; it asserts
-    // the depth CAP, not the stack (the guard stops at 100 either way -- verified with a large stack).
+    // In a debug build, unoptimized `rp_decode_into` frames make 100 levels overflow the default
+    // 2 MiB test-thread stack (a release build fits this message 100 deep in 1 MiB), so the test
+    // runs on a 32 MiB thread. It checks the depth limit, not the stack.
     std::thread::Builder::new()
         .stack_size(32 * 1024 * 1024)
         .spawn(|| {
@@ -341,7 +317,7 @@ fn repeated_singular_message_is_rejected() {
     put_var(&mut inner, 1, 1);
     let mut buf = Vec::new();
     put_len(&mut buf, 5, &inner); // self
-    put_len(&mut buf, 5, &inner); // self AGAIN -> error (matches C++, not protobuf merge)
+    put_len(&mut buf, 5, &inner); // self again: an error, where protobuf would merge
     let arena = Arena::new();
     let err = Msg::decode(&buf, &arena).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::RepeatedSingularMessage);
@@ -352,19 +328,19 @@ fn repeated_singular_message_is_rejected() {
 fn maps_with_scalar_keys_and_values() {
     let arena = Arena::new();
     let mut buf = Vec::new();
-    // counts (9): map<string, int32>. Four entries exercising duplicate-key last-wins, an absent key
-    // (defaults to ""), and an unknown field inside an entry (skipped, entry still lands).
+    // counts (9): map<string, int32>. The entries cover duplicate-key last-wins, a key with the
+    // wrong wire type (skipped, so the key reads as ""), and an unknown field 3 between key and
+    // value (skipped, the entry kept).
     map_entry(&mut buf, 9, &len_field(1, b"x"), &varint_field(2, 1));
     map_entry(&mut buf, 9, &len_field(1, b"x"), &varint_field(2, 9));
     map_entry(&mut buf, 9, &len_field(1, b"y"), &varint_field(2, 2));
-    map_entry(&mut buf, 9, &varint_field(1, 0), &varint_field(2, 5)); // no key field -> key = ""
-                                                                      // An entry with an unknown field 3 between key and value; it must be skipped, the entry kept.
+    map_entry(&mut buf, 9, &varint_field(1, 0), &varint_field(2, 5)); // varint key -> key = ""
     let mut odd = Vec::new();
     odd.extend_from_slice(&len_field(1, b"w"));
     odd.extend_from_slice(&varint_field(3, 123)); // unknown-in-entry
     odd.extend_from_slice(&varint_field(2, 4));
     put_len(&mut buf, 9, &odd);
-    // flags (14): map<bool, string> -- the bool key.
+    // flags (14): map<bool, string>, a bool key.
     map_entry(&mut buf, 14, &varint_field(1, 1), &len_field(2, b"on"));
     // toggles (18): map<string, bool>.
     map_entry(&mut buf, 18, &len_field(1, b"t"), &varint_field(2, 1));
@@ -449,7 +425,7 @@ fn message_valued_map_oneof_and_repeated_message() {
     let mut buf = Vec::new();
     // by_name (1): map<string, Nested>.
     map_entry(&mut buf, 1, &len_field(1, b"a"), &len_field(2, &nested(5)));
-    // by_name with an ABSENT value -> the default (empty) Nested.
+    // by_name with no value: the default (empty) Nested.
     map_entry(&mut buf, 1, &len_field(1, b"empty"), &[]);
     // by_id (2): map<int32, Color>.
     map_entry(&mut buf, 2, &varint_field(1, 7), &varint_field(2, 1));
@@ -471,13 +447,13 @@ fn message_valued_map_oneof_and_repeated_message() {
     assert_eq!(c.items()[0].x(), Some(1));
     assert_eq!(c.items()[1].x(), Some(2));
 
-    // A map message value appearing twice IN ONE ENTRY -> RepeatedSingularMessage.
+    // A message value appearing twice in one map entry -> RepeatedSingularMessage.
     let mut dup = Vec::new();
     let dup_entry = {
         let mut e = Vec::new();
         put_len(&mut e, 1, b"k"); // key
         put_len(&mut e, 2, &nested(1)); // value
-        put_len(&mut e, 2, &nested(2)); // value AGAIN
+        put_len(&mut e, 2, &nested(2)); // value again
         e
     };
     put_len(&mut dup, 1, &dup_entry);
@@ -515,7 +491,7 @@ fn unknown_and_wrong_wire_fields_are_skipped() {
     let mut buf = Vec::new();
     put_var(&mut buf, 99, 7); // unknown varint field
     put_len(&mut buf, 100, b"junk"); // unknown length-delimited field
-    put_len(&mut buf, 1, b"xyz"); // field 1 (implicit_i) as LEN not Varint: wrong wire -> skipped
+    put_len(&mut buf, 1, b"xyz"); // field 1 (implicit_i) length-delimited: wrong wire type, skipped
     put_var(&mut buf, 1, 5); // the real field after the junk
     let arena = Arena::new();
     let m = Msg::decode(&buf, &arena).unwrap();
@@ -576,8 +552,8 @@ fn oneof_repeated_message_member_is_rejected() {
         put_var(&mut n, 1, x as u64);
         n
     };
-    // The same message member twice while the oneof still holds it -> rejected (protobuf would merge
-    // the two occurrences; a read-only tree cannot, and last-wins would differ from protobuf).
+    // The same message member twice while the oneof holds it is rejected: protobuf would merge the
+    // two, a read-only message can't, and last-wins would differ from protobuf.
     let mut buf = Vec::new();
     put_len(&mut buf, 4, &nested(7)); // choice.cn = Nested{x=7}
     put_len(&mut buf, 4, &[]); // cn again while cn is held
@@ -585,7 +561,7 @@ fn oneof_repeated_message_member_is_rejected() {
     assert_eq!(err.kind(), ErrorKind::RepeatedSingularMessage);
     assert_eq!(err.field_number(), Some(4));
 
-    // A field outside the oneof (items) between the two leaves cn held, so the second is rejected too.
+    // A field outside the oneof (items) between the two leaves cn held, so the second is rejected.
     let mut between = Vec::new();
     put_len(&mut between, 4, &nested(7)); // cn
     put_len(&mut between, 5, &[]); // items
@@ -596,7 +572,7 @@ fn oneof_repeated_message_member_is_rejected() {
         (ErrorKind::RepeatedSingularMessage, Some(4))
     );
 
-    // An intervening different member (ci) clears the slot, so the later cn starts fresh and decodes.
+    // Another member in between (ci) clears the slot, so the later cn starts fresh and decodes.
     let mut buf2 = Vec::new();
     put_len(&mut buf2, 4, &nested(7)); // cn
     put_var(&mut buf2, 3, 5); // ci -> clears cn
@@ -667,14 +643,15 @@ fn proto2_every_scalar_type_set_on_the_wire() {
 
 #[test]
 fn proto2_absent_fields_are_none_defaults_not_materialized() {
-    // Only the `required` field 1 present. Every absent optional reads None -- a proto2 `[default=...]`
-    // is NOT read through the decoder (matching the C++ decoder; a consumer applies it via unwrap_or).
+    // Only the `required` field 1 is present. Every absent optional reads None: the decoder doesn't
+    // apply a proto2 `[default = ...]`, and the caller applies it with `unwrap_or`.
     let arena = Arena::new();
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 7); // i32 (required) must be present
     let m = Scalars::decode(&buf, &arena).unwrap();
     assert_eq!(m.i32(), 7);
-    // Defaulted fields absent -> None (the default -7/42/true/"hi.."/1.5/-2.25/RED is NOT applied here).
+    // Absent fields with a `[default]` read None; their defaults (42, true, "hi..", "\x00\xff",
+    // 1.5, -2.25, RED) aren't applied.
     assert_eq!(m.i64(), None);
     assert_eq!(m.b(), None);
     assert_eq!(m.s(), None);
@@ -703,19 +680,19 @@ fn field_modes_drop_raw_unknown() {
 
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 300); // implicit_i (kept)
-    put_len(&mut buf, 3, b"x"); // name (DROPPED: skip-validated, ignored, not "unknown")
-    put_len(&mut buf, 5, &inner); // self (RAW: payload stored undecoded)
-    put_var(&mut buf, 99, 7); // a genuinely unknown field -> trips has_unknown_fields()
+    put_len(&mut buf, 3, b"x"); // name (dropped: validated and ignored, not unknown)
+    put_len(&mut buf, 5, &inner); // self (raw: payload stored undecoded)
+    put_var(&mut buf, 99, 7); // an unknown field -> has_unknown_fields()
 
     let m = ModedMsg::decode(&buf, &arena).unwrap();
     assert_eq!(m.implicit_i(), 300);
-    assert_eq!(m.self_().as_deref(), Some(&inner[..])); // raw: the exact payload bytes, not a decoded Msg
+    assert_eq!(m.self_().as_deref(), Some(&inner[..])); // raw: the payload bytes, not a decoded Msg
     assert!(m.has_unknown_fields());
-    // Debug prints the flag first, as the C++ dumper does, and only when it is set.
+    // Debug prints the flag first, and only when it is set.
     assert!(format!("{m:?}").starts_with("Msg { has_unknown_fields: true, "));
 
-    // A dropped field present on the wire is a KNOWN field, so it must not trip the unknown bit; and
-    // an absent raw field reads None.
+    // A dropped field present on the wire is a known field, so it must not set the unknown flag;
+    // and an absent raw field reads None.
     let mut buf2 = Vec::new();
     put_var(&mut buf2, 1, 1);
     put_len(&mut buf2, 3, b"still dropped");
@@ -725,11 +702,11 @@ fn field_modes_drop_raw_unknown() {
     assert!(!m2.has_unknown_fields());
     assert!(!format!("{m2:?}").contains("has_unknown_fields"));
 
-    // A KNOWN field number arriving with the WRONG wire type is skipped as known (not "unknown") --
-    // so it must NOT trip has_unknown_fields() (matching C++, which flags only unrecognized numbers).
+    // A known field number with the wrong wire type is skipped as a known field, so it doesn't set
+    // has_unknown_fields(); only an undeclared number does.
     let mut buf3 = Vec::new();
     put_var(&mut buf3, 1, 5); // implicit_i (correct wire)
-    put_len(&mut buf3, 1, b"wrong wire for field 1"); // field 1 as LEN -> skipped as known
+    put_len(&mut buf3, 1, b"wrong wire for field 1"); // field 1 length-delimited: known, skipped
     let m3 = ModedMsg::decode(&buf3, &arena).unwrap();
     assert_eq!(m3.implicit_i(), 5);
     assert!(!m3.has_unknown_fields());
@@ -738,15 +715,15 @@ fn field_modes_drop_raw_unknown() {
 #[test]
 fn malformed_tag_is_an_error() {
     let arena = Arena::new();
-    // A malformed ONE-byte tag (field number 0: 0x00) is InvalidTag. The decode loop's peek hub takes
-    // a one-byte tag without validating it and only rejects it when the catch-all's `skip_field` sees
-    // the bad field/wire, so the diagnostic offset is one byte past the tag (1), not the tag start.
+    // A malformed one-byte tag (0x00, field number 0) is InvalidTag. The decode loop's hub takes a
+    // one-byte tag without validating it, and the catch-all's `skip_field` rejects the bad field
+    // after it, so the offset is one byte past the tag (1), not the tag start.
     let err = Msg::decode(&[0x00u8], &arena).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidTag);
     assert_eq!(err.offset(), 1);
-    // A malformed MULTI-byte tag still goes through `read_tag`, which validates before advancing, so it
-    // is reported at the tag start (0). Field 2047 with reserved wire type 7: (2047 << 3 | 7) = 0x3fff
-    // -> 2-byte varint 0xff 0x7f.
+    // A malformed multi-byte tag goes through `read_tag`, which validates before advancing, so the
+    // offset is the tag start (0). Field 2047 with reserved wire type 7: (2047 << 3 | 7) = 0x3fff,
+    // the two-byte varint 0xff 0x7f.
     let err = Msg::decode(&[0xffu8, 0x7f], &arena).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidTag);
     assert_eq!(err.offset(), 0);
@@ -754,11 +731,11 @@ fn malformed_tag_is_an_error() {
 
 #[test]
 fn inlined_small_messages_decode_in_place() {
-    // Layout inlines small fixed-size sub-messages BY VALUE with a presence bit (pt: Point 8B,
-    // flag: BoolWrap) and decodes them in place (decode_value, no arena alloc); Big (24B > 16B cutoff)
-    // and HasString (not fixed-size) stay behind arena pointers. Exercises the inlined singular-message
-    // decode path + its `Option<&T>` presence getter, the repeated inlined-element array, and that an
-    // absent inlined field reads `None` (its `Default::default()` storage never surfaces).
+    // Layout stores small fixed-size sub-messages by value with a presence bit (pt: Point, 8 bytes;
+    // flag: BoolWrap) and decodes them in place (`decode_value`, no arena allocation); Big (24
+    // bytes, over the 16-byte cutoff) and HasString (not fixed-size) stay behind arena pointers.
+    // Covers the inline decode and its `Option<&T>` accessor, the repeated inline array, and that
+    // an absent inline field reads `None` (its `Default::default()` storage never shows).
     let mut pt = Vec::new();
     put_var(&mut pt, 1, 10); // Point.x
     put_var(&mut pt, 2, 20); // Point.y
@@ -812,10 +789,10 @@ fn inlined_small_messages_decode_in_place() {
 
 #[test]
 fn required_inlined_message_present_ok_and_missing_rejected() {
-    // A `required` small fixed-size message inlines by value with NO resting presence bit (required is
-    // always-present once decode succeeds); the getter returns `Some(&..)` unconditionally and a
-    // duplicate is rejected via the transient required flag. Present: decodes in place; absent: the
-    // post-loop required check fires MissingRequired. (Regression: this shape emitted `1 << -1`.)
+    // A `required` small fixed-size message is stored by value with no presence bit, since it is
+    // always present once decode succeeds: the accessor returns `Some(&..)` unconditionally, and a
+    // duplicate is rejected through the decode's local required flag. Present, it decodes in place;
+    // absent, the post-loop required check fails with MissingRequired.
     let mut small = Vec::new();
     put_var(&mut small, 1, 5); // Small.x
     let mut buf = Vec::new();
@@ -832,7 +809,7 @@ fn required_inlined_message_present_ok_and_missing_rejected() {
     assert_eq!(err.kind(), ErrorKind::MissingRequired);
 }
 
-// --- proto2 groups (delimited wire: SGROUP..matching EGROUP; nested / repeated / field-reuse) ---
+// proto2 groups: nesting, repetition, field-number reuse
 
 #[test]
 fn group_nested_decodes_through_matching_end_tags() {
@@ -853,8 +830,8 @@ fn group_nested_decodes_through_matching_end_tags() {
 
 #[test]
 fn group_end_scan_matches_field_number_not_inner_reuse() {
-    // GroupNumberReuse { G(2) { two(2)=7 } } -- the end scan must pair EGROUP(2) with the group, not
-    // let the inner field-2 value be mistaken for the end (the field number recurs inside the body).
+    // GroupNumberReuse { G(2) { two(2)=7 } }: the end scan must pair EGROUP(2) with the group and
+    // not take the inner field 2, which reuses the number, for the end.
     let mut buf = Vec::new();
     put_tag(&mut buf, 2, 3); // start G (field 2)
     put_var(&mut buf, 2, 7); //   two = 7 (field number 2 reused inside)
@@ -866,7 +843,7 @@ fn group_end_scan_matches_field_number_not_inner_reuse() {
 
 #[test]
 fn repeated_group_accumulates_elements() {
-    // RepeatedGroup { Item(1){v(2)=10} Item(1){v(2)=20} tail(3)=99 } -- the google_message2 shape.
+    // RepeatedGroup { Item(1){v(2)=10} Item(1){v(2)=20} tail(3)=99 }, google_message2's shape.
     let mut buf = Vec::new();
     for v in [10u64, 20] {
         put_tag(&mut buf, 1, 3); // start Item
@@ -906,7 +883,7 @@ fn oneof_group_member_decodes() {
 
 #[test]
 fn group_unterminated_errors_without_panicking() {
-    // A start-group tag with no matching end must error cleanly (never crash / loop forever).
+    // A start-group tag with no matching end fails the decode, without a panic or an endless loop.
     let mut buf = Vec::new();
     put_tag(&mut buf, 1, 3); // start MyGroup, then no matching end
     put_var(&mut buf, 2, 42);
@@ -916,9 +893,9 @@ fn group_unterminated_errors_without_panicking() {
 
 #[test]
 fn oneof_group_straddle_decodes_either_member() {
-    // OneofGroupStraddle mixes an (unthreadable) group member Head(2){x(3)} with an int member tail(5)
-    // in one oneof, plus a plain mid(4). Both oneof routes must decode, and the plain field alongside.
-    // Group member: Head { x = 7 }, mid = 4.
+    // OneofGroupStraddle mixes a group member Head(2){x(3)}, which isn't threaded, with an int
+    // member tail(5) in one oneof, plus a plain mid(4). Both oneof routes must decode, and the
+    // plain field beside them. Group member: Head { x = 7 }, mid = 4.
     let mut g = Vec::new();
     put_tag(&mut g, 2, 3); // start Head (field 2)
     put_var(&mut g, 3, 7); //   x = 7
@@ -941,13 +918,13 @@ fn oneof_group_straddle_decodes_either_member() {
 
 #[test]
 fn repeated_group_rejects_a_malformed_element() {
-    // A good first element then a second whose group is never closed must error cleanly, not hang or
-    // silently keep the first (the never-crash invariant on adversarial input).
+    // A good first element, then a second whose group is never closed: the decode fails, without
+    // hanging or keeping the first.
     let mut buf = Vec::new();
     put_tag(&mut buf, 1, 3); // start Item
     put_var(&mut buf, 2, 10); //   v = 10
     put_tag(&mut buf, 1, 4); // end Item
-    put_tag(&mut buf, 1, 3); // start a SECOND Item with no matching end
+    put_tag(&mut buf, 1, 3); // start a second Item with no matching end
     put_var(&mut buf, 2, 20);
     let arena = Arena::new();
     assert!(RepeatedGroup::decode(&buf, &arena).is_err());
@@ -955,8 +932,8 @@ fn repeated_group_rejects_a_malformed_element() {
 
 #[test]
 fn group_with_mismatched_nested_end_errors() {
-    // A nested group (field 3) closed by an end tag for a DIFFERENT field number must be rejected while
-    // scanning the outer group's body -- not swallowed -- so the outer group never finds its own end.
+    // A nested group (field 3) closed by an end tag for another field number is rejected while the
+    // outer group's body is scanned, so the outer group never reaches its own end.
     let mut buf = Vec::new();
     put_tag(&mut buf, 1, 3); // start MyGroup (field 1)
     put_tag(&mut buf, 3, 3); //   start Inner (field 3)
@@ -968,10 +945,10 @@ fn group_with_mismatched_nested_end_errors() {
 
 #[test]
 fn raw_group_field_stores_its_bare_body_undecoded() {
-    // Holder under the `lean` field-modes profile (mirrors the C++ arena_modes golden): `grp` is a
-    // proto2 GROUP field (14) kept RAW, and `req_blob` (13) a raw message field -- both stored as
-    // borrowed, undecoded payload bytes. A raw group's payload is its BARE body (SGROUP/EGROUP framing
-    // stripped by read_group), the same view the C++ `test_arena_decode` raw-payloads test asserts.
+    // Holder under the `lean` decode profile: `grp` (14) is a raw proto2 group field and `req_blob`
+    // (13) a raw message field, both stored as undecoded bytes borrowed from the input. A raw
+    // group's payload is its body alone; `read_group` strips the start and end tags.
+    // C++: "raw fields hold their exact payloads, decodable directly"
     let mut blob = Vec::new();
     put_len(&mut blob, 1, b"r"); // Blob { payload = "r" }
     let mut body = Vec::new();
@@ -987,7 +964,7 @@ fn raw_group_field_stores_its_bare_body_undecoded() {
     let arena = Arena::new();
     let h = ModedHolder::decode(&buf, &arena).unwrap();
     assert_eq!(h.must(), 7);
-    assert_eq!(h.req_blob().as_deref(), Some(&blob[..])); // raw message: the length-delimited payload
+    assert_eq!(h.req_blob().as_deref(), Some(&blob[..])); // raw message: the delimited payload
     assert_eq!(h.grp().as_deref(), Some(&body[..])); // raw group: the bare body, framing stripped
 
     // The stored bare body is a valid group payload: it re-decodes through the group's own decoder.
@@ -997,8 +974,8 @@ fn raw_group_field_stores_its_bare_body_undecoded() {
 
 #[test]
 fn raw_required_group_bearing_holder_rejects_missing_required() {
-    // The same message with the required `must`/`req_blob` omitted still errors cleanly (never panics),
-    // so the raw-group path composes with required validation.
+    // The same message without the required `must` and `req_blob` fails with MissingRequired: the
+    // raw-group path keeps required validation.
     let mut buf = Vec::new();
     put_tag(&mut buf, 14, 3);
     put_var(&mut buf, 1, 5);
@@ -1010,11 +987,11 @@ fn raw_required_group_bearing_holder_rejects_missing_required() {
     ));
 }
 
-// --- the protoc-encoded fixtures: each asserts every field its `.txtpb` sets -----------------------
+// The protoc-encoded fixtures; each test asserts every field its `.txtpb` sets
 
 #[test]
 fn every_scalar_kind_from_the_protoc_fixture() {
-    // Mirrors C++ "protoc scalar fixture".
+    // C++: "protoc scalar fixture"
     let arena = Arena::new();
     let m = Scalars::decode(SCALARS_BIN, &arena).unwrap();
     assert_eq!(m.i32(), -7);
@@ -1039,7 +1016,7 @@ fn every_scalar_kind_from_the_protoc_fixture() {
 
 #[test]
 fn the_protoc_msg_fixture_decodes_enums_sub_messages_oneofs_and_maps() {
-    // Mirrors C++ "submessage, repeated, map, oneof fixture".
+    // C++: "submessage, repeated, map, oneof fixture"
     let arena = Arena::new();
     let m = Msg::decode(MSG_BIN, &arena).unwrap();
     assert_eq!((m.implicit_i(), m.explicit_i()), (10, Some(20)));
@@ -1057,7 +1034,7 @@ fn the_protoc_msg_fixture_decodes_enums_sub_messages_oneofs_and_maps() {
 
 #[test]
 fn the_protoc_container_fixture_decodes_message_and_enum_valued_maps() {
-    // Mirrors C++ "message-value and enum-value maps fixture".
+    // C++: "message-value and enum-value maps fixture"
     let arena = Arena::new();
     let c = Container::decode(CONTAINER_BIN, &arena).unwrap();
     assert_eq!(c.by_name().len(), 2);
@@ -1070,7 +1047,7 @@ fn the_protoc_container_fixture_decodes_message_and_enum_valued_maps() {
 
 #[test]
 fn the_protoc_all_wire_fixture_decodes_every_wire_type() {
-    // Mirrors C++ "group (delimited) fixture".
+    // C++: "group (delimited) fixture"
     let arena = Arena::new();
     let m = AllWire::decode(ALL_WIRE_BIN, &arena).unwrap();
     assert_eq!(m.zz(), Some(-1_234_567_890_123)); // sint64, zigzag
@@ -1086,13 +1063,12 @@ fn the_protoc_all_wire_fixture_decodes_every_wire_type() {
     assert!(matches!(m.pick(), Some(AllWirePick::Oi(5))));
 }
 
-// --- parity pendants for tests/test_arena_decode.cpp cases with no prior Rust coverage ------------
+// Further decode cases, many paired with a tests/test_arena_decode.cpp case
 
 #[test]
 fn a_capacity_limited_arena_surfaces_arena_exhausted() {
-    // A tiny arena cannot even allocate the root message -> decode returns ArenaExhausted, never
-    // panics (the never-crash invariant under allocation failure). Mirrors C++ "capacity-limited
-    // arena surfaces OutOfMemory".
+    // An arena too small for the root message: decode fails with ArenaExhausted, without a panic.
+    // C++: "a capacity-limited arena surfaces OutOfMemory"
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 1); // implicit_i = 1
     let arena = Arena::new();
@@ -1107,8 +1083,8 @@ fn a_capacity_limited_arena_surfaces_arena_exhausted() {
 fn packed_varint_fill_empty_regrow_and_mixed_forms() {
     // nums (field 6, packed int32): (a) an empty packed span yields an empty array; (b) two packed
     // occurrences of the same field accumulate (the second re-grows after the first's trim); (c) a
-    // packed run followed by a bare expanded element of the same field accumulate. Mirrors C++
-    // "packed-varint fill (pre-size / trim / re-grow / mixed forms)".
+    // packed run and a bare expanded element of the same field after it accumulate.
+    // C++: "packed-varint fill (pre-size / trim / re-grow / mixed forms)"
     let mut empty = Vec::new();
     put_len(&mut empty, 6, &[]); // zero-length packed span
     let arena0 = Arena::new();
@@ -1133,19 +1109,20 @@ fn packed_varint_fill_empty_regrow_and_mixed_forms() {
 
 #[test]
 fn non_minimal_tag_decodes_identically_to_the_canonical_form() {
-    // An over-long (non-minimal) varint tag decodes the same field as its canonical one-byte form --
-    // the general (multi-byte) tag path accepts it, like the C++ reader. name's canonical tag is 0x1a
-    // = (3<<3)|2; encode it over-long as 0x9a 0x00. Mirrors C++ "non-minimal tags decode identically".
+    // An over-long (non-minimal) varint tag decodes the same field as its canonical one-byte form;
+    // the general multi-byte tag path accepts it. name's canonical tag is 0x1a = (3<<3)|2, encoded
+    // over-long as 0x9a 0x00.
+    // C++: "non-minimal tags decode identically across fast field kinds"
     let mut buf = Vec::new();
     buf.extend_from_slice(&[0x9a, 0x00]); // (3<<3)|2, two-byte non-minimal encoding
     put_varint(&mut buf, 2);
-    buf.extend_from_slice(b"hi"); // the LEN payload
+    buf.extend_from_slice(b"hi"); // the payload
     let arena = Arena::new();
     let m = Msg::decode(&buf, &arena).unwrap();
     assert_eq!(m.name().as_bytes(), b"hi");
 
-    // ...and across a different field kind -- a varint field (implicit_i, field 1): canonical tag
-    // 0x08, encoded over-long as 0x88 0x00.
+    // The same for a varint field (implicit_i, field 1): canonical tag 0x08, encoded over-long as
+    // 0x88 0x00.
     let mut vbuf = Vec::new();
     vbuf.extend_from_slice(&[0x88, 0x00]); // (1<<3)|0, two-byte non-minimal
     put_varint(&mut vbuf, 42);
@@ -1155,8 +1132,8 @@ fn non_minimal_tag_decodes_identically_to_the_canonical_form() {
 
 #[test]
 fn strings_borrow_the_input_buffer_zero_copy() {
-    // A decoded string view aliases the input bytes (zero-copy borrow), not an arena copy. Mirrors
-    // C++ "strings borrow the input buffer (no copy)".
+    // A decoded string borrows from the input; it isn't copied into the arena.
+    // C++: "strings borrow the input buffer (no copy)"
     let mut buf = Vec::new();
     put_len(&mut buf, 3, b"borrowed"); // name
     let arena = Arena::new();
@@ -1178,8 +1155,9 @@ fn moded_holder_base(buf: &mut Vec<u8>) {
 
 #[test]
 fn raw_message_present_empty_is_distinct_from_absent() {
-    // blob (field 7, raw singular message): present with a zero-length payload is a non-null empty
-    // view, distinct from absent (None). Mirrors C++ "raw absence and present-empty payloads".
+    // blob (field 7, raw singular message): present with a zero-length payload reads as `Some` of
+    // an empty slice, distinct from absent (`None`).
+    // C++: "raw absence and present-empty payloads are distinct"
     let mut absent = Vec::new();
     moded_holder_base(&mut absent);
     let arena = Arena::new();
@@ -1195,8 +1173,8 @@ fn raw_message_present_empty_is_distinct_from_absent() {
 
 #[test]
 fn raw_singular_message_rejects_a_second_occurrence() {
-    // blob (field 7): a second occurrence -> RepeatedSingularMessage (even when the first was
-    // present-empty); a wrong-wire-type field-7 occurrence is skip-validated, not counted as a dup.
+    // blob (field 7): a second occurrence -> RepeatedSingularMessage, even when the first was
+    // present and empty. A field-7 record with the wrong wire type is skipped and not stored.
     let mut dup = Vec::new();
     moded_holder_base(&mut dup);
     put_len(&mut dup, 7, &[]); // first (empty) -> "seen"
@@ -1216,8 +1194,9 @@ fn raw_singular_message_rejects_a_second_occurrence() {
 
 #[test]
 fn dropped_field_record_is_still_wire_validated() {
-    // old_ids (field 4) is DROPPED, but its records are still wire-validated: a truncated field-4
-    // varint fails with a wire error. Mirrors C++ "dropped fields keep decode guarantees".
+    // old_ids (field 4) is dropped, but its records are still validated: a truncated field-4 varint
+    // fails the decode with Truncated.
+    // C++: "raw required and dropped fields keep decode guarantees"
     let mut buf = Vec::new();
     moded_holder_base(&mut buf);
     put_tag(&mut buf, 4, 0); // field 4 varint tag...
@@ -1260,7 +1239,7 @@ fn _decoded_messages_are_covariant<'a: 'b, 'b>(
 
 #[test]
 fn dropped_fields_in_field_order_are_skipped() {
-    // debug (2), extra (3) and old_ids (4) are DROPPED. Written in field order between kept fields,
+    // debug (2), extra (3) and old_ids (4) are dropped. Written in field order between kept fields,
     // each is skipped by its own in-order probe (old_ids unpacked twice, then packed), and the kept
     // fields after them still decode. A truncated dropped value there is still a wire error.
     let mut buf = Vec::new();
@@ -1296,9 +1275,9 @@ fn dropped_fields_in_field_order_are_skipped() {
 
 #[test]
 fn dropped_maps_in_field_order_are_skipped() {
-    // flags (14) and blobs (22, a two-byte tag) are DROPPED maps. In field order, each entry is skipped
-    // by the map's in-order probe; the kept fields between them decode, and a dropped map is a known
-    // field, not an unknown one.
+    // flags (14) and blobs (22, a two-byte tag) are dropped maps. In field order, each entry is
+    // skipped by the map's in-order probe; the kept fields between them decode, and a dropped map
+    // is a known field, not an unknown one.
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 5); // implicit_i
     map_entry(&mut buf, 14, &varint_field(1, 1), &len_field(2, b"on")); // flags
@@ -1318,9 +1297,10 @@ fn dropped_maps_in_field_order_are_skipped() {
 
 #[test]
 fn cross_file_imported_submessages_decode_through_the_forwarder() {
-    // Main's fields are imported dep.Dep types -- singular (d), repeated (ds), map value (dm), oneof
-    // member (od). They decode through the cross-file rp_decode_into forwarder. Mirrors C++ "imported
-    // (cross-file) sub-messages decode through the forwarder".
+    // Main's fields are imported dep.Dep types: singular (d), repeated (ds), map value (dm), oneof
+    // member (od). The generated file carries its own copy of dep.Dep's decoder and calls its
+    // `rp_decode_into` directly.
+    // C++: "imported (cross-file) sub-messages decode through the forwarder"
     let dep = |v: u64| {
         let mut d = Vec::new();
         put_var(&mut d, 1, v); // dep.Dep { v }
@@ -1351,7 +1331,8 @@ fn cross_file_imported_submessages_decode_through_the_forwarder() {
 fn editions2023_presence_and_delimited_encoding() {
     // ed23 M: file-level IMPLICIT presence (implicit_scalar bare), a per-field EXPLICIT override
     // (explicit_scalar -> Option, present-zero != absent), and a DELIMITED (group-framed) message
-    // field (delim). Mirrors C++ "editions 2023 presence features and DELIMITED encoding".
+    // field (delim).
+    // C++: "editions 2023 presence features and DELIMITED encoding, from real bytes"
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 9); // implicit_scalar
     put_var(&mut buf, 2, 0); // explicit_scalar present = 0
@@ -1370,7 +1351,7 @@ fn editions2023_presence_and_delimited_encoding() {
 #[test]
 fn editions2024_explicit_presence_and_packed_defaults() {
     // ed24 M: edition-2024 defaults -> `a` is EXPLICIT (Option), `b` is PACKED-by-default repeated.
-    // Mirrors C++ "editions 2024 defaults (EXPLICIT presence, PACKED repeated)".
+    // C++: "editions 2024 defaults (EXPLICIT presence, PACKED repeated)"
     let mut packed = Vec::new();
     for v in [1u64, 2, 3] {
         put_varint(&mut packed, v);
@@ -1389,8 +1370,8 @@ fn editions2024_explicit_presence_and_packed_defaults() {
 #[test]
 fn messageset_payload_is_skipped_as_unknown_and_ordinary_decodes() {
     // ms Outer: an ordinary field decodes normally; a Container carrying a MessageSet group item is
-    // accepted and the group skipped (not materialized, not rejected). A truncated group still fails
-    // with a wire error. Mirrors C++ "a MessageSet payload decodes as unknown fields".
+    // accepted and the group skipped (neither kept nor rejected). A truncated group still fails.
+    // C++: "a MessageSet payload decodes as unknown fields, and malformed input still fails"
     let mut container = Vec::new();
     put_tag(&mut container, 1, 3); // messageset item: start group
     put_var(&mut container, 2, 1234); //   type_id
@@ -1416,7 +1397,8 @@ fn messageset_payload_is_skipped_as_unknown_and_ordinary_decodes() {
 #[test]
 fn same_typed_oneof_members_route_by_tag() {
     // Collide.letters: same-typed members a(7) / A(8) route to distinct Letters variants by tag
-    // (A for `a`, A_ for the colliding `A`). Mirrors C++ "oneof routes same-typed members by tag".
+    // (A for `a`, A_ for the colliding `A`).
+    // C++: "oneof reader routes same-typed members by tag"
     let mut buf = Vec::new();
     put_var(&mut buf, 7, 11); // a
     let arena = Arena::new();
@@ -1435,13 +1417,14 @@ fn same_typed_oneof_members_route_by_tag() {
 
 #[test]
 fn inlined_wrapper_tracks_its_own_unknown_fields_separately_from_the_parent() {
-    // Holder (unknown-tracked) has an inlined Flag wrapper (field 1, itself unknown-tracked) + n
-    // (field 2). An unknown field INSIDE the Flag trips the Flag's mask, not the Holder's; an unknown
-    // field at the Holder level trips the Holder's, not the Flag's. Mirrors C++ "a bool-wrapper field
-    // reports has_unknown_fields (--unknown-present)".
+    // Holder (unknown-tracked) stores the Flag wrapper (field 1, itself unknown-tracked) inline,
+    // beside n (field 2). Each keeps its own unknown flag: an unknown field inside the Flag sets
+    // the Flag's and not the Holder's, and one at the Holder level sets the Holder's and not the
+    // Flag's.
+    // C++: "a bool-wrapper field reports has_unknown_fields (--unknown-present)"
     let mut flag_body = Vec::new();
     put_var(&mut flag_body, 1, 1); // Flag.value = true
-    put_var(&mut flag_body, 5, 7); // an unknown field INSIDE Flag
+    put_var(&mut flag_body, 5, 7); // an unknown field inside Flag
     let mut buf = Vec::new();
     put_len(&mut buf, 1, &flag_body); // flag
     put_var(&mut buf, 2, 3); // n
@@ -1457,16 +1440,16 @@ fn inlined_wrapper_tracks_its_own_unknown_fields_separately_from_the_parent() {
     put_var(&mut flag2, 1, 1);
     let mut buf2 = Vec::new();
     put_len(&mut buf2, 1, &flag2);
-    put_var(&mut buf2, 9, 1); // an unknown field at the HOLDER level
+    put_var(&mut buf2, 9, 1); // an unknown field at the Holder level
     let arena2 = Arena::new();
     let h2 = UnkHolder::decode(&buf2, &arena2).unwrap();
     assert!(h2.has_unknown_fields()); // the Holder saw the unknown
     assert!(!h2.flag().unwrap().has_unknown_fields()); // ...the Flag did not
 
-    // A field at the wrapper's OWN known number (1 = value) but the WRONG wire type is skipped as a
-    // known field, NOT counted as unknown (the mask keys on field number, not the full tag).
+    // The wrapper's own field number (1, value) with the wrong wire type is skipped as a known
+    // field and doesn't count as unknown: the check keys on the field number, not the whole tag.
     let mut flag3 = Vec::new();
-    put_len(&mut flag3, 1, b"x"); // Flag.value (field 1) as LEN -- wrong wire (value is a bool/varint)
+    put_len(&mut flag3, 1, b"x"); // Flag.value (field 1) length-delimited, wrong for a bool
     let mut buf3 = Vec::new();
     put_len(&mut buf3, 1, &flag3);
     let arena3 = Arena::new();
@@ -1479,9 +1462,9 @@ fn inlined_wrapper_tracks_its_own_unknown_fields_separately_from_the_parent() {
 
 #[test]
 fn unknown_present_observes_messageset_carried_content() {
-    // Under --unknown-present, Container::has_unknown_fields() is the only way to observe that a
-    // MessageSet carried content (skipped, not materialized); false when empty. Mirrors C++
-    // "--unknown-present observes that a MessageSet carried content".
+    // With unknown-field tracking on ms.Outer.Container, its has_unknown_fields() is the only way
+    // to see that a MessageSet carried content, since the content is skipped; false when empty.
+    // C++: "--unknown-present observes that a MessageSet carried content"
     let mut c = Vec::new();
     put_tag(&mut c, 1, 3); // messageset item group
     put_var(&mut c, 2, 1234);
@@ -1508,8 +1491,8 @@ fn unknown_present_observes_messageset_carried_content() {
 
 #[test]
 fn packed_fixed_span_with_a_partial_element_is_rejected() {
-    // codes (field 13, packed fixed32 = 4 bytes/elt): a span whose length is not a whole multiple of
-    // the element width is malformed -> decode errors (never silently truncates or panics).
+    // codes (field 13, packed fixed32, 4 bytes each): a span whose length isn't a multiple of the
+    // element width is malformed, so the decode fails rather than truncating or panicking.
     let mut buf = Vec::new();
     put_len(&mut buf, 13, &[1, 2, 3, 4, 5, 6]); // 6 bytes: one whole fixed32 + a 2-byte remainder
     let arena = Arena::new();
@@ -1518,15 +1501,15 @@ fn packed_fixed_span_with_a_partial_element_is_rejected() {
 
 #[test]
 fn a_stray_end_group_tag_is_rejected_by_the_decode_loop() {
-    // An end-group tag (wire type 4) with no matching start, seen as a top-level field, is malformed
-    // -> the decode loop's skip rejects it with a wire error, never panicking.
+    // An end-group tag (wire type 4) with no matching start, seen as a top-level field, is
+    // malformed: the decode loop's skip rejects it with a wire error, without a panic.
     let mut buf = Vec::new();
     put_tag(&mut buf, 1, 4); // stray EGROUP for field 1
     let arena = Arena::new();
     assert!(Msg::decode(&buf, &arena).is_err());
 
-    // The offsets the `ErrorKind::InvalidWireType` docs give. A stray end tag between two fields: the
-    // byte after the tag, which here is not the end of the input.
+    // The offsets the `ErrorKind::InvalidWireType` docs give. A stray end tag between two fields:
+    // the byte after the tag, which here is not the end of the input.
     let error = |input: &[u8]| {
         let err = WithGroup::decode(input, &arena).unwrap_err();
         (err.kind(), err.offset())
@@ -1535,18 +1518,18 @@ fn a_stray_end_group_tag_is_rejected_by_the_decode_loop() {
         error(&[0x10, 0x01, 0x0c, 0x10, 0x01]),
         (ErrorKind::InvalidWireType, 3)
     );
-    // An end tag for field 97 inside Inner inside MyGroup: where MyGroup's value starts, not Inner's
-    // (4) or the tag's (6).
+    // An end tag for field 97 inside Inner inside MyGroup: where MyGroup's value starts, not
+    // Inner's (4) or the tag's (6).
     assert_eq!(
         error(&[0x0b, 0x10, 0x05, 0x1b, 0x20, 0x01, 0x8c, 0x06]),
         (ErrorKind::InvalidWireType, 1)
     );
 }
 
-// The collide golden once more, compiled here WITH the prelude (the golden crate compiles every golden
-// without it), and after caller macros named like the builtins generated code uses: generated code
-// naming one bare would expand the caller's. Its exported macros land at this test crate's root,
-// apart from the golden crate's.
+// The collide golden again, compiled here with the prelude (the golden crate compiles every golden
+// without it) and after caller macros named like builtins the generated code uses: generated code
+// that names one unqualified would expand the caller's. Its exported macros land at this test
+// crate's root, apart from the golden crate's.
 mod collide {
     #![allow(unused_macros)] // expanding one is the failure this module catches
 
@@ -1563,8 +1546,8 @@ mod collide {
     include!("../goldens/collide.rs");
 }
 
-// collide.Holder (nsedge/collide.proto): a field of every name the schema collides on, each carrying a
-// distinct value so a mixed-up name shows as a wrong value.
+// collide.Holder (nsedge/collide.proto): a field of every name the schema collides on, each
+// carrying a distinct value so a mixed-up name shows as a wrong value.
 fn collide_holder() -> Vec<u8> {
     let msg = |fields: &[(u32, u64)]| {
         let mut b = Vec::new();
@@ -1588,7 +1571,7 @@ fn collide_holder() -> Vec<u8> {
     // uses_fixed: UsesFixed {} (its inlined `fixed` absent); default: Default { v: 19 }
     put_len(&mut b, 12, &[]);
     put_len(&mut b, 13, &msg(&[(1, 19)]));
-    // response: Response { value: "hi", on: 18 } -- a member each of `oneof result`/`oneof option`
+    // response: Response { value: "hi", on: 18 }, a member each of `oneof result`/`oneof option`
     let mut response = len_field(2, b"hi");
     put_var(&mut response, 3, 18);
     put_len(&mut b, 14, &response);
@@ -1621,13 +1604,11 @@ fn collide_holder() -> Vec<u8> {
 
 #[test]
 fn names_shaped_like_generated_references_decode_into_their_own_fields() {
-    // nsedge/collide.proto names types after what generated code refers to or derives (the prelude's
-    // `Option`/`Result`/`Default`, primitive `u8`/`i32`, the stream driver's `V`, `type` beside `Type`)
-    // and fields after decode-body names (`Some`, `rp_out`, `decode_into`). Compiling the golden is
-    // most of the check: the golden crate compiles it without the prelude, which catches an
-    // unqualified prelude name, and `collide` with it, which catches a decode binding
-    // named like a prelude variant (a pattern only while the prelude is in scope). This pins that every
-    // name still reads back its own field.
+    // nsedge/collide.proto names types and fields after what generated code refers to. Compiling
+    // the golden is most of the check: the golden crate compiles it without the prelude, which
+    // catches an unqualified prelude name, and `collide` with it, which catches a decode binding
+    // named like a prelude variant (a pattern only while the prelude is in scope). This test pins
+    // that every name still reads back its own field.
     use crate::collide::arena::collide::{response, Holder};
     use crate::collide::common::collide::{i32_, otherClass, Kind, KindClass};
     let buf = collide_holder();
@@ -1637,8 +1618,8 @@ fn names_shaped_like_generated_references_decode_into_their_own_fields() {
     // A field name starting `rp_` gains a `_` (the prefix is the generator's own).
     assert_eq!((h.rp__out(), h.rp__presence(), h.decode_into()), (5, 6, 7));
     assert_eq!(h.maybe(), Some(8));
-    // `classify`'s catch-all binding is no pattern naming `enum other`; the value `classify` is bumped
-    // off the method of that name.
+    // `enum other` doesn't turn `classify`'s catch-all binding into a pattern, and Kind's value
+    // `classify` is renamed `classify_` so it doesn't clash with the method.
     assert_eq!(h.o().classify(), otherClass::Unknown(5));
     assert_eq!(h.k(), Kind::KIND_ONE);
     assert_eq!(Kind::classify_.classify(), KindClass::Classify);
@@ -1683,7 +1664,7 @@ fn decode_owned_is_self_contained() {
     put_len(&mut buf, 5, &inner);
 
     let owned = Msg::decode_owned(buf).expect("decode_owned");
-    // Move the handle (it owns its bytes + arena, so the tree stays valid with no external lifetime).
+    // Move the handle; it owns its bytes and arena, so the message needs no outside lifetime.
     let owned = vec![owned].into_iter().next().unwrap();
     let msg = owned.get();
     assert_eq!(msg.implicit_i(), 1);

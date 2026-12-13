@@ -1,8 +1,8 @@
-//! The ARENA walk: read one already-decoded `PrimitiveBlock` into a [`Stats`]. This is where the
-//! example consumes the arena views; nothing decodes here, each accessor just reads the arena --
-//! repeated scalar columns as `&[i64]` and stringtable entries as `&[ProtoBytes]` (no copies).
-//! Returns a per-block `Stats`, so blocks fold on one thread or reduce across many. [`walk_stream`] is
-//! the streaming counterpart (same statistics, a visitor instead of materialized views).
+//! The arena walk: read one decoded `PrimitiveBlock` into a [`Stats`]. Nothing decodes here; the
+//! accessors read the decoded block, repeated scalar columns as `&[i64]` and stringtable entries as
+//! `&[ProtoBytes]` whose bytes borrow from the input (no copies). Returns a per-block `Stats`, so
+//! blocks fold on one thread or reduce across many. [`walk_stream`] is the streaming counterpart
+//! (the same statistics, with handlers instead of accessors).
 //!
 //! [`walk_stream`]: crate::walk_stream
 
@@ -12,8 +12,8 @@ use crate::stats::{coord_nano, wrap_add, Stats};
 pub fn walk_block(block: &PrimitiveBlock) -> Stats {
     let mut stats = Stats::default();
 
-    // proto2 `[default=100]`/`[default=0]` fields have explicit presence, so the accessor is an
-    // `Option` and the schema default is applied here, not by the decoder.
+    // These are proto2 `optional` fields, so the accessor returns an `Option`; RapidProto doesn't
+    // apply `[default = ...]`, so the walk does.
     let granularity = block.granularity().unwrap_or(100) as i64;
     let lat_offset = block.lat_offset().unwrap_or(0);
     let lon_offset = block.lon_offset().unwrap_or(0);
@@ -30,8 +30,8 @@ pub fn walk_block(block: &PrimitiveBlock) -> Stats {
 
     for group in block.primitivegroup() {
         if let Some(dense) = group.dense() {
-            // Delta-coded columns, walked independently (per-axis aggregates need no pairing) so both
-            // execution modes agree even on ragged column lengths.
+            // Delta-coded columns, walked independently (per-axis aggregates need no pairing) so
+            // the arena and streaming walks agree even on ragged column lengths.
             let mut id = 0u64;
             for &d in dense.id() {
                 id = id.wrapping_add(d as u64);
@@ -48,8 +48,8 @@ pub fn walk_block(block: &PrimitiveBlock) -> Stats {
                 stats.see_lon(coord_nano(lon_offset, granularity, lon));
             }
             stats.dense_nodes += dense.id().len() as u64;
-            // keys_vals: (key val)* pairs per node, 0-terminated. Tags only -- the node boundary
-            // marker carries no data.
+            // keys_vals: (key val)* pairs per node, 0-terminated. Only tags count; the node
+            // boundary marker carries no data.
             let kv = dense.keys_vals();
             let mut i = 0;
             while i + 1 < kv.len() {
