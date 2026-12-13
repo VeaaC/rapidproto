@@ -319,13 +319,14 @@ arenagen::FieldModesSpec arena_modes_golden_spec() {
 // Unknown-tracked goldens: `has_unknown_fields()` is only emitted under an `--unknown-present` profile,
 // so these carry the one Rust decode round-trip for (a) an inlined sub-message's OWN unknown mask being
 // distinct from its parent's (au.Holder + its inlined au.Flag wrapper), and (b) a MessageSet payload
-// being observed as unknown content (ms.Outer.Container). Both reuse existing corpus schemas.
+// being observed as unknown content (ms.Outer.Container). Both reuse existing corpus schemas. au.Clash
+// has a field named `has_unknown_fields`, which moves Debug's flag entry to `has_unknown_fields_`.
 constexpr std::string_view kArenaUnknownTrackedGoldenStem = "arena_unknown_tracked";
 arenagen::FieldModesSpec arena_unknown_tracked_spec() {
     arenagen::FieldModesSpec spec;
     spec.unknowns.push_back({"au.Holder", {}});
     spec.unknowns.push_back({"au.Flag", {}});
-    spec.unknowns.push_back({"au.Clash", {}});  // a field named has_unknown_fields: Debug's label
+    spec.unknowns.push_back({"au.Clash", {}});
     return spec;
 }
 constexpr std::string_view kMessageSetUnknownGoldenStem = "messageset_unknown";
@@ -375,6 +376,16 @@ TEST_CASE("rustgen arena: a field number protoc rejects generates without undefi
     // negative number; the sanitizer build catches that.
     const std::string out = gen_arena(R"(syntax = "proto3"; message M { int32 a = 4294967295; })");
     CHECK(out.find("-8u32 =>") != std::string::npos);  // (-1 << 3) | Varint, done unsigned
+}
+
+TEST_CASE("rustgen common: an alias variant links classify without the raw-identifier prefix") {
+    // `enum type` becomes `r#type`; an intra-doc link to `r#type::classify` doesn't resolve.
+    const std::string out = gen(R"(
+        syntax = "proto3";
+        enum type { option allow_alias = true; A = 0; B = 0; }
+    )");
+    CHECK(out.find("[`classify`](type::classify) returns `A`") != std::string::npos);
+    CHECK(out.find("r#type::classify") == std::string::npos);
 }
 
 TEST_CASE("rustgen common: strippable enum strips the prefix and builds the classify enum") {

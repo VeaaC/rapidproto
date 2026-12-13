@@ -19,6 +19,13 @@ inline const char* rp_dump_enum_name(::rp::common::nm::E rp_e) {
   return nullptr;  // unknown (open enum): the caller renders UNKNOWN(<n>)
 }
 
+inline const char* rp_dump_enum_name(::rp::common::nm::type rp_e) {
+  switch (static_cast<std::int32_t>(rp_e)) {
+    case 0: return "T_FIRST";
+  }
+  return nullptr;  // unknown (open enum): the caller renders UNKNOWN(<n>)
+}
+
 inline const char* rp_dump_enum_name(::rp::common::nm::GnuEnum rp_e) {
   switch (static_cast<std::int32_t>(rp_e)) {
     case 0: return "GNU_ENUM_ZERO";

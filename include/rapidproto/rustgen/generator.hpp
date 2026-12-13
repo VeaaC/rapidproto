@@ -6,10 +6,10 @@
 // The Rust generator: writes Rust decoders for the analyzed schema. The generated code depends only
 // on the `rapidproto` crate, and reaches serde through `::rapidproto::serde`.
 //
-// One invocation writes one module tree for the whole import closure, where the C++ generators
-// write a header per .proto: a `common` tree with the enums, then the selected `arena` and `stream`
-// trees, so a reference across files or packages resolves within the file. Callers pass the files
-// to emit together, the resolved set, as a vector of pointers.
+// One invocation writes one module tree for the whole import closure, a `common` tree with the
+// enums and then the selected `arena` and `stream` trees, so a reference across files or packages
+// resolves within the file. The C++ generators write a header per .proto instead. Callers pass the
+// files to emit together, the resolved set, as a vector of pointers.
 
 #include <string>
 #include <utility>
@@ -28,14 +28,12 @@ using arenagen::FieldModes;
 
 // The layout plan from arenagen's planner (`arenagen::plan_layouts`), which the Rust generator
 // shares with the C++ arena generator so that both decoders make the same storage and inlining
-// decisions. The Rust generator reads three of them: which singular sub-messages are stored by
-// value (fixed-size and at most the cutoff) and which behind an arena pointer, the mask that holds
-// the presence bits and the bool values, and the flatten-budget mark, which becomes
-// `#[inline(never)]`. It ignores the byte offsets and sizes. It leaves the planner's unknown bit,
-// which comes last, out of its mask, since a Rust message keeps an `rp_unknown` field instead.
-// `layouts` must come from plan_layouts over the set that holds `files`, with the same decode
-// profile, since the emitters read the layout of every message; `generate_rust` (pipeline.hpp) does
-// this.
+// decisions. The generator reads which singular sub-messages are stored by value (fixed-size and at
+// most the cutoff), the mask that holds the presence bits and the bool values, and the
+// flatten-budget mark, which becomes `#[inline(never)]`. It ignores the byte offsets and sizes, and
+// leaves the unknown bit, which the planner places last, out of its mask, as a Rust message keeps
+// an `rp_unknown` field. `layouts` must be planned over the set that holds `files`, with the same
+// decode profile, as `generate_rust` (pipeline.hpp) does.
 using arenagen::LayoutSet;
 
 // Returns the `pub mod common` item for `files`: for each enum, top-level or nested, an open-enum
@@ -64,8 +62,8 @@ std::string generate_arena(const std::vector<const FileNode*>& files, const Layo
 //   - a `<Msg>Visitor<'a>` trait with a `const WANT_<field>: bool = false` and a default
 //     `on_<field>(&mut self, V) -> Result<Flow, DecodeError>` per field, plus `WANT_UNKNOWN` and
 //     `on_unknown`;
-//   - a `<msg>_stream!` macro, called as `{ field => closure, .. }`, or as `(state; { .. })` with
-//     handlers that share `state`.
+//   - a `<msg>_stream!` macro, called as `{ field => closure, .. }`, or as `(&mut state; { .. })`
+//     with handlers that share `state`.
 //
 // A handler gets a scalar as a Rust primitive, a string as `ProtoStr`, bytes as `ProtoBytes`, an
 // enum as its `common` newtype, a message or group as its stream struct (call its `decode`), one

@@ -14,6 +14,7 @@
 namespace rp::arena::nm {
 
 using ::rp::common::nm::E;
+using ::rp::common::nm::type;
 using ::rp::common::nm::GnuEnum;
 using ::rp::common::nm::StdintEnum;
 using ::rp::common::nm::MacroEnum;

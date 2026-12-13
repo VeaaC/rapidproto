@@ -64,6 +64,57 @@ pub mod common {
       Unknown(i32),
     }
 
+    /// The `nm.type` enum.
+    ///
+    /// A field can hold a number the schema does not name, so this wraps any `i32`.
+    /// Each named value is a constant, which also works as a `match` pattern. For an
+    /// exhaustive `match`, use [`classify`](Self::classify).
+    #[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]
+    #[repr(transparent)]
+    pub struct r#type(pub i32);
+
+    impl ::core::fmt::Debug for r#type {
+      fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        ::core::fmt::Debug::fmt(&self.classify(), rp_f)
+      }
+    }
+
+    impl ::rapidproto::serde::Serialize for r#type {
+      fn serialize<RpS>(&self, rp_ser: RpS) -> ::core::result::Result<RpS::Ok, RpS::Error>
+      where
+        RpS: ::rapidproto::serde::Serializer,
+      {
+        rp_ser.serialize_i32(self.0)
+      }
+    }
+
+    impl r#type {
+      pub const T_FIRST: r#type = r#type(0);
+      pub const T_SAME: r#type = r#type(0);
+
+      /// Returns the value as an enum you can `match`.
+      ///
+      /// A number the schema does not name is `Unknown`.
+      #[inline]
+      #[must_use]
+      pub fn classify(self) -> typeClass {
+        match self.0 {
+          0 => typeClass::TFirst,
+          rp_other => typeClass::Unknown(rp_other),
+        }
+      }
+    }
+
+    /// The values of the `nm.type` enum, for `match`.
+    #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+    pub enum typeClass {
+      TFirst,
+      /// Never returned: [`classify`](type::classify) returns `TFirst` for this number.
+      TSame,
+      /// A number the schema does not name.
+      Unknown(i32),
+    }
+
     /// The `nm.GnuEnum` enum.
     ///
     /// A field can hold a number the schema does not name, so this wraps any `i32`.
