@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::arena_layout::rp_check::C; // This path must be where this file is included.
 }
@@ -135,7 +135,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Point);
+    ::rapidproto::impl_decode_owned!(Point);
 
     /// A `al.Big` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Big<'a> {
@@ -214,7 +214,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Big);
+    ::rapidproto::impl_decode_owned!(Big);
 
     /// A `al.HasString` message, decoded into an arena by [`decode`](Self::decode).
     pub struct HasString<'a> {
@@ -258,7 +258,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe HasString);
+    ::rapidproto::impl_decode_owned!(HasString);
 
     /// A `al.BoolWrap` message, decoded into an arena by [`decode`](Self::decode).
     pub struct BoolWrap<'a> {
@@ -303,7 +303,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe BoolWrap);
+    ::rapidproto::impl_decode_owned!(BoolWrap);
 
     /// A `al.SelfRef` message, decoded into an arena by [`decode`](Self::decode).
     pub struct SelfRef<'a> {
@@ -362,7 +362,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe SelfRef);
+    ::rapidproto::impl_decode_owned!(SelfRef);
 
     /// A `al.Layout` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Layout<'a> {
@@ -695,7 +695,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Layout);
+    ::rapidproto::impl_decode_owned!(Layout);
 
     /// Types declared in `al.Layout`.
     pub mod layout {

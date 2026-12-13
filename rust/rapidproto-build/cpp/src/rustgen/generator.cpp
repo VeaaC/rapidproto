@@ -2508,11 +2508,10 @@ void emit_message_serialize(Printer& printer, const NameTable& table, const Mess
 
 // The owned-message API: `impl_decode_owned!` expands to the `ArenaDecode` impl for `$M$<'static>`
 // and `$M$::decode_owned` over `::rapidproto::decode_owned`, or to nothing without the runtime's
-// `alloc` feature. The macro keeps the SAFETY argument in one place; the `unsafe` in the call
-// vouches that the generated message meets `ArenaDecode`'s contract. Ends with one newline; the
-// caller adds blank lines. `$M$` is set by the caller.
+// `alloc` feature, which generated code can't see. Ends with one newline; the caller adds blank
+// lines. `$M$` is set by the caller.
 void emit_message_owned(Printer& printer) {
-    printer.print("::rapidproto::impl_decode_owned!(unsafe $M$);\n");
+    printer.print("::rapidproto::impl_decode_owned!($M$);\n");
 }
 
 void emit_message(Printer& printer, const NameTable& table, const MessageNode& msg,
@@ -3499,7 +3498,7 @@ constexpr const char* kModuleLints =
 
 // The version of the contract between generated code and the runtime. The runtime's `rp_abi!` macro
 // accepts only this number, and its comment in rust/rapidproto/src/lib.rs says when to bump both.
-constexpr int kGeneratedAbi = 2;
+constexpr int kGeneratedAbi = 1;
 
 // A module of compile-time checks on the file.
 std::string file_checks(const std::string& module_path) {

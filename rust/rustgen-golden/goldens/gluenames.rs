@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::gluenames::rp_check::C; // This path must be where this file is included.
 }
@@ -161,7 +161,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe RpRt);
+    ::rapidproto::impl_decode_owned!(RpRt);
 
     /// Types declared in `gluenames.RpRt`.
     pub mod rp_rt_ {
@@ -208,7 +208,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe X);
+      ::rapidproto::impl_decode_owned!(X);
 
       impl<'a> X<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -333,7 +333,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Sized);
+    ::rapidproto::impl_decode_owned!(Sized);
 
     /// A `gluenames.Foo` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Foo<'a> {
@@ -378,7 +378,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Foo);
+    ::rapidproto::impl_decode_owned!(Foo);
 
     /// A `gluenames.FooStream` message, decoded into an arena by [`decode`](Self::decode).
     pub struct FooStream<'a> {
@@ -421,7 +421,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe FooStream);
+    ::rapidproto::impl_decode_owned!(FooStream);
 
     /// Types declared in `gluenames.FooStream`.
     pub mod foo_stream {
@@ -468,7 +468,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe In);
+      ::rapidproto::impl_decode_owned!(In);
 
       impl<'a> In<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -573,7 +573,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe rp_v);
+    ::rapidproto::impl_decode_owned!(rp_v);
 
     /// A `gluenames.rp_rest` message, decoded into an arena by [`decode`](Self::decode).
     pub struct rp_rest<'a> {
@@ -618,7 +618,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe rp_rest);
+    ::rapidproto::impl_decode_owned!(rp_rest);
 
     /// A `gluenames.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
@@ -770,7 +770,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Holder);
+    ::rapidproto::impl_decode_owned!(Holder);
 
     impl<'a> RpRt<'a> {
       /// Decodes `input` into `arena` and returns the message.
@@ -1534,7 +1534,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe rp_rt);
+      ::rapidproto::impl_decode_owned!(rp_rt);
 
       /// A `gluenames.rp_rt.Sub` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Sub<'a> {
@@ -1577,7 +1577,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Sub);
+      ::rapidproto::impl_decode_owned!(Sub);
 
       impl<'a> rp_rt<'a> {
         /// Decodes `input` into `arena` and returns the message.

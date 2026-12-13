@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::bench::rp_check::C; // This path must be where this file is included.
 }
@@ -148,7 +148,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Address);
+    ::rapidproto::impl_decode_owned!(Address);
 
     /// A `bench.Attribute` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Attribute<'a> {
@@ -209,7 +209,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Attribute);
+    ::rapidproto::impl_decode_owned!(Attribute);
 
     /// A `bench.Person` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Person<'a> {
@@ -421,7 +421,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Person);
+    ::rapidproto::impl_decode_owned!(Person);
 
     /// A `bench.Dataset` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Dataset<'a> {
@@ -499,7 +499,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Dataset);
+    ::rapidproto::impl_decode_owned!(Dataset);
 
     /// A `bench.Wide` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Wide<'a> {
@@ -628,7 +628,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Wide);
+    ::rapidproto::impl_decode_owned!(Wide);
 
     /// A `bench.WideSet` message, decoded into an arena by [`decode`](Self::decode).
     pub struct WideSet<'a> {
@@ -672,7 +672,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe WideSet);
+    ::rapidproto::impl_decode_owned!(WideSet);
 
     /// A `bench.Big` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Big<'a> {
@@ -767,7 +767,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Big);
+    ::rapidproto::impl_decode_owned!(Big);
 
     /// A `bench.BigSet` message, decoded into an arena by [`decode`](Self::decode).
     pub struct BigSet<'a> {
@@ -811,7 +811,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe BigSet);
+    ::rapidproto::impl_decode_owned!(BigSet);
 
     /// A `bench.Vec3` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Vec3<'a> {
@@ -890,7 +890,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Vec3);
+    ::rapidproto::impl_decode_owned!(Vec3);
 
     /// A `bench.Particle` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Particle<'a> {
@@ -981,7 +981,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Particle);
+    ::rapidproto::impl_decode_owned!(Particle);
 
     /// A `bench.ParticleSet` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ParticleSet<'a> {
@@ -1025,7 +1025,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe ParticleSet);
+    ::rapidproto::impl_decode_owned!(ParticleSet);
 
     /// A `bench.Sample` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Sample<'a> {
@@ -1155,7 +1155,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Sample);
+    ::rapidproto::impl_decode_owned!(Sample);
 
     /// A `bench.Record` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Record<'a> {
@@ -1518,7 +1518,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Record);
+    ::rapidproto::impl_decode_owned!(Record);
 
     /// A `bench.RecordSet` message, decoded into an arena by [`decode`](Self::decode).
     pub struct RecordSet<'a> {
@@ -1562,7 +1562,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe RecordSet);
+    ::rapidproto::impl_decode_owned!(RecordSet);
 
     impl<'a> Address<'a> {
       /// Decodes `input` into `arena` and returns the message.

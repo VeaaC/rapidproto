@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::rppkg::rp_check::C; // This path must be where this file is included.
 }
@@ -160,7 +160,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe wire);
+    ::rapidproto::impl_decode_owned!(wire);
 
     /// A `rapidproto.Arena` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Arena<'a> {
@@ -205,7 +205,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Arena);
+    ::rapidproto::impl_decode_owned!(Arena);
 
     /// A `rapidproto.Tag` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Tag<'a> {
@@ -249,7 +249,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Tag);
+    ::rapidproto::impl_decode_owned!(Tag);
 
     /// A `rapidproto.ByteView` message, decoded into an arena by [`decode`](Self::decode).
     pub struct ByteView<'a> {
@@ -293,7 +293,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe ByteView);
+    ::rapidproto::impl_decode_owned!(ByteView);
 
     impl<'a> wire<'a> {
       /// Decodes `input` into `arena` and returns the message.

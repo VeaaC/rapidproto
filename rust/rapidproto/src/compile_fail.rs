@@ -32,11 +32,13 @@
 //!
 //! struct RcMessage(std::rc::Rc<u8>);
 //! struct RcDecoder;
-//! // SAFETY: a test type, never decoded.
-//! unsafe impl ArenaDecode for RcDecoder {
+//! impl ArenaDecode for RcDecoder {
 //!     type Message<'a> = RcMessage;
 //!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a RcMessage, DecodeError> {
 //!         unimplemented!()
+//!     }
+//!     fn shorten<'l: 's, 's>(message: &'s RcMessage) -> &'s RcMessage {
+//!         message
 //!     }
 //! }
 //!
@@ -51,11 +53,13 @@
 //!
 //! struct CellMessage(std::cell::Cell<u8>);
 //! struct CellDecoder;
-//! // SAFETY: a test type, never decoded.
-//! unsafe impl ArenaDecode for CellDecoder {
+//! impl ArenaDecode for CellDecoder {
 //!     type Message<'a> = CellMessage;
 //!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a CellMessage, DecodeError> {
 //!         unimplemented!()
+//!     }
+//!     fn shorten<'l: 's, 's>(message: &'s CellMessage) -> &'s CellMessage {
+//!         message
 //!     }
 //! }
 //!

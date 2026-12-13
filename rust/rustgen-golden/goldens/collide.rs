@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::collide::rp_check::C; // This path must be where this file is included.
 }
@@ -213,7 +213,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe SearchResponse);
+    ::rapidproto::impl_decode_owned!(SearchResponse);
 
     /// Types declared in `collide.SearchResponse`.
     pub mod search_response {
@@ -259,7 +259,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Result);
+      ::rapidproto::impl_decode_owned!(Result);
 
       impl<'a> Result<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -375,7 +375,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Default);
+    ::rapidproto::impl_decode_owned!(Default);
 
     /// A `collide.Fixed` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Fixed<'a> {
@@ -420,7 +420,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Fixed);
+    ::rapidproto::impl_decode_owned!(Fixed);
 
     /// A `collide.UsesFixed` message, decoded into an arena by [`decode`](Self::decode).
     pub struct UsesFixed<'a> {
@@ -463,7 +463,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe UsesFixed);
+    ::rapidproto::impl_decode_owned!(UsesFixed);
 
     /// A `collide.Response` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Response<'a> {
@@ -534,7 +534,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Response);
+    ::rapidproto::impl_decode_owned!(Response);
 
     /// Types declared in `collide.Response`.
     pub mod response {
@@ -598,7 +598,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Error);
+      ::rapidproto::impl_decode_owned!(Error);
 
       impl<'a> Error<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -719,7 +719,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe u8_);
+    ::rapidproto::impl_decode_owned!(u8_);
 
     /// A `collide.u32` message, decoded into an arena by [`decode`](Self::decode).
     pub struct u32_<'a> {
@@ -764,7 +764,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe u32_);
+    ::rapidproto::impl_decode_owned!(u32_);
 
     /// A `collide.bool` message, decoded into an arena by [`decode`](Self::decode).
     pub struct bool_<'a> {
@@ -809,7 +809,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe bool_);
+    ::rapidproto::impl_decode_owned!(bool_);
 
     /// A `collide.f64` message, decoded into an arena by [`decode`](Self::decode).
     pub struct f64_<'a> {
@@ -854,7 +854,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe f64_);
+    ::rapidproto::impl_decode_owned!(f64_);
 
     /// A `collide.usize` message, decoded into an arena by [`decode`](Self::decode).
     pub struct usize_<'a> {
@@ -898,7 +898,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe usize_);
+    ::rapidproto::impl_decode_owned!(usize_);
 
     /// A `collide.U8` message, decoded into an arena by [`decode`](Self::decode).
     pub struct U8<'a> {
@@ -941,7 +941,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe U8);
+    ::rapidproto::impl_decode_owned!(U8);
 
     /// Types declared in `collide.U8`.
     pub mod u8 {
@@ -988,7 +988,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe In);
+      ::rapidproto::impl_decode_owned!(In);
 
       impl<'a> In<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1111,7 +1111,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe U32);
+    ::rapidproto::impl_decode_owned!(U32);
 
     /// Types declared in `collide.U32`.
     pub mod u32 {
@@ -1158,7 +1158,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe In);
+      ::rapidproto::impl_decode_owned!(In);
 
       impl<'a> In<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1281,7 +1281,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Bool);
+    ::rapidproto::impl_decode_owned!(Bool);
 
     /// Types declared in `collide.Bool`.
     pub mod bool {
@@ -1328,7 +1328,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe In);
+      ::rapidproto::impl_decode_owned!(In);
 
       impl<'a> In<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -1612,7 +1612,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Prims);
+    ::rapidproto::impl_decode_owned!(Prims);
 
     /// A `collide.Node` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Node<'a> {
@@ -1657,7 +1657,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Node);
+    ::rapidproto::impl_decode_owned!(Node);
 
     /// A `collide.Tree` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Tree<'a> {
@@ -1715,7 +1715,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Tree);
+    ::rapidproto::impl_decode_owned!(Tree);
 
     /// Types declared in `collide.Tree`.
     pub mod tree {
@@ -1762,7 +1762,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Node);
+      ::rapidproto::impl_decode_owned!(Node);
 
       /// A `collide.Tree.NodeVisitor` message, decoded into an arena by [`decode`](Self::decode).
       pub struct NodeVisitor<'a> {
@@ -1807,7 +1807,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe NodeVisitor);
+      ::rapidproto::impl_decode_owned!(NodeVisitor);
 
       impl<'a> Node<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -2025,7 +2025,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe V);
+    ::rapidproto::impl_decode_owned!(V);
 
     /// A `collide.Type` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Type<'a> {
@@ -2068,7 +2068,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Type);
+    ::rapidproto::impl_decode_owned!(Type);
 
     /// Types declared in `collide.Type`.
     pub mod r#type {
@@ -2115,7 +2115,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe X);
+      ::rapidproto::impl_decode_owned!(X);
 
       impl<'a> X<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -2240,7 +2240,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe type_);
+    ::rapidproto::impl_decode_owned!(type_);
 
     /// A `collide.type_` message, decoded into an arena by [`decode`](Self::decode).
     pub struct type__<'a> {
@@ -2285,7 +2285,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe type__);
+    ::rapidproto::impl_decode_owned!(type__);
 
     /// A `collide.Holder` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Holder<'a> {
@@ -2661,7 +2661,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Holder);
+    ::rapidproto::impl_decode_owned!(Holder);
 
     impl<'a> SearchResponse<'a> {
       /// Decodes `input` into `arena` and returns the message.
@@ -5245,7 +5245,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe X);
+      ::rapidproto::impl_decode_owned!(X);
 
       impl<'a> X<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -5371,7 +5371,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Opt);
+      ::rapidproto::impl_decode_owned!(Opt);
 
       /// A `collide.Option.U8` message, decoded into an arena by [`decode`](Self::decode).
       pub struct U8<'a> {
@@ -5414,7 +5414,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe U8);
+      ::rapidproto::impl_decode_owned!(U8);
 
       /// Types declared in `collide.Option.U8`.
       pub mod u8 {
@@ -5461,7 +5461,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(unsafe In);
+        ::rapidproto::impl_decode_owned!(In);
 
         impl<'a> In<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -5584,7 +5584,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe U32);
+      ::rapidproto::impl_decode_owned!(U32);
 
       /// Types declared in `collide.Option.U32`.
       pub mod u32 {
@@ -5631,7 +5631,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(unsafe In);
+        ::rapidproto::impl_decode_owned!(In);
 
         impl<'a> In<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -5754,7 +5754,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Bool);
+      ::rapidproto::impl_decode_owned!(Bool);
 
       /// Types declared in `collide.Option.Bool`.
       pub mod bool {
@@ -5801,7 +5801,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(unsafe In);
+        ::rapidproto::impl_decode_owned!(In);
 
         impl<'a> In<'a> {
           /// Decodes `input` into `arena` and returns the message.

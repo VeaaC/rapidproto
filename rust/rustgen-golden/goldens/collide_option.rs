@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::collide_option::rp_check::C; // This path must be where this file is included.
 }
@@ -59,7 +59,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Opt);
+      ::rapidproto::impl_decode_owned!(Opt);
 
       /// A `collide.Option.U8` message, decoded into an arena by [`decode`](Self::decode).
       pub struct U8<'a> {
@@ -102,7 +102,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe U8);
+      ::rapidproto::impl_decode_owned!(U8);
 
       /// Types declared in `collide.Option.U8`.
       pub mod u8 {
@@ -149,7 +149,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(unsafe In);
+        ::rapidproto::impl_decode_owned!(In);
 
         impl<'a> In<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -272,7 +272,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe U32);
+      ::rapidproto::impl_decode_owned!(U32);
 
       /// Types declared in `collide.Option.U32`.
       pub mod u32 {
@@ -319,7 +319,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(unsafe In);
+        ::rapidproto::impl_decode_owned!(In);
 
         impl<'a> In<'a> {
           /// Decodes `input` into `arena` and returns the message.
@@ -442,7 +442,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Bool);
+      ::rapidproto::impl_decode_owned!(Bool);
 
       /// Types declared in `collide.Option.Bool`.
       pub mod bool {
@@ -489,7 +489,7 @@ pub mod arena {
           }
         }
 
-        ::rapidproto::impl_decode_owned!(unsafe In);
+        ::rapidproto::impl_decode_owned!(In);
 
         impl<'a> In<'a> {
           /// Decodes `input` into `arena` and returns the message.

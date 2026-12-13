@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::wire_all::rp_check::C; // This path must be where this file is included.
 }
@@ -192,7 +192,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe AllWire);
+    ::rapidproto::impl_decode_owned!(AllWire);
 
     /// Types declared in `wire.AllWire`.
     pub mod all_wire {
@@ -247,7 +247,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe G);
+      ::rapidproto::impl_decode_owned!(G);
 
       impl<'a> G<'a> {
         /// Decodes `input` into `arena` and returns the message.

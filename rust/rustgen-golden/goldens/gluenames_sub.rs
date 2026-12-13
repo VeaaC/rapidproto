@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::gluenames_sub::rp_check::C; // This path must be where this file is included.
 }
@@ -60,7 +60,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe rp_rt);
+      ::rapidproto::impl_decode_owned!(rp_rt);
 
       /// A `gluenames.rp_rt.Sub` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Sub<'a> {
@@ -103,7 +103,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Sub);
+      ::rapidproto::impl_decode_owned!(Sub);
 
       impl<'a> rp_rt<'a> {
         /// Decodes `input` into `arena` and returns the message.

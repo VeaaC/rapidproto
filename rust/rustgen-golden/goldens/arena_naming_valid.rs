@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(1); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::arena_naming_valid::rp_check::C; // This path must be where this file is included.
 }
@@ -145,7 +145,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Collide);
+    ::rapidproto::impl_decode_owned!(Collide);
 
     /// Types declared in `anv.Collide`.
     pub mod collide {
@@ -219,7 +219,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Callback);
+    ::rapidproto::impl_decode_owned!(Callback);
 
     /// Types declared in `anv.Callback`.
     pub mod callback {
@@ -273,7 +273,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe FooEntry);
+    ::rapidproto::impl_decode_owned!(FooEntry);
 
     /// A `anv.Outer` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Outer<'a> {
@@ -316,7 +316,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Outer);
+    ::rapidproto::impl_decode_owned!(Outer);
 
     /// Types declared in `anv.Outer`.
     pub mod outer {
@@ -363,7 +363,7 @@ pub mod arena {
         }
       }
 
-      ::rapidproto::impl_decode_owned!(unsafe Outer);
+      ::rapidproto::impl_decode_owned!(Outer);
 
       impl<'a> Outer<'a> {
         /// Decodes `input` into `arena` and returns the message.
@@ -488,7 +488,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe m_x);
+    ::rapidproto::impl_decode_owned!(m_x);
 
     /// A `anv.Sibling` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Sibling<'a> {
@@ -550,7 +550,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Sibling);
+    ::rapidproto::impl_decode_owned!(Sibling);
 
     /// A `anv.config` message, decoded into an arena by [`decode`](Self::decode).
     pub struct config_<'a> {
@@ -595,7 +595,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe config_);
+    ::rapidproto::impl_decode_owned!(config_);
 
     /// Types declared in `anv.config`.
     pub mod config {
@@ -667,7 +667,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe MaskOneof);
+    ::rapidproto::impl_decode_owned!(MaskOneof);
 
     /// Types declared in `anv.MaskOneof`.
     pub mod mask_oneof {
@@ -738,7 +738,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Bytes);
+    ::rapidproto::impl_decode_owned!(Bytes);
 
     /// A `anv.Keywords` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Keywords<'a> {
@@ -987,7 +987,7 @@ pub mod arena {
       }
     }
 
-    ::rapidproto::impl_decode_owned!(unsafe Keywords);
+    ::rapidproto::impl_decode_owned!(Keywords);
 
     impl<'a> Collide<'a> {
       /// Decodes `input` into `arena` and returns the message.
