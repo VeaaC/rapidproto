@@ -101,8 +101,8 @@ message Right {
 
 // A nested message that stores its enclosing message by value can't be defined inside it, where the
 // enclosing class is still incomplete, so the arena header defines it afterwards, as
-// `class Tick::Span`. Track stores Span by value and moves out with it, and Span::Note stores Span
-// by value, so it is defined after Span in turn.
+// `class Tick::Span`. Track stores Span by value and moves out with it, Log names a type nested in
+// Span and moves out too, and Span::Note stores Span by value, so it is defined after Span in turn.
 message Tick {
   int32 at = 1;
   message Span {
@@ -113,6 +113,19 @@ message Tick {
   message Track {
     Span first = 1;
   }
+  message Log {
+    repeated Span.Note notes = 1;
+  }
+}
+
+// Only the class that stores the enclosing message moves out: Grid stores Row by value, so Row
+// stays inside Grid, and Row's Cell, which stores Grid, is defined after Grid.
+message Grid {
+  int32 width = 1;
+  message Row {
+    message Cell { Grid grid = 1; }
+  }
+  Row row = 2;
 }
 
 // Formerly over-reserved identifiers, now freed: a field of any of these names keeps its name (no `_`

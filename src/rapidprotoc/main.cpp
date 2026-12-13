@@ -378,7 +378,7 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
-    std::vector<std::filesystem::path> targets;  // the entries' headers: the depfile's targets
+    std::vector<std::filesystem::path> targets;  // the entries' decoder and dumper headers
     std::vector<std::filesystem::path> prereqs;  // every input .proto (+ profiles): prerequisites
     if (!opts->depfile.empty() && !set.files.empty()) {
         // The depfile's targets are the entries' selected decoder and dumper headers, one rule

@@ -388,9 +388,10 @@ Every message gets a private `rp_decode_into`, the wire loop that fills a messag
 allocated. The public `decode()` allocates the root message and calls its `rp_decode_into`
 directly. A parent's decoder reaches a sub-message's private `rp_decode_into` through the
 `arena_detail::decode_into` forwarder. All class shells come before the first `rp_decode_into`,
-which makes forward and cyclic references complete where they're used. A nested message that stores
-an enclosing message by value is defined after the enclosing class, as `class Outer::Inner`, since
-the enclosing class is incomplete inside its own body.
+which makes forward and cyclic references complete where they're used. A nested class whose own
+members store an enclosing class by value, or store or name into a class already put off, is
+defined after the top-level class, as `class Outer::Inner`, since the enclosing class is
+incomplete inside its own body (`plan_class`).
 
 A field the loop threads gets its code from the threading hooks, `emit_fast_singular_value`,
 `emit_repeated_element` and their siblings. `emit_singular_arm`, `emit_repeated_arm` and
@@ -528,8 +529,9 @@ Some features are out of scope, and some behavior differs from protobuf.
   enclosing class is defined. So sibling messages that use types nested in each other, directly
   or through a chain, have no order that compiles, and `rapidprotoc` refuses them
   ([docs/integration.md](docs/integration.md#the-rapidprotoc-cli)). In the arena decoder the same
-  holds when one stores the other by value and the other uses a type nested in it. The Rust
-  generator handles all of these.
+  holds when one stores the other by value and the other uses a type nested in it, and when a
+  class can't be defined before or after the class it waits for, such as a message using a type
+  nested in a class that stores the message. The Rust generator handles all of these.
 - Type resolution searches scopes progressively, where protobuf binds the first name component.
   Valid input resolves the same way, and the shadowing cases protoc rejects go undiagnosed.
 - The parser accepts more than protoc. It takes `optional` and `required` in editions, and

@@ -75,6 +75,18 @@ message .xr.Tick.Track size=16 align=4 fixed=yes decode=noinline cost=5
   field first num=1 inline-submsg .xr.Tick.Span off=0 size=12 align=4 presence=bit0
   mask off=12 size=1 align=1 bits=1
     bit 0 presence first
+message .xr.Tick.Log size=12 align=4 fixed=no decode=flatten cost=1
+  field notes num=1 repeated ArrayView<.xr.Tick.Span.Note> off=0 size=12 align=4 presence=empty
+message .xr.Grid size=8 align=4 fixed=yes decode=flatten cost=2
+  field width num=1 inline-scalar int32 off=0 size=4 align=4 presence=none
+  field row num=2 inline-submsg .xr.Grid.Row off=4 size=1 align=1 presence=bit0
+  mask off=5 size=1 align=1 bits=1
+    bit 0 presence row
+message .xr.Grid.Row size=1 align=1 fixed=yes decode=flatten cost=0
+message .xr.Grid.Row.Cell size=12 align=4 fixed=yes decode=flatten cost=3
+  field grid num=1 inline-submsg .xr.Grid off=0 size=8 align=4 presence=bit0
+  mask off=8 size=1 align=1 bits=1
+    bit 0 presence grid
 message .xr.ReservedNames size=28 align=4 fixed=yes decode=flatten cost=7
   field value num=1 inline-scalar int32 off=0 size=4 align=4 presence=none
   field tag num=2 inline-scalar int32 off=4 size=4 align=4 presence=none

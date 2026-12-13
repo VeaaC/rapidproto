@@ -546,9 +546,9 @@ void emit_storage(const Emit& emit, const MessageLayout& layout) {
 //    orders siblings only when it is nested in one, which keeps siblings that point at each other
 //    compiling through their forward declarations.
 // Enums order nothing: `is_enum` marks one, and the header names it through the common header.
-void collect_must_precede(const LayoutSet& layouts, const MessageNode& message,
-                          std::unordered_set<std::string>& complete,
-                          std::unordered_set<std::string>& enclosing) {
+void collect_own_targets(const LayoutSet& layouts, const MessageNode& message,
+                         std::unordered_set<std::string>& complete,
+                         std::unordered_set<std::string>& enclosing) {
     const MessageLayout& layout = *layouts.find(message.fqn);
     const auto classify = [&](FieldKind kind, const std::string& fqn, bool is_enum) {
         if (fqn.empty() || is_enum) {
@@ -583,6 +583,13 @@ void collect_must_precede(const LayoutSet& layouts, const MessageNode& message,
                      member.field != nullptr && member.field->is_enum_type);
         }
     }
+}
+
+// collect_own_targets over `message` and every message nested in it.
+void collect_must_precede(const LayoutSet& layouts, const MessageNode& message,
+                          std::unordered_set<std::string>& complete,
+                          std::unordered_set<std::string>& enclosing) {
+    collect_own_targets(layouts, message, complete, enclosing);
     for (const MessageNode& nested : message.nested_messages) {
         collect_must_precede(layouts, nested, complete, enclosing);
     }
@@ -635,13 +642,12 @@ std::optional<std::pair<const MessageNode*, const MessageNode*>> sibling_order_c
     return cycle;
 }
 
-// Where a class definition sits. A nested class is defined inside its enclosing class unless it
-// needs a class that is still incomplete there: an enclosing class it, or a class nested in it,
-// stores by value (`message Point { message Segment { Point from = 1; } }`), or a class put off
-// already. Such a class is put off and defined after the top-level class, as `class
-// Point::Segment { ... };`, once what it stores is complete.
+// Where a class definition sits. C++ lets a nested class be defined inside its enclosing class or,
+// once that class is complete, at namespace scope (`class Point::Segment { ... };`). A nested
+// class is defined inside unless it can't be, and then it is put off and defined after the
+// top-level class (plan_class says when).
 struct Nesting {
-    std::vector<std::string> open;  // FQNs of the classes being defined around this point
+    std::vector<const MessageNode*> open;  // the classes being defined around this point
     // The classes put off and not defined yet, each with its path from the namespace.
     std::vector<std::pair<const MessageNode*, std::string>>* pending;
 };
@@ -653,34 +659,79 @@ bool at_or_under(const std::string& target, const std::string& root) {
             target[root.size()] == '.');
 }
 
-// Whether `message` can't be defined at `at` (see Nesting). `skip` is a pending class not to count,
-// the one about to be defined.
-bool needs_later_definition(const LayoutSet& layouts, const MessageNode& message, const Nesting& at,
-                            const MessageNode* skip = nullptr) {
-    std::unordered_set<std::string> complete;
-    std::unordered_set<std::string> enclosing;
-    collect_must_precede(layouts, message, complete, enclosing);
-    for (const std::string& t : complete) {
-        if (std::find(at.open.begin(), at.open.end(), t) != at.open.end()) {
-            return true;
+// Plans `message` as defined inside the `open` classes, with the `pending` classes put off, and
+// returns what keeps it from being defined there, or null if nothing does. The classes nested in
+// it that it puts off are appended to `pending`, at any depth inside the ones that stay in it.
+//
+// A member of its own, or of a nested class that stays inside it, that stores an open class
+// (`message Point { message Segment { Point from = 1; } }`) waits for that class. One that stores
+// a pending class, or names a type nested in one, waits for that class. A pending class itself is
+// declared, so a pointer to it needs nothing.
+const MessageNode* plan_class(const LayoutSet& layouts, const MessageNode& message,
+                              std::vector<const MessageNode*>& open,
+                              std::vector<const MessageNode*>& pending) {
+    open.push_back(&message);
+    for (const MessageNode* nested : ordered_siblings(layouts, message.nested_messages)) {
+        const std::size_t mark = pending.size();
+        if (plan_class(layouts, *nested, open, pending) != nullptr) {
+            // Put off whole: what it puts off inside itself is planned again where it's defined.
+            pending.resize(mark);
+            pending.push_back(nested);
         }
     }
-    for (const auto& entry : *at.pending) {
-        if (entry.first == skip) {
-            continue;
+    open.pop_back();
+    std::unordered_set<std::string> stored;
+    std::unordered_set<std::string> named;
+    collect_own_targets(layouts, message, stored, named);
+    for (const MessageNode* o : open) {
+        if (stored.count(o->fqn) != 0) {
+            return o;
         }
-        // A pending class is declared, so a pointer to it is fine; a type nested in it isn't yet.
-        const std::string& root = entry.first->fqn;
-        const auto stored = [&root](const std::string& t) { return at_or_under(t, root); };
-        const auto nested = [&root](const std::string& t) {
+    }
+    for (const MessageNode* p : pending) {
+        const std::string& root = p->fqn;
+        const auto stores = [&root](const std::string& t) { return at_or_under(t, root); };
+        const auto names = [&root](const std::string& t) {
             return t != root && at_or_under(t, root);
         };
-        if (std::any_of(complete.begin(), complete.end(), stored) ||
-            std::any_of(enclosing.begin(), enclosing.end(), nested)) {
-            return true;
+        if (std::any_of(stored.begin(), stored.end(), stores) ||
+            std::any_of(named.begin(), named.end(), names)) {
+            return p;
         }
     }
-    return false;
+    return nullptr;
+}
+
+// What keeps `message` from being defined inside the `open` classes, with the `pending` classes
+// put off (plan_class), or null if nothing does.
+const MessageNode* blocker(const LayoutSet& layouts, const MessageNode& message,
+                           std::vector<const MessageNode*> open,
+                           std::vector<const MessageNode*> pending) {
+    return plan_class(layouts, message, open, pending);
+}
+
+// The classes in `pending`, without their paths.
+std::vector<const MessageNode*> pending_classes(
+    const std::vector<std::pair<const MessageNode*, std::string>>& pending) {
+    std::vector<const MessageNode*> out;
+    out.reserve(pending.size());
+    for (const auto& entry : pending) {
+        out.push_back(entry.first);
+    }
+    return out;
+}
+
+// The index of the first pending class that nothing else pending blocks, or nullopt.
+std::optional<std::size_t> next_ready(const LayoutSet& layouts,
+                                      const std::vector<const MessageNode*>& pending) {
+    for (std::size_t i = 0; i < pending.size(); ++i) {
+        std::vector<const MessageNode*> others = pending;
+        others.erase(others.begin() + static_cast<std::ptrdiff_t>(i));
+        if (blocker(layouts, *pending[i], {}, std::move(others)) == nullptr) {
+            return i;
+        }
+    }
+    return std::nullopt;
 }
 
 // `path` is the class's path from the namespace, such as `Outer::Inner`. A class defined after its
@@ -706,7 +757,7 @@ void emit_message_body(const Emit& emit, const MessageNode& message, const std::
     const std::string type = emit.names.local.at(&message);
 
     p.print("class $T$ {\n", {{"T", later ? path : type}});
-    at.open.push_back(message.fqn);
+    at.open.push_back(&message);
     p.print(" public:\n");
     p.indent();
 
@@ -728,7 +779,7 @@ void emit_message_body(const Emit& emit, const MessageNode& message, const std::
         std::string nested_path = path;
         nested_path += "::";
         nested_path += emit.names.local.at(nested);
-        if (needs_later_definition(emit.layouts, *nested, at)) {
+        if (blocker(emit.layouts, *nested, at.open, pending_classes(*at.pending)) != nullptr) {
             at.pending->emplace_back(nested, std::move(nested_path));
         } else {
             emit_message_body(emit, *nested, nested_path, false, at);
@@ -796,23 +847,60 @@ void emit_message_body(const Emit& emit, const MessageNode& message, const std::
 }
 
 // Define the classes put off while defining a top-level class (see Nesting), each once nothing it
-// needs is still pending. A class defined here can put off classes nested in it in turn.
+// needs is still pending. A class defined here can put off classes nested in it in turn. If none is
+// ready the schema can't be expressed, which find_order_cycle reports first; the first is taken.
 void emit_later_definitions(const Emit& emit,
                             std::vector<std::pair<const MessageNode*, std::string>>& pending) {
     while (!pending.empty()) {
-        Nesting at{{}, &pending};
-        std::size_t next = 0;
-        for (std::size_t i = 0; i < pending.size(); ++i) {
-            if (!needs_later_definition(emit.layouts, *pending[i].first, at, pending[i].first)) {
-                next = i;
-                break;
-            }
-        }
+        const std::size_t next = next_ready(emit.layouts, pending_classes(pending)).value_or(0);
         const auto [message, path] = pending[next];
         pending.erase(pending.begin() + static_cast<std::ptrdiff_t>(next));
         emit.printer.print("\n");
+        Nesting at{{}, &pending};
         emit_message_body(emit, *message, path, true, at);
     }
+}
+
+// The definitions of `message` and the classes nested in it, as emit_message_body places them,
+// without writing them: the nested classes it puts off go to `pending`.
+void place(const LayoutSet& layouts, const MessageNode& message,
+           std::vector<const MessageNode*>& open, std::vector<const MessageNode*>& pending) {
+    open.push_back(&message);
+    for (const MessageNode* nested : ordered_siblings(layouts, message.nested_messages)) {
+        if (blocker(layouts, *nested, open, pending) != nullptr) {
+            pending.push_back(nested);
+        } else {
+            place(layouts, *nested, open, pending);
+        }
+    }
+    open.pop_back();
+}
+
+// Two classes in `file` that no placement can define, each waiting for the other, or nullopt:
+// a top-level class that waits for a class nested in it (`message A { A.B.C c = 1; message B {
+// A a = 1; message C {} } }`), or put-off classes that wait for each other.
+std::optional<std::pair<const MessageNode*, const MessageNode*>> placement_problem(
+    const LayoutSet& layouts, const FileNode& file) {
+    for (const MessageNode* top : ordered_siblings(layouts, file.messages)) {
+        if (const MessageNode* b = blocker(layouts, *top, {}, {}); b != nullptr) {
+            return std::make_pair(top, b);
+        }
+        std::vector<const MessageNode*> open;
+        std::vector<const MessageNode*> pending;
+        place(layouts, *top, open, pending);
+        while (!pending.empty()) {
+            const std::optional<std::size_t> ready = next_ready(layouts, pending);
+            if (!ready) {
+                const std::vector<const MessageNode*> others(pending.begin() + 1, pending.end());
+                return std::make_pair(pending.front(),
+                                      blocker(layouts, *pending.front(), {}, others));
+            }
+            const MessageNode* next = pending[*ready];
+            pending.erase(pending.begin() + static_cast<std::ptrdiff_t>(*ready));
+            place(layouts, *next, open, pending);
+        }
+    }
+    return std::nullopt;
 }
 
 // Assign every synthesized identifier for `message` a name unique within its class scope (seeded
@@ -2121,7 +2209,10 @@ std::string generate_header(const FileNode& file, const ResolvedFileSet& set,
 
 std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_cycle(
     const FileNode& file, const LayoutSet& layouts) {
-    return sibling_order_cycle(layouts, file.messages);
+    if (auto cycle = sibling_order_cycle(layouts, file.messages)) {
+        return cycle;
+    }
+    return placement_problem(layouts, file);
 }
 
 }  // namespace rapidproto::arenagen

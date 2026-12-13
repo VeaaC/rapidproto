@@ -395,8 +395,8 @@ struct PlannedOutput {
 // depfile's targets all come from this list, so they can't disagree.
 //
 // The order is a contract. Listed entries come first, in `entries` order and deduplicated, then the
-// other resolved files; per file the selected decoders and the dumper, then the common header; the
-// runtime copies last. So the first planned path is the first entry's first selected decoder
+// other resolved files; per file the selected decoder and dumper headers, then the common header;
+// the runtime copies last. So the first planned path is the first entry's first selected decoder
 // header. The depfile names it as its first target (Ninja accepts a depfile only when its first
 // target is the rule's first output), and write_file writes it, so its mtime advances every run (a
 // rule anchored on a skip-identical write_shared_file output re-runs forever under Make once an

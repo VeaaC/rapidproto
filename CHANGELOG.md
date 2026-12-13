@@ -90,18 +90,17 @@ line and your schemas.
   `PROTOS` or to use a newer CMake. It used to suggest re-running CMake, which regenerates
   nothing.
 - The debug dumper no longer renders a deeply nested value once for every group around it. A
-  one-line or column layout that can't fit now stops at the line width, so a dump costs about its
-  output plus the line width for each group that breaks into lines.
+  layout attempt that can't fit now stops early, so a dump's cost stays near the size of its
+  output.
 - `rapidproto::dump(os, ...)` ignores a pending `std::setw` on `os`, which used to pad the start of
   the dump.
 - A message that uses an enum nested in a sibling, while the sibling uses a message nested in the
   first (`A` uses `B.Kind`, `B` uses `A.Inner`), now gets headers that compile.
-- A nested message that stores an enclosing message by value, such as `message Point { ...
+- A nested message with a field of an enclosing message's type, such as `message Point { ...
   message Segment { Point from = 1; } }`, now gets an arena header that compiles.
-- `rapidprotoc` refuses sibling messages that use types nested in each other, which its C++
-  headers can't express, with an error naming them, where it used to write headers that didn't
-  compile.
-  Move one of the nested types out to file scope.
+- `rapidprotoc` refuses the few nestings its C++ headers can't express, such as sibling messages
+  that use types nested in each other, with an error naming two of the messages, where it used to
+  write headers that didn't compile. Move one of the nested types out to file scope.
 - With `--unknown-present` and a field named `has_unknown_fields`, the dumper keys the
   unknown-fields marker `has_unknown_fields_`, so the output no longer has the same key twice.
 - `rapidprotoc --list-inputs` no longer aborts when the working directory can't be read.

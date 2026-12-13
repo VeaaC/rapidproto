@@ -165,8 +165,9 @@ printf '# lean\ndrop C1.nope\n' >"$WORK/c1/bad.modes"
 printf 'syntax = "proto3";\nmessage A { B.Inner x = 1; message Inner {} }\nmessage B { A.Inner y = 1; message Inner {} }\n' >"$WORK/c1/nest.proto"
 printf 'syntax = "proto3";\nmessage O {\n message A { B.BI x = 1; message AI {} }\n message B { C.CI y = 1; message BI {} }\n message C { A.AI z = 1; message CI {} }\n}\n' >"$WORK/c1/chain.proto"
 printf 'syntax = "proto3";\nmessage A { B b = 1; message AI { int32 v = 1; } }\nmessage B { A.AI ai = 1; }\n' >"$WORK/c1/byval.proto"
+printf 'syntax = "proto3";\nmessage A { A.B.C c = 1; message B { A a = 1; message C { int32 v = 1; } } }\n' >"$WORK/c1/inner.proto"
 
-# The last eight are refusals of another kind that only a run of the CLI reaches.
+# The last nine are refusals of another kind that only a run of the CLI reaches.
 # <label>|<expected error fragment>|<expected note fragment, or empty>|<args...>
 refusals=(
   "two schemas, one header|both generate|note: add an -I directory|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
@@ -179,6 +180,7 @@ refusals=(
   "the same, for the arena decoder|'A' and 'B' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o8 $WORK/c1/nest.proto"
   "a chain of three nested siblings|'O.A' and 'O.C' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o9 $WORK/c1/chain.proto"
   "a sibling stored by value in the arena decoder|'A' and 'B' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o10 $WORK/c1/byval.proto"
+  "a message using a type nested in a class that stores it|'A' and 'A.B' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o12 $WORK/c1/inner.proto"
   "the same refusal in a dry run|'A' and 'B' each need the other defined first|note: move a type|--list-outputs --out-dir $WORK/cwd/o11 $WORK/c1/nest.proto"
 )
 for spec in "${refusals[@]}"; do

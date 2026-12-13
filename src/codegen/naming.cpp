@@ -173,11 +173,11 @@ bool expands_as_macro(std::string_view name) {
     // not every macro.
     //
     // Two groups break whatever the user includes, so they're listed:
-    //  - <cstdint>'s macros, since every generated header includes <cstdint>, except glibc's
-    //    `*_WIDTH` family (`SIZE_WIDTH`, ...), which g++'s default `_GNU_SOURCE` turns on. The
-    //    limit macros (`INT32_MAX`, `SIZE_MAX`, ...) expand anywhere; the function-like
-    //    `INT8_C(x)` family expands where the name is followed by `(`, as in an accessor
-    //    declaration (`std::int32_t INT8_C() const`) or a generated constructor.
+    //  - <cstdint>'s macros (but not glibc's `*_WIDTH` family, such as `SIZE_WIDTH`, which
+    //    `_GNU_SOURCE`, on by default for C++ on Linux, turns on), since every generated header
+    //    includes <cstdint>. The limit macros (`INT32_MAX`, `SIZE_MAX`, ...) expand anywhere; the
+    //    function-like `INT8_C(x)` family expands where the name is followed by `(`, as in an
+    //    accessor declaration (`std::int32_t INT8_C() const`) or a generated constructor.
     //  - `linux` and `unix`: gcc and clang predefine them in GNU mode, the default when no `-std`
     //    is given. They're lowercase, so a package or field of that name hits them:
     //    `namespace linux` and `int linux;` become `namespace 1` and `int 1;`.

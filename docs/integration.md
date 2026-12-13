@@ -90,11 +90,14 @@ exits with 2. Warnings, such as the one for a message in the MessageSet wire for
 and don't change the exit code.
 
 `rapidprotoc` refuses sibling messages that use types nested in each other, directly or through a
-chain, such as `A` using `B.Inner` while `B` uses `A.Inner`. Its C++ headers define a nested
-message inside its parent's class, so no order of the two compiles. For the arena decoder it also
-refuses `A` storing a `B` while `B` uses a type nested in `A`; the streaming decoder accepts that.
-The error names two of the messages, and moving one of the nested types out to file scope fixes
-it. protoc and the Rust generator accept such schemas.
+chain, such as `A` using `B.Inner` while `B` uses `A.Inner`. Its C++ headers declare a nested
+message inside its parent's class, and the nested type can't be named until that class is
+defined, so no order of the two compiles. The arena decoder also refuses `A` with a field of type
+`B` while `B` uses a type nested in `A`, when `B` is small enough to be stored inside `A`
+(fixed-size, at most 16 bytes); the streaming decoder accepts that. The error names two of the
+messages. Moving one of the nested types out to file scope fixes it. A few rarer nestings where
+two messages each need the other defined first are refused the same way. protoc and the Rust
+generator accept such schemas.
 
 ### File names
 

@@ -152,8 +152,8 @@ inline bool holds_enum(const MessageNode& message) {
 // Mirror `message`'s nesting as namespaces holding its nested enums, the one home both decoders
 // alias. Namespaces because a namespace can't be named as a type, so nothing here can be mistaken
 // for the message. The ids are the model's, escapes included (`message Outer { message Outer {} }`
-// mirrors to `Outer::Outer_`). A mirror path is therefore the model path under the common root and
-// needs no second dedup.
+// mirrors to `Outer::Outer_`). So a mirror path is the model path under the common root and needs
+// no second dedup.
 inline void emit_enum_mirror(Printer& printer, const CppNameTable& names,
                              const MessageNode& message) {
     if (!holds_enum(message)) {
@@ -386,7 +386,7 @@ inline int wire_enum_num(const std::string& w) {
 // field number with a 1- or 2-byte tag, and not a group (any delimited message). A group's decode
 // reads `rp_tag.field_number` to find its end tag, and a label is entered without rp_tag set, so a
 // threaded group would look for the wrong end tag. The stream, arena and Rust generators all call
-// this and agree on what threads.
+// this and agree on which singular fields can thread.
 inline bool is_threadable_singular(const FieldNode& field) {
     assert(!field.is_repeated && "is_threadable_singular: callers gate repeated fields themselves");
     if (field.number < 1 || field.number > kMaxTwoByteTagField) {
