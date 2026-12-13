@@ -63,7 +63,7 @@ pub mod common {
     pub enum ColorClass {
       Unknown_,
       Red,
-      /// Never returned: [`classify`](Color::classify) returns `Red` for this number.
+      /// Never returned: [`classify`](self::Color::classify) returns `Red` for this number.
       Crimson,
       Neg,
       /// A number the schema does not name.

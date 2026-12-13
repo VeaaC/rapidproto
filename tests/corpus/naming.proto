@@ -12,8 +12,8 @@ enum E {
 }
 
 // An enum named with a Rust keyword, with an alias: the Rust alias variant's doc links
-// `classify` through the type's name without `r#`, which rustdoc can resolve.
-enum type {
+// `classify` as `self::true::classify`, the one form rustdoc resolves for this name.
+enum true {
   option allow_alias = true;
   T_FIRST = 0;
   T_SAME = 0;

@@ -15,7 +15,7 @@ enum class E : std::int32_t {
   rp_non_exhaustive_max = INT32_MAX,
 };
 
-enum class type : std::int32_t {
+enum class true_ : std::int32_t {
   T_FIRST = 0,
   T_SAME = 0,
   rp_known_min = 0,

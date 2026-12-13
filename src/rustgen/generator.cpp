@@ -301,8 +301,8 @@ void emit_enum(Printer& printer, const NameTable& table, const EnumNode& node, b
     printer.set("T", names.type_name);
     printer.set("K", names.class_name);
     printer.set("proto", proto_name(node.fqn));
-    // The first value declared with each number. An alias shares its number with it, so classify()
-    // returns the first value's variant and has no arm for the alias.
+    // The first value declared with each number. An alias shares its number with it, so
+    // `classify()` returns the first value's variant and has no arm for the alias.
     std::unordered_map<std::int32_t, std::size_t> first_with;
     for (std::size_t i = 0; i < node.values.size(); ++i) {
         first_with.emplace(node.values[i].number, i);
@@ -389,13 +389,15 @@ void emit_enum(Printer& printer, const NameTable& table, const EnumNode& node, b
     printer.print("#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]\n");
     printer.print("pub enum $K$ {\n");
     printer.indent();
-    // An alias's variant says which one classify() returns. The link names the type without `r#`,
-    // which rustdoc would read as a fragment.
+    // An alias's variant says which one `classify()` returns. The link goes through `self::` and
+    // the name without `r#`, which rustdoc would read as a fragment; a bare `true::classify` or
+    // `fn::classify` doesn't resolve.
     for (std::size_t i = 0; i < node.values.size(); ++i) {
         const std::size_t first = first_with.at(node.values[i].number);
         if (first != i) {
             printer.print(
-                "/// Never returned: [`classify`]($L$::classify) returns `$f$` for this number.\n",
+                "/// Never returned: [`classify`](self::$L$::classify) returns `$f$` for this "
+                "number.\n",
                 {{"L", std::string(ident_identity(names.type_name))}, {"f", variants[first]}});
         }
         printer.print("$v$,\n", {{"v", variants[i]}});
@@ -544,8 +546,8 @@ void emit_oneof_enum(Printer& printer, const NameTable& table, const MessageNode
 // then deduped with a trailing `_` against the others and the reserved names below. So a field
 // named `decode` becomes `decode_`, and fields `self` and `self_` become `self_` and `self__`,
 // where duplicate items wouldn't compile. Every other name in the type's method and field
-// namespaces (`rp_decode_into`, `rp_default`, `rp_presence`, `rp_unknown`) starts with `rp_`, and
-// the reservation alone keeps an accessor off them.
+// namespaces (`rp_decode_into`, `rp_default`, `rp_presence`, `rp_unknown`) starts with `rp_`. The
+// reservation alone keeps an accessor off them.
 struct AccessorNames {
     std::vector<std::string> fields;
     std::vector<std::string> maps;
@@ -972,13 +974,13 @@ void emit_field_accessor(Printer& printer, const NameTable& table, const FieldNo
     const int presence_bit = member->presence_bit;
     const int value_bit = member->value_bit;
     // Only a singular, non-raw Explicit field carries a presence bit (the planner's
-    // `needs_presence`), and the bit alone says whether to test it. An Implicit bool (value bit
+    // `needs_presence`), so the bit alone says whether to test it. An Implicit bool (value bit
     // only) or a Required inline message has `presence_bit == -1`, where the test would emit
     // `1 << -1`. Its `pbit` stays empty, and the branches without the bit never read it.
     //
     // An accessor whose value is present iff a bit is set is `(<bit test>).then_some(<value>)`, or
     // the `Some`-then-`None` form below for a string or bytes. The value is a field read or a bit
-    // test, and evaluating it eagerly costs nothing.
+    // test. Evaluating it eagerly costs nothing.
     const std::string pbit =
         presence_bit >= 0 ? mask_test("self.rp_presence", presence_bit, mask_bits) : "";
     // The stored value as the accessor returns it: a `PackedSlice` hands back its plain slice, for
@@ -1324,7 +1326,7 @@ void emit_repeated_native_body(Printer& printer, const NameTable& table, const F
 
 // The decode-body local holding a singular field's value until the construct stores it under the
 // field's accessor name. Like every decode-body name but the read arms' `r` and `k`, which no
-// PascalCase type name can shadow, it starts with `rp_`. No field name can clash with one: not
+// schema name can shadow, it starts with `rp_`. No field name can clash with one: not
 // `Some`, which as a binding would be the prelude variant's pattern, nor a decode parameter's name.
 std::string field_local(const FieldNode& field) {
     return "rp_field_" + std::to_string(field.number);
@@ -2047,16 +2049,17 @@ void emit_probe_close(Printer& printer) {
 // Field-order threading. Before the hub loop, a probe per threadable field, in field-number order,
 // compares the next bytes with the field's constant tag. On a match it consumes the tag, decodes
 // and stores the value with the body emitter its hub arm uses, and falls through to the next probe.
-// Encoders write fields in ascending order, and the common case needs no tag read and no `match`.
-// The hub loop decodes whatever the prologue didn't consume, through the same reads and stores.
-// Rust has no goto and doesn't guarantee the tail calls that could share a body, so the prologue
-// is straight-line code that repeats each threaded field's body.
+// Encoders write fields in ascending order, so the common case needs no tag read and no `match`.
+// The hub loop decodes whatever the prologue didn't consume, through the same reads and stores, so
+// the result doesn't depend on which one decodes a field. Rust has no goto and doesn't guarantee
+// the tail calls that could share a body; the prologue is straight-line code that repeats each
+// threaded field's body.
 //
 // It probes the singular fields and oneof members is_threadable_singular admits, and the repeated
 // non-group fields and maps numbered up to 2047, which self-loop on their tag (a repeated numeric
 // also probes its packed run). A dropped field or map gets a probe that skips the value. That is
-// more than the C++ decoders thread, as their hub can jump back into the threaded code. This
-// prologue can't be re-entered, and a field left to the hub would end threading for every later
+// more than the C++ decoders thread, as their hub can jump back into the threaded code. Because
+// this prologue can't be re-entered, a field left to the hub would end threading for every later
 // field. Groups and raw fields never thread.
 void emit_threaded_prologue(Printer& printer, const NameTable& table, const MessageNode& msg,
                             const FieldModes& modes, const arenagen::MessageLayout& layout) {
@@ -2456,7 +2459,7 @@ void emit_message_debug(Printer& printer, const NameTable& table, const MessageN
     printer.print("let mut rp_s = rp_f.debug_struct($n$);\n", {{"n", debug_name(table, msg)}});
     if (modes.wants_unknown(&msg)) {
         // First, as the C++ dumper prints it. The label gets `_` appended until no field, map or
-        // oneof member has that name, and the entry never shares a key with one.
+        // oneof member has that name, so the entry never shares a key with one.
         std::string label = "has_unknown_fields";
         const auto taken = [&msg](const std::string& name) {
             const auto named = [&name](const FieldNode& f) { return f.name == name; };
@@ -2576,8 +2579,8 @@ void emit_message_default(Printer& printer, const NameTable& table, const Messag
 
 // Emit the `decode` and `rp_decode_into` impl for one message, plus its `rp_default` if some
 // message stores it inline. It goes last in the module that defines the struct, so a reader meets
-// the accessors first, and can't move out of it, since `rp_decode_into` builds the struct from its
-// private fields. `$M$` is set again because the nested messages emitted since changed it.
+// the accessors first. It can't move out of that module, since `rp_decode_into` builds the struct
+// from its private fields. `$M$` is set again because the nested messages emitted since changed it.
 void emit_message_decode(Printer& printer, const NameTable& table, const MessageNode& msg,
                          const FieldModes& modes, const LayoutSet& layouts,
                          const std::unordered_set<std::string>& inline_targets) {
@@ -2919,8 +2922,8 @@ std::string handler_doc(const StreamSlot& slot) {
 
 // Emit `pub trait <Msg>Visitor<'a>`, the handlers a user overrides: per field a
 // `const WANT_<f>: bool = false` and an `on_<f>(&mut self, V)` that returns `Ok(Continue)`, and the
-// same for unknown fields. A field left alone is unselected, and its read compiles away, leaving
-// only its skip. The trait always has `<'a>`, which `on_unknown`'s `UnknownField<'a>` uses.
+// same for unknown fields. A field left alone is unselected: its read compiles away, leaving only
+// its skip. The trait always has `<'a>`, which `on_unknown`'s `UnknownField<'a>` uses.
 void emit_stream_visitor_trait(Printer& printer, const NameTable& table,
                                const std::vector<StreamSlot>& slots) {
     // The doc names the macro without a link: docs that include private items leave out the macro's

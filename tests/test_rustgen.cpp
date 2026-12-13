@@ -316,11 +316,12 @@ arenagen::FieldModesSpec arena_modes_golden_spec() {
     return spec;
 }
 
-// Unknown-tracked goldens: `has_unknown_fields()` is only emitted under an `--unknown-present` profile,
-// so these carry the one Rust decode round-trip for (a) an inlined sub-message's OWN unknown mask being
-// distinct from its parent's (au.Holder + its inlined au.Flag wrapper), and (b) a MessageSet payload
-// being observed as unknown content (ms.Outer.Container). Both reuse existing corpus schemas. au.Clash
-// has a field named `has_unknown_fields`, which moves Debug's flag entry to `has_unknown_fields_`.
+// Unknown-tracked goldens: `has_unknown_fields()` is only emitted under an `--unknown-present`
+// profile, so these carry the one Rust decode round-trip for (a) an inlined sub-message's OWN
+// unknown mask being distinct from its parent's (au.Holder + its inlined au.Flag wrapper), and (b)
+// a MessageSet payload being observed as unknown content (ms.Outer.Container). Both reuse existing
+// corpus schemas. au.Clash has a field named `has_unknown_fields`, which moves Debug's flag entry
+// to `has_unknown_fields_`.
 constexpr std::string_view kArenaUnknownTrackedGoldenStem = "arena_unknown_tracked";
 arenagen::FieldModesSpec arena_unknown_tracked_spec() {
     arenagen::FieldModesSpec spec;
@@ -378,13 +379,16 @@ TEST_CASE("rustgen arena: a field number protoc rejects generates without undefi
     CHECK(out.find("-8u32 =>") != std::string::npos);  // (-1 << 3) | Varint, done unsigned
 }
 
-TEST_CASE("rustgen common: an alias variant links classify without the raw-identifier prefix") {
-    // `enum type` becomes `r#type`; an intra-doc link to `r#type::classify` doesn't resolve.
+TEST_CASE("rustgen common: an alias variant links classify through self:: without r#") {
+    // `enum type` becomes `r#type`, which rustdoc reads as a fragment; a bare `true::classify`
+    // doesn't resolve.
     const std::string out = gen(R"(
         syntax = "proto3";
         enum type { option allow_alias = true; A = 0; B = 0; }
+        enum true { option allow_alias = true; C = 0; D = 0; }
     )");
-    CHECK(out.find("[`classify`](type::classify) returns `A`") != std::string::npos);
+    CHECK(out.find("[`classify`](self::type::classify) returns `A`") != std::string::npos);
+    CHECK(out.find("[`classify`](self::true::classify) returns `C`") != std::string::npos);
     CHECK(out.find("r#type::classify") == std::string::npos);
 }
 

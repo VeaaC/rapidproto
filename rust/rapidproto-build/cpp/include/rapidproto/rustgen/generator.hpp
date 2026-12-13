@@ -73,9 +73,9 @@ std::string generate_arena(const std::vector<const FileNode*>& files, const Layo
 //
 // Each macro expands in the caller's crate and names everything by a path from `$crate` through
 // `module_path`, the runtime through a `#[doc(hidden)] rp_rt` re-export beside the `stream` tree,
-// so it needs nothing in scope and works from another crate. It is a hidden `#[macro_export]
-// __rp_<path>_<fqn>`, re-exported at its module path under its own name. `arena` says whether the
-// file also has the arena tree, which the docs then point to.
+// so it needs nothing in scope and works from another crate. It is exported as a hidden
+// `#[macro_export] __rp_<path>_<fqn>` and re-exported at its module path under its own name.
+// `arena` says whether the file also has the arena tree, which the docs then point to.
 std::string generate_stream(const std::vector<const FileNode*>& files,
                             const std::string& module_path = "crate", bool arena = true);
 
