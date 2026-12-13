@@ -4,7 +4,8 @@
 // The Rust generator behind a C ABI, which the `rapidproto-build` crate calls in-process when its
 // build script compiled the generator natively. It takes the request frame
 // (rapidproto/rustgen/frame.hpp) and returns what the wasm command (wasm_entry.cpp) writes to
-// stdout or stderr: the frame's output (frame_output), or an error message.
+// stdout or stderr: the frame's output (frame_output), or an error message, which the wasm command
+// ends with a newline.
 
 #include <cstddef>
 #include <exception>

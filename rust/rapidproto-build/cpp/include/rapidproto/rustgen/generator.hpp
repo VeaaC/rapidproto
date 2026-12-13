@@ -31,9 +31,11 @@ using arenagen::FieldModes;
 // decisions. The Rust generator reads three of them: which singular sub-messages are stored by
 // value (fixed-size and at most the cutoff) and which behind an arena pointer, the mask that holds
 // the presence bits and the bool values, and the flatten-budget mark, which becomes
-// `#[inline(never)]`. It ignores the byte offsets and sizes, and `unknown_bit`, since a Rust
-// message tracks unknown fields in an `rp_unknown` field of its own. `generate_rust`
-// (pipeline.hpp) plans the layouts with the decode profile.
+// `#[inline(never)]`. It ignores the byte offsets and sizes. It leaves the planner's unknown bit,
+// which comes last, out of its mask, since a Rust message keeps an `rp_unknown` field instead.
+// `layouts` must come from plan_layouts over the set that holds `files`, with the same decode
+// profile, since the emitters read the layout of every message; `generate_rust` (pipeline.hpp) does
+// this.
 using arenagen::LayoutSet;
 
 // Returns the `pub mod common` item for `files`: for each enum, top-level or nested, an open-enum
@@ -55,8 +57,8 @@ std::string generate_arena(const std::vector<const FileNode*>& files, const Layo
                            const FieldModes& modes = {}, bool serde = false,
                            const std::string& module_path = "crate");
 
-// Returns the `pub mod stream` item for `files`, in the same package modules as `arena`, with a
-// message's nested messages in its submodule. Each message gets:
+// Returns the `rp_rt` re-export and the `pub mod stream` item for `files`, in the same package
+// modules as `arena`, with a message's nested messages in its submodule. Each message gets:
 //   - a stream struct `<Msg><'a>`, used as `Msg::new(bytes)?.decode(visitor)`, whose `decode` arm
 //     for a field checks `V::WANT_<field>`, so an unselected field compiles to a skip;
 //   - a `<Msg>Visitor<'a>` trait with a `const WANT_<field>: bool = false` and a default
@@ -102,8 +104,8 @@ struct RustOptions {
 std::string generate_file(const std::vector<const FileNode*>& files, const LayoutSet& layouts,
                           const FieldModes& modes = {}, const RustOptions& options = {});
 
-// The arena type path, such as `crate::schema::arena::pkg::Msg`, of every message in `files`,
-// paired with its FQN (`.pkg.Msg`), in no particular order. The differential test's harness
+// Each message in `files` as its FQN (`.pkg.Msg`) paired with its arena type path, such as
+// `crate::schema::arena::pkg::Msg`, in no particular order. The differential test's harness
 // generator (tests/diffgen) uses it to decode a message named by its FQN at run time. Naming
 // doesn't depend on the layouts or the decode profile, so this takes neither.
 std::vector<std::pair<std::string, std::string>> arena_type_paths(
