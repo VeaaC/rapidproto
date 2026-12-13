@@ -111,5 +111,5 @@ else
   else
     time "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>"$tmp/err" || compile_failed
   fi
-  echo "note: scale with N=<count>"
+  echo "note: set N=<count> to change the number of fields and handlers"
 fi

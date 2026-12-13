@@ -1206,7 +1206,8 @@ echo "stage logs: $LOG"
 if [[ "$fail" == "0" ]]; then
   # A self-skipped stage counts as run, but not as passed.
   if [[ ${#selfskipped[@]} -gt 0 ]]; then
-    echo "$((ran - ${#selfskipped[@]})) of $ran stages passed, ${#selfskipped[@]} self-skipped"
+    noun=stages; [[ $ran -eq 1 ]] && noun=stage
+    echo "$((ran - ${#selfskipped[@]})) of $ran $noun passed, ${#selfskipped[@]} self-skipped"
   else
     case $ran in
       0) echo "no stage ran" ;;
