@@ -327,14 +327,11 @@ const std::string& assign_id(CppNameTable& names, std::unordered_set<std::string
 }
 
 // index_file's variant: a top-level node keeps the id claim_toplevel_ids assigned it, rather than
-// deduping it against the entry it made itself.
-const std::string& assign_toplevel_id(CppNameTable& names, std::unordered_set<std::string>& taken,
-                                      const ClaimedIds& claimed, const void* node,
-                                      std::string_view raw) {
-    if (const auto found = claimed.find(node); found != claimed.end()) {
-        return names.local.emplace(node, found->second).first->second;
-    }
-    return assign_id(names, taken, node, raw);
+// deduping it against the entry it made itself. claim_toplevel_ids claims every top-level enum and
+// message, so `node` is always there.
+const std::string& assign_toplevel_id(CppNameTable& names, const ClaimedIds& claimed,
+                                      const void* node) {
+    return names.local.emplace(node, claimed.at(node)).first->second;
 }
 
 // `msg_ns` is the namespace the whole top-level scope is emitted in; a nested message is a CLASS
@@ -469,6 +466,12 @@ void claim_toplevel_ids(const CppNameTable& names, const std::vector<const FileN
     };
     std::vector<Claimant> literals;
     std::vector<Claimant> escapes;
+    // Messages and enums share ONE dedup scope, keyed on the PACKAGE namespace alone -- never on
+    // the root. The two roots are separate C++ scopes, so a shared set is stricter than C++
+    // requires; that is deliberate. It keeps ids model-independent (the common header is shared,
+    // and ids differing between the arena and streaming runs would make the two commons disagree),
+    // and it keeps an enum's id equal to the one the model's alias will use, so the two spellings
+    // differ only in their root segment.
     for (const FileNode* file : files) {
         std::unordered_set<std::string>& taken =
             taken_by_ns[join_ns(names.ns_prefix, namespace_of(file->package))];
@@ -508,8 +511,7 @@ void claim_toplevel_ids(const CppNameTable& names, const std::vector<const FileN
 
 // Index one file's namespace-scope members (top-level enums + messages, recursing into nested
 // scopes) into `names`.
-void index_file(CppNameTable& names, const FileNode& file, TakenByNamespace& taken_by_ns,
-                const ClaimedIds& claimed) {
+void index_file(CppNameTable& names, const FileNode& file, const ClaimedIds& claimed) {
     // Messages and enums are emitted under DIFFERENT roots -- `<prefix>::<model>::<pkg>` and
     // `<prefix>::common::<pkg>` -- so a top-level type of any name can no longer collide with a
     // generator-invented segment: there is none inside the package scope any more.
@@ -517,23 +519,13 @@ void index_file(CppNameTable& names, const FileNode& file, TakenByNamespace& tak
     const std::string msg_root = "::" + msg_ns;
     const std::string enum_ns = enum_namespace(names, file);
     const std::string enum_root = "::" + enum_ns;
-    // ONE dedup scope for both, keyed on the PACKAGE namespace alone -- never on the root. The two
-    // roots are separate C++ scopes, so a shared set is stricter than C++ requires; that is
-    // deliberate. It keeps ids model-independent (the common header is shared, and ids differing
-    // between the arena and streaming runs would make the two commons disagree), and it keeps an
-    // enum's id equal to the one the model's alias will use, so the two spellings differ only in
-    // their root segment.
-    const std::string pkg_ns = join_ns(names.ns_prefix, namespace_of(file.package));
-    std::unordered_set<std::string>& taken = taken_by_ns[pkg_ns];
     std::vector<std::pair<const MessageNode*, std::string>> tops;
     for (const auto& node : file.enums) {
-        names.absolute.emplace(
-            node.fqn,
-            enum_root + "::" + assign_toplevel_id(names, taken, claimed, &node, node.name));
+        names.absolute.emplace(node.fqn,
+                               enum_root + "::" + assign_toplevel_id(names, claimed, &node));
     }
     for (const auto& message : file.messages) {
-        std::string abs =
-            msg_root + "::" + assign_toplevel_id(names, taken, claimed, &message, message.name);
+        std::string abs = msg_root + "::" + assign_toplevel_id(names, claimed, &message);
         names.absolute.emplace(message.fqn, abs);
         names.type_ns.emplace(message.fqn, msg_ns);
         tops.emplace_back(&message, std::move(abs));
@@ -696,7 +688,7 @@ CppNameTable build_cpp_names(const FileNode& file, const std::vector<FileNode>& 
     }
     claim_toplevel_ids(names, file_set, taken_by_ns, claimed);
     for (const FileNode* dep : file_set) {
-        index_file(names, *dep, taken_by_ns, claimed);
+        index_file(names, *dep, claimed);
     }
     return names;
 }

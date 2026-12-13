@@ -318,7 +318,7 @@ int main(int argc, char** argv) {
             // CWD, and a build system consuming this list (CMAKE_CONFIGURE_DEPENDS) would anchor
             // it somewhere else. Deduplicated after absolutizing, the same way the depfile dedups
             // its prerequisites: one file reached under two spellings is one input.
-            inputs.push_back(std::filesystem::absolute(in).lexically_normal().generic_string());
+            inputs.push_back(rapidproto::cli::lexically_absolute(in).generic_string());
         }
         std::sort(inputs.begin(), inputs.end());
         inputs.erase(std::unique(inputs.begin(), inputs.end()), inputs.end());
