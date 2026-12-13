@@ -8,8 +8,7 @@
 # Build <target> under build/gcc, refusing a renamed or dropped target. Under Makefiles,
 # `cmake --build --target X` runs `make X`, which for a removed target with build/gcc/X still on
 # disk prints "Nothing to be done" and exits 0, so the goldens would come from that stale binary.
-# Ninja rejects an unknown target itself, and its `help` lists only the targets nothing depends
-# on, which leaves out everything `all` builds. The check runs only for the other generators.
+# Ninja rejects an unknown target itself, so the check runs only for the other generators.
 ensure_gcc_target() {
   local target=$1 generator targets
   generator=$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' build/gcc/CMakeCache.txt 2>/dev/null) || true

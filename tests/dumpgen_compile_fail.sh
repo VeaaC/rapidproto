@@ -42,8 +42,8 @@ PROTO
   echo "error: rapidprotoc failed on d.proto"; exit 1; }
 
 # Only the out-dir: rapidprotoc writes a complete runtime beside the generated headers, so the
-# repo's include/ as well would put two copies of every runtime header on the path, and clang
-# rejects the second as a redefinition (gcc's content-keyed `#pragma once` merges them). The
+# repo's include/ as well would put two copies of every runtime header on the path. `#pragma once`
+# treats them as separate files, and the compiler rejects the second as a redefinition. The
 # out-dir alone is what a user compiles against.
 FLAGS=(-std=c++17 -fsyntax-only -I"$WORK/gen")
 fail=0

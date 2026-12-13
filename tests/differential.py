@@ -9,7 +9,7 @@ serializes them, and the generated arena decoder decodes the same bytes; the deb
 the decoded message as text, and both sides are canonicalized against the descriptor and
 compared. rapidproto_diffgen writes each schema's C++ harness, so any schema protoc and
 rapidprotoc both accept is covered without hand-written code. With rustc and cargo installed,
-the generated Rust arena decoder decodes every payload too.
+the generated Rust arena decoder decodes the payloads too.
 
 Each payload the wire shuffler can change is also decoded in its shuffled form (records
 permuted, packed and expanded encodings swapped, a singular scalar duplicated), so out-of-order
@@ -503,9 +503,9 @@ def canon_dump_scalar(value, field, enum_texts, enum_as_number=False):
     """One dumped scalar in canonical form. Numbers arrive as their raw JSON text (see parse_dump),
     which keeps `-0` a negative zero and a 64-bit value exact.
 
-    `enum_as_number`: the Rust dumper emits an enum as its bare `i32` (serde serialize_i32), matching
-    how the oracle (`canon_protobuf`) reduces enums, so no rendered-name sidecar is needed. The C++
-    dumper prints the enumerator text, mapped back through `enum_texts`."""
+    `enum_as_number`: the Rust dumper emits an enum as its bare `i32` (serde serialize_i32),
+    matching how the oracle (`canon_protobuf`) reduces enums, so no rendered-name sidecar is needed.
+    The C++ dumper prints the enumerator text, mapped back through `enum_texts`."""
     from google.protobuf.descriptor import FieldDescriptor as FD
 
     if is_message(field):
@@ -741,8 +741,8 @@ def build_schema(schema: Path, work: Path, tools: dict, cxx: str):
     harness = work / "harness"
     # Only the out-dir on the include path: rapidprotoc copies the runtime headers there, so what
     # is compiled is the self-contained output a user gets. The repo's include/ as well would put
-    # each runtime header behind two paths, and a compiler that doesn't merge the two copies
-    # (clang) would define every runtime type twice.
+    # each runtime header behind two paths, which `#pragma once` can't collapse, so every runtime
+    # type would be defined twice.
     compiled = run([cxx, "-std=c++17", "-O0", "-I", str(work),
                     str(harness_source), "-o", str(harness)])
     if compiled.returncode != 0:
@@ -922,7 +922,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--schema", type=Path, action="append", metavar="<file>",
-                        help="a schema to check (repeatable; default: every tests/corpus/*.proto)")
+                        help="a schema to check (repeatable; default: every .proto under "
+                             "tests/corpus/)")
     parser.add_argument("--messages", type=int, default=DEFAULT_MESSAGES, metavar="<n>",
                         help=f"random messages per message type (default: {DEFAULT_MESSAGES})")
     parser.add_argument("--seed", type=int, default=0, metavar="<n>",

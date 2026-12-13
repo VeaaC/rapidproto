@@ -167,7 +167,8 @@ def build_and_run(build_dir, core, repeat=DEFAULT_REPEAT):
         chosen = records[ordered[len(ordered) // 2]]
         chosen_by_key[key] = chosen
         chosen["runs"] = len(v)
-        chosen["gb_s_runs"] = v  # run order, not sorted: a whole-run effect is visible only in order
+        # Run order, not sorted: a whole-run effect is visible only in order.
+        chosen["gb_s_runs"] = v
         # No mismatch handling here: a binary with any mismatched arm exits nonzero, so
         # check_output raises above and no snapshot is written. (`render` still reads "ok", since
         # older snapshots, written before the verdicts reached the exit codes, can carry ok:false.)
@@ -188,7 +189,8 @@ def build_and_run(build_dir, core, repeat=DEFAULT_REPEAT):
 
 def write_snapshot(records, protobuf_version, build_dir, core, out_path, extra_header=None):
     """Write a snapshot (header + records) to out_path (defaulted from compiler+rev), returning it.
-    `extra_header` carries the embedded compile sweep's comparability fields (see collect_compile)."""
+    `extra_header` carries the embedded compile sweep's comparability fields (see
+    collect_compile)."""
     header = {
         "rec": "snapshot",
         "compiler": compiler_label(build_dir),
@@ -388,7 +390,8 @@ def render_compare(paths):
                         dpct = (vals[1] - vals[0]) / vals[0] * 100
                         tail = f"{dpct:>+8.1f}%  {win}"
                     else:
-                        tail = f"{'':>9}  {win}"  # >2 snapshots: name the winner, skip the ambiguous Δ
+                        # >2 snapshots: name the winner, skip the ambiguous Δ
+                        tail = f"{'':>9}  {win}"
             print(f"  {d:<8}{s:<24}{arm:<14}{cells}{tail}")
 
     print("\nGB/s  (higher is better; delta is the second snapshot against the first)")
@@ -513,7 +516,8 @@ def diff(args):
     move because it compares arms back to back in one binary. Run both snapshots pinned on a
     quiesced machine (tests/bench_box.sh). The sweep's n <= 100 scenarios are left out of
     pass/fail (see overhead_dominated)."""
-    if args.threshold < 0:  # a negative threshold would make the regression/improvement sets overlap
+    # A negative threshold would make the regression/improvement sets overlap.
+    if args.threshold < 0:
         sys.exit("--threshold must be at least 0")
     (ho, ao, _, co), (hn, an, _, cn) = load(args.old), load(args.new)
     ho, hn = ho or {}, hn or {}

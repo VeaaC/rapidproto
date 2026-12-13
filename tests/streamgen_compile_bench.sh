@@ -101,7 +101,9 @@ if [[ "$mode" == "check" ]]; then
   echo "stress-bench: ${N}-field, ${N}-handler decoder compiles"
 else
   echo "compiling a ${N}-field, ${N}-handler stress decoder with $CXX ..."
-  if command -v /usr/bin/time >/dev/null 2>&1; then
+  # GNU time's -v report adds the peak memory. BSD time (macOS) has no -v and would fail before
+  # the compiler ran, so there the shell's `time` measures the compile.
+  if /usr/bin/time -v true >/dev/null 2>&1; then
     # The report shares stderr with the compiler's errors, so it is filtered out only after the
     # status says the compile succeeded.
     /usr/bin/time -v "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>"$tmp/err" || compile_failed
@@ -109,5 +111,5 @@ else
   else
     time "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>"$tmp/err" || compile_failed
   fi
-  echo "(scale with N=<count>; add -ftime-report to FLAGS for a per-pass breakdown)"
+  echo "note: scale with N=<count>"
 fi

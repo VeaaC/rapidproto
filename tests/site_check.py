@@ -102,8 +102,9 @@ def resolve(site, baseurl, page_rel, ref):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("site", help="built site directory (_site)")
-    ap.add_argument("--baseurl", default="", help="expected base path, e.g. /rapidproto")
+    ap.add_argument("site", metavar="<site-dir>", help="the built site directory (_site)")
+    ap.add_argument("--baseurl", default="", metavar="<path>",
+                    help="the expected base path, such as /rapidproto")
     args = ap.parse_args()
     site = args.site
     baseurl = args.baseurl.rstrip("/")

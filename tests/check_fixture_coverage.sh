@@ -8,8 +8,8 @@
 #
 # Nothing else notices a fixture with no golden: the regen scripts flag only a golden that wasn't
 # regenerated, and the case lists in test_streamgen.cpp, test_arenagen.cpp and test_dumpgen.cpp
-# are kept by hand. The differential test picks up every test schema, but it pins no generated
-# text and skips without protoc.
+# are kept by hand. The differential test picks up every schema under tests/corpus/, but it pins
+# no generated text and skips without protoc.
 #
 # nsedge pins package and namespace shapes, such as `package std` becoming `std_`, and a
 # byte-compared golden is what catches a change in their spelling.
@@ -97,13 +97,13 @@ for proto in "${protos[@]}"; do
 done
 
 # Duplicate-golden scan. Two byte-identical goldens in one test file are a lost test and a
-# portability trap: gcc's content-keyed `#pragma once` merges them, and clang rejects the second
-# as a redefinition. So a `_prefixed` golden needs a non-default prefix; at the default it equals
-# its unprefixed twin, and tests/test_streamgen.cpp includes both.
+# portability trap: gcc's `#pragma once` merges them when their timestamps match too, and clang
+# rejects the second as a redefinition. So a `_prefixed` golden needs a non-default prefix; at the
+# default it equals its unprefixed twin, and tests/test_streamgen.cpp includes both.
 #
-# clang computes the include closure, because g++ merges identical `#pragma once` headers inside
-# `-M` too and never lists the second copy. Every golden has `#pragma once`, and the identical
-# pair below checks on each run that the compiler lists both copies.
+# clang computes the include closure, because g++ merges such a pair inside `-M` too and never
+# lists the second copy. Every golden has `#pragma once`, and the identical pair below checks on
+# each run that the compiler lists both copies.
 scan_cxx=clang++-20
 command -v "$scan_cxx" >/dev/null 2>&1 || scan_cxx=clang++
 probe_dir=$(mktemp -d)

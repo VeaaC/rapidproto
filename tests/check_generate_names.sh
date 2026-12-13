@@ -346,7 +346,7 @@ fi
 rebuild="$(cmake --build "$outputs_dir/b" --target schema_generate 2>&1)"
 if grep -q "rapidproto: schema" <<<"$rebuild"; then
   echo "error: declared outputs: the schema target regenerates on every build"
-  echo "note: a declared OUTPUT is never written, or the depfile's anchor isn't the first output"
+  echo "note: check that each declared OUTPUT is written and the first one is the depfile's anchor"
   fail=1
 fi
 # ...and after an input edit, one regeneration only: an anchor whose mtime doesn't advance with
@@ -357,7 +357,7 @@ cmake --build "$outputs_dir/b" --target schema_generate >/dev/null 2>&1
 rebuild="$(cmake --build "$outputs_dir/b" --target schema_generate 2>&1)"
 if grep -q "rapidproto: schema" <<<"$rebuild"; then
   echo "error: declared outputs: the second build after an input edit regenerates again"
-  echo "note: the anchor output's mtime doesn't advance with the run"
+  echo "note: write the anchor (the first planned output) with write_file, not write_shared_file"
   fail=1
 fi
 mapfile -t generated < <(cd "$outputs_dir/b" && find . -name '*.hpp' | sort)

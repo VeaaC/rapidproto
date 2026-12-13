@@ -28,7 +28,8 @@ out_dir="${1:-$(dirname "$here")}"
 cxx="$wasi/bin/clang++"
 
 if [[ ! -x "$cxx" ]]; then
-    echo "error: wasi-sdk clang++ not found at $cxx (set WASI_SDK to your wasi-sdk prefix)" >&2
+    echo "error: wasi-sdk clang++ not found at $cxx" >&2
+    echo "note: set WASI_SDK to your wasi-sdk install prefix" >&2
     exit 1
 fi
 
@@ -42,8 +43,7 @@ if [[ "$have_wasi" != "$EXPECTED_WASI_SDK" ]]; then
     exit 1
 fi
 
-# The generator's translation units. The blob adds the wasm entry point, the native build the C ABI
-# one.
+# The generator's source files. The blob adds the wasm entry point, the native build the C ABI one.
 generator=(
     src/lexer.cpp
     src/interpret.cpp
@@ -95,8 +95,8 @@ mkdir -p "$(dirname "$blob")"
 "$cxx" "${flags[@]}" -Wl,--strip-all -Wl,-z,stack-size=8388608 "${objs[@]}" -o "$blob"
 echo "built $blob ($(stat -c%s "$blob") bytes, version $version)"
 
-# The native build's sources, at their repository paths: its translation units and every project
-# header they include, as the preprocessor finds them (-MM leaves out system headers).
+# The native build's sources, at their repository paths: its .cpp files and every project header
+# they include, as the preprocessor finds them (-MM leaves out system headers).
 native=("${generator[@]/#/$repo/}" "$repo/src/rustgen/native_entry.cpp")
 "$cxx" "${flags[@]}" -MM "${native[@]}" > "$work/deps"
 cpp="$out_dir/cpp"

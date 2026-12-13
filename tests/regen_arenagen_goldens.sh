@@ -65,8 +65,8 @@ done
 # Names shaped like the Rust stream glue (`rp_rt`, `Sized`, `Foo` beside `FooStream`);
 # pulls gluenames_sub (package `gluenames.rp_rt`).
 "$BIN" --arena -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/gluenames.proto >/dev/null
-# Names the Rust output refers to or derives from (`Option`, `u8`, `NodeVisitor`, `type`, ...); pulls
-# collide_option / collide_visitor (packages `collide.Option`, `collide.NodeVisitor`).
+# Names the Rust output refers to or derives from (`Option`, `u8`, `NodeVisitor`, `type`, ...);
+# pulls collide_option / collide_visitor (packages `collide.Option`, `collide.NodeVisitor`).
 "$BIN" --arena -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/collide.proto >/dev/null
 # --namespace-prefix with imports: the prefixed closure goes into a subdirectory, so its relative
 # #includes resolve to the prefixed siblings rather than the plain ones of the same name.

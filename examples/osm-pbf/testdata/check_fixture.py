@@ -50,9 +50,10 @@ def main() -> int:
     regenerated = make_fixture.build()
     committed = pathlib.Path(fixture).read_bytes()
     if regenerated != committed:
-        print(f"error: {fixture} differs from make_fixture.py's output\n"
-              f"note: run make_fixture.py {fixture} to regenerate it, or revert make_fixture.py",
-              file=sys.stderr)
+        print(f"error: {fixture} differs from make_fixture.py's output ({len(committed)} bytes "
+              f"committed, {len(regenerated)} regenerated)\n"
+              f"note: run python3 examples/osm-pbf/testdata/make_fixture.py {fixture} to "
+              "regenerate it, or revert make_fixture.py", file=sys.stderr)
         return 1
 
     outputs = {}

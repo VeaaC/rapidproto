@@ -87,7 +87,8 @@ BENIGN = re.compile(r"warning: Import .* is unused\.$")
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--protoc", required=True, metavar="<path>", help="the protoc to run")
-    parser.add_argument("--proto", required=True, metavar="<file>", help="compute.proto")
+    parser.add_argument("--proto", required=True, metavar="<file>",
+                        help="the compute.proto that defines the message")
     parser.add_argument("-I", dest="includes", action="append", default=[], metavar="<dir>",
                         help="import path for protoc (repeatable)")
     parser.add_argument("--message", default="google.cloud.compute.v1beta.Instance",

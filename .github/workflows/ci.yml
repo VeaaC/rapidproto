@@ -25,13 +25,14 @@ jobs:
       - uses: ./.github/actions/setup-toolchain
       - name: Quality gate minus tidy (./check.sh)
         # The skip list keeps this job in step with check.sh's DEFAULT_STAGES, so a new default
-        # stage runs here without a second list to update. tidy has its own job below.
+        # stage runs here without a second list to update. tidy, the slowest stage, has its own
+        # sharded job below.
         run: RAPIDPROTO_GATE_SKIP=tidy ./check.sh
 
   # The fetched corpus (tests/corpus_gate.py says what it checks), in a job of its own because only
   # it needs the ~100 MB fetch. The fetch isn't cached; if it becomes the slow part, key an
   # actions/cache on the pinned SHAs in tests/fetch_corpus.py. The corpus stage builds the binaries
-  # it uses. The sweep takes about 48 CPU-minutes and the compile sample about 13 more.
+  # it uses.
   corpus:
     name: corpus (real-world schema sweep + compile sample)
     runs-on: ubuntu-24.04
@@ -73,8 +74,8 @@ jobs:
         run: tests/system_build_test.sh
 
   # Windows with MSVC, whose front end, standard library and warnings differ from gcc's and clang's
-  # (clang-cl is no stand-in). With release.yml's Windows build, the only CMake build and ctest run
-  # on MSVC. CMake runs directly with the Visual Studio generator, since check.sh needs bash and the
+  # (clang-cl is no stand-in). Only this job and release.yml's Windows build run CMake and ctest on
+  # MSVC. CMake runs directly with the Visual Studio generator, since check.sh needs bash and the
   # pinned compilers. RAPIDPROTO_WERROR stays OFF until /W4's warnings are fixed, so all are shown.
   windows:
     name: windows (build/test, MSVC)

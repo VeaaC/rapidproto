@@ -180,7 +180,8 @@ A golden is a committed file holding the exact output a test expects. If the cod
 differs from it by a single byte, the test fails. Most live in [`tests/golden/`](tests/golden/)
 and the other `tests/*_golden/` directories, which hold the analyzed AST, wire structure, each C++
 generator's output and the arena layout plan. The Rust generator's goldens are
-[`rust/rustgen-golden/goldens/`](rust/rustgen-golden/goldens/) and
+[`rust/rustgen-golden/goldens/`](rust/rustgen-golden/goldens/),
+[`rust/rustgen-golden/src/lib.rs`](rust/rustgen-golden/src/lib.rs) and
 [`rust/rapidproto/src/example/weather.rs`](rust/rapidproto/src/example/weather.rs).
 
 Don't edit a golden by hand. After a change that's meant to alter generated code or the AST or wire

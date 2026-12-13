@@ -118,8 +118,7 @@ ensure_targets() {  # $1 = build dir; $@ = the targets this stage uses
   # -DRAPIDPROTO_BUILD_TESTS=OFF, would leave the stage running a frozen binary. Hence the `help`
   # listing, captured and then grepped: `... | grep -q` under pipefail can report a match as a
   # failure when grep exits before the writer is done.
-  # Ninja rejects an unknown target even when a file of that name exists, and its `help` lists only
-  # the targets nothing depends on, which leaves out everything `all` builds. The listing is
+  # Ninja rejects an unknown target itself, even when a file of that name exists, so the listing is
   # checked only for the other generators.
   generator=$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' "$dir/CMakeCache.txt" 2>/dev/null)
   if [[ "$generator" != Ninja* ]]; then
@@ -302,10 +301,12 @@ if [[ "${1:-}" == "deep" ]]; then
               -ignore-filename-regex='(tests/|build/|wellknown_generated|catch_amalgamated)' 2>/dev/null \
               | awk '/^TOTAL/{print $10}')
       echo "library line coverage: ${cov:-unknown}"
-      if awk -v c="${cov%\%}" -v f="$COV_FLOOR" 'BEGIN{exit !(c+0 >= f+0)}'; then
+      if [[ -z "$cov" ]]; then
+        echo "error: llvm-cov reported no line coverage"; deep_fail=1
+      elif awk -v c="${cov%\%}" -v f="$COV_FLOOR" 'BEGIN{exit !(c+0 >= f+0)}'; then
         echo "at or above floor (${COV_FLOOR}%)"
       else
-        echo "error: line coverage ${cov:-unknown} is below the ${COV_FLOOR}% floor"; deep_fail=1
+        echo "error: line coverage $cov is below the ${COV_FLOOR}% floor"; deep_fail=1
       fi
     fi
   else
@@ -455,9 +456,10 @@ if [[ "${1:-}" == "deep" ]]; then
   # tree: if they still reproduce the committed goldens, nothing changes. Skipped when the golden
   # paths already have uncommitted changes, since a diff afterwards would say nothing.
   section "goldens reproduce from the regen scripts"
-  # Everything tests/regen_goldens.sh writes: tests/, and the Rust goldens that rapidproto_tests
-  # writes under rust/ (test_rustgen.cpp). Exact paths there, since rust/ also holds untracked
-  # build output that the restore below must not delete.
+  # Everything tests/regen_goldens.sh writes: tests/, and the Rust goldens rapidproto_tests writes
+  # under rust/ (the directories in CMakeLists.txt's RAPIDPROTO_RUSTGEN_GOLDEN_DIR and
+  # RAPIDPROTO_RUST_EXAMPLE_DIR, and the golden crate's lib.rs). Exact paths there, since rust/ also
+  # holds untracked build output that the restore below must not delete.
   golden_paths=(tests/ rust/rustgen-golden/goldens/ rust/rustgen-golden/src/lib.rs
                 rust/rapidproto/src/example/weather.rs)
   # `git status --porcelain` also sees a file a regen script creates, which `git diff` would miss.
@@ -469,6 +471,18 @@ if [[ "${1:-}" == "deep" ]]; then
       || { echo "error: git status failed"; return 2; }
     [[ -n "$out" ]]
   }
+  # Puts each golden path back as HEAD has it, and removes the files a regen created, which would
+  # make every later run skip this check. One path at a time: given a path that HEAD lacks, a single
+  # `git checkout` restores nothing.
+  restore_goldens() {
+    local path
+    for path in "${golden_paths[@]}"; do
+      if git cat-file -e "HEAD:$path" 2>/dev/null; then
+        git checkout -q HEAD -- "$path" || echo "error: cannot restore $path from HEAD"
+      fi
+      git clean -fdq -- "$path" || echo "error: cannot remove the untracked files in $path"
+    done
+  }
   goldens_dirty; dirty_rc=$?
   if [[ $dirty_rc -eq 2 ]]; then
     deep_fail=1
@@ -477,10 +491,7 @@ if [[ "${1:-}" == "deep" ]]; then
     deep_skipped+=("golden regen (uncommitted changes)")
   elif ! tests/regen_goldens.sh >/dev/null 2>&1; then
     echo "error: tests/regen_goldens.sh failed"; deep_fail=1
-    # Restore both ways: a regen that died halfway may have created files, which checkout leaves
-    # behind and which would make every later run skip this check.
-    git checkout -- "${golden_paths[@]}" 2>/dev/null || true
-    git clean -fdq -- "${golden_paths[@]}" 2>/dev/null || true
+    restore_goldens
   else
     goldens_dirty; dirty_rc=$?
     if [[ $dirty_rc -eq 1 ]]; then
@@ -490,9 +501,7 @@ if [[ "${1:-}" == "deep" ]]; then
         echo "error: the regen scripts no longer reproduce the committed goldens:"
         git status --porcelain -- "${golden_paths[@]}" | head -5
       }
-      # Restore both ways, as above.
-      git checkout -- "${golden_paths[@]}" 2>/dev/null || true
-      git clean -fdq -- "${golden_paths[@]}" 2>/dev/null || true
+      restore_goldens
       deep_fail=1
     fi
   fi
@@ -501,10 +510,12 @@ if [[ "${1:-}" == "deep" ]]; then
   if [[ ${#deep_skipped[@]} -gt 0 ]]; then
     printf 'skipped: %s\n' "${deep_skipped[@]}"
   fi
-  if [[ "$deep_fail" == 0 ]]; then
-    echo "deep: all checks passed"
-  else
+  if [[ "$deep_fail" != 0 ]]; then
     echo "deep: failed, see the errors above"
+  elif [[ ${#deep_skipped[@]} -gt 0 ]]; then
+    echo "deep: ${#deep_skipped[@]} skipped, every other check passed"
+  else
+    echo "deep: all checks passed"
   fi
   exit "$deep_fail"
 fi
@@ -519,8 +530,8 @@ fi
 if ! LOG="$(mktemp -d build/gate-logs.XXXXXX)"; then   # mktemp, not $$: PIDs repeat in containers
   echo "error: cannot create a log directory under build/" >&2; exit 2
 fi
-# Only a leftover real directory can fail to be removed here, and the link would then keep pointing
-# at an earlier run. $LOG is removed on these exits, which come before the reaper below.
+# Only a leftover real directory can fail to be removed here, and build/gate-logs would then still
+# hold an earlier run's logs. $LOG is removed on these exits, which come before the reaper below.
 if ! rm -rf build/gate-logs; then   # ln -sfn onto an existing directory would link inside it
   echo "error: cannot replace build/gate-logs" >&2
   rm -rf "$LOG"; exit 2
@@ -761,7 +772,7 @@ job_build_test() {  # $1 = preset; parallel build, then run the test binary
       echo "error: $path is missing after the $preset build"; return 1
     fi
     if out=$("$path" 2>&1); then
-      echo "$example: decoded OK ($preset)"
+      echo "$example: decoded ok ($preset)"
     else
       echo "error: $example exited $? ($preset):"
       head -20 <<<"$out"
@@ -863,7 +874,7 @@ tidy_one() {
     --header-filter='(include/rapidproto|src)/.*\.hpp' "$f" 2>/dev/null); rc=$?
   # A crash or a bad invocation exits non-zero without a diagnostic; that counts as a failure. A
   # non-zero status alone doesn't: some clang-tidy versions exit non-zero beside their warnings
-  # (clang-tidy-20 here exits 0 with them), and the grep below handles those.
+  # (the pinned clang-tidy-20 exits 0 with them), and the grep below handles those.
   if [[ $rc -ne 0 && -z "$(grep -E 'warning:|error:' <<<"$out")" ]]; then
     # `|| return 1`: if the report can't be written, xargs must fail rather than the file read as
     # clean.
@@ -1193,13 +1204,16 @@ echo "ran $ran/${#STAGE_KEYS[@]} stages${skipped:+ (skipped: ${skipped[*]})}"
 [[ ${#selfskipped[@]} -gt 0 ]] && echo "self-skipped (missing tool or data): ${selfskipped[*]}"
 echo "stage logs: $LOG"
 if [[ "$fail" == "0" ]]; then
-  # $ran counts the self-skipped stages too; the note says how many there were.
-  selfskip_note=${selfskipped:+ (${#selfskipped[@]} self-skipped)}
-  case $ran in
-    0) echo "no stage ran" ;;
-    1) echo "1 stage passed$selfskip_note" ;;
-    *) echo "all $ran stages passed$selfskip_note" ;;
-  esac
+  # A self-skipped stage counts as run, but not as passed.
+  if [[ ${#selfskipped[@]} -gt 0 ]]; then
+    echo "$((ran - ${#selfskipped[@]})) of $ran stages passed, ${#selfskipped[@]} self-skipped"
+  else
+    case $ran in
+      0) echo "no stage ran" ;;
+      1) echo "1 stage passed" ;;
+      *) echo "all $ran stages passed" ;;
+    esac
+  fi
 else
   echo "failed: ${failed_stages[*]}"
 fi
