@@ -30,23 +30,24 @@
 //! ```compile_fail,E0277
 //! use rapidproto::{Arena, ArenaDecode, DecodeError, Owned};
 //!
-//! struct RcMessage(std::rc::Rc<u8>);
-//! struct RcDecoder;
-//! impl ArenaDecode for RcDecoder {
-//!     type Message<'a> = RcMessage;
-//!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a RcMessage, DecodeError> {
+//! // `Sync` but not `Send`.
+//! struct GuardMessage(std::sync::MutexGuard<'static, u8>);
+//! struct GuardDecoder;
+//! impl ArenaDecode for GuardDecoder {
+//!     type Message<'a> = GuardMessage;
+//!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a GuardMessage, DecodeError> {
 //!         unimplemented!()
 //!     }
-//!     fn shorten<'l: 's, 's>(message: &'s RcMessage) -> &'s RcMessage {
+//!     fn shorten<'l: 's, 's>(message: &'s GuardMessage) -> &'s GuardMessage {
 //!         message
 //!     }
 //! }
 //!
 //! fn assert_send<T: Send>() {}
-//! assert_send::<Owned<RcDecoder>>();
+//! assert_send::<Owned<GuardDecoder>>();
 //! ```
 //!
-//! and `Sync`, since other `Owned`s may share a `'static` message:
+//! It also needs the message to be `Sync`, since other code may share a `'static` message:
 //!
 //! ```compile_fail,E0277
 //! use rapidproto::{Arena, ArenaDecode, DecodeError, Owned};
@@ -67,7 +68,7 @@
 //! assert_send::<Owned<CellDecoder>>();
 //! ```
 //!
-//! And `Sync` only when its message is:
+//! An `Owned` is `Sync` only when its message is:
 //!
 //! ```compile_fail,E0277
 //! use rapidproto::{Arena, ArenaDecode, DecodeError, Owned};

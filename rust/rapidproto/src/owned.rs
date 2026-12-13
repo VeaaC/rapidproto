@@ -61,12 +61,15 @@ pub struct Owned<D: ArenaDecode> {
     input: NonNull<[u8]>,
 }
 
+// Both impls below key on `Message<'static>`. Given an input and an arena leaked for `'static`,
+// `decode_borrowed` would build this same message, so whatever holds for that type, `unsafe impl`s
+// included, holds here.
+
 // SAFETY: an `Owned` owns its input bytes and its arena, and reaches the message only through
-// `get`. The message lives in the input or the arena, or is `'static` data that other `Owned`s may
-// share (see the erasure in `decode_owned`), so moving an `Owned` to another thread moves either
-// the message or only a shared reference to it. That is sound when the message is `Send` and
-// `Sync`. The bytes are plain data and the arena is `Send`. Auto traits can't tell `'static` from
-// another lifetime without an `unsafe impl`, so keying the bound on `Message<'static>` is fine.
+// `get`. The message lives in the input or the arena, or is `'static` data that other code may
+// also reach (see the erasure in `decode_owned`), so moving an `Owned` to another thread moves
+// either the message or only a shared reference to it. That is sound when the message is `Send`
+// and `Sync`. The bytes are plain data and the arena is `Send`.
 unsafe impl<D: ArenaDecode> Send for Owned<D> where D::Message<'static>: Send + Sync {}
 
 // SAFETY: a shared `Owned` reaches only the message (`get` and `Debug`) and what the message
