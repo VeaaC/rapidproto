@@ -317,17 +317,14 @@ if(RAPIDPROTO_BUILD_TESTS)
   foreach(_rp_header IN LISTS _rp_public_headers)
     string(MAKE_C_IDENTIFIER "${_rp_header}" _rp_stem)
     set(_rp_tu ${CMAKE_CURRENT_BINARY_DIR}/header_alone/${_rp_stem}.cpp)
-    # Written through configure_file, which leaves an unchanged file alone, so a reconfigure
+    # Written through configure_file, which leaves an unchanged file alone. A reconfigure then
     # rebuilds nothing.
     file(WRITE ${_rp_tu}.in "#include \"${_rp_header}\"  // IWYU pragma: keep\n")
     configure_file(${_rp_tu}.in ${_rp_tu} COPYONLY)
     list(APPEND _rp_header_tus ${_rp_tu})
   endforeach()
   add_library(rapidproto_header_alone OBJECT ${_rp_header_tus})
-  target_link_libraries(rapidproto_header_alone PRIVATE rapidproto rapidproto_lib
-                                                        rapidproto_streamgen_lib
-                                                        rapidproto_dumpgen_lib
-                                                        rapidproto_rustgen_lib rapidproto_strict)
+  target_link_libraries(rapidproto_header_alone PRIVATE rapidproto rapidproto_strict)
 
   add_executable(rapidproto_tests
     src/header_self_contained.cpp  # every public header under clang-tidy's strict config

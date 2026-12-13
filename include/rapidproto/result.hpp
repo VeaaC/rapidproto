@@ -94,8 +94,8 @@ struct Parsed {
 // a braced block, never the unbraced body of an if, for or while.
 //
 // The temporary's name pastes in __COUNTER__ rather than __LINE__, so two RP_TRYs on one line
-// don't collide. RP_TRY_IMPL takes the counter once, so every paste shares it, and RP_CONCAT's
-// two levels expand it before pasting.
+// don't collide. RP_TRY_IMPL takes the counter once and every paste shares it. RP_CONCAT's two
+// levels expand it before pasting.
 // NOLINTBEGIN(cppcoreguidelines-macro-usage, bugprone-macro-parentheses): a function can't return
 // from its caller, and TARGET can't be parenthesized because it's a declaration's name.
 #define RP_CONCAT_(a, b) a##b

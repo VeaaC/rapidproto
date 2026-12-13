@@ -4,7 +4,8 @@
 // option also stays raw, as the parsed text-format value; option names aren't resolved and
 // descriptor.proto isn't read.
 //
-//   [packed = true|false]                   -> FieldNode::repeated_encoding, repeated fields only
+//   [packed = true|false]                   -> FieldNode::repeated_encoding, repeated packable
+//                                              scalars and enums only
 //   [default = X], in any syntax            -> FieldNode::default_value
 //   option message_set_wire_format = true;  -> a warning in `warnings`, never an error; the
 //                                              message decodes as unknown fields

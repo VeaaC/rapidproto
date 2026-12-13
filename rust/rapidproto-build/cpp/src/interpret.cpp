@@ -47,7 +47,8 @@ void interpret_field(FieldNode& field) {
     }
 }
 
-// A MessageSet holds only extensions, so the generated decoders read all of it as unknown fields.
+// A MessageSet holds only extensions, which the decoders don't decode, so they read all of it as
+// unknown fields.
 // The option gets a warning because an error would fail the whole file, every other message in it
 // included. tests/test_interpret.cpp pins the warning.
 bool declares_message_set(const MessageNode& message) {

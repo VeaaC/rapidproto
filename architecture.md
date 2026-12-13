@@ -279,7 +279,7 @@ built into [src/features.cpp](src/features.cpp).
 | `repeated_field_encoding` | `PACKED` |
 | `message_encoding` | `LENGTH_PREFIXED` |
 
-The schema reader ignores `utf8_validation`, because the decoders never check UTF-8, and
+The schema reader ignores `utf8_validation`, since the decoders never check UTF-8. It also ignores
 `json_format`, which only affects JSON.
 
 As of protobuf v35, no feature that affects decoding changes its default after 2023. Before adding

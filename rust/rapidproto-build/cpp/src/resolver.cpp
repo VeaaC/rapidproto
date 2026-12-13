@@ -94,7 +94,7 @@ enum class Color : std::uint8_t { Gray, Black };
 struct SourceAccess {
     // Resolves an entry, as given, to {canonical name, text}, or why it can't be read. The name is
     // the key the file registers under, so an entry that is also imported resolves once. It isn't
-    // always the path the text was read from, so both are returned.
+    // always the path the text was read from, and both are returned.
     std::function<Result<std::pair<std::string, std::string>>(const std::string&)> fetch_entry;
     // Resolves an import by its canonical path: its text, an error if this source has the file but
     // can't read it, or nullopt if neither this source nor the embedded well-known types have it.

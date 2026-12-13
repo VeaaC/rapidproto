@@ -23,7 +23,7 @@ struct ResolverConfig {
     using SourceProvider = std::function<std::optional<std::string>(const std::string&)>;
 
     std::vector<std::string> include_paths;  // searched in order for imports
-    bool use_wellknown = true;               // fall back to embedded WKTs after include paths
+    bool use_wellknown = true;  // fall back to embedded WKTs after the include paths or provider
     // In-memory sources, for a host that sends them (the Rust generator's request frame, native or
     // wasm). When set, every source is read through it instead of the disk, and `include_paths` is
     // ignored. An entry is read by the name it was given, an import by its canonical path. The

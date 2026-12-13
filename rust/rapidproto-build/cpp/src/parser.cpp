@@ -37,12 +37,13 @@
 namespace rapidproto {
 namespace {
 
-// --- recursion-depth guard -------------------------------------------------- The parser recurses
-// for nested messages, groups and extends and for nested option literals, and the input can nest
-// them without bound. Past kMaxParseDepth levels the parse fails with an error instead of
-// overflowing the stack, even on input protoc would reject. Every later walk that recurses into
-// nested messages or literals, in the analysis passes and the generators, relies on this cap. The
-// combinator frames are large, so the cap stays low.
+// --- recursion-depth guard --------------------------------------------------
+// The parser recurses for nested messages, groups and extends and for nested option literals, and
+// the input can nest them without bound. Past kMaxParseDepth levels the parse fails with an error
+// instead of overflowing the stack, even on input protoc would reject. Every later walk that
+// recurses into nested messages or literals, in the analysis passes and the generators, relies on
+// this cap. The combinator frames are large, so the cap stays low enough for a small thread
+// stack.
 constexpr int kMaxParseDepth = 50;
 
 // The nesting depth of the active parse. thread_local, so parses on different threads don't
@@ -106,6 +107,7 @@ std::string unexpected_token(Range<Token> in) {
 // parse_depth. When the parse fails, a construct the combinators backed out of often got farther
 // than the token the error is finally raised at: `int32 = 1;` stops at '=', but the message body
 // then fails at 'int32', a token that is fine. parse_file reports the farthest position instead.
+//
 // Only parse_file resets and reads it. Another parse_* entry point leaves it pointing into its
 // input, which is harmless: token() never dereferences it, only compares it with std::less and
 // overwrites it, and the next parse_file resets it.
@@ -1066,7 +1068,7 @@ Result<Parsed<EnumNode, Token>> parse_enum(Range<Token> in, const ParseContext& 
 }
 
 // FieldDecl = [Cardinality] TypeName ident "=" intLit [CompactOptions] ";". The "= number" is
-// folded into one tuple slot with preceded(), so the "=" takes no slot of its own.
+// folded into one tuple slot with preceded(), and the "=" takes no slot of its own.
 //
 // Ordering: parse_field reads a leading keyword as a type name and commits at "=", so in any alt
 // it has to come after every keyword-led declaration (option, map, oneof, reserved, extensions,
