@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Check the relative links in the markdown docs: every target is a tracked file, and every
-#fragment matches a GitHub-style anchor of a heading in the target, since a renamed heading or a
-moved page breaks links without notice. Absolute links into this repo's main branch on github.com
-are checked like relative ones; other external links (http, https, mailto) are skipped. Both
-manual indexes must link every docs/ page."""
+"""Check the relative links in the markdown docs: every target is a tracked file or directory, and
+every #fragment matches a GitHub-style anchor of a heading in the target, since a renamed heading
+or a moved page breaks links without notice. Absolute links into this repo's main branch on
+github.com are checked like relative ones; other external links (http, https, mailto) are skipped.
+Both manual indexes must link every docs/ page."""
 import os
 import re
 import subprocess
@@ -152,9 +152,9 @@ def main():
     if errors:
         return 1
     # A link floor as well as the file floor: a move to reference-style links, which the inline
-    # `](...)` pattern doesn't match, would leave this green having checked nothing. It is 100
-    # because architecture.md alone has more than 50 links. The floor is a total, since some files
-    # (THIRD_PARTY_NOTICES.md, the crates' READMEs) have no links this check sees.
+    # `](...)` pattern doesn't match, would leave this green having checked nothing. The floor
+    # is a total, since some files (THIRD_PARTY_NOTICES.md, the crates' READMEs) have no links
+    # this check sees.
     if checked < 100:
         print(f"error: only {checked} links match the inline ](...) pattern, expected at least 100")
         return 1

@@ -31,7 +31,7 @@ if [ "$rc" -eq 0 ]; then printf '%s\n' "$out" | tail -3; else printf '%s\n' "$ou
 # passed, 0 tests failed out of 3" or, in newer versions, "100% tests passed out of 3".
 total=$(printf '%s\n' "$out" | sed -n 's/.*tests passed.* out of \([0-9][0-9]*\).*/\1/p')
 if [ -z "$total" ] || [ "$total" -lt 3 ]; then
-  echo "error: ctest ran ${total:-no} tests, expected at least 3"
+  echo "error: ctest's summary shows ${total:-no} tests, expected at least 3"
   exit 1
 fi
 

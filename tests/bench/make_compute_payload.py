@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Encode a synthetic `google.cloud.compute.v1beta.Instance` with protoc, as the payload for the
+"""Encode a synthetic google.cloud.compute.v1beta.Instance with protoc, as the payload for the
 arena benchmark's compute scenario."""
 
 # The other arena scenarios decode tests/bench/bench.proto, which can't show what a large

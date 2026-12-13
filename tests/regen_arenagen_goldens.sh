@@ -23,14 +23,14 @@ echo "[2/3] regenerating the arena goldens with rapidprotoc ..."
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 
-# None of these schemas imports another, so each writes only its own <stem>.rp.hpp.
+# None of these schemas imports another, so each writes only its own <stem>.rp.hpp and
+# <stem>.rp.common.hpp (and the runtime headers).
 for entry in arena_layout arena_manyreq arena_naming naming messageset proto2 proto3 editions2023 editions2024 xref; do
   "$BIN" --arena -Itests/corpus --out-dir="$T" "tests/corpus/$entry.proto" >/dev/null
 done
 "$BIN" --arena -Itests/wire_fixtures --out-dir="$T" tests/wire_fixtures/wire_all.proto >/dev/null
-# The only golden built with --unknown-present, so it gets its own line: a single-bool wrapper
-# field is an ordinary inlined sub-message with its own has_unknown_fields(). Decoded in
-# test_arena_decode.
+# Built with --unknown-present, so it gets its own line: a single-bool wrapper field is an
+# ordinary inlined sub-message with its own has_unknown_fields(). Decoded in test_arena_decode.
 "$BIN" --arena --unknown-present -Itests/corpus --out-dir="$T" tests/corpus/arena_unknown.proto >/dev/null
 # The MessageSet fixture again under --unknown-present, in its own subdirectory: a MessageSet
 # decodes as unknown fields, so has_unknown_fields() is the only sign its contents arrived. The

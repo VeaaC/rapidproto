@@ -27,12 +27,13 @@ defaults:
     working-directory: rust
 
 jobs:
-  # `--all-features` covers the workspace except rapidproto-bench: rapidproto-build (both generator
-  # backends, and its golden check through each), consumer-example (whose build.rs runs the
-  # generator end to end), osm-pbf-example and its golden fixture test, rapidproto-diff (the
-  # differential test's Serializer) and the rustgen-golden crates. rapidproto-bench is linted and
-  # tested on its own at its default features: its optional `google-upb` arm pulls Google's upb
-  # `protobuf` crate, which needs an exact protoc version and a C toolchain this runner lacks.
+  # `--all-features` covers the workspace except rapidproto-bench: rapidproto with `serde`,
+  # rapidproto-build (both generator backends, and its golden check through each),
+  # consumer-example (whose build.rs runs the generator end to end), osm-pbf-example and its golden
+  # fixture test, rapidproto-diff (the differential test's Serializer) and the rustgen-golden
+  # crates. rapidproto-bench is linted and tested on its own at its default features: its optional
+  # `google-upb` arm pulls Google's upb `protobuf` crate, which needs an exact protoc version and a
+  # C toolchain this runner lacks.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +59,7 @@ jobs:
         run: cargo clippy -p rapidproto --all-targets --no-default-features -- -D warnings
       # The no-alloc tier gets its own runs because a link to an alloc-gated item breaks only there.
       # rapidproto is documented alone, so that rustgen-golden's dependency doesn't turn on its
-      # `serde`. Generated code allows warnings, so `-D warnings` misses its broken links;
+      # `serde`. Generated code allows warnings, and `-D warnings` misses its broken links.
       # rustdoc_check.py finds them in the goldens' docs.
       - name: Docs
         env:
@@ -113,7 +114,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test
         run: cargo test --workspace --exclude rapidproto-bench --all-features
-      # These two select one package each, so neither the generated code nor rapidproto has serde.
+      # These two select one package each and build the generated code and rapidproto without serde.
       # In a workspace command, rustgen-golden's dependency turns on `rapidproto/serde`.
       - name: Run the consumer example (build.rs -> generator -> decode)
         run: cargo run -p consumer-example
@@ -152,9 +153,9 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test the ecosystem bench (debug, default features)
         run: cargo test -p rapidproto-bench
-      # The `bigset` agreement test is release-only, so the step above skips it: quick-protobuf
-      # borrows `Big.reals` as an unaligned `&[f64]`, which a debug build's alignment check aborts
-      # on (see rapidproto-bench/tests/agreement.rs).
+      # The step above skips the release-only `bigset` agreement test: quick-protobuf borrows
+      # `Big.reals` as an unaligned `&[f64]`, which a debug build's alignment check aborts on (see
+      # rapidproto-bench/tests/agreement.rs).
       - name: Test the ecosystem bench in release (exercises the release-only quick-protobuf arm)
         run: cargo test -p rapidproto-bench --release
 
@@ -162,7 +163,7 @@ jobs:
     # The `rust-version` both published crates inherit from the workspace: the runtime at both
     # tiers, the generated code of every golden at both tiers (with its serde impls), the
     # `rapidproto-rust` tool, and the consumer example, which decodes through generated code.
-    # Generated modules allow all lints, so clippy's `incompatible_msrv` cannot see them, and only
+    # Generated modules allow all lints, which hides them from clippy's `incompatible_msrv`; only
     # this build checks them.
     runs-on: ubuntu-latest
     steps:

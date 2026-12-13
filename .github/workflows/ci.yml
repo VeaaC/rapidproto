@@ -42,9 +42,9 @@ jobs:
         run: python3 tests/fetch_corpus.py
       - name: Sweep it (./check.sh, corpus stage)
         run: RAPIDPROTO_GATE_STAGES='corpus' ./check.sh
-      # The compile sample runs here because this job has the fetch: the sweep generates code for
-      # every schema and compiles none, so this compiles a bounded sample with both decoders in one
-      # file. The deep job's run of it skips itself without a corpus.
+      # The compile sample runs here because this job has the fetch. The sweep generates code for
+      # every schema and compiles none; this step compiles a bounded sample with both decoders in
+      # one file. The deep job's run of it skips itself without a corpus.
       - name: Compile a bounded sample of it (both decoders in one file)
         run: python3 tests/corpus_compile.py --rapidprotoc ./build/gcc/rapidprotoc --jobs "$(nproc)"
 
@@ -73,8 +73,8 @@ jobs:
         run: tests/system_build_test.sh
 
   # Windows with MSVC, whose front end, standard library and warnings differ from gcc's and clang's
-  # (clang-cl is no stand-in). With release.yml's Windows build, the only test of the C++ project on
-  # MSVC. CMake runs directly with the Visual Studio generator, since check.sh needs bash and the
+  # (clang-cl is no stand-in). With release.yml's Windows build, the only CMake build and ctest run
+  # on MSVC. CMake runs directly with the Visual Studio generator, since check.sh needs bash and the
   # pinned compilers. RAPIDPROTO_WERROR stays OFF until /W4's warnings are fixed, so all are shown.
   windows:
     name: windows (build/test, MSVC)

@@ -3,11 +3,10 @@
 # The gate: the checks a change must pass before it is committed. CONTRIBUTING.md describes each
 # stage and tier; this is the map.
 #
-#   ./check.sh            the default gate: format, docs, fixtures, gcc, clang, cf, fuzz, tidy,
-#                         cxx20, names and differential (DEFAULT_STAGES below)
+#   ./check.sh            the default gate, the stages in DEFAULT_STAGES below
 #   ./check.sh fix        apply clang-format, then run the default gate
 #   ./check.sh quick      apply clang-format, then build and test with gcc only
-#   ./check.sh compilers  only the stages whose results can depend on the CPU: gcc, clang, cf, fuzz
+#   ./check.sh compilers  only the stages whose results can depend on the CPU
 #   ./check.sh deep       outside the default gate: ASan and UBSan over the test suite, a line
 #                         coverage floor, a fuzz run per target, the corpus sweep and compile
 #                         sample, and a check that the regen scripts reproduce the goldens
@@ -19,16 +18,16 @@
 #   FUZZ_TIME=30, COV_FLOOR=85         deep: seconds per fuzz target, line coverage floor in %
 #   JOBS, CLANG_FORMAT, CLANG_TIDY     build parallelism and tool names
 #
-# The stages run concurrently, except cf, corpus, cxx20, names and differential, which use build/gcc
-# and run one after another once the others have finished. Each stage's output goes to
-# build/gate-logs/<stage> and is printed in a fixed order at the end; quick and deep print as they
-# go. The exit status is non-zero if any check failed.
+# The stages run concurrently, except those in SEQUENTIAL_STAGES, which use build/gcc and run one
+# after another once the others have finished. Each stage's output goes to build/gate-logs/<stage>
+# and is printed in a fixed order at the end; quick and deep print as they go. The exit status is
+# non-zero if any check failed.
 
 set -uo pipefail
 
 # Needs bash 4.4 for `mapfile -d` (and namerefs, globstar). Under bash 3.2, macOS's default,
 # globstar fails without stopping the script, the ** globs match too little, and mapfile and
-# `local -n` fail only when reached, so the version is checked up front.
+# `local -n` fail only when reached.
 if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); then
   echo "error: check.sh needs bash 4.4 or newer; this is ${BASH_VERSION}" >&2
   echo "note: run tests/system_build_test.sh instead, which works with bash 3.2" >&2
@@ -48,6 +47,7 @@ shopt -s globstar nullglob
 # src/rapidprotoc/main.cpp, tests/diffgen/main.cpp), the benches, the fuzz harnesses, the examples,
 # the Conan test package and the tests/*.hpp helpers are formatted but not linted: their argument
 # parsing, timing and harness code would trip the strict checks without finding bugs.
+# src/wellknown_generated.cpp is generated; this list keeps it out of both formatting and linting.
 TIDY_EXEMPT_SRC=(src/main.cpp src/rapidprotoc/main.cpp src/wellknown_generated.cpp)
 _exempt() {  # is $1 in the given exemption list ($2...)?
   local f="$1"; shift
@@ -67,8 +67,8 @@ TEST_HDR=()
 for _h in tests/*.hpp; do
   [[ "$_h" == tests/catch_amalgamated.hpp ]] || TEST_HDR+=("$_h")
 done
-# Private headers under src/, none today. HEADERS covers include/ only, so without this glob such
-# a header would never be format-checked. (tidy_one's --header-filter covers src/ for linting.)
+# Private headers under src/, none today. HEADERS covers include/ only; without this glob such a
+# header would never be format-checked. (tidy_one's --header-filter covers src/ for linting.)
 SRC_HDR=(src/**/*.hpp)
 FORMAT_FILES=("${HEADERS[@]}" "${SRC_HDR[@]}" "${LIB_SRC[@]}" "${TEST_SRC[@]}" "${CLI_SRC[@]}" "${EXTRA_SRC[@]}" "${TEST_HDR[@]}")
 # nullglob must not reach the rest of the file: under it, `for f in tests/fuzz/*.cpp` over a moved
@@ -92,8 +92,8 @@ if [[ $# -gt 1 ]]; then
 fi
 
 # `compilers` is the one definition of the stages whose results can depend on the CPU; ci.yml's
-# arm64 job and release.yml's arm64 build run it. It sets RAPIDPROTO_GATE_STAGES, so the usual
-# validation applies, and combining it with either stage variable is an error.
+# arm64 job and release.yml's arm64 build run it. It sets RAPIDPROTO_GATE_STAGES and goes through
+# the usual validation. Combining it with either stage variable is an error.
 GATE_SELECTION_DESC="RAPIDPROTO_GATE_STAGES"   # names the selection in skip logs; modes retitle it
 if [[ "${1:-}" == "compilers" ]]; then
   # Refused here so the error names the mode; the generic check further down would blame
@@ -119,7 +119,8 @@ ensure_targets() {  # $1 = build dir; $@ = the targets this stage uses
   # listing, captured and then grepped: `... | grep -q` under pipefail can report a match as a
   # failure when grep exits before the writer is done.
   # Ninja rejects an unknown target even when a file of that name exists, and its `help` lists only
-  # the root targets, so the listing is checked only for the other generators.
+  # the targets nothing depends on, which leaves out everything `all` builds. The listing is
+  # checked only for the other generators.
   generator=$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' "$dir/CMakeCache.txt" 2>/dev/null)
   if [[ "$generator" != Ninja* ]]; then
     targets=$(cmake --build "$dir" --target help 2>/dev/null)
@@ -144,9 +145,9 @@ ensure_targets() {  # $1 = build dir; $@ = the targets this stage uses
 # rapidprotoc embeds the runtime headers when it is built, so a stale one tests old runtime code.
 ensure_gcc_binaries() { ensure_targets build/gcc "$@"; }
 
-# Above the mode branches, so quick, deep and fix are covered too. With this variable set, the test
+# Placed above the mode branches to cover quick, deep and fix too. With this variable set, the test
 # binary rewrites the goldens it should verify, and a broken golden passes. `-v` because the tests
-# check getenv() != nullptr, so an empty value counts as set.
+# check getenv() != nullptr, which an empty value passes.
 if [[ -v RAPIDPROTO_REGEN_GOLDEN ]]; then
   echo "warning: ignoring RAPIDPROTO_REGEN_GOLDEN; the gate never rewrites goldens" >&2
   echo "note: run tests/regen_goldens.sh to regenerate them" >&2
@@ -227,12 +228,12 @@ if [[ "${1:-}" == "quick" ]]; then
   exit 0
 fi
 
-# deep: sanitizers, coverage, fuzzing, the corpus checks and the golden regen check. Its three
-# instrumented builds and fuzz runs take too long for every change, so it isn't in the default
-# gate; CI runs it on every pull request and push to main. Needs clang-20 with libFuzzer and the
-# sanitizer runtimes, llvm-cov-20, llvm-profdata-20, and g++-13 for the corpus checks' gcc build.
-# Each section builds what it uses instead of guessing whether a binary is stale; when nothing
-# changed, the build takes a second or two.
+# deep: sanitizers, coverage, fuzzing, the corpus checks and the golden regen check. It isn't in
+# the default gate, because its three instrumented builds and fuzz runs take too long for every
+# change; CI runs it on every pull request and push to main. Needs clang-20 with libFuzzer and the
+# sanitizer runtimes, llvm-cov-20, llvm-profdata-20, and g++-13 for the gcc builds of the corpus
+# checks and the golden regen. Each section builds what it uses instead of guessing whether a
+# binary is stale; when nothing changed, the cmake builds take a second or two.
 
 if [[ "${1:-}" == "deep" ]]; then
   CXX=clang++-20; CC=clang-20
@@ -264,7 +265,7 @@ if [[ "${1:-}" == "deep" ]]; then
     san_out=$(DEBUGINFOD_URLS= UBSAN_OPTIONS=print_stacktrace=1 ASAN_OPTIONS=detect_leaks=1 \
       ./build/san/rapidproto_tests 2>&1); san_rc=$?
     # Both conditions: LeakSanitizer reports at exit, after "All tests passed" is printed, so only
-    # the exit status catches a leak. This is the project's only leak check.
+    # the exit status catches a leak. This is the only leak check over the test suite.
     if [[ $san_rc -eq 0 ]] && grep -qE 'All tests passed' <<<"$san_out"; then
       echo "sanitizers clean"
     else
@@ -330,7 +331,7 @@ if [[ "${1:-}" == "deep" ]]; then
     fi
     if [[ "$target" == parser ]]; then
       # Every test schema, its path flattened into the name. Two paths can flatten to one name (a
-      # future tests/corpus/arena/modes.proto would land on arena_modes.proto), so that is reported.
+      # future tests/corpus/arena/modes.proto would land on arena_modes.proto); the loop warns.
       local staged=0
       while IFS= read -r seed; do
         dst="$dir/${seed//\//_}"
@@ -342,10 +343,11 @@ if [[ "${1:-}" == "deep" ]]; then
         echo "error: no .proto files under tests/corpus to seed fuzz_parser"
         deep_fail=1; return 1
       fi
-      # No test schema nests deep enough to reach the parser's DepthGuard, so each recursion point
-      # (list literal, message literal, message body) gets a seed just under the cap in
-      # src/parser.cpp, for the mutator to extend, and one far past it: about twice the depth that
-      # overflows an 8 MB stack under ASan, so it crashes on the first run if the guard is gone.
+      # No test schema nests deep enough to reach the parser's depth cap (kMaxParseDepth in
+      # src/parser.cpp). Each recursion point (list literal, message literal, message body) gets a
+      # seed just under the cap, for the mutator to extend, and one far past it, about twice the
+      # depth that overflows an 8 MB stack under ASan. Without DepthGuard, that one crashes on the
+      # first run.
       local cap tag list lit message levels
       cap=$(sed -n 's/^constexpr int kMaxParseDepth = \([0-9][0-9]*\);.*/\1/p' src/parser.cpp)
       if [[ -z "$cap" ]]; then
@@ -371,7 +373,7 @@ if [[ "${1:-}" == "deep" ]]; then
         deep_fail=1; return 1
       fi
       # Payloads from `tests/differential.py --write-seeds`, if present: thousands of valid
-      # messages that reach decoder paths the fixtures don't. Optional, so they aren't counted.
+      # messages that reach decoder paths the fixtures don't. Optional and not counted.
       if [[ -d build/fuzz/payload-seeds ]]; then
         cp build/fuzz/payload-seeds/* "$dir/" 2>/dev/null || true
       fi
@@ -507,10 +509,10 @@ if [[ "${1:-}" == "deep" ]]; then
   exit "$deep_fail"
 fi
 
-# The stage logs are kept after the run, so a failed stage can be read again without rerunning the
-# gate. Each run gets its own directory, so an overlapping second run can't delete the first one's
-# logs, and build/gate-logs links to the newest. Every default-gate stage writes there, so an
-# unwritable build/ is reported once here, not as a failure of every stage.
+# The stage logs are kept after the run, to be read again without rerunning the gate. Each run gets
+# its own directory, so an overlapping second run can't delete the first one's logs; build/gate-logs
+# links to the newest. Every default-gate stage writes there, and an unwritable build/ is reported
+# once here rather than as a failure of every stage.
 if ! mkdir -p build; then
   echo "error: cannot create build/" >&2; exit 2
 fi
@@ -544,8 +546,8 @@ trap 'echo "error: check.sh interrupted; printing the stage logs captured so far
 trap 'rm -f "$LOG/.live"' EXIT
 
 # Configure both presets once, before any stage, so concurrent stages never configure the same build
-# directory. -DRAPIDPROTO_BUILD_TESTS=ON as for build/san: with a cached OFF, the build succeeds
-# without rapidproto_tests and the examples, and a stage would run whatever binary is on disk.
+# directory. -DRAPIDPROTO_BUILD_TESTS=ON as for build/san: with a cached OFF, rapidproto_tests and
+# the examples aren't targets, and the stages that run them would fail.
 cmake --preset gcc   -DRAPIDPROTO_BUILD_TESTS=ON >"$LOG/cfg-gcc"   2>&1 & cfg_gcc=$!
 cmake --preset clang -DRAPIDPROTO_BUILD_TESTS=ON >"$LOG/cfg-clang" 2>&1 & cfg_clang=$!
 wait "$cfg_gcc"; rc_cfg_gcc=$?
@@ -582,7 +584,7 @@ job_doc_links() {
   # tracked .md, .cmake, .cpp, .hpp and .proto files (a fixture's comments go stale like docs),
   # except CHANGELOG.md, whose older entries describe the code as it was, and the goldens. The list
   # comes from git ls-files, so untracked worktrees under the tree don't affect the result.
-  local stale=0 hit rc
+  local stale=0 found=0 hit rc
   local -a scan_files
   mapfile -d '' -t scan_files < <(git ls-files -z -- '*.md' '*.cmake' '*.cpp' '*.hpp' '*.proto' \
     ':!:CHANGELOG.md' ':!:*golden*')
@@ -613,18 +615,19 @@ job_doc_links() {
   }
 
   # The old dumper API: `rapidproto::dump::` (now the function `rapidproto::dump`) and
-  # `rp_dump_string`. Its partner `rp_dump_write` isn't listed, since dumpgen still emits it through
-  # a `$ns$` placeholder; the two always appeared together, so prose about the old API is caught.
+  # `rp_dump_string`. Its partner `rp_dump_write` isn't listed, since dumpgen still emits it
+  # through a `$ns$` placeholder. The two always appeared together, which is enough to catch
+  # prose about the old API.
   for pat in 'rp_dump_string' 'rapidproto::dump::'; do
     if rot_scan "removed-spelling ($pat)" grep -nF "$pat" "${scan_files[@]}"; then
       echo "error: '$pat' is no longer generated:"
       sed 's/^/   /' <<<"$hit" | head -5
-      stale=1
+      stale=1; found=1
     fi
   done
 
-  # The spellings from before the per-decoder roots, a bare `pkg::Msg` and `pkg::stream::Msg`, look
-  # like current C++ and Rust code, so no pattern can find them. Instead each page must still name
+  # No pattern can find the spellings from before the per-decoder roots (a bare `pkg::Msg` and
+  # `pkg::stream::Msg`): they look like current C++ and Rust code. Instead each page must still name
   # the namespace roots it teaches; a page reverted to the old wording loses them. README must name
   # at least the arena root its quick start uses.
   local required doc roots root
@@ -637,16 +640,15 @@ job_doc_links() {
     for root in $roots; do
       if ! grep -qF "$root" "$doc"; then
         echo "error: $doc never mentions the namespace root '$root'"
-        stale=1
+        stale=1; found=1
       fi
     done
   done
 
   rm -f "$rot_err"
-  [[ $stale -eq 0 ]] || {
-    echo "note: update the docs, or job_doc_links in check.sh if a spelling is current again"
-    return 1
-  }
+  [[ $found -eq 0 ]] ||
+    echo "note: update the docs, or the lists in job_doc_links (check.sh) if they are out of date"
+  [[ $stale -eq 0 ]]
 }
 
 job_fixtures() {
@@ -667,12 +669,11 @@ job_fixtures() {
     echo "error: git ls-files found only $_sh_count shell scripts, expected at least 10"
     return 1
   fi
-  # The Python tools too: several run in no stage (bench.py runs only by hand or in bench.yml), so
-  # a syntax error there would otherwise reach main. PYTHONDONTWRITEBYTECODE has no effect here:
-  # py_compile always writes __pycache__/, which .gitignore covers.
+  # The Python tools too, for the same reason: several run in no stage (bench.py runs only by hand
+  # or in bench.yml).
   local _py _py_count=0
   while IFS= read -r _py; do
-    if ! PYTHONDONTWRITEBYTECODE=1 python3 -m py_compile "$_py" 2>&1; then
+    if ! python3 -m py_compile "$_py" 2>&1; then
       echo "error: $_py does not compile"
       return 1
     fi
@@ -685,7 +686,7 @@ job_fixtures() {
 
   # Every tests/test_*.cpp must be in add_executable(rapidproto_tests ...): a test file missing
   # there is compiled and run by nothing, and the suite still passes. TEST_SRC is the format and
-  # tidy stages' glob. The match runs on that block with # comments stripped, so a source that is
+  # tidy stages' glob. The match runs on that block with # comments stripped; a source that is
   # commented out, or listed in another target, doesn't count.
   local block missing=() tu
   block=$(sed -n '/add_executable(rapidproto_tests/,/^[[:space:]]*)[[:space:]]*$/p' CMakeLists.txt \
@@ -798,17 +799,17 @@ job_compile_fail() {
   return "$rc"
 }
 
-# Generated headers are compiled in the user's translation unit, often at a newer standard than the
-# C++17 the library targets, and a field named `concept` or `requires` is a warning at 17 but an
-# error at 20. No other stage compiles generated code at C++20. It also includes
-# build/gcc/generated/include, which configuring build/gcc writes.
+# Generated headers are compiled with the user's code, often at a newer standard than the C++17 the
+# library targets, and a field named `concept` or `requires` is a warning at 17 but an error at 20.
+# No other stage compiles generated code at C++20. It also includes build/gcc/generated/include,
+# which configuring build/gcc writes.
 job_cxx20_smoke() {
   local cxx=g++-13 rc=0 out
   command -v "$cxx" >/dev/null 2>&1 || cxx=c++
   local tu="build/cxx20_smoke.cpp"
   # The write is checked: $tu persists across runs, and after a failed write the stage would compile
   # the previous run's file. A single printf, because a failed redirect on a compound command
-  # ({ }, for, while) drops a leading `!`, so `if ! { ...; } >"$tu"` would never take this branch.
+  # ({ }, for, while) drops a leading `!`: `if ! { ...; } >"$tu"` would never take this branch.
   if ! printf '%s\n' \
        '#include "arenagen_golden/arena_naming.rp.hpp"   // the C++ keyword fixture lives here' \
        '#include "streamgen_golden/naming.rp.stream.hpp"' \
@@ -836,8 +837,8 @@ job_generate_names() {
 }
 
 # A syntax-only compile of the fuzz harnesses (tests/fuzz/*.cpp). The cmake build doesn't compile
-# them, since they need the libFuzzer driver that only the deep tier links, so a harness broken by
-# an API change would otherwise show up only there.
+# them, since they need the libFuzzer driver that only the deep tier links. Without this stage, a
+# harness broken by an API change would show up only there.
 job_fuzz_compile() {
   local cxx=clang++-20 rc=0 out
   command -v "$cxx" >/dev/null 2>&1 || cxx=c++
@@ -856,8 +857,7 @@ job_fuzz_compile() {
 tidy_one() {
   local f=$1 out
   # --header-filter on the command line too, because clang-tidy before 20.1.8 ignores the config
-  # file's HeaderFilterRegex (see .clang-tidy). It includes src/, so a private header there is
-  # linted as well.
+  # file's HeaderFilterRegex (see .clang-tidy). It covers src/ too, for private headers.
   local rc
   out=$("$CLANG_TIDY" -p build/clang --quiet \
     --header-filter='(include/rapidproto|src)/.*\.hpp' "$f" 2>/dev/null); rc=$?
@@ -879,9 +879,9 @@ tidy_one() {
 export -f tidy_one
 
 job_tidy() {
-  # Run the binary rather than look it up: without clang-tidy, tidy_one would see no diagnostics
-  # and the stage would pass, and `command -v` also accepts a file that isn't executable or doesn't
-  # work.
+  # Run the binary rather than look it up: a missing or broken clang-tidy is then one error here
+  # instead of one per file from tidy_one. `command -v` also accepts a file in PATH that isn't
+  # executable or doesn't work.
   if ! "$CLANG_TIDY" --version >/dev/null 2>&1; then
     echo "error: cannot run $CLANG_TIDY"
     echo "note: install it, or skip the stage with RAPIDPROTO_GATE_SKIP=tidy"
@@ -936,8 +936,8 @@ job_tidy() {
 
 # The fetched corpus: every schema through rapidprotoc (tests/corpus_gate.py says what that
 # checks), plus the [corpus] resolver cases. `~[sweep]` leaves out the lex and parse sweep, a
-# subset of what rapidprotoc already checked. It builds the binaries it uses, so it needs no gcc
-# stage before it (CI's corpus job runs it alone). With nothing fetched it skips (exit 77), as
+# subset of what rapidprotoc already checked. It builds the binaries it uses and needs no gcc stage
+# before it (CI's corpus job runs it alone). With nothing fetched it skips (exit 77), as
 # corpus_gate.py decides.
 job_corpus() {
   local rc=0 out
@@ -967,7 +967,7 @@ job_corpus() {
 
 # The differential test (tests/differential.py): protobuf builds random messages, the generated
 # decoders decode the same bytes, and every field is compared. It skips itself (exit 77) without
-# protoc or protobuf's Python bindings, which are optional, so no behavior should rely on it alone.
+# protoc or protobuf's Python bindings, which are optional; no behavior should rely on it alone.
 # With cargo and rustc it checks the generated Rust decoders too, and a Rust build failure fails it.
 job_differential() {
   ensure_gcc_binaries rapidprotoc rapidproto_diffgen || return 1
@@ -980,19 +980,19 @@ job_differential() {
 # checked to partition STAGE_KEYS before any stage runs.
 readonly STAGE_KEYS=(format docs fixtures gcc clang cf fuzz tidy corpus cxx20 names differential)
 
-# What a bare ./check.sh runs. corpus is left out: sweeping some 8000 third-party schemas is a
-# compatibility check, too slow for every change. The deep tier and CI's corpus job run it.
+# What a bare ./check.sh runs. corpus is left out: sweeping some 8000 third-party schemas is too
+# slow for every change. The deep tier and CI's corpus job run it.
 readonly DEFAULT_STAGES=(format docs fixtures gcc clang cf fuzz tidy cxx20 names differential)
 # The stages outside the default gate.
 readonly NON_DEFAULT_STAGES=(corpus)
 # How the stages run: the first list concurrently, the second one at a time after it, in this
-# order, since those stages use build/gcc's binaries. The print loop takes its order from these too.
+# order, since those stages use build/gcc. The print loop takes its order from these too.
 readonly PARALLEL_STAGES=(format docs fixtures gcc clang fuzz tidy)
 readonly SEQUENTIAL_STAGES=(cf corpus cxx20 names differential)
 # One partition check for both pairs: the two lists' lengths add up to the number of keys, every
 # entry is a key, and every key is in one of the lists. Otherwise a stage could never run, run
 # twice, go missing from the summary, or get the wrong skip message. The length test needs a
-# duplicate-free STAGE_KEYS, so that is checked first.
+# duplicate-free STAGE_KEYS, which is checked first.
 if [[ $(printf '%s\n' "${STAGE_KEYS[@]}" | sort -u | wc -l) -ne ${#STAGE_KEYS[@]} ]]; then
   echo "error: STAGE_KEYS contains a duplicate key" >&2
   exit 2
@@ -1061,7 +1061,7 @@ stage_job() {
 # Which stages run: DEFAULT_STAGES, unless one of the two variables below says otherwise. An
 # unknown key is an error, so a typo or a comma can't skip stages and pass. Values are normalized
 # first, since stage_enabled matches single spaces and a tab- or newline-separated list would
-# enable nothing. `+set`, so an empty value is rejected instead of falling back to the defaults.
+# enable nothing. `+set` makes an empty value an error rather than a fallback to the defaults.
 _validate_stage_list() {  # $1 = variable name, $2 = its value (already normalized)
   local name=$1 value=$2 want key known
   if [[ -z "$value" ]]; then
@@ -1133,10 +1133,10 @@ run_stage() {  # $1 = stage key
   return "$rc"
 }
 
-# Run the stages, each into its own log. Concurrent by default, so the wall-clock time is that of
-# the slowest stage. Under GITHUB_ACTIONS they run one at a time, because their memory peaks add up
-# and the parser's combinator templates make -g compiles memory-hungry (see the combinator rule in
-# architecture.md). RAPIDPROTO_GATE_SERIAL=1 or 0 overrides the default either way.
+# Run the stages, each into its own log. By default the parallel block runs concurrently, taking as
+# long as its slowest stage. Under GITHUB_ACTIONS its stages run one at a time: their memory peaks
+# add up, and the parser's combinator templates make -g compiles memory-hungry (see the combinator
+# rule in architecture.md). RAPIDPROTO_GATE_SERIAL=1 or 0 overrides the default either way.
 
 serial_gate=$([[ "${RAPIDPROTO_GATE_SERIAL:-${GITHUB_ACTIONS:+1}}" == "1" ]] && echo 1 || echo 0)
 if [[ "$serial_gate" == 1 ]]; then
@@ -1164,7 +1164,7 @@ for key in "${SEQUENTIAL_STAGES[@]}"; do
 done
 
 # Print each stage's log in a fixed order, the sequential stages first (their logs are short and
-# often the point). The order comes from the two lists, so every stage's log is printed.
+# often the point). The order comes from the two lists, which between them hold every stage.
 
 for key in "${SEQUENTIAL_STAGES[@]}" "${PARALLEL_STAGES[@]}"; do
   section "$(stage_title "$key")"
@@ -1193,7 +1193,13 @@ echo "ran $ran/${#STAGE_KEYS[@]} stages${skipped:+ (skipped: ${skipped[*]})}"
 [[ ${#selfskipped[@]} -gt 0 ]] && echo "self-skipped (missing tool or data): ${selfskipped[*]}"
 echo "stage logs: $LOG"
 if [[ "$fail" == "0" ]]; then
-  if [[ $ran -eq 1 ]]; then echo "1 stage passed"; else echo "all $ran stages passed"; fi
+  # $ran counts the self-skipped stages too; the note says how many there were.
+  selfskip_note=${selfskipped:+ (${#selfskipped[@]} self-skipped)}
+  case $ran in
+    0) echo "no stage ran" ;;
+    1) echo "1 stage passed$selfskip_note" ;;
+    *) echo "all $ran stages passed$selfskip_note" ;;
+  esac
 else
   echo "failed: ${failed_stages[*]}"
 fi

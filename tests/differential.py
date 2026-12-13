@@ -16,7 +16,7 @@ permuted, packed and expanded encodings swapped, a singular scalar duplicated), 
 tags, both packings and last-one-wins get their values compared, not only fuzzed for crashes.
 
 What this can't cover:
-  - extensions, which RapidProto doesn't decode; the message generator leaves them out
+  - extensions, which RapidProto doesn't decode; the random message builder leaves them out
   - unknown fields, since payloads are built from the same schema that decodes them
   - the wire shapes the shuffler leaves alone (map-entry body order, duplicated length-delimited
     records, non-minimal varints, ...); the wire-shape mutation section in the source says which
@@ -841,10 +841,10 @@ def check_message(harness: Path, rust_harness: Path | None, work: Path, factory,
                                      shuffled_count, 0)
     payload_file.write_bytes(bytes(blob))
     if seed_dir is not None:
-        # One file per payload, as a fuzzer seed corpus (see check.sh's fuzz stage). These are
-        # valid messages over real schemas, the shuffled variants included so that non-canonical
-        # shapes seed the fuzzers too: what a mutation-based fuzzer needs to reach decoder paths
-        # it would take a long time to stumble into.
+        # One file per payload, as a fuzzer seed corpus (see the deep tier's fuzz smoke in
+        # check.sh). These are valid messages over real schemas, the shuffled variants included so
+        # that non-canonical shapes seed the fuzzers too: what a mutation-based fuzzer needs to
+        # reach decoder paths it would take a long time to stumble into.
         for index, (_, encoded, _) in enumerate(expected):
             (seed_dir / f"{descriptor.full_name}.{index}.bin").write_bytes(encoded)
 

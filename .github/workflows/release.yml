@@ -5,16 +5,16 @@
 # optimized rapidprotoc, and one GitHub Release carries every binary (GitHub adds the source
 # archive).
 #
-# A build matrix and a publish job that waits for every build, so a failed build stops the release
-# instead of publishing it without that binary.
+# The publish job waits for every build in the matrix: a failed build stops the release instead of
+# publishing it without that binary.
 name: Release
 
 on:
   push:
     tags: ['v*']
 
-# Least privilege: only publish creates the release. The build jobs run the whole gate (fuzz
-# harnesses, a downloaded toolchain) and must not hold a write token they never use.
+# Least privilege: only publish creates the release. The build jobs run the tag's tests and
+# scripts, on Linux with a downloaded toolchain, and must not hold a write token they never use.
 permissions:
   contents: read
 
@@ -90,8 +90,8 @@ jobs:
           COPYFILE_DISABLE=1 \
           tar -czf "rapidprotoc-${GITHUB_REF_NAME}-${{ matrix.os }}-${{ matrix.arch }}.tar.gz" \
             -C build/rel rapidprotoc -C "$GITHUB_WORKSPACE" LICENSE NOTICE THIRD_PARTY_NOTICES.md
-      # Windows: check.sh needs bash, so verify with the Visual Studio generator, as ci.yml's
-      # windows job does, then build the optimized exe and package a .zip.
+      # Windows: verify with the Visual Studio generator, as ci.yml's windows job does (check.sh
+      # needs bash), then build the optimized exe and package a .zip.
       - name: Verify the tag (MSVC configure + build + test)
         if: runner.os == 'Windows'
         run: |
@@ -118,7 +118,7 @@ jobs:
           (cd stage && 7z a "../rapidprotoc-${GITHUB_REF_NAME}-${{ matrix.os }}-${{ matrix.arch }}.zip" ./*)
       - uses: actions/upload-artifact@v4
         with:
-          # os and arch, so linux-arm64 and macos-arm64 don't collide on one artifact name.
+          # os and arch: linux-arm64 and macos-arm64 would otherwise collide on one artifact name.
           name: rapidprotoc-${{ matrix.os }}-${{ matrix.arch }}
           path: |
             rapidprotoc-*.tar.gz

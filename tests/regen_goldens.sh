@@ -103,9 +103,9 @@ echo "[5/6] building the test binary ..."
 ensure_gcc_target rapidproto_tests
 
 echo "[6/6] regenerating the AST, wire, arena-layout, common and Rust goldens (test binary) ..."
-# The status is kept, so a suite that crashes part-way fails here rather than leaving the rest of
-# the goldens at their old contents. `|| regen_rc=$?` because errexit aborts at a failing
-# assignment, before a separate `regen_rc=$?` could run.
+# The status is kept, so a suite that crashes part-way fails here instead of reporting success
+# with the rest of the goldens still at their old contents. `|| regen_rc=$?` because errexit
+# aborts at a failing assignment, before a separate `regen_rc=$?` could run.
 regen_rc=0
 regen_out=$(RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests \
   "[golden],[wire-golden],[arena-layout],[common],[rustgen-golden]" 2>&1) || regen_rc=$?

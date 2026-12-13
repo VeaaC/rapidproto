@@ -240,7 +240,7 @@ def threading():
         o.append(box(x, 60, 180, 40))
         o.append(txt(x + 90, 78, label, "m"))
         o.append(txt(x + 90, 93, "decode, then:", "g"))
-    # the predicted chain: field 1 probes for fields 2 and 3, field 2 for 3, field 3 for itself
+    # the predicted chain: field 1 probes for fields 2 and 3, field 2 for 3
     o.append(arrow(250, 80, 346, 80, GAIN, marker="ahb"))
     o.append(txt(298, 70, "next == 0x10?", "mg"))
     o.append(path_arrow('M 160 60 C 250 8, 620 8, 696 56', GAIN, marker="ahb"))

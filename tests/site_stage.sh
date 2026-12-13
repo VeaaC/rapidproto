@@ -6,8 +6,9 @@
 # manual: the README as landing page, docs/, the consumer and osm-pbf examples the manual links
 # into, and the license files the README references. Contributor docs (architecture.md,
 # CONTRIBUTING.md, SECURITY.md, CHANGELOG.md) aren't staged; the manual links them as absolute
-# github.com URLs. The explicit list keeps source trees and test fixtures off the site, and a new
-# page is published only once it is added here and to .github/pages/_data/nav.yml.
+# github.com URLs. The explicit list keeps source trees and test fixtures off the site. docs/ and
+# the two example directories are copied whole; a new page anywhere else is published only once it
+# is added here. Every new page also needs an entry in .github/pages/_data/nav.yml.
 #
 # Used by .github/workflows/pages.yml; to run it locally in the same container, see the
 # workflow's header comment.

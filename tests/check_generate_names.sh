@@ -304,7 +304,8 @@ cmake_case() {
 cmake_case falsy-value   "NAMESPACE_PREFIX N"  "--namespace-prefix N"
 cmake_case ordinary      "NAMESPACE_PREFIX my.decoders" "--namespace-prefix my.decoders"
 cmake_case empty-refused 'NAMESPACE_PREFIX ""' 'REFUSED:NAMESPACE_PREFIX needs a value'
-# The other one-value keywords refuse an explicit empty value the same way.
+# The other one-value keywords refuse an explicit empty value the same way, since an unset
+# variable would otherwise fall back to the default without notice.
 cmake_case empty-generator 'GENERATOR ""' 'REFUSED:GENERATOR needs a value'
 cmake_case empty-outdir    'OUT_DIR ""' 'REFUSED:OUT_DIR needs a value'
 

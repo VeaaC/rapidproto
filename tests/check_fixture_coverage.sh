@@ -115,7 +115,7 @@ probe_n=$({ "$scan_cxx" -std=c++17 -M -MG "$probe_dir/probe.cpp" 2>/dev/null || 
   | tr ' \\' '\n\n' | grep -c '[ab]\.hpp$' || true)
 tooling=0  # a broken scan, kept apart from `missing` so the fixture notes below don't print
 if [[ $probe_n -lt 2 ]]; then
-  echo "error: $scan_cxx -M lists $probe_n of 2 identical '#pragma once' headers, expected 2"
+  echo "error: $scan_cxx -M lists only $probe_n of 2 identical '#pragma once' headers"
   tooling=1
 fi
 dupes=""

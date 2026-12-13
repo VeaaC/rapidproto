@@ -33,7 +33,7 @@ import compile_bench  # noqa: E402  (owns the compile-cost machinery this tool e
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BENCHES = [("stream", "rapidproto_bench"), ("arena", "rapidproto_arena_bench")]
-# Runs per snapshot; build_and_run says why five.
+# Runs per snapshot; docs/benchmark-method.md says why five.
 DEFAULT_REPEAT = 5
 
 
