@@ -5,9 +5,9 @@
 # rapidproto-bench depends on this crate behind its off-by-default `google-upb` feature and keeps
 # v3 for itself.
 #
-# The workspace excludes this crate. It builds only when `rapidproto-bench --features google-upb`
-# pulls it in (`--all-features` does too), which also needs a `protoc` of the crate's version
-# (36.2) and a C compiler. See build.rs and rust/README.md.
+# The workspace excludes this crate, since it needs a `protoc` of the crate's version (36.2) and a
+# C compiler. Within the workspace it builds only when `rapidproto-bench --features google-upb`
+# pulls it in (`--all-features` does too). See build.rs and rust/README.md.
 [package]
 name = "rapidproto-bench-upb"
 version = "0.0.0"

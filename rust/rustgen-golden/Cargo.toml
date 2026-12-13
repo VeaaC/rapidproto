@@ -25,7 +25,7 @@ rapidproto = { path = "../rapidproto", default-features = false, features = ["se
 # tests/decode.rs decodes into a heap `Arena`, so test builds take rapidproto with its default
 # features (alloc); `cargo build --no-default-features` still uses the dependency above. A command
 # that builds tests here turns `rapidproto/alloc` on for everything it builds, so CI tests the
-# runtime's no-alloc tier with `-p rapidproto` alone.
+# runtime without `alloc` with `-p rapidproto` alone.
 [dev-dependencies]
 rapidproto = { path = "../rapidproto" }
 # The serde Serializer that renders a decoded message as the differential test's dump JSON;

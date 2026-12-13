@@ -27,8 +27,8 @@ use core::mem::MaybeUninit;
 
 /// The alignment of each chunk's usable region; `alloc_bytes` pads for a larger `align`. Every
 /// generated type's alignment is at most this (protobuf scalars top out at 8). `with_buffer`
-/// ignores a buffer of this size or smaller, and its docs say 16 bytes, so a change here changes
-/// them.
+/// ignores a buffer of this size or smaller, and its docs say 16 bytes, so a change here must
+/// update them.
 const MAX_ALIGN: usize = 16;
 
 #[cfg(feature = "alloc")]

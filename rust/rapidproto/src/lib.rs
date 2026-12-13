@@ -253,7 +253,7 @@ macro_rules! rp_abi {
 /// and the arena's memory only through shared `&'a` references and values built from them
 /// (`ProtoStr`, `ProtoBytes`, `PackedSlice`, `MapView`, sub-messages by value or by `&`), so it is
 /// covariant in `'a`, has the same layout at every lifetime and has no interior mutability over
-/// the borrow. It never holds the `Arena` value itself.
+/// the borrow. It never points at the `Arena` value itself.
 ///
 /// ```
 /// # use rapidproto::{Arena, DecodeError};

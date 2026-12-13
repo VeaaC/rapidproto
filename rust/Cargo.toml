@@ -2,9 +2,7 @@
 [workspace]
 resolver = "2"
 members = ["rapidproto", "rapidproto-build", "rapidproto-diff", "rustgen-golden", "rustgen-golden/macro-check", "examples/consumer", "examples/osm-pbf", "rapidproto-bench"]
-# The google-upb benchmark needs a C toolchain and `protoc` 36.2, so it isn't a member; only
-# `rapidproto-bench --features google-upb` (which `--all-features` turns on) builds it. Why it's a
-# crate of its own: rapidproto-bench-upb/Cargo.toml.
+# rapidproto-bench-upb isn't a member; its Cargo.toml says why, what it needs and what builds it.
 exclude = ["rapidproto-bench-upb"]
 
 # The published crates' minimum Rust version, inherited by both. CI's `msrv` job builds with it and

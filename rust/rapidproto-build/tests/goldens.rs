@@ -38,7 +38,7 @@ fn check(stem: &str, generated: &str, backend: Backend, verified: &mut BTreeSet<
     assert!(
         generated == committed,
         "{backend:?} output for golden '{stem}' differs from the committed golden {}.\n\
-         The build's generator drifted from the native generator, or a golden was not regenerated.",
+         The build's generator drifted from the repository's, or a golden was not regenerated.",
         path.display()
     );
     verified.insert(stem.to_owned());

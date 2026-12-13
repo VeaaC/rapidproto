@@ -1,6 +1,6 @@
 # Rust decode benchmarks over the payload files the C++ benches dump (see src/lib.rs). Bench-only:
 # the competitor crates and their codegen are dependencies of this crate alone, so they never reach
-# the runtime, the generated code, or the no_std tiers.
+# the runtime, the generated code, or the `no_std` builds.
 [package]
 name = "rapidproto-bench"
 version = "0.0.0"

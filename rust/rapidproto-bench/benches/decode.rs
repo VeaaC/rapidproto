@@ -349,8 +349,8 @@ fn load_scenario(name: &str, fallback: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
 }
 
 // One shape's bench, cold or warm. The payload is read whole before the timed loop, so the measured
-// region is the decode (with the arena's creation or reset) and the checksum walk (see src/lib.rs);
-// no file I/O.
+// region is the decode (with the arena's creation and drop, or its reset) and the checksum walk
+// (see src/lib.rs); no file I/O.
 macro_rules! scenario {
     ($group:ident, $warm:expr, $name:literal, $payload:expr, $ty:ty, $ck:path) => {{
         let payload: &[u8] = $payload;

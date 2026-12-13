@@ -644,7 +644,7 @@ mod tests {
         ];
         for (w, base) in per_width {
             let vals: alloc::vec::Vec<u64> = (0..runs(1500)).map(|i| base + (i & 0x3F)).collect();
-            for v in [vals[0], vals[vals.len() - 1]] {
+            for v in [base, base + 0x3F] {
                 let mut probe = alloc::vec::Vec::new();
                 put_varint(&mut probe, v);
                 assert_eq!(probe.len(), w);
