@@ -106,6 +106,9 @@
 //! | `oneof` | Its set member, under the member's name |
 //! | Dropped by a decode profile | Never |
 //!
+//! A message with `has_unknown_fields()` prints `has_unknown_fields: true` first when its input
+//! held a field the schema doesn't declare.
+//!
 //! An enum prints as its `classify()` variant, such as `Celsius`, or as `Unknown(7)` for a number
 //! the schema doesn't name. `bytes` and `raw` fields print as byte strings like `b"\xff"`, and a
 //! `string` that isn't valid UTF-8 as `ProtoStr(b"\xff")`. A [stream struct](stream) prints only

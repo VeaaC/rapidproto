@@ -182,6 +182,9 @@ pub mod arena {
     impl<'a> ::core::fmt::Debug for Msg<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Msg");
+        if self.has_unknown_fields() {
+          rp_s.field("has_unknown_fields", &true);
+        }
         {
           let rp_v = self.implicit_i();
           if rp_v != 0 {

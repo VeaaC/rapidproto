@@ -3,103 +3,109 @@
 
 #pragma once
 
-// The Rust code generator: emits native Rust decoders from the resolved AST, the counterpart to
-// arenagen/streamgen. Generated code depends only on the `rapidproto` runtime crate.
+// The Rust generator: writes Rust decoders for the analyzed schema. The generated code depends only
+// on the `rapidproto` crate, and reaches serde through `::rapidproto::serde`.
 //
-// Unlike the C++ generators (one header per .proto), the Rust generator emits ONE module tree for a
-// whole invocation: the import closure is merged into a single `common` + `arena` pair, so a cross-
-// file or cross-package reference resolves inside one file with no include/compose step. Callers pass
-// the files to emit together (the resolved set) as a vector of pointers.
+// One invocation writes one module tree for the whole import closure, a `common` tree with the
+// enums and then the selected `arena` and `stream` trees, so a reference across files or packages
+// resolves within the file. The C++ generators write a header per .proto instead. Callers pass the
+// files to emit together, the resolved set, as a vector of pointers.
 
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "rapidproto/arenagen/layout.hpp"  // LayoutSet: the shared storage-layout planner's output
-#include "rapidproto/arenagen/modes.hpp"  // FieldModes: the shared drop/raw/unknown-fields resolver output
+#include "rapidproto/arenagen/layout.hpp"  // LayoutSet: the layout planner's output
+#include "rapidproto/arenagen/modes.hpp"   // FieldModes: the resolved decode profile
 #include "rapidproto/ast.hpp"
 
 namespace rapidproto::rustgen {
 
-// Field modes (drop / raw / unknown-fields) are a CONSUMER selection resolved by the shared
-// arenagen resolver; the Rust generator consumes the same `FieldModes`. A default-constructed
-// (inactive) value means "materialize everything" -- byte-identical to a no-modes generation.
+// The decode profile: which fields are dropped or kept raw and which messages track unknown
+// fields, as arenagen's resolver returns it. A default-constructed (inactive) value decodes every
+// field.
 using arenagen::FieldModes;
 
-// The Rust decoder shares arenagen's STORAGE-LAYOUT planner (`arenagen::plan_layouts`): the generator
-// consumes each message's `MessageLayout` for the storage DECISIONS -- which singular sub-messages are
-// inlined by value (fixed-size, <= the cutoff) vs behind an arena pointer, and the bit-packed
-// presence/bool mask (explicit-presence fields + bool values share mask words). The planner's C++ byte
-// offsets/sizes are ignored; only the model-agnostic decisions are used, so the two decoders inline and
-// track presence for the same fields. Caller computes it (`plan_layouts(set, symbols, {&modes})`).
+// The layout plan from arenagen's planner (`arenagen::plan_layouts`), which the Rust generator
+// shares with the C++ arena generator so that both decoders make the same storage and inlining
+// decisions. The generator reads which singular sub-messages are stored by value (fixed-size and at
+// most the cutoff), the mask that holds the presence bits and the bool values, and the
+// flatten-budget mark, which becomes `#[inline(never)]`. It ignores the byte offsets and sizes, and
+// leaves the unknown bit, which the planner places last, out of its mask, as a Rust message keeps
+// an `rp_unknown` field. `layouts` must be planned over the set that holds `files`, with the same
+// decode profile, as `generate_rust` (pipeline.hpp) does.
 using arenagen::LayoutSet;
 
-// Emit the `common` module body for `files`: a Rust open-enum newtype plus a classify enum for each
-// enum (top-level and nested), under `pub mod common` with one `pub mod` per package component. Enums
-// are model-agnostic (plain `i32` newtypes), identical whichever decoder model is also generated.
-// Same-package files merge into one module scope; nested enums live in a per-message submodule. `serde`
-// also implements `serde::Serialize` for each enum. A package with no enum in it or below it gets no
-// module, and `files` with no enum give an empty string.
+// Returns the `pub mod common` item for `files`: for each enum, top-level or nested, an open-enum
+// `i32` newtype and a classify enum, in one `pub mod` per package component. Both decoders use
+// these types, so the output is the same whichever decoders are generated. Files of one package
+// share a module; nested enums go in a per-message submodule. `serde` also implements
+// `serde::Serialize` for each enum. A package with no enum in it or below it gets no module, and
+// `files` with no enum give an empty string.
 std::string generate_common(const std::vector<const FileNode*>& files, bool serde = false);
 
-// Emit the `arena` module body for `files`: the arena decoder's message structs (nested messages in
-// per-message submodules, oneofs as native enums), under `pub mod arena` with one `pub mod` per
-// package component. `modes` selects per-field drop/raw and per-message unknown-fields handling;
-// default (inactive) materializes everything. Enum-typed fields reference the sibling `common` tree.
-// `serde` also implements `serde::Serialize` for each message. `module_path` is where the file is
-// included (see RustOptions). A package with no message in it or below it gets no module, and `files`
-// with no message give an empty string. The same holds for `generate_stream`.
+// Returns the `pub mod arena` item for `files`: the arena decoder's message structs, in one
+// `pub mod` per package component, with each message's oneof enums and nested messages in a
+// submodule of its own. `modes` is the decode profile; the default decodes every field. Enum-typed
+// fields refer to the `common` tree. `serde` also implements `serde::Serialize` for each message.
+// `module_path` is where the file is included (see RustOptions). A package with no message in it
+// or below it gets no module, and `files` with no message give an empty string. The same holds for
+// `generate_stream`.
 std::string generate_arena(const std::vector<const FileNode*>& files, const LayoutSet& layouts,
                            const FieldModes& modes = {}, bool serde = false,
                            const std::string& module_path = "crate");
 
-// Emit the `stream` module body for `files`, under `pub mod stream` mirroring `arena`'s module
-// structure: per message a reader handle `<Msg><'a>` (`Msg::new(bytes)?.decode(visitor)`), a
-// `<Msg>Visitor<'a>` trait (one `const WANT_<field>: bool = false` + a defaulted
-// `on_<field>(&mut self, V) -> Result<Flow, DecodeError>` method per field, plus an `unknown` handler),
-// a `<Msg>::decode` driver whose per-field arm gates on `V::WANT_<field>` (an unselected field
-// const-folds to a wire-skip), and a per-message `<msg>_stream! { field => closure, .. }` macro. A
-// handler receives a scalar as its Rust primitive, a string as `ProtoStr`, bytes as `ProtoBytes`, an
-// ENUM as its generated `common`-tree newtype, a message/group as the child's reader handle (recurse
-// with `child.decode(..)`), and a MAP field as a `(key, value)` pair per entry (the value a child
-// handle when it is a message); `Flow::Stop` and an `Err` propagate out of `decode`. Field modes
-// (drop/raw/unknown) are arena-storage options that do not apply to a streaming visitor (which
-// materializes nothing), so streaming ignores them.
+// Returns the `rp_rt` re-export and the `pub mod stream` item for `files`, in the same package
+// modules as `arena`, with a message's nested messages in its submodule. Each message gets:
+//   - a stream struct `<Msg><'a>`, used as `Msg::new(bytes)?.decode(visitor)`, whose `decode` arm
+//     for a field checks `V::WANT_<field>`, so an unselected field compiles to a skip;
+//   - a `<Msg>Visitor<'a>` trait with a `const WANT_<field>: bool = false` and a default
+//     `on_<field>(&mut self, V) -> Result<Flow, DecodeError>` per field, plus `WANT_UNKNOWN` and
+//     `on_unknown`;
+//   - a `<msg>_stream!` macro, called as `{ field => closure, .. }`, or as `(&mut state; { .. })`
+//     with handlers that share `state`.
 //
-// Each macro expands at the consumer's call site and names everything by a path from `$crate` through
-// `module_path`, with the runtime behind a `#[doc(hidden)] rp_rt` re-export beside the `stream` tree,
-// so it needs nothing else in scope and works from another crate. It is a hidden `#[macro_export]
-// __rp_<path>_<fqn>`, re-exported at its module path under its friendly name. `arena` says whether the
-// file also has the arena tree, which the docs then point to.
+// A handler gets a scalar as a Rust primitive, a string as `ProtoStr`, bytes as `ProtoBytes`, an
+// enum as its `common` newtype, a message or group as its stream struct (call its `decode`), one
+// element of a repeated field per call, and one map entry per call as a `(key, value)` pair, the
+// value by the same rules. An `Err` or `Flow::Stop` from a handler ends `decode`, which returns it.
+// A decode profile changes only the arena decoder, so this takes none.
+//
+// Each macro expands in the caller's crate and names everything by a path from `$crate` through
+// `module_path`, the runtime through a `#[doc(hidden)] rp_rt` re-export beside the `stream` tree,
+// so it needs nothing in scope and works from another crate. It is exported as a hidden
+// `#[macro_export] __rp_<path>_<fqn>` and re-exported at its module path under its own name.
+// `arena` says whether the file also has the arena tree, which the docs then point to.
 std::string generate_stream(const std::vector<const FileNode*>& files,
                             const std::string& module_path = "crate", bool arena = true);
 
-// What `generate_file` emits. `common` is always emitted (both decoder models reference it). Default
-// is the arena model only. At least one model must be set; the caller enforces that.
+// What `generate_file` emits besides `common`, which both decoders refer to. The default is the
+// arena decoder alone. At least one decoder must be selected; the caller checks that.
 struct RustOptions {
     bool arena = true;
     bool stream = false;
-    // The module the consumer includes the file at: `crate` or `crate::<path>`, validated by the caller.
-    // Every generated path starts here.
+    // The module the user includes the file in: `crate` or `crate::<path>`, validated by the
+    // caller. Every generated path starts here.
     std::string module_path = "crate";
     // Implement `serde::Serialize` for the enums and arena messages. The output then needs the
     // runtime's `serde` feature.
     bool serde = false;
 };
 
-// The full generated Rust source for `files`: a private `rp_check` module that fails to compile unless
-// the runtime accepts the code's version number and the file is included at `options.module_path`,
-// the `common` tree, then the selected decoder tree(s) (`arena` and/or `stream`), all siblings
-// included together under one parent module. This is the single source of truth for an invocation's
-// `.rs` content. The request frame (frame.cpp) returns it to rapidproto-build, and the golden test
-// compares against it. `modes` is the resolved field-modes profile (default: materialize everything).
+// Returns the whole generated `.rs` file for `files`, every item a sibling in the module that
+// includes it: the `@generated` banner, with the profile's id and lines when `modes` is active; a
+// private `rp_check` module that fails to compile unless the runtime accepts the code's version
+// number and the file is included at `options.module_path`; the `common` tree; and the selected
+// `arena` and `stream` trees, the latter with the `rp_rt` re-export its macros use. `modes` is the
+// decode profile; the default decodes every field. rapidproto-build (through frame.cpp), the golden
+// test and the differential test all take the file from here.
 std::string generate_file(const std::vector<const FileNode*>& files, const LayoutSet& layouts,
                           const FieldModes& modes = {}, const RustOptions& options = {});
 
-// The arena type path (e.g. `crate::schema::arena::pkg::Msg`) for every message in `files`, keyed by
-// its protobuf FQN. The differential test's harness generator uses this to decode a message named at
-// runtime by its FQN (the Rust analog of the C++ harness computing C++ type names); it is independent
-// of the layout/modes, since naming is.
+// Each message in `files` as its FQN (`.pkg.Msg`) paired with its arena type path, such as
+// `crate::schema::arena::pkg::Msg`, in no particular order. The differential test's harness
+// generator (tests/diffgen) uses it to decode a message named by its FQN at run time. Naming
+// doesn't depend on the layouts or the decode profile, so this takes neither.
 std::vector<std::pair<std::string, std::string>> arena_type_paths(
     const std::vector<const FileNode*>& files, const std::string& module_path);
 

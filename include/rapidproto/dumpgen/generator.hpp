@@ -2,11 +2,9 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// Debug dumper generator: emits `<stem>.rp.dump.hpp`, a companion to the arena header that, for each
-// generated arena message, prints the decoded tree in a JSON-like text form for human debugging. It
-// calls the arena header's OWN accessors (reusing the same CppNameTable so names match exactly), so it
-// is purely additive: no arena-runtime change. A debugging aid emitting JSON-*like* text -- explicitly
-// not a spec-compliant JSON codec and not a wire serializer.
+// The debug dumper's generator. It writes `<stem>.rp.dump.hpp`, which prints a decoded arena
+// message as JSON-like text for debugging; it isn't a JSON codec or a serializer. The dump reads
+// the message through the arena header's accessors, named from the same CppNameTable.
 
 #include <string>
 
@@ -16,11 +14,10 @@
 
 namespace rapidproto::dumpgen {
 
-// Emit the debug-dumper header for `file`. `names` is the SAME table the arena header was emitted with
-// (so accessor / type names match), and `layouts` is the SAME LayoutSet the arena header was planned
-// under -- the dumper derives arenagen's deduped synthesized names (the oneof visit-tag structs and
-// the has_unknown_fields() accessor) from it so it references exactly the identifiers the arena header
-// declared.
+// Writes the debug-dumper header for `file`. `names` and `layouts` must be the ones the arena
+// header was written with. The accessor and type names come from `names`. From `layouts` the
+// dumper rebuilds the arena generator's derived names (the oneof visit-tag structs and
+// has_unknown_fields()) and learns which fields the profile drops or keeps raw.
 std::string generate_header(const FileNode& file, const codegen::CppNameTable& names,
                             const arenagen::LayoutSet& layouts);
 

@@ -1,10 +1,10 @@
 #pragma once
 
-// Access to the embedded debug-dumper runtime header. include/rapidproto/dump_runtime.hpp is
-// amalgamated into a generated translation unit at build time (cmake/embed_runtime.cmake), so the CLI
-// can drop a self-contained copy next to its output (<out-dir>/rapidproto/dump_runtime.hpp) -- a
-// generated <stem>.rp.dump.hpp includes it, so it must resolve from the out-dir with no rapidproto
-// build-tree dependency, exactly as the arena/base runtime drops do.
+// The debug-dumper runtime header as text. cmake/embed_runtime.cmake embeds the text of
+// include/rapidproto/dump_runtime.hpp in the dumpgen library at build time, so the CLI can write a
+// copy to <out-dir>/rapidproto/dump_runtime.hpp. A generated <stem>.rp.dump.hpp includes it, so
+// like the other runtime headers it has to resolve from the output directory, without the
+// rapidproto sources.
 
 #include <string_view>
 

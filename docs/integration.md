@@ -89,6 +89,16 @@ error or a missing import. A usage error, such as an unknown flag or a refused `
 exits with 2. Warnings, such as the one for a message in the MessageSet wire format, go to stderr
 and don't change the exit code.
 
+`rapidprotoc` refuses sibling messages that use types nested in each other, directly or through a
+chain, such as `A` using `B.Inner` while `B` uses `A.Inner`. Its C++ headers declare a nested
+message inside its parent's class, and the nested type can't be named until that class is defined,
+so no order of the two compiles. The arena decoder also refuses `A` with a field of type `B` while
+`B` uses a type nested in `A`, when `B` is small enough to be stored inside `A` (at most 16 bytes of
+numbers, bools, enums and other such small messages), and a few rarer nestings where two messages
+each need the other defined first; the streaming decoder accepts those. The error names two of the
+messages and the header that can't express them. Moving one of the nested types out to file scope
+fixes it. protoc and the Rust generator accept such schemas.
+
 ### File names
 
 Each file generated for a schema is named by its stem plus a suffix such as `.rp.hpp`. For an entry,

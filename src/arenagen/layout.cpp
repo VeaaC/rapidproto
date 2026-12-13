@@ -24,8 +24,9 @@
 namespace rapidproto::arenagen {
 namespace {
 
-// In-memory sizes of the runtime storage types the layout assumes. Asserted against the actual
-// runtime so the planner can never drift from arena_runtime.hpp.
+// In-memory sizes of the runtime storage types the layout assumes. The ArenaString and view sizes
+// are asserted against arena_runtime.hpp below. kPtrSize is 8 whatever the target; for a 32-bit
+// target only the plan's sizes and offsets are off, since the compiler lays out the members.
 constexpr std::size_t kPtrSize = 8;
 constexpr std::size_t kPtrAlign = 8;
 constexpr std::size_t kStringSize = 12;  // ArenaString (borrowed view: char[8] ptr + uint32 len)
@@ -39,29 +40,29 @@ constexpr std::size_t kDiscAlign = 1;
 constexpr int kBitsPerByte = 8;  // mask-word sizing: bits per byte and per uint64 word
 constexpr int kBitsPerWord = 64;
 constexpr std::size_t kBytesPerWord = 8;
-// Caps the planner's native-stack recursion over message-REFERENCE chains (M2 { M1 f; } M3 { M2 f; }
-// ...), which -- unlike syntactic nesting (kMaxParseDepth) -- is unbounded in a protoc-valid schema.
-// Past the cap a sub-message conservatively degrades to pointer storage instead of recursing, the
-// same fallback as a cycle back-edge: still-correct layout, marginally less optimal. Real schemas
-// stay far below this; only a reference chain declared wrapper-first (forward references) recurses
-// at all, since a chain declared bottom-up is served memoized at depth <= 2.
+// Caps the planner's recursion along chains of message references (`M2 { M1 f; } M3 { M2 f; }`
+// ...), whose length a protoc-valid schema doesn't bound, unlike nesting (kMaxParseDepth). Past
+// the cap a sub-message is stored behind a pointer, as at a cycle's back edge: the layout stays
+// correct, only less compact. Only a chain declared wrapper first recurses deeply; one declared
+// bottom-up is served from the memo at depth 2 at most. Real schemas stay far below the cap.
 constexpr std::size_t kMaxChainDepth = 200;
 static_assert(sizeof(ArenaString) == kStringSize && alignof(ArenaString) == kStringAlign);
 static_assert(sizeof(ArrayView<int>) == kViewSize && alignof(ArrayView<int>) == kViewAlign);
 static_assert(sizeof(MapView<ArenaString>) == kViewSize &&
               alignof(MapView<ArenaString>) == kViewAlign);
-// This TU sees both sides of the deliberate AST/wire-layer constant duplication (ast.hpp keeps no
-// wire dep), so it is the place their agreement is pinned.
+// ast.hpp keeps its own copy of the largest field number so it needn't include the wire layer.
+// This file sees both, so it pins that they agree.
 static_assert(kMaxMessageFieldNumber == static_cast<std::int32_t>(kMaxFieldNumber));
 
 std::size_t align_up(std::size_t n, std::size_t align) {
     return (n + align - 1) & ~(align - 1);  // align is always a power of two here
 }
 
-// proto scalar keyword -> {in-memory size, align, is bool}. string/bytes are NOT here (they
-// become an ArenaString, a borrowed view into the input); everything else is a fixed-size
-// numeric/bool. The layout dump labels a scalar member with its proto type keyword -- the map
-// KEY -- so there is no separate label column to drift from it.
+// Scalar keyword -> {in-memory size, align, is bool}, for the numeric types and bool; string and
+// bytes become an ArenaString instead. Returns null for any other keyword. Resolution guarantees
+// that the planner passes only scalar keywords here, so callers dereference after a debug assert.
+// The layout dump labels a scalar member with its keyword, this table's key, so the two can't
+// drift.
 struct ScalarInfo {
     std::size_t size;
     std::size_t align;
@@ -95,12 +96,12 @@ std::string elem_repr(const FieldNode& field) {
     return {field.type_name.begin(), field.type_name.end()};  // scalar keywords label themselves
 }
 
-// The padding-minimizing slot order: alignment desc, size desc, then a stable tiebreak (field number
-// where one exists, else a per-slot sequence). This leaves NO internal padding -- only trailing
-// padding to the struct's own alignment -- because (1) every member's size is a multiple of its own
-// alignment (true for scalars and for inlined sub-message structs alike), and (2) alignments are
-// powers of two placed in descending order, so each class's alignment divides the previous one and
-// the cursor, once aligned for a class, stays aligned through it and into the next.
+// The padding-minimizing slot order: alignment, then size, both descending, then the tiebreak (a
+// field or map number, a oneof's first member number, kMaskTiebreak for the mask) and a per-slot
+// sequence. The only padding is at the end of the struct, because every member's size is a
+// multiple of its alignment (classify_oneof rounds a union up to its alignment) and alignments
+// are powers of two in descending order: once the cursor is aligned for one class, it stays
+// aligned through it and into the next.
 struct Slot {
     std::size_t size;
     std::size_t align;
@@ -115,8 +116,8 @@ struct StructExtent {
     std::size_t align;
 };
 
-// Sort `slots` into the padding-minimizing order, write each slot's offset through its `out` pointer,
-// and return the struct's overall {size, align}.
+// Sorts `slots` into the padding-minimizing order, writes each slot's offset through its `out`
+// pointer, and returns the struct's overall {size, align}.
 StructExtent order_slots(std::vector<Slot>& slots) {
     std::sort(slots.begin(), slots.end(), [](const Slot& a, const Slot& b) {
         if (a.align != b.align) {
@@ -164,9 +165,9 @@ public:
             return it->second;
         }
         const auto node = m_index.messages.find(fqn);
-        // Precondition: fqn is a known message (every caller checks membership first, or passes an
-        // FQN collect_symbols registered). A broken invariant must not become an end()-dereference:
-        // assert in debug, and degrade to an empty (pointer-safe) layout instead of UB in release.
+        // Precondition: `fqn` is a known message; every caller checks membership first or passes
+        // an FQN the symbol table registered. If that breaks, a debug build asserts and a release
+        // build returns an empty layout rather than dereference end().
         assert(node != m_index.messages.end() && "layout_for: fqn must be a registered message");
         if (node == m_index.messages.end()) {
             static const MessageLayout kEmpty{};
@@ -205,7 +206,7 @@ private:
         return {FieldKind::PointerSubMsg, kPtrSize, kPtrAlign};
     }
 
-    // Classify a oneof member as byte storage (no bit-packing inside a union), filling `member` in place.
+    // Classifies a oneof member as byte storage (a union packs no bits), filling `member` in place.
     void classify_byte_member(const FieldNode& field, OneofMemberPlan& member) {
         if (field.is_message_type) {
             const Store store = classify_message(field.resolved_type_fqn);
@@ -250,18 +251,16 @@ private:
         return it != m_opts.modes->maps.end() ? it->second : FieldMode::Materialize;
     }
 
-    // A `raw` member's storage: the message field's borrowed PAYLOAD -- an ArenaString view into the
-    // input when singular (null data encodes absence, like a materialized pointer; a present empty
-    // sub-message keeps a non-null empty view), an ArrayView<ArenaString> (one payload per element)
-    // when repeated. Same storage as a string/bytes field -- a raw payload is just a borrowed byte
-    // span handed to the field type's own decode(). No mask bits. target_fqn names the payload's type
-    // for the dump; the planner never recurses into it -- deferring that decode is the point.
+    // A `raw` member's storage: the message field's payload, borrowed from the input, for the field
+    // type's own decode(). Singular, it is an ArenaString whose null data means absent, like a null
+    // sub-message pointer; a present empty payload still points into the input. So it takes no
+    // mask bit. Repeated, it is an ArrayView<ArenaString> with one payload per element. target_fqn
+    // names the payload's type for the dump; the planner doesn't look into that type.
     static MemberPlan raw_member(const FieldNode& field) {
         MemberPlan plan;
         plan.field = &field;
         plan.kind = FieldKind::Raw;
-        // Singular raw is a bare ArenaString; repeated raw an ArrayView<ArenaString>. The ArenaString
-        // and the ArrayView are both 12-byte / 4-align cells, so the size/align is the same either way.
+        // Singular and repeated raw have the same size and alignment.
         static_assert(kStringSize == kViewSize && kStringAlign == kViewAlign);
         plan.size = kStringSize;
         plan.align = kStringAlign;
@@ -388,6 +387,9 @@ private:
         if (plan.union_align == 0) {
             plan.union_align = 1;
         }
+        // A union's size is a multiple of its alignment, as the compiler lays it out.
+        plan.union_size =
+            (plan.union_size + plan.union_align - 1) / plan.union_align * plan.union_align;
         return plan;
     }
 
@@ -402,8 +404,7 @@ private:
             case FieldKind::InlineFixedSubMsg:
                 return true;
             case FieldKind::PointerSubMsg:  // null encodes absence
-            case FieldKind::Raw:            // null DATA encodes absence (a present-empty payload
-                                            // borrows a non-null input pointer)
+            case FieldKind::Raw:            // null data encodes absence (see raw_member)
             case FieldKind::Repeated:       // empty view encodes absence
             case FieldKind::Map:
                 return false;
@@ -597,24 +598,21 @@ const MessageLayout* LayoutSet::find(const std::string& fqn) const {
 
 // ── flatten budget ────────────────────────────────────────────────────────────────────────────
 //
-// Forcing RP_FLATTEN on every rp_decode_into buys decode throughput that neither GCC's nor Clang's
-// inliner gives on its own, but GCC's flatten inlines each message's whole sub-message closure
-// (Clang's stops at the calls in the decoder itself), so on a large schema one decoder absorbs
-// most of the rest and build time explodes. This pass keeps that price affordable. It bounds it by:
-// walk the message graph so a message is visited after everything it would inline, accumulate the
-// closure's cost, and when it exceeds the budget mark the message RP_NOINLINE -- which stops a
-// parent's flatten at it, and (because its own contribution then drops to zero) bounds every
-// ancestor too.
+// Every rp_decode_into is RP_FLATTEN, which decode speed depends on (docs/optimizations.md), and
+// GCC's flatten inlines a decoder's whole sub-message closure, so on a large schema one decoder can
+// absorb most of the others and compile time grows with it. This pass bounds that. It visits each
+// message after everything the message would inline, adds up the closure's cost, and marks the
+// message RP_NOINLINE when the cost is over the budget. A parent's flatten stops at a marked
+// decoder, and a marked message adds nothing to its ancestors' cost, so they are bounded too.
 //
-// Cost is measured in DECODE ARMS, a proxy for emitted code: the generated decode grows with fields,
-// including map fields, plus oneof members. It is a proxy, not a measurement -- the budget is tuned
-// on compile cost, so the proxy only has to be monotone in the real thing.
+// Cost is counted in decode arms: fields, including map fields, plus oneof members. That is a
+// proxy for the code a decoder emits. The budget is tuned on compile time, so the proxy only has
+// to grow with the real cost.
 //
-// A cycle (a self- or mutually-recursive message) is broken by marking the one message the back edge
-// points at; that is enough to stop flatten going round, and the rest of the cycle stays flattened.
-// Which message that is follows traversal order -- deterministic, but not meaningfully choosable.
-// Left alone, flatten's expansion around a cycle is bounded only by the compiler's inline-recursion
-// limit, which is not a contract we control.
+// A cycle (a self- or mutually recursive message) is broken by marking the message its back edge
+// points at, which stops flatten going round; the rest of the cycle stays flattened. Which message
+// that is depends on the traversal order, which is deterministic. An unbroken cycle's expansion
+// would be bounded only by the compiler's inline-recursion limit.
 namespace {
 
 std::size_t own_arms(const MessageLayout& layout) {
@@ -656,8 +654,8 @@ std::vector<std::size_t> inlined_targets(const MessageLayout& layout, const Layo
             case FieldKind::InlineEnum:
             case FieldKind::BorrowString:
             case FieldKind::Raw:
-                break;  // scalars, strings, enums and raw payloads decode no sub-message; a new
-                        // message-referencing kind must be ADDED here or it escapes the budget
+                break;  // no sub-message decode; a new kind with one must call add() above, or
+                        // it escapes the budget
         }
     }
     for (const OneofPlan& oneof : layout.oneofs) {
@@ -677,10 +675,9 @@ std::size_t add_cost(std::size_t cost, std::size_t more) {
     return cost > limit - more ? limit : cost + more;
 }
 
-// Settle one message once everything it would inline has been settled: its own arms plus the
-// accumulated cost of every closure it still inlines. Over budget -> mark it. A marked message is
-// then skipped by every parent's accumulation below, so it contributes nothing upward (a parent
-// makes a call instead of absorbing this body), which bounds every ancestor too.
+// Settles one message once everything it would inline is settled: its cost is its own arms plus
+// the cost of each target it still inlines, and over budget it is marked. A marked target is
+// skipped in that sum, since a parent calls it rather than absorbing its body.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): message index vs budget, distinct roles
 void settle(LayoutSet& layouts, std::size_t index, std::size_t budget) {
     MessageLayout& layout = layouts.layouts[index];
@@ -693,21 +690,19 @@ void settle(LayoutSet& layouts, std::size_t index, std::size_t budget) {
             inlines_any = true;
         }
     }
-    // Kept whether or not this message is marked: it is what the threshold was compared against,
-    // and the layout dump reports it so a budget change is reviewable as text.
+    // Recorded whether or not the message is marked; the layout dump shows it.
     layout.flatten_cost = cost;
-    // Only a message that STILL inlines something is a candidate: marking a leaf, or one whose every
-    // target is already marked, bounds nothing BELOW it and only costs a call per occurrence. The
-    // gap that leaves (such a message stays flattened however wide, so a parent still absorbs its
-    // whole body) is documented on LayoutOptions::flatten_budget.
+    // Only a message that still inlines something is marked: marking a leaf, or one whose targets
+    // are all marked, bounds nothing below it and costs a call wherever it is used.
+    // LayoutOptions::flatten_budget describes the gap this leaves.
     if (cost > budget && inlines_any) {
         layout.noinline_decode = true;
     }
 }
 
-// Queue this message's un-settled targets, and break any cycle found on the way: a target still
-// InProgress is an ancestor on the current path, so the two are mutually recursive -- mark it and
-// stop.
+// Queues this message's unsettled targets and breaks any cycle found on the way: a target still
+// InProgress is an ancestor on the current path, so the two are mutually recursive, and the target
+// is marked instead of queued.
 void expand(const MessageLayout& layout, LayoutSet& layouts, std::vector<Visit>& seen,
             std::vector<std::pair<std::size_t, bool>>& stack) {
     for (const std::size_t target : inlined_targets(layout, layouts)) {
@@ -724,8 +719,8 @@ void apply_flatten_budget(LayoutSet& layouts, std::size_t budget) {
         return;  // threshold disabled: flatten everything, whatever the closure size
     }
     std::vector<Visit> seen(layouts.layouts.size(), Visit::Unvisited);
-    // Iterative post-order: recursion here would be unbounded on a deep schema, which is the very
-    // shape this pass exists for. One stack, reused across roots -- a corpus schema has thousands.
+    // Iterative post-order, since reference chains of any length are valid and recursion along
+    // one could overflow the stack. One stack, reused across roots.
     std::vector<std::pair<std::size_t, bool>> stack;
     for (std::size_t root = 0; root < layouts.layouts.size(); ++root) {
         if (seen[root] != Visit::Unvisited) {

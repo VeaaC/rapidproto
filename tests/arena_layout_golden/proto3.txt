@@ -23,7 +23,7 @@ message .p3.Msg size=208 align=8 fixed=no decode=noinline cost=24
   field explicit_i num=2 inline-scalar int32 off=192 size=4 align=4 presence=bit0
   field state num=4 inline-enum .p3.State off=196 size=4 align=4 presence=none
   field scale num=21 inline-scalar float off=200 size=4 align=4 presence=none
-  oneof pick disc-off=204 union-off=0 union-size=12 union-align=8
+  oneof pick disc-off=204 union-off=0 union-size=16 union-align=8
     member a num=10 inline-scalar int32 size=4 align=4
     member b num=11 borrow-string ArenaString size=12 align=4
     member c num=15 inline-scalar bool size=1 align=1

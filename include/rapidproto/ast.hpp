@@ -1,19 +1,17 @@
 #pragma once
 
-// The normalized AST: a single model that abstracts away proto2/proto3/editions
-// differences. Presence, enum openness, and repeated/message encoding are stored
-// as resolved semantic enums (filled by the parser + the editions feature pass).
-// Everything that affects decoding is a typed field; everything else (custom
-// options, etc.) is retained raw under `options`.
+// The AST: one model for proto2, proto3 and editions. Presence, enum openness and the repeated and
+// message encodings are stored as resolved enums, which the parser sets and the feature pass, type
+// resolution and [packed] correct. Everything that affects decoding has a typed field; every
+// option, custom ones included, is also kept raw in `options`.
 //
-// gRPC is out of scope: there is no service/method node. `extend`, extension
-// ranges, and groups ARE retained (a group is represented after the parser
-// synthesizes it as a nested MessageNode plus a FieldNode with is_group = true).
+// There is no service or method node, since gRPC is out of scope. `extend` blocks, extension
+// ranges and groups are kept; the parser turns a group into a nested MessageNode plus a FieldNode
+// with is_group set.
 //
-// Value semantics: nodes are plain copyable/movable structs. The recursive option
-// value (OptionValue -> MessageLiteral/ListLiteral -> OptionValue) is broken with
-// forward declarations + std::vector's incomplete-type support, so no heap
-// indirection is needed.
+// Nodes are plain copyable, movable structs. The recursive option value (OptionValue ->
+// MessageLiteral/ListLiteral -> OptionValue) uses forward declarations and std::vector's support
+// for incomplete types, so it needs no heap indirection of its own.
 
 #include <cstddef>
 #include <cstdint>
@@ -39,17 +37,18 @@ enum class MessageEncoding : std::uint8_t {
 enum class ImportKind : std::uint8_t { Standard, Public, Weak, Option };
 enum class Visibility : std::uint8_t { Default, Export, Local };
 
-// `to max` resolves to a different sentinel depending on context. kMaxMessageFieldNumber mirrors
-// runtime.hpp's kMaxFieldNumber (same 2^29-1 value), kept separate so the AST has no wire-layer
-// dep; a static_assert in src/arenagen/layout.cpp (which sees both headers) pins the agreement.
+// `to max` resolves to a different sentinel depending on context. kMaxMessageFieldNumber has the
+// value of runtime.hpp's kMaxFieldNumber, 2^29-1, but is kept separate so the AST doesn't depend
+// on the wire reader; a static_assert in src/arenagen/layout.cpp, which sees both, keeps them
+// equal.
 inline constexpr std::int32_t kMaxMessageFieldNumber = 536870911;  // 2^29 - 1
 inline constexpr std::int32_t kMaxEnumNumber = INT32_MAX;
 
 // --- option values: the protobuf text-format value tree --------------------
 
-// An identifier-form option value — an enum value name, or `true`/`false` when an
-// option is retained raw — kept distinct from a string literal. (Special floats are
-// NOT identifiers: inf/nan/-inf/-nan are stored as `double`, i.e. +/-HUGE_VAL or NaN.)
+// An identifier-form option value, kept apart from a string literal: an enum value name, or `true`
+// or `false` in a raw option. inf, nan and their negations aren't identifiers; they're stored as a
+// double, +/-HUGE_VAL or NaN.
 struct Identifier {
     std::string name;
 };
@@ -81,7 +80,7 @@ struct OptionValue {
 enum class MessageFieldNameKind : std::uint8_t { Simple, Extension, AnyTypeUrl };
 struct MessageLiteralField {
     MessageFieldNameKind name_kind = MessageFieldNameKind::Simple;
-    std::string name;  // Simple: field name; Extension: the [qualified.name]; AnyTypeUrl: domain
+    std::string name;  // Simple: field name; Extension: a.b.c without brackets; AnyTypeUrl: domain
     std::string any_type;  // AnyTypeUrl only: the type after '/'
     OptionValue value;
 };
@@ -144,24 +143,23 @@ struct FieldNode {
     // (a oneof, say) when a pass starts reporting against it.
     std::size_t offset = 0;
 
-    // Normalized, decode-relevant attributes (filled by parsing + the feature pass,
-    // corrected for user-defined types by type resolution).
+    // Decode-relevant attributes: set by the parser and the feature pass, corrected for message
+    // types by type resolution; [packed] also sets repeated_encoding.
     FieldPresence presence = FieldPresence::Explicit;
     bool is_repeated = false;
     RepeatedEncoding repeated_encoding = RepeatedEncoding::Expanded;
     bool is_group = false;
     MessageEncoding message_encoding = MessageEncoding::LengthPrefixed;
-    // proto2 [default = ...], stored RAW/uninterpreted: a numeric default is an int/uint/double
-    // OptionValue arm, but an ENUM default is an Identifier (the value NAME, not its number) and a
-    // bool default is Identifier{"true"}/{"false"} -- so this is NOT a resolved scalar. A consumer
-    // that materializes defaults must interpret it against the field's resolved type. (A
-    // MessageLiteral/ListLiteral never legitimately appears here.)
+    // [default = ...] in any syntax, as parsed: a number is an int, uint or double, an enum
+    // default is an Identifier holding the value's name, and a bool is Identifier "true" or
+    // "false". Reading it needs the field's resolved type. A message or list literal here means
+    // invalid input. No generator reads it, since the decoders don't apply defaults.
     std::optional<OptionValue> default_value;
 
     std::vector<Option> options;  // all options retained raw
 
-    // set by the FQN-computation pass for EXTENSION fields only (declaration scope + name);
-    // empty for regular fields:
+    // Set by the FQN-computation pass for extension fields only (declaration scope + name);
+    // empty for other fields.
     std::string fqn;
 
     // set by the type-resolution pass:
@@ -234,13 +232,13 @@ struct ImportNode {
 struct FileNode {
     SyntaxLevel syntax_level = SyntaxLevel::Proto2;  // absent syntax/edition decl => proto2
     std::string edition;                             // for SyntaxLevel::Edition (e.g. "2023")
-    // Source byte offset of the edition string, so the feature pass can point at it when the
-    // edition is one this decoder has no feature defaults for.
+    // Source byte offset of the edition string, where the feature pass reports an edition it has
+    // no defaults for.
     std::size_t edition_offset = 0;
     std::string package;
     std::string filename;
-    SourceId
-        source;  // set by the resolver; combined with a node's `offset` to render file:line:col
+    // Set by the resolver; combined with a node's `offset` to render file:line:col.
+    SourceId source;
     std::vector<ImportNode> imports;
     std::vector<MessageNode> messages;
     std::vector<EnumNode> enums;

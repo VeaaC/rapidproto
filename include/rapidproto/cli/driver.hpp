@@ -2,12 +2,10 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// CLI helpers for rapidprotoc: shared flag parsing, the resolve -> analyze pipeline, and writing the
-// generated headers (and depfile) into the out-dir. The output PLAN -- every path an invocation
-// writes, in its contract-bearing order -- lives here too (plan_outputs). The CLI main keeps the
-// model-specific CONTENT (which decoder text fills each planned file) plus its own input-refusal
-// policies, the depfile-target derivation and the --list-inputs normalization. Header-only, like
-// the main that includes it.
+// rapidprotoc's driver: flag parsing, the resolve -> analyze pipeline, the output plan (every path
+// a run writes, in an order build systems rely on; plan_outputs), and writing the headers under the
+// out-dir and the depfile. rapidprotoc's main keeps what fills each planned file, its own input
+// refusals, the depfile targets and the --list-inputs normalization.
 
 #include <algorithm>
 #include <cctype>
@@ -36,11 +34,11 @@
 
 namespace rapidproto::cli {
 
-// A --namespace-prefix is a dot-separated list of C++ identifiers (`[A-Za-z_][A-Za-z0-9_]*`), none
-// of which the generator would have to rename. This catches CLI typos (`rp:`) up front instead of
-// emitting uncompilable generated code, and refuses values that would quietly become something
-// else. parse_args refuses an empty prefix before this runs, like any empty flag value: there is no
-// "no prefix" option, and `rp` is only the default.
+// A --namespace-prefix is a dot-separated list of C++ identifiers (`[A-Za-z_][A-Za-z0-9_]*`), each
+// one ns_prefix_component_problem accepts. This catches typos (`rp:`) before they reach generated
+// code, and refuses values that wouldn't compile or would have to be renamed. parse_args refuses
+// an empty prefix before this runs, like any empty flag value; `rp` is the default, and there is no
+// "no prefix" option.
 //
 // Returns nullopt when `p` is usable, else the error to print.
 inline std::optional<Error> namespace_prefix_problem(std::string_view p) {
@@ -61,9 +59,7 @@ inline std::optional<Error> namespace_prefix_problem(std::string_view p) {
             error.note = Note{{}, 0, "use C++ identifiers joined by dots, such as 'acme.rp'"};
             return error;
         }
-        // A component that cannot compile as written is refused, not renamed: the prefix is what
-        // the user asked to be called, so handing back a different namespace is a wrong answer.
-        // Everything accepted here is emitted VERBATIM (codegen::effective_ns_prefix).
+        // Refused, never renamed (see ns_prefix_component_problem).
         if (const std::string problem = codegen::ns_prefix_component_problem(comp, start == 0);
             !problem.empty()) {
             // A component of a dotted prefix is named on its own.
@@ -81,7 +77,7 @@ inline std::optional<Error> namespace_prefix_problem(std::string_view p) {
     }
 }
 
-// The flags shared by every generator CLI.
+// The flags parse_args handles itself; main adds the model and profile flags through `extra`.
 struct Options {
     ResolverConfig config;      // -I include paths, --no-wellknown
     std::string out_dir = ".";  // --out-dir
@@ -90,27 +86,25 @@ struct Options {
     std::string namespace_prefix{codegen::kDefaultNsPrefix};
     std::string depfile;   // --depfile (emit a Make/Ninja depfile for incremental codegen)
     bool verbose = false;  // --verbose / -v: log each written file
-    // Dry runs for build systems, mutually exclusive with each other and with --depfile: the full
-    // resolve/validate pipeline runs (so a broken schema fails here exactly as generation would),
-    // then one list prints and NOTHING is written. `list_outputs` prints every path generation
-    // would write, one per line, relative to --out-dir -- the single source of truth a build
-    // system needs to declare them, instead of mirroring the resolver's rules (which is how the
-    // CMake helper once drifted). `list_inputs` prints the on-disk .proto closure (absolute;
-    // embedded well-known types excluded), the files whose EDITS can change the output list.
+    // Dry runs for build systems, exclusive with each other and with --depfile. The whole resolve
+    // and validate pipeline runs, so a broken schema fails as generation would; then one list
+    // prints and nothing is written. `list_outputs` prints every path generation would write, one
+    // per line, relative to --out-dir, so a build system can declare them without copying the
+    // resolver's rules. `list_inputs` prints the on-disk .proto closure (absolute, embedded
+    // well-known types left out): the files whose edits can change the output list.
     bool list_outputs = false;  // --list-outputs
     bool list_inputs = false;   // --list-inputs
     std::vector<std::string> entries;
 };
 
-// parse_args' result: `options` is engaged on a successful parse; otherwise the caller exits with
-// `exit_code` (0 after --help/--version served an informational request, 2 on a usage error --
-// everything needed was already printed).
+// parse_args' result: `options` is engaged on a successful parse. Otherwise the caller exits with
+// `exit_code` (0 after --help or --version, 2 on a usage error); everything is already printed.
 struct ParseResult {
     std::optional<Options> options;
     int exit_code = 0;
 };
 
-// A flag a generator adds to the shared ones. `apply` gets the flag's value, or "" for a flag that
+// A flag the caller adds to parse_args' own. `apply` gets the flag's value, or "" for a flag that
 // takes none.
 struct Flag {
     std::string_view name;
@@ -118,14 +112,14 @@ struct Flag {
     std::function<void(std::string_view)> apply;
 };
 
-// Parse argv into Options, with `extra` added to the shared flags. A flag that takes a value accepts
-// `--flag <value>` and `--flag=<value>`, and `-I` also `-I<dir>` and, as protoc reads it,
+// Parse argv into Options, with `extra` added to parse_args' own flags. A flag that takes a value
+// accepts `--flag <value>` and `--flag=<value>`, and `-I` also `-I<dir>` and, as protoc reads it,
 // `-I=<dir>`; an empty value is refused. An argument starting with '-' that names no flag is
 // refused too, so a typo can't become an entry file; any other argument is an entry. --help prints
 // `help` to stdout and --version the tool version, both with exit 0. A usage error prints its
 // message and, when the command line itself is malformed, the first line of `help` (the one-line
 // usage), both to stderr, with exit 2.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass over argv, every flag spelling
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass over argv, all spellings
 inline ParseResult parse_args(int argc, char** argv, std::string_view help,
                               const std::vector<Flag>& extra = {}) {
     const std::string_view usage = help.substr(0, help.find('\n') + 1);
@@ -238,10 +232,10 @@ inline ParseResult parse_args(int argc, char** argv, std::string_view help,
     return {std::move(opts), 0};
 }
 
-// Resolve `entries` (one union batch) and their imports, then run the semantic pipeline. On error
-// prints to stderr and returns nullopt; on success prints any warnings to stderr and returns the
-// analyzed file set and its symbol table. (Moving the set is safe for the table: its node pointers
-// reference the set's vector storage, which survives the move.)
+// Resolve `entries` (one union batch) and their imports, then analyze them. On error prints to
+// stderr and returns nullopt; on success prints any warnings to stderr and returns the analyzed
+// file set and its symbol table. Moving the set keeps the table valid: its node pointers point into
+// the set's vector storage, which the move keeps.
 inline std::optional<std::pair<ResolvedFileSet, SymbolTable>> resolve_and_analyze(
     const std::vector<std::string>& entries, const ResolverConfig& config) {
     SourceRegistry sources;
@@ -270,14 +264,13 @@ inline std::string errno_reason(int err) {
     return err == 0 ? std::string() : ": " + std::generic_category().message(err);
 }
 
-// Write `content` to `path`, creating parent directories; `log_write` (--verbose) logs
-// "wrote <path>" to stdout. Returns `path` on success (so a caller can collect every written
-// output, e.g. to list them as a depfile's targets); on failure prints an error to stderr and
-// returns nullopt -- never reports a file it didn't write.
+// Write `content` to `path`, creating parent directories; with `log_write` (--verbose) print
+// "wrote <path>" to stdout. Returns `path` on success. On failure prints an error to stderr and
+// returns nullopt, so it never reports a file it didn't write.
 [[nodiscard]] inline std::optional<std::filesystem::path> write_file(
     const std::filesystem::path& path, std::string_view content, bool log_write = false) {
     const std::filesystem::path parent = path.parent_path();
-    if (!parent.empty()) {  // a bare-filename output has an empty parent -- nothing to create
+    if (!parent.empty()) {  // a bare file name has an empty parent: nothing to create
         std::error_code error;
         std::filesystem::create_directories(parent, error);
         if (error) {
@@ -300,13 +293,11 @@ inline std::string errno_reason(int err) {
     return path;
 }
 
-// Like write_file (same nullopt-after-error contract), but skips the write when `path` already
-// holds exactly `content`. For the shared,
-// fixed-content runtime drops, which every invocation rewrites: skipping avoids truncate+rewriting
-// the file under a concurrent reader and avoids bumping its mtime, which would force needless
-// consumer recompiles. Do NOT use for the depfile ANCHOR (plan[0] / a rule's first declared
-// output), whose mtime must advance each run; secondary declared outputs may skip -- see
-// plan_outputs' ordering contract.
+// Like write_file, with the same result, but skips the write when `path` already holds `content`.
+// For outputs that usually come out the same every run, the runtime copies and the common headers:
+// skipping leaves the file alone under a concurrent reader and keeps its mtime; a new mtime would
+// force user recompiles. Don't use it for the depfile anchor (plan[0], a rule's first declared
+// output), whose mtime must advance each run; later declared outputs may skip (see plan_outputs).
 [[nodiscard]] inline std::optional<std::filesystem::path> write_shared_file(
     const std::filesystem::path& path, std::string_view content, bool log_write = false) {
     std::error_code error;
@@ -322,38 +313,38 @@ inline std::string errno_reason(int err) {
     return write_file(path, content, log_write);
 }
 
-// The output path for `file`'s generated header under `out_dir`: the file's import-relative path with
-// ".proto" swapped for `extension` (foo/bar.proto -> <out_dir>/foo/bar<ext>). The mirrored layout
-// matches the include-root the generated headers reference.
+// The output path for `file`'s header under `out_dir`: the file's import-relative path with
+// ".proto" swapped for `extension` (foo/bar.proto -> <out_dir>/foo/bar<ext>), matching the include
+// paths the generated headers use. An absolute name keeps only its basename.
 inline std::filesystem::path header_path(const std::string& out_dir, const FileNode& file,
                                          std::string_view extension) {
     std::filesystem::path rel = file.filename;
     if (rel.is_absolute()) {
         rel = rel.filename();
     }
-    // Strip a trailing ".proto" exactly (case-sensitively), not replace_extension() which drops any
-    // last extension. This agrees with the CMake helper's `.proto$` rule on names the helper must
-    // predict, e.g. `a.b.proto` (-> `a.b`) or `Foo.PROTO` (left as-is by both).
+    // Strip a trailing ".proto", case-sensitively, rather than call replace_extension(), which
+    // drops any last extension. This agrees with the CMake helper's `.proto$` rule on names the
+    // helper must predict, e.g. `a.b.proto` (-> `a.b`) or `Foo.PROTO` (left as is by both).
     std::string stem = rel.generic_string();
     static constexpr std::string_view kProto = ".proto";
     if (stem.size() >= kProto.size() &&
         std::string_view(stem).substr(stem.size() - kProto.size()) == kProto) {
         stem.erase(stem.size() - kProto.size());
     }
-    // Normalized, so the path WRITTEN is the one header_escapes_out_dir tested. Without this a stem
-    // like `a/b/../../d/e/f` -- which normalizes clean, so the check accepts it -- was written
-    // literally: it creates the intermediate directories, and traverses any symlink among them, so
-    // the header could still land outside the out-dir. lexically_normal also collapses `a/./b`.
+    // Normalized, so the path written is the one header_escapes_out_dir tested. A stem like
+    // `a/b/../../d/e/f` normalizes clean, so the check accepts it; written as is, it would create
+    // the intermediate directories and follow any symlink among them, and the header could land
+    // outside the out-dir. lexically_normal also collapses `a/./b`.
     stem = std::filesystem::path(stem).lexically_normal().generic_string();
     return std::filesystem::path(out_dir) / (stem + std::string(extension));
 }
 
-// True when `file`'s generated header would land OUTSIDE the out-dir.
+// True when `file`'s generated header would land outside the out-dir.
 //
-// Only an IMPORT can reach this: an entry's canonical name is either rebased onto an include dir or
-// is its absolute path, and header_path reduces the latter to a basename. An import's
-// name is the import string itself -- canonical_import_path normalizes it but never rebases it --
-// so `import "../up/u.proto"` names a header outside the out-dir, and no -I can move it. Normalized
+// Only an import can get here. An entry's canonical name is either rebased onto an include dir or
+// is its absolute path, which header_path reduces to a basename. An import's name is the import
+// string itself, which canonical_import_path normalizes but never rebases, so
+// `import "../up/u.proto"` names a header outside the out-dir and no -I can move it. Normalized
 // first, so `a/../../b` counts and not just a leading `../`.
 [[nodiscard]] inline bool header_escapes_out_dir(const FileNode& file) {
     const std::filesystem::path normalized =
@@ -362,9 +353,10 @@ inline std::filesystem::path header_path(const std::string& out_dir, const FileN
                        [](const std::filesystem::path& part) { return part == ".."; });
 }
 
-// `path` made absolute (against the cwd) and lexically normalized, but WITHOUT resolving symlinks --
-// matching how CMake and Ninja canonicalize depfile paths (lexically). Produced this way, a depfile
-// entry compares equal to the same file as CMake/Ninja name it, so the dependency edge connects.
+// `path` made absolute against the cwd (left relative when the cwd can't be read) and lexically
+// normalized, without resolving symlinks, the way CMake and Ninja canonicalize depfile paths. A
+// depfile entry made this way compares equal to the same file as CMake and Ninja name it, so the
+// dependency edge connects.
 inline std::filesystem::path lexically_absolute(const std::filesystem::path& path) {
     std::error_code error;
     const std::filesystem::path abs = std::filesystem::absolute(path, error);
@@ -380,8 +372,6 @@ struct SelectedModels {
     bool dump = false;
 };
 
-// One planned output file: its path relative to --out-dir (header_path with an empty out-dir is
-// exactly that relative path), which schema it belongs to, and what content fills it.
 enum class OutputKind : std::uint8_t {
     Arena,
     Stream,
@@ -392,25 +382,26 @@ enum class OutputKind : std::uint8_t {
     DumpRuntime
 };
 
+// One planned output file: its path relative to --out-dir (header_path with an empty out-dir gives
+// that relative path), the schema it belongs to, and what content fills it.
 struct PlannedOutput {
     std::filesystem::path rel;
     const FileNode* file = nullptr;  // null for the runtime copies
     OutputKind kind = OutputKind::Runtime;
-    bool entry = false;  // a LISTED schema, as opposed to an import pulled in by one
+    bool entry = false;  // a listed schema, as opposed to an import pulled in by one
 };
 
-// Everything one invocation writes, in the order generation writes it -- the single enumeration
-// behind the write loop, --list-outputs, AND the depfile's target list, so none of the three can
-// disagree.
+// Everything one run writes, in the order it writes it. The write loop, --list-outputs and the
+// depfile's targets all come from this list, so they can't disagree.
 //
-// The ORDER is a contract, not taste: listed entries first (in `entries` order, deduplicated),
-// the remaining resolved files after them; per file the selected decoders, then the shared
-// common header; the runtime copies last. The FIRST planned path is therefore the first entry's
-// first selected decoder header -- the same file the depfile names as its first target (Ninja
-// accepts a depfile only when its first target is the rule's first output), and a write_file
-// output whose mtime advances every run (a build rule anchored on a skip-identical
-// write_shared_file output re-runs forever under Make once any input is newer). The CMake helper
-// anchors its custom command on line 1 of --list-outputs, which prints this plan verbatim.
+// The order is a contract. Listed entries come first, in `entries` order and deduplicated, then the
+// other resolved files; per file the selected decoder and dumper headers, then the common header;
+// the runtime copies last. So the first planned path is the first entry's first selected decoder
+// header. The depfile names it as its first target (Ninja accepts a depfile only when its first
+// target is the rule's first output), and write_file writes it, so its mtime advances every run (a
+// rule anchored on a skip-identical write_shared_file output re-runs forever under Make once an
+// input is newer). The CMake helper anchors its custom command on line 1 of --list-outputs, which
+// prints this list.
 inline std::vector<PlannedOutput> plan_outputs(const Options& opts, const ResolvedFileSet& set,
                                                SelectedModels models) {
     std::vector<PlannedOutput> plan;
@@ -460,10 +451,9 @@ inline std::vector<PlannedOutput> plan_outputs(const Options& opts, const Resolv
 }
 
 // The on-disk .proto files `set` (the union closure of `entries`) was built from: each entry plus
-// every import found under an include path. Well-known types loaded from the embedded definitions
-// are not on disk, so the include-path search misses them and they are correctly excluded --
-// unless the user shadows a WKT with their own copy on an include path, in which case that copy
-// IS a real dependency and is listed. These are the depfile's prerequisites.
+// every import found under an include path. The embedded well-known types aren't on disk, so the
+// search misses them, unless the user puts their own copy of one on an include path; that copy is
+// a real dependency and is listed. These are the depfile's prerequisites.
 inline std::vector<std::filesystem::path> disk_proto_paths(const std::vector<std::string>& entries,
                                                            const ResolvedFileSet& set,
                                                            const ResolverConfig& config) {
@@ -498,14 +488,13 @@ inline std::vector<std::filesystem::path> disk_proto_paths(const std::vector<std
 
 namespace detail {
 
-// Collapse duplicates in place, keeping the FIRST occurrence and the caller's order.
+// Collapse duplicates in place, keeping the first occurrence and the caller's order.
 //
-// Depfile OUTPUTS must use this: Ninja accepts a depfile only when its first target is the edge's
-// first output, and a mismatch is not an error -- it reports the outputs dirty and re-runs the
-// command on every build ("expected depfile to mention 'x.rp.hpp', got 'x.rp.dump.hpp'"). Sorting
-// them did exactly that whenever the first output was not alphabetically first: `<stem>.rp.dump.hpp`
-// sorts ahead of the `<stem>.rp.hpp` anchor, so every DUMP consumer regenerated its whole closure
-// every time. (GNU Make is unaffected -- it reads the depfile as ordinary rules, in any order.)
+// Depfile outputs need this. Ninja accepts a depfile only when its first target is the edge's first
+// output, and a mismatch isn't an error: it reports the outputs dirty and re-runs the command on
+// every build ("expected depfile to mention 'x.rp.hpp', got 'x.rp.dump.hpp'"). Sorting would put
+// `<stem>.rp.dump.hpp` ahead of the `<stem>.rp.hpp` anchor. GNU Make reads the depfile as ordinary
+// rules, in any order.
 inline void dedup_keep_order(std::vector<std::filesystem::path>& paths) {
     std::vector<std::filesystem::path> unique;
     unique.reserve(paths.size());
@@ -517,8 +506,8 @@ inline void dedup_keep_order(std::vector<std::filesystem::path>& paths) {
     paths = std::move(unique);
 }
 
-// Collapse duplicates by sorting. Only for depfile PREREQUISITES: the build tool merely stats
-// them, so their order carries no meaning and sorting keeps the output stable.
+// Collapse duplicates by sorting. Only for depfile prerequisites, which the build tool only stats,
+// so their order means nothing and sorting keeps the output stable.
 inline void dedup_sorted(std::vector<std::filesystem::path>& paths) {
     std::sort(paths.begin(), paths.end());
     paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
@@ -526,38 +515,25 @@ inline void dedup_sorted(std::vector<std::filesystem::path>& paths) {
 
 }  // namespace detail
 
-// Write a Make/Ninja-style depfile (`out1 out2 ... : in1 in2 ...`) declaring that the outputs
-// depend on every input. add_custom_command(DEPFILE ...) reads it so codegen re-runs when any input
-// .proto changes, including transitive imports a plain DEPENDS list (outputs only) would never catch.
+// Write a Make/Ninja depfile (`out1 out2 ... : in1 in2 ...`) declaring that the outputs depend on
+// every input. add_custom_command(DEPFILE ...) reads it, so codegen re-runs when any input .proto
+// changes, transitive imports included, which a DEPENDS list can't track.
 //
-// Callers pass the primary (entry) header(s) as `outputs`: re-running the CLI regenerates the whole
-// closure, so the build tool's rule that the depfile target match the command's OUTPUT is met with one
-// target. That target is named relative to the CLI's working directory, which the build wrapper points
-// at the directory the build tool interprets depfile paths against (CMAKE_CURRENT_BINARY_DIR when CMake
-// transforms the depfile under CMP0116 NEW, else the top build dir) -- so an output under it gets the
-// build node's relative name. An output OUTSIDE that dir (an out-of-tree OUT_DIR) is named absolutely,
-// matching how the tool names an out-of-tree node. Prerequisites stay absolute; the build tool only
-// stats them. Spaces, '#', '$', and backslash are escaped; duplicates collapsed.
+// Callers pass the entry decoder and dumper headers as `outputs`, in the rule's declared order, and
+// the first must be the rule's first output (see detail::dedup_keep_order). A run regenerates the
+// whole closure, so the entry targets cover the imports' headers. A target is named relative to the
+// working directory, which the build wrapper sets to the directory the build tool resolves depfile
+// paths against (CMAKE_CURRENT_BINARY_DIR when CMake transforms the depfile under CMP0116 NEW, else
+// the top build dir). An output outside it (an out-of-tree OUT_DIR) is named absolutely, as the
+// tool names an out-of-tree node. Prerequisites are absolute; the tool only stats them. Spaces,
+// '#', '$' and backslashes are escaped and duplicates collapsed. Returns false after printing an
+// error when the depfile can't be written.
 //
-// Output ORDER is preserved as given -- Ninja requires the depfile's first target to be the rule's
-// first output; it ignores the rest. (An undeclared name is a hard error only once the FIRST target
-// has matched -- in first position it produces the same silent every-build rebuild, which is why
-// order is the whole contract here.) Callers must pass outputs in the rule's declared order.
-// Returns false after printing an error when the depfile cannot be written.
-//
-// NOLINTBEGIN(bugprone-easily-swappable-parameters): outputs and prereqs are both path vectors and
-// a caller that swapped them would emit an inverted rule. Measured, a swap is NOT loud: the first
-// target becomes a .proto path, Ninja's first-target comparison mismatches and short-circuits before
-// it ever validates the remaining names, so the result is the same silent rebuild-every-time as the
-// bug this order exists to prevent. What actually catches it
-// is tests/check_generate_names.sh's declared-outputs fixture, which builds a generated target
-// twice (under Ninja where available -- Make cannot see this failure) and requires the second
-// build to be a no-op. Kept as two parameters: one call site, and that fixture covers it. (The check stopped
-// suppressing this when the two stopped being passed to the same dedup helper: outputs must keep
-// their order, prerequisites may be sorted. Bracketed rather than a next-line suppression because
-// the diagnostic is reported on the second PARAMETER's line, not the declaration's first line --
-// and the marker words are deliberately not spelled out in this prose, since clang-tidy parses
-// them wherever they appear in a comment.)
+// NOLINTBEGIN(bugprone-easily-swappable-parameters): swapped outputs and prereqs would write an
+// inverted rule, which Ninja rebuilds every time without an error; the declared-outputs fixture in
+// tests/check_generate_names.sh catches that. Bracketed because the diagnostic lands on the second
+// parameter's line. clang-tidy reads its marker words anywhere in a comment, so prose here
+// mustn't spell them.
 [[nodiscard]] inline bool write_depfile(const std::filesystem::path& depfile_path,
                                         std::vector<std::filesystem::path> outputs,
                                         std::vector<std::filesystem::path> prereqs) {
@@ -565,16 +541,16 @@ inline void dedup_sorted(std::vector<std::filesystem::path>& paths) {
     std::error_code cwd_error;
     const std::filesystem::path base = std::filesystem::current_path(cwd_error);
     const auto as_target = [&](const std::filesystem::path& path) {
-        // abs/rel deliberately non-const: they are returned, and const would block the move.
+        // abs and rel aren't const: they are returned, and const would block the move.
         std::filesystem::path abs = lexically_absolute(path);
         if (cwd_error || base.empty()) {
-            return abs;  // no cwd to relativize against -- absolute is the best we can do
+            return abs;  // no cwd to relativize against, so absolute
         }
         std::filesystem::path rel = abs.lexically_relative(base);
-        // Empty (unrelatable, e.g. a different Windows drive) or escaping the build dir (a "../"
-        // prefix, i.e. OUT_DIR is outside the build tree)? Then the build tool names this out-of-tree
-        // output by its ABSOLUTE path (verified for Ninja), so emit absolute to match. Only an output
-        // UNDER the working dir gets a relative node.
+        // Empty (unrelatable, e.g. another Windows drive) or leaving the build dir (a "../" prefix,
+        // OUT_DIR outside the build tree): the build tool names such an output by its absolute
+        // path (verified for Ninja), so emit that. Only an output under the working dir gets a
+        // relative node.
         const std::string rels = rel.generic_string();
         if (rels.empty() || rels == ".." || rels.rfind("../", 0) == 0) {
             return abs;
@@ -587,12 +563,12 @@ inline void dedup_sorted(std::vector<std::filesystem::path>& paths) {
     for (std::filesystem::path& path : prereqs) {
         path = lexically_absolute(path);
     }
-    detail::dedup_keep_order(outputs);  // FIRST target must stay first -- see the helper
+    detail::dedup_keep_order(outputs);  // the first target must stay first; see the helper
     detail::dedup_sorted(prereqs);
-    // Escape per the depfile grammar GCC's -MD emits (what CMake and Ninja consume): a backslash before
-    // a space, '#', or backslash; '$' doubled. (':' is left alone -- it is the rule separator; a Windows
-    // drive-letter colon in a path is left alone too, which is correct: Ninja's depfile parser is
-    // drive-aware, and escaping it would break that, exactly as GCC/Clang -MD leave it on Windows.)
+    // Escape per the depfile grammar GCC's -MD writes, which CMake and Ninja read: a backslash
+    // before a space, '#' or backslash, and '$' doubled. ':' is the rule separator and stays. So
+    // does a Windows drive-letter colon: Ninja's depfile parser handles drive letters, escaping one
+    // would break that, and GCC and Clang -MD leave it alone on Windows too.
     const auto escape = [](const std::filesystem::path& path) {
         std::string out;
         for (const char ch : path.generic_string()) {

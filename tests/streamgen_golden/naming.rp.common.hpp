@@ -15,6 +15,15 @@ enum class E : std::int32_t {
   rp_non_exhaustive_max = INT32_MAX,
 };
 
+enum class true_ : std::int32_t {
+  T_FIRST = 0,
+  T_SAME = 0,
+  rp_known_min = 0,
+  rp_known_max = 0,
+  rp_non_exhaustive_min = INT32_MIN,
+  rp_non_exhaustive_max = INT32_MAX,
+};
+
 enum class GnuEnum : std::int32_t {
   GNU_ENUM_ZERO = 0,
   linux_ = 1,

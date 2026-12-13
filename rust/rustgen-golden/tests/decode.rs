@@ -711,6 +711,8 @@ fn field_modes_drop_raw_unknown() {
     assert_eq!(m.implicit_i(), 300);
     assert_eq!(m.self_().as_deref(), Some(&inner[..])); // raw: the exact payload bytes, not a decoded Msg
     assert!(m.has_unknown_fields());
+    // Debug prints the flag first, as the C++ dumper does, and only when it is set.
+    assert!(format!("{m:?}").starts_with("Msg { has_unknown_fields: true, "));
 
     // A dropped field present on the wire is a KNOWN field, so it must not trip the unknown bit; and
     // an absent raw field reads None.
@@ -721,6 +723,7 @@ fn field_modes_drop_raw_unknown() {
     assert_eq!(m2.implicit_i(), 1);
     assert_eq!(m2.self_(), None);
     assert!(!m2.has_unknown_fields());
+    assert!(!format!("{m2:?}").contains("has_unknown_fields"));
 
     // A KNOWN field number arriving with the WRONG wire type is skipped as known (not "unknown") --
     // so it must NOT trip has_unknown_fields() (matching C++, which flags only unrecognized numbers).

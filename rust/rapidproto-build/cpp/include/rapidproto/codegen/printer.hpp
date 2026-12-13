@@ -1,11 +1,10 @@
 #pragma once
 
-// A tiny code emitter shared by both C++ code generators: it accumulates output text,
-// tracks indentation (re-applied at the start of every line), and substitutes `$name$`
-// variables (protoc io::Printer style). `$$` emits a literal `$`. Variables come from
-// per-call inline bindings (preferred) or persistent ones set via set(); an unresolved
-// `$name$` is left verbatim so a generator bug is visible. Generator-internal — NOT part
-// of the runtime that generated code includes.
+// The text emitter all four generators write through. It accumulates output, indents every
+// non-empty line to the current level, and substitutes `$name$` variables in the style of protoc's
+// io::Printer; `$$` emits a literal `$`. A variable comes from the call's inline bindings first,
+// then from those set() made persistent. An unresolved `$name$` stays in the output, so the bug
+// shows. Not part of the runtime; rust/rapidproto-build/cpp/ carries a copy (see emit.hpp).
 
 #include <cstddef>
 #include <functional>

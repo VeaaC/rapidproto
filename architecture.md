@@ -93,7 +93,7 @@ It leaves protoc's own checks to protoc, such as duplicate field numbers, range 
 first enum value other than zero. It refuses what it couldn't generate correct code for, such
 as:
 
-- a name defined twice
+- a message or enum name defined twice
 - an extension number used twice for one extendee
 - an invalid map key type
 - an extension of a scalar or an enum
@@ -154,11 +154,11 @@ them.
 - An active [decode profile](docs/profiles.md#several-profiles-in-one-program) wraps every arena
   class in `inline namespace rp_modes_<id>`, with an id that
   [modes.hpp](include/rapidproto/arenagen/modes.hpp) computes from the profile's name and entries.
-  Passing a generated type between code built with different profiles then fails to link instead
-  of breaking the one-definition rule. [tests/arena_modes_link.sh](tests/arena_modes_link.sh)
-  links code built with two profiles and checks that it fails. The
-  [common header](docs/integration.md#the-output-directory) stays outside that namespace, which
-  lets a profiled arena header work beside the streaming header.
+  Passing a generated type between code built with different profiles then usually fails to link,
+  though some mix-ups get past the linker.
+  [tests/arena_modes_link.sh](tests/arena_modes_link.sh) links code built with two profiles and
+  checks that it fails. The [common header](docs/integration.md#the-output-directory) stays
+  outside that namespace, which lets a profiled arena header work beside the streaming header.
 - A model's output is the same bytes whether it's generated alone or beside the other.
   [tests/test_coexistence.cpp](tests/test_coexistence.cpp) and
   [tests/test_common_header.cpp](tests/test_common_header.cpp) check it.
@@ -278,7 +278,9 @@ built into [src/features.cpp](src/features.cpp).
 | `enum_type` | `OPEN` |
 | `repeated_field_encoding` | `PACKED` |
 | `message_encoding` | `LENGTH_PREFIXED` |
-| `utf8_validation` | `VERIFY`, resolved but not stored in the AST |
+
+The schema reader ignores `utf8_validation`, since the decoders never check UTF-8. It also ignores
+`json_format`, which only affects JSON.
 
 As of protobuf v35, no feature that affects decoding changes its default after 2023. Before adding
 an edition to the known list, check its defaults against this table.
@@ -386,7 +388,10 @@ Every message gets a private `rp_decode_into`, the wire loop that fills a messag
 allocated. The public `decode()` allocates the root message and calls its `rp_decode_into`
 directly. A parent's decoder reaches a sub-message's private `rp_decode_into` through the
 `arena_detail::decode_into` forwarder. All class shells come before the first `rp_decode_into`,
-which makes forward and cyclic references complete where they're used.
+which makes forward and cyclic references complete where they're used. A nested class is defined
+after the top-level class, as `class Outer::Inner`, when a member of its own stores an enclosing
+class by value (incomplete inside its own body), or stores, or names a type nested in, a class
+already moved there (`plan_class`).
 
 A field the loop threads gets its code from the threading hooks, `emit_fast_singular_value`,
 `emit_repeated_element` and their siblings. `emit_singular_arm`, `emit_repeated_arm` and
@@ -412,7 +417,7 @@ The flatten budget, `LayoutOptions::flatten_budget` in layout.hpp, is 4 decode a
 is the code one field, map field or oneof member adds to a decode body. The budget decides which
 message decoders the layout planner marks to stay out of line rather than be inlined into their
 callers. A smaller budget means less forced inlining and shorter compiles. The comment beside the
-budget explains the mechanism, the totals and the known gap. layout.cpp applies the budget.
+budget explains the mechanism and the known gap. layout.cpp applies the budget.
 Unless the budget is 0, it also marks one message in every cycle.
 
 The budget comes from a sample of eight googleapis schemas with 1 to 288 messages each,
@@ -520,6 +525,13 @@ Some features are out of scope, and some behavior differs from protobuf.
   ([docs/semantics.md](docs/semantics.md#fields-that-appear-more-than-once)).
 - Closed enums decode as open. The schema reader resolves `EnumOpenness`, but no generator reads
   it ([enums](docs/semantics.md#enums)).
+- The C++ generators write a nested message as a nested class, which can't be named before its
+  enclosing class is defined. So sibling messages that use types nested in each other, directly
+  or through a chain, have no order that compiles, and `rapidprotoc` refuses them
+  ([docs/integration.md](docs/integration.md#the-rapidprotoc-cli)). In the arena decoder the same
+  holds when one stores the other by value and the other uses a type nested in it, and when a
+  class can't be defined before or after the class it waits for, such as a message using a type
+  nested in a class that stores the message. The Rust generator handles all of these.
 - Type resolution searches scopes progressively, where protobuf binds the first name component.
   Valid input resolves the same way, and the shadowing cases protoc rejects go undiagnosed.
 - The parser accepts more than protoc. It takes `optional` and `required` in editions, and

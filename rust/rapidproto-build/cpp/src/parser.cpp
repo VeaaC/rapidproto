@@ -23,40 +23,38 @@
 #include "rapidproto/range.hpp"
 #include "rapidproto/result.hpp"
 
-// The parser is combinator-centric: each grammar production is an expression built
-// from the Range/Result combinators (alt/seq/opt/many/delimited/preceded/
-// separated_list), with the semantic action carried by map(). Concrete functions
-// appear only at the recursion points (value <-> message-literal/list <-> field),
-// because a combinator value cannot reference itself; they build and run a
-// combinator that names the others.
+// Each grammar production is an expression built from the combinators in combinators.hpp, with
+// map() carrying the semantic action. Plain functions appear where a combinator would have to
+// refer to itself (option values and literals, message bodies and the declarations nested in
+// them), at the public entry points, and at productions whose combinator type would otherwise
+// grow large (see message_element).
 //
-// Number parsing never fails on a value-range issue: an integer literal that exceeds 64-bit range
-// can only be a double-typed option written in integer form, so it becomes a double; float
-// over/underflow saturates to +/-inf or 0. Genuinely malformed literals are rejected by the lexer and
-// never reach here. Out-of-range values matter only for correctness on invalid input; the
-// conversion is always memory-safe.
+// Reading a numeric literal never fails. An integer past 64 bits can only be a double-typed option
+// written as an integer, so it becomes a double; float overflow saturates to +/-inf, underflow to
+// 0. Values are trusted to fit their option's type (architecture.md, Rules). One that doesn't comes
+// only from input protoc rejects, and may read wrong but never unsafely.
 
 namespace rapidproto {
 namespace {
 
 // --- recursion-depth guard --------------------------------------------------
-// Schema parsing is recursive descent over nested messages/groups/extends and nested option-literal
-// aggregates, both unbounded in the input. A pathologically nested hand-written schema would
-// overflow the stack, so cap the recursion depth and fail cleanly instead. The safety floor is
-// unconditional: the parser must never crash, even on input protoc would reject. The cap is well
-// above any real schema (real nesting is single digits) yet kept low enough to stay within a small
-// thread stack -- the combinator frames are heavy, so it is deliberately conservative.
+// The parser recurses for nested messages, groups and extends and for nested option literals,
+// which the input can nest without bound. Past kMaxParseDepth levels the parse fails with an error
+// instead of overflowing the stack, even on input protoc would reject.
+//
+// Every later walk that recurses into nested messages or literals relies on this cap. The
+// combinator frames are large, and the cap stays low enough for a small thread stack.
 constexpr int kMaxParseDepth = 50;
 
-// Recursion depth for the active parse, as a function-local thread_local: kept out of namespace scope,
-// and per-thread so concurrent parses on different threads don't interfere. Balanced by DepthGuard.
+// The nesting depth of the active parse. thread_local, so parses on different threads don't
+// interfere; DepthGuard keeps it balanced.
 int& parse_depth() {
     thread_local int depth = 0;
     return depth;
 }
 
-// RAII depth counter: increments on construction, decrements on every return (success or failure), so
-// the count tracks live nesting even across the combinators' backtracking.
+// RAII depth counter: increments on construction and decrements on every return, success or
+// failure, so the count tracks live nesting even across the combinators' backtracking.
 class DepthGuard {
 public:
     DepthGuard() : m_within(++parse_depth() <= kMaxParseDepth) {}
@@ -71,14 +69,10 @@ private:
     bool m_within;
 };
 
-// A committed ("fatal") too-deeply-nested parse error at the current position; fatal so the
-// backtracking combinators propagate it instead of trying sibling alternatives.
-//
-// Offset 0, not the token's byte_offset: a parser reports failures RELATIVE to the range it was
-// given (see combinators.hpp), and every caller checks the depth before consuming anything, so the
-// offending token is that range's first. The sequential combinators lift it on the way out. Storing
-// a byte offset here put a byte count where the resolver reads a token index, which landed the
-// diagnostic in the wrong column and, on a large file, past EOF.
+// The too-deep error, fatal so the backtracking combinators propagate it instead of trying other
+// branches. Its offset is 0: a parser reports positions relative to its input (combinators.hpp),
+// and every guard runs before consuming, so the offending token is the first one. The combinators
+// lift the offset on the way out. tests/test_resolver.cpp checks where the diagnostic lands.
 Error too_deep() {
     Error error{0, "nesting depth exceeds the limit of " + std::to_string(kMaxParseDepth)};
     error.fatal = true;
@@ -91,8 +85,8 @@ bool is_keyword(TokenKind k) {
     return k >= TokenKind::KwSyntax && k <= TokenKind::KwNan;
 }
 
-// A name position accepts an identifier or a keyword (proto allows keywords as
-// names — e.g. a field named `message`).
+// A name position accepts an identifier or a keyword, since protobuf allows keywords as names (a
+// field named `message`).
 bool is_name_token(const Token& t) {
     return t.kind == TokenKind::Identifier || is_keyword(t.kind);
 }
@@ -113,6 +107,10 @@ std::string unexpected_token(Range<Token> in) {
 // parse_depth. When the parse fails, a construct the combinators backed out of often got farther
 // than the token the error is finally raised at: `int32 = 1;` stops at '=', but the message body
 // then fails at 'int32', a token that is fine. parse_file reports the farthest position instead.
+//
+// Only parse_file resets and reads it. Another parse_* entry point leaves it pointing into its
+// input, which is harmless: token() never dereferences it, only compares it with std::less and
+// overwrites it, and the next parse_file resets it.
 const Token*& farthest_failure() {
     thread_local const Token* at = nullptr;
     return at;
@@ -197,22 +195,11 @@ OptionValue make_int(std::string_view text, bool negative) {
     return OptionValue{mag};
 }
 
-// `text` is a lexer-validated float token; it is also reached by an over-2^64 integer literal,
-// including hex form -- protoc-invalid input, where the two stdlibs legitimately differ (libc++
-// accumulates the 0x form and strtod reads a hex float; libstdc++ stops at the 'x' and yields
-// 0; any finite value is acceptable there). ONE parse for every platform: an istringstream
-// pinned to the classic ("C") locale. That IS locale-proof -- both libstdc++ and libc++
-// implement num_get's float conversion via strtod_l with their cached C locale, so no host
-// setlocale can reach it -- where floating-point from_chars is unavailable on Apple's shipped
-// libc++ (upstream only since LLVM 20, and availability-gated on macOS). What is NOT portable
-// is the failbit: libc++ raises it whenever strtod reports ERANGE, which glibc/BSD also do for
-// representable SUBNORMALS -- while storing the correctly rounded value regardless (measured on
-// macOS CI: trusting fail() flattened a valid "5e-324" to 0). So the value is read and the flag
-// is consulted only for OVERFLOW, where libstdc++ stores max() with failbit (its LWG-23
-// resolution -- the deviation) rather than the inf that [facet.num.get.virtuals] otherwise
-// implies and libc++ stores; `v >= max()` catches both. Underflow stores 0 -- with failbit on
-// libc++, without on libstdc++ -- correct either way. Bit-exact edges incl. the subnormal are
-// pinned in test_parser_options, which every CI platform runs.
+// Reads a float token, or an integer literal past 64 bits; a hex or octal one comes out wrong, but
+// only input protoc rejects has those. An istringstream in the classic locale ignores the host's
+// setlocale, and floating-point from_chars isn't available on every macOS target. failbit counts
+// only on overflow, where libstdc++ stores max() and libc++ inf, because libc++ also sets it for a
+// subnormal it read correctly. tests/test_parser_options.cpp pins the edges, 5e-324 included.
 OptionValue make_float(std::string_view text, bool negative) {
     std::istringstream stream{std::string(text)};
     stream.imbue(std::locale::classic());
@@ -337,7 +324,8 @@ auto compact_option() {
 
 // --- recursive grammar points (definitions) --------------------------------
 
-// ScalarValue = signed number | StringLit | identifier
+// ScalarValue = ["-"|"+"] number | StringLit | identifier. A sign goes only before a number, so
+// `-someident` is refused.
 Result<Parsed<OptionValue, Token>> parse_scalar(Range<Token> in) {
     return alt(
         map(seq(opt(sign_token()), number_token()),
@@ -362,7 +350,8 @@ Result<Parsed<std::vector<OptionNameComponent>, Token>> parse_option_name(Range<
         })(in);
 }
 
-// MsgField value: ":" Value | MessageLiteral | ListOfMessages (colon optional for the latter two)
+// MsgField value: ":" Value | MessageLiteral | ListOfMessages. Any list literal passes without the
+// colon here, though the spec allows that only for a list of messages.
 Result<Parsed<OptionValue, Token>> parse_field_value(Range<Token> in) {
     return alt(
         preceded(kind(TokenKind::Colon), parse_value),
@@ -406,11 +395,10 @@ Result<Parsed<ListLiteral, Token>> parse_list_literal(Range<Token> in) {
 
 // --- enums ------------------------------------------------------------------
 
-// Interpret a (sign-stripped) integer literal as an int32 enum/field number. Like the option
-// helpers, this never fails: for valid input the literal is well-formed and in int32 range. An
-// out-of-range magnitude (beyond uint64, or outside int32 once signed) silently yields an unspecified
-// in-range value rather than erroring: a value-range concern for invalid input only, and
-// memory-safe.
+// An enum value or field number as an int32, from a sign-stripped integer literal. Never fails: a
+// magnitude past uint64, or outside int32 once signed, gives some in-range value without an error,
+// which only input protoc rejects can cause. Field numbers come through here too, so a number of 0,
+// a negative one or one past 2^29-1 isn't caught.
 std::int32_t parse_int32(std::string_view text, bool negative) {
     const auto [base, digits] = split_int_literal(text);
     std::uint64_t mag = 0;
@@ -443,9 +431,9 @@ auto signed_int() {
     });
 }
 
-// Range = ["-"] intLit [ "to" ( ["-"] intLit | "max" ) ]; `max` -> the given sentinel.
-// Function boundary: reserved_range appears twice inside both parse_reserved and
-// extension_range, so its signed_int/kind chain otherwise re-spells into every enclosing name.
+// Range = ["-"] intLit [ "to" ( ["-"] intLit | "max" ) ]; `max` gives `max_sentinel`.
+// A plain function, since parse_reserved and extension_range each use it twice; message_element
+// says why that matters.
 Result<Parsed<NumberRange, Token>> reserved_range(Range<Token> in, std::int32_t max_sentinel) {
     auto bound =
         alt(map(kind(TokenKind::KwMax), [max_sentinel](const Token&) { return max_sentinel; }),
@@ -457,7 +445,7 @@ Result<Parsed<NumberRange, Token>> reserved_range(Range<Token> in, std::int32_t 
         return range;
     })(in);
 }
-// The lambda-wrapped spelling that combinator call sites consume.
+// The same, as a parser with `max_sentinel` bound, for combinator call sites.
 auto reserved_range(std::int32_t max_sentinel) {
     return [max_sentinel](Range<Token> in) { return reserved_range(in, max_sentinel); };
 }
@@ -510,8 +498,8 @@ auto visibility_modifier() {
                    map(kind(TokenKind::KwLocal), [](const Token&) { return Visibility::Local; })));
 }
 
-// One enum body element. `option`/`reserved` are matched before a bare value so those
-// keywords aren't mistaken for value names. monostate represents an empty ";".
+// One enum body element. `option` and `reserved` are tried before a value, which commits after its
+// name, so those keywords aren't read as value names. monostate is an empty ";".
 using EnumElement = std::variant<EnumValueNode, Option, ReservedNode, std::monostate>;
 
 auto enum_body() {
@@ -558,7 +546,7 @@ auto type_name() {
     });
 }
 
-// A field/map number: a positive int literal (no sign).
+// A field or map number: an int literal without a sign.
 auto field_number() {
     return map(kind(TokenKind::IntLiteral),
                [](const Token& t) { return parse_int32(t.text, false); });
@@ -577,14 +565,14 @@ RepeatedEncoding default_repeated_encoding(std::string_view type, SyntaxLevel sy
     if (type == "string" || type == "bytes") {
         return RepeatedEncoding::Expanded;  // length-delimited, never packable
     }
-    // Packable scalars and user types alike, since the type kind isn't known yet: type resolution
-    // puts message types back to Expanded, and an enum keeps the default. proto3 + editions
-    // default packed (editions refined by the feature pass); proto2 expanded.
+    // Scalars and user types alike, since the type kind isn't known yet: type resolution puts
+    // message fields back to Expanded, and an enum keeps the default. proto3 and editions default
+    // to packed (the feature pass refines editions), proto2 to expanded.
     return syntax == SyntaxLevel::Proto2 ? RepeatedEncoding::Expanded : RepeatedEncoding::Packed;
 }
 
-// Build a FieldNode, normalizing presence/repeated-encoding from cardinality + syntax.
-// Explicit `[packed]` overrides and editions feature refinement happen in later passes.
+// Build a FieldNode, setting presence and repeated encoding from the label and the syntax.
+// `[packed]` and the editions features are applied by later passes.
 FieldNode build_field(std::optional<Cardinality> card, std::string type, std::string_view name,
                       std::int32_t number, std::optional<std::vector<Option>> options,
                       SyntaxLevel syntax) {
@@ -611,9 +599,8 @@ FieldNode build_field(std::optional<Cardinality> card, std::string type, std::st
     return field;
 }
 
-// One oneof field: TypeName ident "=" intLit [CompactOptions] ";" (always explicit presence).
-// Function boundary: the type_name/field_number chain stays local instead of re-spelling into
-// oneof_body's alt names.
+// One oneof field: TypeName ident "=" intLit [CompactOptions] ";", always with explicit presence.
+// A plain function, for the reason given at message_element.
 Result<Parsed<FieldNode, Token>> oneof_field(Range<Token> in) {
     return map(seq(type_name(), name_token(), cut(kind(TokenKind::Equals)), cut(field_number()),
                    opt(parse_compact_options), cut(kind(TokenKind::Semicolon))),
@@ -632,9 +619,6 @@ Result<Parsed<FieldNode, Token>> oneof_field(Range<Token> in) {
 }
 
 // --- messages / groups / extend / file --------------------------------------
-// The parsers below are combinator-based recursive descent over nested messages / groups / extend
-// bodies. Recursion depth is bounded by the DepthGuard at each body/aggregate entry (see
-// kMaxParseDepth): a pathologically nested schema fails cleanly instead of overflowing the stack.
 
 std::string to_lower(std::string_view text) {
     std::string out(text);
@@ -665,8 +649,8 @@ struct ExtendBundle {
     std::vector<MessageNode> group_messages;
 };
 
-// Likewise for a oneof: protoc accepts `group` as a oneof member, and the synthesized message
-// belongs to the ENCLOSING message (a oneof is not a scope), while the field joins the oneof.
+// The same for a oneof. protoc accepts a `group` member, whose field joins the oneof while its
+// synthesized message belongs to the enclosing message, because a oneof is not a scope.
 struct OneofBundle {
     OneofNode node;
     std::vector<MessageNode> group_messages;
@@ -690,10 +674,8 @@ OneofBundle assemble_oneof(std::string_view name, std::vector<OneofElement>& ele
     return bundle;
 }
 
-// A real struct, not a `using` alias: an alias would mangle as the spelled-out variant (~1 KB)
-// inside every symbol that mentions MessageElement -- notably assemble_message's visitor lambdas,
-// whose names embed the enclosing signature. The wrapper mangles as its 14-char name; visit()
-// goes through the .v member.
+// A struct rather than a `using` alias, which would mangle as the whole variant inside every
+// symbol that mentions it, such as assemble_message's visitor lambdas. visit() goes through `.v`.
 struct MessageElement {
     std::variant<FieldNode, MapFieldNode, OneofBundle, EnumNode, MessageNode, ReservedNode,
                  ExtensionRangeNode, ExtendBundle, Option, GroupDecl, std::monostate>
@@ -710,9 +692,7 @@ Result<Parsed<OneofBundle, Token>> parse_oneof(Range<Token> in, const ParseConte
 Result<Parsed<ExtendBundle, Token>> parse_extend(Range<Token> in, const ParseContext& ctx);
 
 // ExtensionRangeDecl = "extensions" Range { "," Range } [CompactOptions] ";"
-// Function boundary: this was message_element's one combinator-typed branch, and its type chain
-// (reserved_range -> signed_int -> kind) was re-spelled into every level of the enclosing alt's
-// instantiation names.
+// A plain function, for the reason given at message_element.
 Result<Parsed<ExtensionRangeNode, Token>> extension_range(Range<Token> in) {
     auto ranges =
         map(seq(reserved_range(kMaxMessageFieldNumber),
@@ -768,11 +748,7 @@ MessageNode assemble_message(std::string_view name, std::vector<MessageElement>&
 }
 
 // OneofDecl = "oneof" ident "{" { OptionDecl | OneofFieldDecl | OneofGroupDecl } "}"
-// The oneof forms are RESTRICTED versions of the message-scope ones: the spec subtracts the
-// cardinality keywords from a oneof field's leading identifier, and OneofGroupDecl has no
-// cardinality slot at all -- which is what oneof_element enforces.
-// Internal, like parse_extend: it yields a bundle, because a `group` member synthesizes a message
-// that belongs to the ENCLOSING message rather than to the oneof.
+// Returns a OneofBundle, so a group member's message can go to the enclosing message.
 Result<Parsed<OneofBundle, Token>> parse_oneof(Range<Token> in, const ParseContext& ctx) {
     return map(
         seq(
@@ -781,27 +757,24 @@ Result<Parsed<OneofBundle, Token>> parse_oneof(Range<Token> in, const ParseConte
         [](auto parts) { return assemble_oneof(std::get<1>(parts).text, std::get<3>(parts)); })(in);
 }
 
-// One oneof body element. A oneof member never carries a cardinality label -- the spec forbids it
-// syntactically, and protoc says "Fields in oneofs must not have labels" -- which is why oneof_field
-// has no `cardinality()` to match. The group branch has to refuse one explicitly, because
-// parse_group accepts a label at message scope (where the spec in fact REQUIRES one).
+// One oneof body element. A member can't have a label: the spec has no slot for one, and protoc
+// says "Fields in oneofs must not have labels". The check runs before every branch, since
+// parse_group accepts a label and oneof_field would read `optional` as the type name and then
+// fail at the field name with a less useful error.
 Result<Parsed<OneofElement, Token>> oneof_element(Range<Token> in, const ParseContext& ctx) {
     if (!in.empty() &&
         (in.front().kind == TokenKind::KwRequired || in.front().kind == TokenKind::KwOptional ||
          in.front().kind == TokenKind::KwRepeated)) {
-        // Offset 0 = "at the first token of `in`", the library's relative convention: `many` and
-        // `seq` lift it by their own base as it propagates (see combinators.hpp). Fatal so the
-        // enclosing `many` propagates it instead of quietly ending the body, which would report
-        // `unexpected 'optional'` at the same token and throw the diagnostic away.
+        // Offset 0 is the label, the first token of `in`; the enclosing combinators lift it.
+        // Fatal so oneof_body's many() propagates it instead of ending the body, which would
+        // report `unexpected 'optional'` at the same token and lose this message.
         Error error{0, "a oneof member must not have a label (required/optional/repeated)"};
         error.fatal = true;
         return error;
     }
-    // No empty-statement branch: the spec gives OneofElement no EmptyDecl alternative, unlike
-    // MessageElement, and protoc agrees ("Expected type name."). An empty BODY is still accepted:
-    // the grammar admits it (`{ OneofElement }` allows zero), and the spec's prose rule that "a
-    // oneof must contain at least one field or group" is one we knowingly do not enforce -- a
-    // semantic check that costs a schema nothing to get right and protoc already makes.
+    // No empty-statement branch: the spec's OneofElement has no EmptyDecl, unlike MessageElement,
+    // and protoc rejects a stray ";" ("Expected type name."). An empty body passes, as the grammar
+    // allows, although the spec's prose requires at least one member; protoc checks that.
     return alt(map(parse_option_decl, [](Option o) { return OneofElement{std::move(o)}; }),
                map([ctx](Range<Token> i) { return parse_group(i, ctx); },
                    [](GroupDecl g) { return OneofElement{std::move(g)}; }),
@@ -814,10 +787,13 @@ Result<Parsed<std::vector<OneofElement>, Token>> oneof_body(Range<Token> in,
 }
 
 // One message body element. Keyword-led declarations come before parse_field, and group before
-// field, per the alt-ordering contract (parse_field fatally commits after a leading keyword type).
-// A plain function, not an `auto` combinator: this is a composition HUB, and returning the alt's
-// type would re-spell the entire subtree's template name into every enclosing instantiation
-// (megabyte symbols, gigabytes of .debug_str). The function boundary erases it.
+// field (see parse_field).
+//
+// A plain function rather than an `auto` combinator. message_body's many() sees only the
+// function's signature. Returned as a combinator, the alt's type would spell out every branch's
+// combinator chain, and every template instantiation built around it would repeat that type in its
+// name, bloating symbol names and debug info. The other plain functions in this file that exist for
+// this reason refer here.
 Result<Parsed<MessageElement, Token>> message_element(Range<Token> in, const ParseContext& ctx) {
     return alt(
         map(parse_option_decl, [](Option o) { return MessageElement{std::move(o)}; }),
@@ -851,10 +827,9 @@ Result<Parsed<std::vector<MessageElement>, Token>> message_body(Range<Token> in,
 }
 
 // GroupDecl = [Cardinality] "group" Ident "=" intLit [CompactOptions] "{" { MessageElement } "}".
-// The spec makes the cardinality MANDATORY at message/extend scope; accepting it as optional is a
-// deliberate superset (protoc rejects the bare form). Inside a oneof there is none, and the caller
-// enforces that. Also superset: the spec requires the group name to start uppercase.
-// Synthesized into a nested message (named as written) + an is_group field (lowercased name).
+// Accepts more than the spec and protoc: the label may be missing outside a oneof, the name may
+// start lowercase, and any syntax may use a group. oneof_element refuses a label. Produces a nested
+// message named as written and an is_group field with the name lowercased.
 Result<Parsed<GroupDecl, Token>> parse_group(Range<Token> in, const ParseContext& ctx) {
     const SyntaxLevel syntax = ctx.syntax_level;
     return map(
@@ -878,17 +853,13 @@ Result<Parsed<GroupDecl, Token>> parse_group(Range<Token> in, const ParseContext
         })(in);
 }
 
-// One extend body element: FieldDecl | GroupDecl | OptionDecl | ";".
+// One extend body element: a field or a group.
 using ExtendElement = std::variant<FieldNode, GroupDecl>;
 
-// ExtensionElement = ExtensionFieldDecl | GroupDecl -- the ONLY element list in the grammar with
-// neither OptionDecl nor EmptyDecl (message/enum/service/method/file carry both; oneof the first).
-// That is deliberate on the spec's part, not an omission: ExtensionFieldDeclIdentifier subtracts
-// only `optional`/`required`/`repeated`, NOT `option` -- which MessageFieldDeclIdentifier and
-// OneofFieldDeclIdentifier both do subtract. So in an extend body `option` is a legal extension
-// field TYPE name, and an OptionDecl branch here did worse than widen the grammar: it swallowed the
-// grammar-legal `extend M { option x = 100; }` as an option declaration instead of a field.
-// Function boundary for the same reason as message_element: a hub's type must not leak upward.
+// ExtensionElement = ExtensionFieldDecl | GroupDecl, with no OptionDecl and no empty statement.
+// The spec lets an extension field's type be named `option`, so `option x = 100;` here is a field,
+// which an OptionDecl branch would take instead. tests/test_parser_messages.cpp pins both rules.
+// A plain function, for the reason given at message_element.
 Result<Parsed<ExtendElement, Token>> extend_element(Range<Token> in, const ParseContext& ctx) {
     return alt(map([ctx](Range<Token> i) { return parse_group(i, ctx); },
                    [](GroupDecl g) { return ExtendElement{std::move(g)}; }),
@@ -986,7 +957,7 @@ auto package_decl() {
                [](auto parts) { return PackageName{std::move(std::get<0>(parts))}; });
 }
 
-// SkippedServiceDecl = "service" ident BalancedBraces  (consumed and DROPPED)
+// SkippedServiceDecl = "service" ident BalancedBraces, read and dropped
 auto service_decl() {
     return map(seq(kind(TokenKind::KwService), cut(name_token()), cut(balanced_braces)),
                [](const auto&) { return std::monostate{}; });
@@ -1019,7 +990,7 @@ auto syntax_decl() {
 using FileElement = std::variant<ImportNode, PackageName, Option, MessageNode, EnumNode,
                                  ExtendBundle, std::monostate>;
 
-// Function boundary for the same reason as message_element: a hub's type must not leak upward.
+// A plain function, for the reason given at message_element.
 Result<Parsed<FileElement, Token>> file_element(Range<Token> in, const ParseContext& ctx) {
     return alt(map(parse_option_decl, [](Option o) { return FileElement{std::move(o)}; }),
                map(import_decl(), [](ImportNode i) { return FileElement{std::move(i)}; }),
@@ -1096,13 +1067,14 @@ Result<Parsed<EnumNode, Token>> parse_enum(Range<Token> in, const ParseContext& 
                })(in);
 }
 
-// FieldDecl = [Cardinality] TypeName ident "=" intLit [CompactOptions] ";". The "= number"
-// is folded into one tuple slot with preceded() so each element below is meaningful.
+// FieldDecl = [Cardinality] TypeName ident "=" intLit [CompactOptions] ";". The "= number" is
+// folded into one tuple slot with preceded(), and the "=" takes no slot of its own.
 //
-// ORDERING CONTRACT: parse_field consumes a leading keyword as a type name, then commits (cut)
-// at "=". So in any enclosing alt it MUST come AFTER every keyword-led declaration (option, map,
-// oneof, reserved, extensions, extend, message, enum, group). A `group` is byte-for-byte a field
-// up to "= number", so group MUST be tried before field. (See enum_body for the same discipline.)
+// Ordering: parse_field reads a leading keyword as a type name and commits at "=". In any alt it
+// has to come after every keyword-led declaration (option, map, oneof, reserved, extensions,
+// extend, message, enum, group). A group looks like a field up to "= number" and then fails
+// parse_field fatally at its "{", which is why group goes first. enum_body orders its branches
+// the same way.
 Result<Parsed<FieldNode, Token>> parse_field(Range<Token> in, const ParseContext& ctx) {
     const SyntaxLevel syntax = ctx.syntax_level;
     return map(seq(opt(cardinality()), type_name(), name_token(),
@@ -1118,10 +1090,8 @@ Result<Parsed<FieldNode, Token>> parse_field(Range<Token> in, const ParseContext
 }
 
 // MapFieldDecl = "map" "<" KeyType "," TypeName ">" ident "=" intLit [CompactOptions] ";". Each
-// punctuation token is folded into the preceding meaningful element via preceded(). KeyType is
-// parsed as an arbitrary type_name (not the spec's restricted integral/bool/string set); key-type
-// validity is checked later in analysis (resolve_map), not here; the parser does no semantic
-// checks.
+// punctuation token but the final ";" is folded with preceded() into the element after it. KeyType
+// is read as any type name; resolve_map checks it.
 Result<Parsed<MapFieldNode, Token>> parse_map_field(Range<Token> in) {
     return map(seq(preceded(seq(kind(TokenKind::KwMap), cut(kind(TokenKind::LAngle))),
                             cut(type_name())),                                   // key

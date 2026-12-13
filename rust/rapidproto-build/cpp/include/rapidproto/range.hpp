@@ -29,54 +29,45 @@ public:
     constexpr Range(const T* first, const T* last) noexcept
         : m_data(first), m_size(static_cast<std::size_t>(last - first)) {}
 
-    // From a C array. Matches std::span semantics: extent is N, so for a string
-    // literal this INCLUDES the trailing '\0'. Prefer the string/string_view
-    // constructors when you want character-exact bounds.
-    // The C-array reference parameter is the point: how a span deduces a literal's extent.
+    // From a C array, like std::span: the extent is N, so a string literal's trailing '\0' is
+    // included. Use the string or string_view constructor for character-exact bounds. Only a
+    // reference to a C array lets N be deduced.
     template <std::size_t N>
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays)
     constexpr Range(const T (&arr)[N]) noexcept : m_data(arr), m_size(N) {}
 
     Range(const std::vector<T>& vec) noexcept : m_data(vec.data()), m_size(vec.size()) {}
 
-    // Char-only conveniences. The parameter types are concrete (std::string /
-    // std::string_view), so U is NOT deduced from the argument — the gate keys on
-    // the class parameter T. Range<NonChar> therefore cleanly does not advertise
-    // these (is_constructible is correctly false), instead of selecting them and
-    // hard-erroring in the body.
+    // Char-only conveniences. U defaults to T and isn't deduced from the concrete parameter type,
+    // so for a non-char T these constructors drop out of overload resolution and is_constructible
+    // is false, where they would otherwise be selected and fail in the body. tests/test_range.cpp
+    // checks it.
     template <typename U = T, std::enable_if_t<std::is_same_v<U, char>, int> = 0>
     Range(const std::string& str) noexcept : m_data(str.data()), m_size(str.size()) {}
 
     template <typename U = T, std::enable_if_t<std::is_same_v<U, char>, int> = 0>
     constexpr Range(std::string_view str) noexcept : m_data(str.data()), m_size(str.size()) {}
 
-    // Reject obviously-dangling construction from owning temporaries: the viewed
-    // buffer would die at the end of the full-expression. (A string_view temporary
-    // owns nothing, so that path stays allowed.)
+    // No construction from an owning temporary, whose buffer would die at the end of the
+    // full-expression. A string_view temporary owns nothing, so it stays allowed.
     Range(std::vector<T>&&) = delete;
     template <typename U = T, std::enable_if_t<std::is_same_v<U, char>, int> = 0>
     Range(std::string&&) = delete;
 
-    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic): Range IS the bounds-checked
-    // span abstraction the guideline says to reach for -- pointer math is its implementation.
+    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic): Range stands in for the span
+    // type the guideline recommends, and pointer math is how it's implemented.
     [[nodiscard]] constexpr const_iterator begin() const noexcept { return m_data; }
     [[nodiscard]] constexpr const_iterator end() const noexcept { return m_data + m_size; }
     [[nodiscard]] constexpr std::size_t size() const noexcept { return m_size; }
     [[nodiscard]] constexpr bool empty() const noexcept { return m_size == 0; }
     [[nodiscard]] constexpr const T* data() const noexcept { return m_data; }
 
-    // Precondition: i < size(). front() requires !empty().
+    // Precondition: i < size(). front() requires !empty(). Neither checks bounds.
     //
-    // The pragma answers GCC 13's -Wdangling-reference, which fires on `f()[i]` / `f().front()`
-    // whenever f() returns a Range by value: it assumes a reference returned from a call on a
-    // temporary points INTO that temporary. It does not -- a Range never owns what it views, so the
-    // element outlives it (and construction from an owning temporary is deleted above). GCC honours
-    // the warning being disabled at the callee's declaration, which covers every call site.
-    //
-    // Scoped to GCC 13 EXACTLY. GCC 14 already exempts Range on its own (reference_like_class_p
-    // treats a class with a pointer member as reference-like), so there suppressing would buy no
-    // false positive and would cost the true ones -- a Range over a container owned by a temporary
-    // is a real use-after-free that 14 still reports.
+    // GCC 13's -Wdangling-reference fires on `f()[i]` and `f().front()` when f() returns a Range,
+    // though the element lives in the viewed buffer rather than in the Range. Disabling it at these
+    // declarations covers every call site. GCC 14 treats Range as a view on its own and still
+    // reports a Range over a container owned by a temporary, so the pragma is for GCC 13 only.
 #if defined(__GNUC__) && !defined(__clang__) && !defined(__NVCOMPILER) && __GNUC__ == 13
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdangling-reference"

@@ -248,7 +248,7 @@ pub mod arena {
 
         #[inline(always)]
         #[doc(hidden)]
-        pub(in crate::nestenum::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Inner<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+        pub(in crate::nestenum::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Inner<'a>>, rp_body: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
           if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
             return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
           }
@@ -408,15 +408,6 @@ pub mod arena {
           i: rp_field_2,
           rp_presence,
         }))
-      }
-
-      #[inline(always)]
-      pub(in crate::nestenum::arena) fn rp_default() -> Self {
-        Outer {
-          k: crate::nestenum::common::ne::outer::Kind(0),
-          i: <crate::nestenum::arena::ne::outer::Inner<'a>>::rp_default(),
-          rp_presence: 0,
-        }
       }
     }
   }

@@ -1,10 +1,9 @@
 #pragma once
 
-// Import resolver: given an entry .proto file, read and parse it and all transitive
-// imports, returning the file set in topological order (dependencies before
-// dependents). Imports are looked up in the configured include paths first, then the
-// embedded well-known types. Import cycles, missing imports, and parse errors are
-// reported as errors.
+// Import resolver: reads and parses the entry .proto files and all their transitive imports, and
+// returns the file set in dependency order, imports first. An import is looked up in the include
+// paths, or through `source_provider` when one is set, and then among the embedded well-known
+// types. An import cycle, a missing import or a parse error fails the resolve.
 
 #include <cstddef>
 #include <functional>
@@ -24,18 +23,17 @@ struct ResolverConfig {
     using SourceProvider = std::function<std::optional<std::string>(const std::string&)>;
 
     std::vector<std::string> include_paths;  // searched in order for imports
-    bool use_wellknown = true;               // fall back to embedded WKTs after include paths
-    // In-memory source override, for a host that sends the sources (the request-frame front-end,
-    // native or wasm): when set, every source is read through this -- the entry by the name it was
-    // given, each import by its canonical path -- instead of the disk, and `include_paths` is
-    // ignored. The embedded well-known types are still consulted as a fallback, so a provider need
-    // not carry them. Returns the file's text, or nullopt if it has no such file (resolution then
-    // falls back to the WKTs, or reports the import as not found, exactly as the disk path would).
+    bool use_wellknown = true;  // fall back to embedded WKTs after the include paths or provider
+    // In-memory sources, for a host that sends them (the Rust generator's request frame, native or
+    // wasm). When set, every source is read through it instead of the disk, and `include_paths` is
+    // ignored. An entry is read by the name it was given, an import by its canonical path. The
+    // embedded well-known types are still the fallback, so a provider needn't carry them. Returns
+    // the file's text, or nullopt if it has no such file; resolution then goes on as it would from
+    // the disk, to the well-known types or a not-found error.
     //
-    // Contract: imports are looked up by their canonical path (canonical_import_path), but an ENTRY
-    // is looked up verbatim by the name it was given (no filesystem canonicalization runs). So the
-    // host must pass an entry under the SAME name any importer would use for it -- otherwise the same
-    // file resolves twice (once as the entry, once as the import) and its types collide downstream.
+    // An entry name isn't canonicalized, so the host must pass an entry under the name an importer
+    // would use for it. Otherwise the file resolves twice, as entry and as import, and its types
+    // collide.
     SourceProvider source_provider;
 };
 
@@ -44,12 +42,10 @@ struct ResolvedFileSet {
     std::unordered_map<std::string, std::size_t> file_index;  // canonical name -> index in `files`
 };
 
-// Resolve `entry_file` (read directly from disk) and its transitive imports, registering every
-// loaded file in `sources` (an entry under the name it was given, an import under its import path)
-// so a returned Error -- which carries a SourceId + byte offset -- can be rendered as
-// `file:line:col` (see render_error). `sources` is populated even on failure (the file the error
-// points into is registered before the error is produced), so the caller can render the error
-// after a non-ok return.
+// Resolves `entry_file` and its transitive imports, registering every loaded file in `sources`
+// (an entry under the name it was given, an import under its import path) so render_error can
+// print a returned Error as `file:line:col`. A file is registered before it is parsed, so the
+// caller can render an error from a failed resolve too.
 Result<ResolvedFileSet> resolve(const std::string& entry_file, const ResolverConfig& config,
                                 SourceRegistry& sources);
 
@@ -57,10 +53,10 @@ Result<ResolvedFileSet> resolve(const std::string& entry_file, const ResolverCon
 // discarded). Errors still carry their message; only the file:line:col rendering is unavailable.
 Result<ResolvedFileSet> resolve(const std::string& entry_file, const ResolverConfig& config);
 
-// Resolve MANY entries into ONE union set (a batch generation): entries visit in argument order,
-// and a file reached twice -- listed twice, or listed and also imported by another entry --
-// resolves once (canonical-name identity), so shared imports parse once and the whole batch
-// shares one topological order. A one-entry batch is identical to the single-entry overloads.
+// Resolves several entries into one set, for a batch generation. Entries are visited in argument
+// order, and a file reached twice (listed twice, or listed and imported by another entry) resolves
+// once by its canonical name, so shared imports parse once and the batch has one dependency order.
+// A one-entry batch gives the same result as the single-entry overloads.
 Result<ResolvedFileSet> resolve(const std::vector<std::string>& entry_files,
                                 const ResolverConfig& config, SourceRegistry& sources);
 
@@ -69,7 +65,7 @@ Result<ResolvedFileSet> resolve(const std::vector<std::string>& entry_files,
 // visibility lookup so both agree on file identity.
 std::string canonical_import_path(const std::string& import_path);
 
-// The canonical key for an ENTRY given as a disk path: its import path relative to the first
+// The canonical key for an entry given as a disk path: its import path relative to the first
 // include path containing it (so an entry that is also imported maps to the same key), else the
 // path made absolute. The CLI uses it to match entries against a batch's resolved files.
 std::string canonical_entry_name(const std::string& entry,

@@ -58,4 +58,15 @@ enum class Tag : std::int32_t {
 };
 }  // namespace CousinB
 
+namespace Right {
+enum class Side : std::int32_t {
+  LOW = 0,
+  HIGH = 1,
+  rp_known_min = 0,
+  rp_known_max = 1,
+  rp_non_exhaustive_min = INT32_MIN,
+  rp_non_exhaustive_max = INT32_MAX,
+};
+}  // namespace Right
+
 }  // namespace pfx::common::xr

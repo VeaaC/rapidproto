@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -35,10 +36,9 @@ using codegen::relative_type_name;
 
 // ── small string helpers ─────────────────────────────────────────────────────────────────────────
 
-// A proto numeric/bool scalar keyword -> its C++ storage type, from the shared codegen table. Callers
-// reach this only after classifying the field as a numeric scalar (string/bytes become ArenaString;
-// enum/message route elsewhere), so the lookup resolves; the keyword echo is a defensive fallback that
-// keeps a malformed schema from yielding an empty type rather than relying on a debug-only assert.
+// A numeric or bool scalar keyword's C++ storage type, from the shared codegen table. Callers pass
+// only those keywords (string and bytes become ArenaString, enums and messages go elsewhere); any
+// other keyword comes back unchanged rather than as an empty type.
 std::string cpp_scalar(std::string_view type) {
     const std::string_view cpp = codegen::cpp_numeric_type(type);
     return std::string(cpp.empty() ? type : cpp);
@@ -80,10 +80,6 @@ std::string bit_test(const std::string& mask, const MessageLayout& layout, int b
 
 // ── type-name helpers ────────────────────────────────────────────────────────────────────────────
 
-// SynthNames (the deduped <Oneof> visit-tag / <Map>Entry / has_unknown_fields identifiers) is declared
-// in rapidproto/arenagen/generator.hpp so the debug dumper names the SAME deduped identifiers this
-// header emits. build_synth_names() is defined below; synth_for_message() stays file-local.
-
 // Refs to long-lived inputs; Emit is a short-lived, non-copied bundle threaded through emission.
 struct Emit {
     // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
@@ -98,16 +94,16 @@ std::string member_id(const Emit& emit, const MemberPlan& m) {
     return m.field != nullptr ? emit.names.local.at(m.field) : emit.names.local.at(m.map_field);
 }
 
-// The private storage member for a field/map node -- deduped in the class scope (see
-// SynthNames::storage), so it is NOT simply "m_" + the member's id.
+// The private storage member for a field or map node. SynthNames::storage dedups it in the class
+// scope, so it isn't always `m_` plus the member's id.
 std::string storage_id(const Emit& emit, const MemberPlan& m) {
     const void* node = m.field != nullptr ? static_cast<const void*>(m.field)
                                           : static_cast<const void*>(m.map_field);
     return emit.synth.storage.at(node);
 }
 
-// The oneof union's TYPE name, spelled from the raw proto name in one place: `rp_`-prefixed, so
-// sanitize() guarantees no user name can collide and it needs no dedup entry.
+// The oneof union's type name, `rp_<oneof>_union`, built from the raw proto name. sanitize()
+// escapes every user name that starts with `rp_`, so it can't collide and needs no dedup.
 std::string oneof_union_type(const OneofNode& oneof) {
     return "rp_" + oneof.name + "_union";
 }
@@ -122,7 +118,7 @@ std::string repeated_elem_type(const Emit& emit, const FieldNode& field) {
     return cpp_scalar(field.type_name);
 }
 
-// The C++ storage type of one byte-occupying member (bit-only bools/wrappers return "").
+// The C++ type of a member's storage. A bit-only bool has none; emit_storage skips it.
 std::string storage_type(const Emit& emit, const MemberPlan& m) {
     switch (m.kind) {
         case FieldKind::InlineScalar:
@@ -157,9 +153,9 @@ std::string oneof_member_storage(const Emit& emit, const OneofMemberPlan& m) {
         case FieldKind::PointerSubMsg:
             return "const " + cpp_type_name(emit.names, m.target_fqn) + "*";
         case FieldKind::InlineScalar:
-        case FieldKind::Repeated:  // no repeated/map member exists in a oneof, and field-modes
-        case FieldKind::Map:       // reject raw there -- the planner never produces these; the
-        case FieldKind::Raw:       // scalar spelling keeps the switch total without a default
+        case FieldKind::Repeated:  // a oneof has no repeated or map member, and profiles reject
+        case FieldKind::Map:       // raw there, so the planner never produces these; the scalar
+        case FieldKind::Raw:       // spelling keeps the switch total without a default
             return cpp_scalar(m.field->type_name);
     }
     return cpp_scalar(m.field->type_name);  // unreachable; keeps -Wreturn-type quiet
@@ -196,8 +192,8 @@ void emit_map_entry(const Emit& emit, const MemberPlan& m, const std::string& en
 
     p.print("struct $N$ {\n", {{"N", emit.synth.entry_type.at(m.map_field)}});
     p.indent();
-    // Read-only accessors; the key/value storage below is private, so a consumer cannot rewrite a
-    // parsed entry. Only the enclosing message's decoder (a friend) populates it.
+    // Read-only accessors over private storage, so user code can't change a decoded entry. The
+    // enclosing message's decoder, a friend, fills it.
     if (e.key_kind == FieldKind::BorrowString) {
         p.print("std::string_view key() const noexcept { return rp_key.view(); }\n");
     } else {
@@ -236,15 +232,14 @@ void emit_map_entry(const Emit& emit, const MemberPlan& m, const std::string& en
     p.print("};\n");
 }
 
-// ── enums ────────────────────────────────────────────────────────────────────────────────────────
 // ── oneof ────────────────────────────────────────────────────────────────────────────────────────
 void emit_oneof_visit_tags(const Emit& emit, const OneofPlan& o) {
     Printer& p = emit.printer;
-    // Visit-tag types: one per member (named after the field), each with a Value typedef -- mirroring
-    // the streaming decoder's per-field tags, so the same combine/handles_one dispatch machinery
-    // drives the oneof's <name>() reader (unhandled members ignored; a single (auto, auto) catch-all
-    // allowed). The UNSET state is std::monostate -- kept out of this struct so it can never clash with
-    // a member named e.g. `none`.
+    // The member tag types, one per member and named after it, each with a `Value` typedef. They
+    // mirror the streaming decoder's field tag types, so the oneof reader uses the same
+    // combine/handles_one dispatch: unhandled members are ignored, and one (auto, auto) catch-all
+    // is allowed. The unset state is std::monostate, outside this struct, so it can't clash with a
+    // member named `none`.
     p.print("struct $S$ {\n", {{"S", emit.synth.case_tag.at(o.oneof)}});
     p.indent();
     for (const OneofMemberPlan& member : o.members) {
@@ -266,13 +261,15 @@ void emit_oneof_visit_tags(const Emit& emit, const OneofPlan& o) {
     p.print("};\n");
 }
 
-// A union sized to the largest member; the no-op default ctor leaves it inactive (the decoder
-// sets the active member, the reader dispatches on the discriminant). Trivially destructible/copyable.
-// Emitted in the PRIVATE section (unlike the visit-tag struct above): it is pure storage that no
-// accessor exposes, so it must not surface in a user's autocomplete as constructible API.
-// NOTE: the union makes the enclosing message non-trivially-default-constructible, so the decoder
-// must VALUE-initialize it, which Arena::create<T>() does via (::new (mem) T()), to zero the
-// discriminant to 0 (the unset state); default-init (::new (mem) T) would leave the case indeterminate.
+// The union of a oneof's members. Its no-op default constructor leaves no member active; the
+// decoder sets one, and the oneof reader dispatches on the discriminant. Trivially destructible
+// and copyable. It goes in the private section, unlike the visit-tag struct, since no accessor
+// exposes it.
+//
+// The union makes the enclosing message non-trivially default-constructible, so the decoder must
+// value-initialize each message to zero the discriminant (unset). Arena::create<T>() does that
+// with `::new (mem) T()`, and a repeated element is assigned from `T{}`; default-initialization
+// would leave the discriminant indeterminate.
 void emit_oneof_union(const Emit& emit, const OneofPlan& o) {
     Printer& p = emit.printer;
     p.print("union $U$ {\n", {{"U", oneof_union_type(*o.oneof)}});
@@ -289,13 +286,12 @@ void emit_oneof_union(const Emit& emit, const OneofPlan& o) {
 void emit_oneof_accessors(const Emit& emit, const OneofPlan& o, const std::string& owner) {
     Printer& p = emit.printer;
     const std::string tag = emit.synth.case_tag.at(o.oneof);
-    // The oneof reader, named after the oneof -- deduped in the class scope like every other member,
-    // since a oneof name is unique among the message's FIELDS but may still equal the message's own
-    // name. Pass one typed handler per member (and/or a single (auto, auto) catch-all); the
-    // active member is dispatched to its handler, an unhandled member is ignored -- the same
-    // combine/handles_one dispatch the streaming decoder uses, but invoked via invoke_handler: a
-    // handler must return void (the message is already decoded -- nothing to abort), as does the
-    // reader itself. A `[](std::monostate)` handler covers the unset state.
+    // The oneof reader, named after the oneof and deduped in the class scope like every member,
+    // since a oneof name can equal the message's own name. It takes one handler per member and/or
+    // one (auto, auto) catch-all and calls the active member's handler; an unhandled member is
+    // ignored. The dispatch is the streaming decoder's combine/handles_one, called through
+    // invoke_handler. Handlers return void, as does the reader, since the message is already
+    // decoded and there is nothing to abort. A `[](std::monostate)` handler takes the unset state.
     p.print("template <class... rp_Fs> void $n$(rp_Fs&&... rp_fs) const {\n",
             {{"n", emit.names.local.at(o.oneof)}});
     p.indent();
@@ -329,9 +325,9 @@ void emit_oneof_accessors(const Emit& emit, const OneofPlan& o, const std::strin
     unset += oneof_name;
     unset += '\'';
     codegen::emit_dispatch_guards(p, "rp_Fs", "std::monostate", unset, "std::monostate", "", "");
-    // Per-handler stray guard: every handler must name one of THIS oneof's member tags (or
-    // std::monostate, or be a catch-all). Catches a handler pasted from another oneof's reader,
-    // which no per-member guard would ever see.
+    // Per-handler stray guard: every handler must name one of this oneof's member tags or
+    // std::monostate, or be a catch-all. Catches a handler pasted from another oneof's reader,
+    // which no per-member guard would see.
     std::string tags;
     for (const OneofMemberPlan& member : o.members) {
         tags += tag;
@@ -390,9 +386,9 @@ void emit_oneof_accessors(const Emit& emit, const OneofPlan& o, const std::strin
 void emit_field_accessor(const Emit& emit, const MessageLayout& layout, const MemberPlan& m) {
     Printer& p = emit.printer;
     const std::string id = member_id(emit, m);
-    // A scalar/enum/string field with explicit presence returns std::optional<T> (std::nullopt when
-    // absent); an implicit-presence field returns the bare value. Message fields encode presence in their
-    // `const T*` accessor's null return. No has_<f>() is emitted -- the optional carries presence.
+    // A scalar, enum or string field with explicit presence returns std::optional<T>, empty when
+    // absent; an implicit or required one returns the bare value. A message field's `const T*`
+    // accessor returns null when absent. No has_<f>() is emitted.
     switch (m.kind) {
         case FieldKind::InlineScalar:
             if (m.is_bool && m.presence_bit >= 0) {
@@ -472,7 +468,7 @@ void emit_field_accessor(const Emit& emit, const MessageLayout& layout, const Me
             break;
         case FieldKind::Repeated:
             if (repeated_elem_type(emit, *m.field) == "::rapidproto::ArenaString") {
-                // Storage is ArrayView<ArenaString> (borrowed views); expose std::string_view, not the storage type.
+                // Stored as ArrayView<ArenaString>; the accessor yields std::string_view elements.
                 p.print(
                     "::rapidproto::StringArrayView $id$() const noexcept {"
                     " return ::rapidproto::StringArrayView($s$); }\n",
@@ -487,11 +483,10 @@ void emit_field_accessor(const Emit& emit, const MessageLayout& layout, const Me
                     {{"s", storage_id(emit, m)}, {"T", storage_type(emit, m)}, {"id", id}});
             break;
         case FieldKind::Raw:
-            // The message field's borrowed payload(s): hand a view to the field type's own decode()
-            // when (and if) the tree is wanted. Presence follows the accessor conventions -- a
-            // StringArrayView of payloads for repeated, optional<ByteView> for explicit presence (null
-            // data = absent; a present empty payload borrows a non-null pointer, so no mask bit is
-            // spent), and a bare ByteView for required (always present after a successful decode).
+            // The payload(s), for the field type's own decode(): a StringArrayView when repeated,
+            // optional<ByteView> with explicit presence (absent when the data is null; see
+            // raw_member in layout.cpp), and a bare ByteView when required, which a successful
+            // decode always sets.
             if (m.field->is_repeated) {
                 p.print(
                     "::rapidproto::StringArrayView $id$() const noexcept {"
@@ -542,19 +537,22 @@ void emit_storage(const Emit& emit, const MessageLayout& layout) {
 
 // ── message ──────────────────────────────────────────────────────────────────────────────────────
 
-// Types that must be visible before `message`'s subtree is emitted, split by HOW visible they must be:
-//  - `complete`: a sub-message inlined by value -- the exact type must already be DEFINED.
-//  - `enclosing`: a pointer / repeated / map / oneof sub-message, or any referenced enum -- the type
-//    only needs to be NAMEABLE. A direct sibling is named through its forward declaration, but a type
-//    NESTED inside a sibling (`Sibling::Inner`) can only be named once that sibling is COMPLETE. So an
-//    `enclosing` entry forces ordering only when nested under a sibling, never for a direct-sibling
-//    target -- which is what keeps mutually-referential siblings compiling via their forward decls.
-void collect_must_precede(const Emit& emit, const MessageNode& message,
-                          std::unordered_set<std::string>& complete,
-                          std::unordered_set<std::string>& enclosing) {
-    const MessageLayout& layout = *emit.layouts.find(message.fqn);
-    const auto classify = [&](FieldKind kind, const std::string& fqn) {
-        if (fqn.empty()) {
+// The types `message`'s own members need visible, by how visible (collect_must_precede adds those
+// of the classes nested in it):
+//  - `complete`: a sub-message stored by value, in the class, a oneof's union or a map entry. Its
+//    type must already be defined.
+//  - `enclosing`: a sub-message behind a pointer or in a repeated field, whose type only has to
+//    be nameable. A direct sibling is nameable through its forward declaration, but a type nested
+//    in a sibling (`Sibling::Inner`) only once that sibling is complete. So an `enclosing` entry
+//    orders siblings only when it is nested in one, which keeps siblings that point at each other
+//    compiling through their forward declarations.
+// Enums order nothing: `is_enum` marks one, and the header names it through the common header.
+void collect_own_targets(const LayoutSet& layouts, const MessageNode& message,
+                         std::unordered_set<std::string>& complete,
+                         std::unordered_set<std::string>& enclosing) {
+    const MessageLayout& layout = *layouts.find(message.fqn);
+    const auto classify = [&](FieldKind kind, const std::string& fqn, bool is_enum) {
+        if (fqn.empty() || is_enum) {
             return;
         }
         switch (kind) {
@@ -562,42 +560,54 @@ void collect_must_precede(const Emit& emit, const MessageNode& message,
                 complete.insert(fqn);
                 break;
             case FieldKind::PointerSubMsg:
-            case FieldKind::Repeated:    // ArrayView<T>: T (message or enum) must be nameable
-            case FieldKind::InlineEnum:  // a nested enum needs its enclosing message complete
+            case FieldKind::Repeated:  // ArrayView<T>: T must be nameable
                 enclosing.insert(fqn);
                 break;
+            case FieldKind::InlineEnum:
             case FieldKind::InlineScalar:
             case FieldKind::BorrowString:
-            case FieldKind::Map:  // the caller classifies the entry's VALUE kind separately
+            case FieldKind::Map:  // the caller classifies the entry's value kind separately
             case FieldKind::Raw:  // raw payloads are ArenaString views; no target type is named
                 break;
         }
     };
     for (const MemberPlan& m : layout.members) {
-        classify(m.kind, m.target_fqn);
+        classify(m.kind, m.target_fqn, m.field != nullptr && m.field->is_enum_type);
         if (m.kind == FieldKind::Map && m.entry.has_value()) {
-            classify(m.entry->value_kind, m.entry->value_fqn);  // map key is always scalar
+            classify(m.entry->value_kind, m.entry->value_fqn,  // map key is always scalar
+                     m.map_field != nullptr && m.map_field->value_is_enum);
         }
     }
     for (const OneofPlan& o : layout.oneofs) {
         for (const OneofMemberPlan& member : o.members) {
-            classify(member.kind, member.target_fqn);
+            classify(member.kind, member.target_fqn,
+                     member.field != nullptr && member.field->is_enum_type);
         }
-    }
-    for (const MessageNode& nested : message.nested_messages) {
-        collect_must_precede(emit, nested, complete, enclosing);
     }
 }
 
-// Order sibling messages so every type that must be visible here is emitted first. Acyclic for valid
-// schemas; the active-set guard breaks any cycle, which only an inherently-uncompilable schema can form
-// (two siblings each naming a type nested in the other). DFS post-order over the "B must precede A" edges.
-std::vector<const MessageNode*> ordered_siblings(const Emit& emit,
-                                                 const std::vector<MessageNode>& siblings) {
+// collect_own_targets over `message` and every message nested in it.
+void collect_must_precede(const LayoutSet& layouts, const MessageNode& message,
+                          std::unordered_set<std::string>& complete,
+                          std::unordered_set<std::string>& enclosing) {
+    collect_own_targets(layouts, message, complete, enclosing);
+    for (const MessageNode& nested : message.nested_messages) {
+        collect_must_precede(layouts, nested, complete, enclosing);
+    }
+}
+
+// Orders sibling messages so that every type a sibling needs visible is emitted before it, by a
+// post-order DFS over the "B must precede A" edges. Siblings that each need the other first, such
+// as two that each use a type nested in the other, have no order that compiles: rapidprotoc
+// refuses the schema (find_order_cycle), and topo_order_siblings still returns an order. When
+// `cycle` is given, it receives such a pair, or nullopt.
+std::vector<const MessageNode*> ordered_siblings(
+    const LayoutSet& layouts, const std::vector<MessageNode>& siblings,
+    std::optional<std::pair<const MessageNode*, const MessageNode*>>* cycle = nullptr) {
     std::vector<std::unordered_set<std::string>> complete(siblings.size());
     std::vector<std::unordered_set<std::string>> enclosing(siblings.size());
     for (std::size_t i = 0; i < siblings.size(); ++i) {
-        collect_must_precede(emit, siblings[i], complete[i], enclosing[i]);
+        collect_must_precede(layouts, siblings[i], complete[i], enclosing[i]);
     }
     const auto depends_on = [&](std::size_t a, std::size_t b) {  // must B precede A?
         const std::string& root = siblings[b].fqn;
@@ -605,16 +615,130 @@ std::vector<const MessageNode*> ordered_siblings(const Emit& emit,
             return t.size() > root.size() && t.compare(0, root.size(), root) == 0 &&
                    t[root.size()] == '.';
         };
-        // A by-value target needs B whether it IS B or is nested under it; a nameable target needs B
-        // only when nested under it (a direct-sibling target is covered by B's forward declaration).
+        // A by-value target needs B whether it is B or is nested under it; a nameable target needs
+        // B only when nested under it, since B's forward declaration covers B itself.
         return std::any_of(complete[a].begin(), complete[a].end(),
                            [&](const std::string& t) { return t == root || under(t); }) ||
                std::any_of(enclosing[a].begin(), enclosing[a].end(), under);
     };
-    return codegen::topo_order_siblings(siblings, depends_on);
+    std::vector<const MessageNode*> order = codegen::topo_order_siblings(siblings, depends_on);
+    if (cycle != nullptr) {
+        *cycle = codegen::find_order_violation(siblings, order, depends_on);
+    }
+    return order;
 }
 
-void emit_message_body(const Emit& emit, const MessageNode& message);  // recursion
+// The first pair of sibling messages, at any depth, that each need the other defined first, or
+// nullopt.
+std::optional<std::pair<const MessageNode*, const MessageNode*>> sibling_order_cycle(
+    const LayoutSet& layouts, const std::vector<MessageNode>& siblings) {
+    std::optional<std::pair<const MessageNode*, const MessageNode*>> cycle;
+    ordered_siblings(layouts, siblings, &cycle);
+    for (const MessageNode& message : siblings) {
+        if (cycle.has_value()) {
+            break;
+        }
+        cycle = sibling_order_cycle(layouts, message.nested_messages);
+    }
+    return cycle;
+}
+
+// Where a class definition sits. C++ lets a nested class be defined inside its enclosing class or,
+// once that class is complete, at namespace scope (`class Point::Segment { ... };`). A nested
+// class is defined inside unless it can't be, and then it is put off and defined after the
+// top-level class (plan_class says when).
+struct Nesting {
+    std::vector<const MessageNode*> open;  // the classes being defined around this point
+    // The classes put off and not defined yet, each with its path from the namespace.
+    std::vector<std::pair<const MessageNode*, std::string>>* pending;
+};
+
+// Whether `target` is `root` or a type nested in it.
+bool at_or_under(const std::string& target, const std::string& root) {
+    return target == root ||
+           (target.size() > root.size() && target.compare(0, root.size(), root) == 0 &&
+            target[root.size()] == '.');
+}
+
+// Plans `message` as defined inside the `open` classes, with the `pending` classes put off, and
+// returns what keeps it from being defined there, or null if nothing does. The classes nested in
+// it that it puts off are appended to `pending`, at any depth inside the ones that stay in it.
+//
+// Its nested classes are planned first, inside it, and one that waits is put off whole. A member
+// of its own waits for an open class it stores (`message Point { message Segment { Point from =
+// 1; } }`), and for a pending class it stores or names a type nested in. A pending class itself is
+// declared, so a pointer to it needs nothing.
+const MessageNode* plan_class(const LayoutSet& layouts, const MessageNode& message,
+                              std::vector<const MessageNode*>& open,
+                              std::vector<const MessageNode*>& pending) {
+    open.push_back(&message);
+    for (const MessageNode* nested : ordered_siblings(layouts, message.nested_messages)) {
+        const std::size_t mark = pending.size();
+        if (plan_class(layouts, *nested, open, pending) != nullptr) {
+            // Put off whole: what it puts off inside itself is planned again where it's defined.
+            pending.resize(mark);
+            pending.push_back(nested);
+        }
+    }
+    open.pop_back();
+    std::unordered_set<std::string> stored;
+    std::unordered_set<std::string> named;
+    collect_own_targets(layouts, message, stored, named);
+    for (const MessageNode* o : open) {
+        if (stored.count(o->fqn) != 0) {
+            return o;
+        }
+    }
+    for (const MessageNode* p : pending) {
+        const std::string& root = p->fqn;
+        const auto stores = [&root](const std::string& t) { return at_or_under(t, root); };
+        const auto names = [&root](const std::string& t) {
+            return t != root && at_or_under(t, root);
+        };
+        if (std::any_of(stored.begin(), stored.end(), stores) ||
+            std::any_of(named.begin(), named.end(), names)) {
+            return p;
+        }
+    }
+    return nullptr;
+}
+
+// What keeps `message` from being defined inside the `open` classes, with the `pending` classes
+// put off (plan_class), or null if nothing does.
+const MessageNode* blocker(const LayoutSet& layouts, const MessageNode& message,
+                           std::vector<const MessageNode*> open,
+                           std::vector<const MessageNode*> pending) {
+    return plan_class(layouts, message, open, pending);
+}
+
+// The classes in `pending`, without their paths.
+std::vector<const MessageNode*> pending_classes(
+    const std::vector<std::pair<const MessageNode*, std::string>>& pending) {
+    std::vector<const MessageNode*> out;
+    out.reserve(pending.size());
+    for (const auto& entry : pending) {
+        out.push_back(entry.first);
+    }
+    return out;
+}
+
+// The index of the first pending class that nothing else pending blocks, or nullopt.
+std::optional<std::size_t> next_ready(const LayoutSet& layouts,
+                                      const std::vector<const MessageNode*>& pending) {
+    for (std::size_t i = 0; i < pending.size(); ++i) {
+        std::vector<const MessageNode*> others = pending;
+        others.erase(others.begin() + static_cast<std::ptrdiff_t>(i));
+        if (blocker(layouts, *pending[i], {}, std::move(others)) == nullptr) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+// `path` is the class's path from the namespace, such as `Outer::Inner`. A class defined after its
+// enclosing class (`later`) is introduced by that path, one defined inside it by its bare name.
+void emit_message_body(const Emit& emit, const MessageNode& message, const std::string& path,
+                       bool later, Nesting& at);  // recursion
 
 // Index a layout's members by their field/map node pointer, for accessor/arm lookup by node.
 std::unordered_map<const void*, const MemberPlan*> by_node_map(const MessageLayout& layout) {
@@ -627,31 +751,40 @@ std::unordered_map<const void*, const MemberPlan*> by_node_map(const MessageLayo
     return by_node;
 }
 
-void emit_message_body(const Emit& emit, const MessageNode& message) {
+void emit_message_body(const Emit& emit, const MessageNode& message, const std::string& path,
+                       bool later, Nesting& at) {
     Printer& p = emit.printer;
     const MessageLayout& layout = *emit.layouts.find(message.fqn);
     const std::string type = emit.names.local.at(&message);
 
-    p.print("class $T$ {\n", {{"T", type}});
+    p.print("class $T$ {\n", {{"T", later ? path : type}});
+    at.open.push_back(&message);
     p.print(" public:\n");
     p.indent();
 
-    // A nested enum is DEFINED once in the common header's mirror; the class only aliases it, so the
-    // spelling a user already writes still resolves and both models name one type.
+    // A nested enum is defined once, in the common header's mirror; the class only aliases it, so
+    // the spelling a user already writes still resolves and both decoders name one type.
     for (const EnumNode& nested : message.enums) {
         p.print("using $E$ = $A$;\n", {{"E", emit.names.local.at(&nested)},
                                        {"A", cpp_type_name(emit.names, nested.fqn)}});
     }
-    // Forward-declare nested messages first, so any sibling cross-reference -- a pointer, repeated, map
-    // value, or oneof member, and even a cycle -- names a declared type regardless of definition order.
-    // Nested types can only be forward-declared here, inside the enclosing class (top-level messages get
-    // file-scope forward declarations instead). Inline-by-value members still need the full definition
-    // first, which ordered_siblings provides.
+    // Forward-declare nested messages first, so a reference between siblings (a pointer, repeated
+    // field, map value or oneof member, even a cycle) names a declared type whatever the definition
+    // order. A nested type can only be forward-declared here, inside the enclosing class; top-level
+    // messages get file-scope forward declarations. A member stored by value still needs the full
+    // definition first, which ordered_siblings provides.
     for (const MessageNode& nested : message.nested_messages) {
         p.print("class $N$;\n", {{"N", emit.names.local.at(&nested)}});
     }
-    for (const MessageNode* nested : ordered_siblings(emit, message.nested_messages)) {
-        emit_message_body(emit, *nested);
+    for (const MessageNode* nested : ordered_siblings(emit.layouts, message.nested_messages)) {
+        std::string nested_path = path;
+        nested_path += "::";
+        nested_path += emit.names.local.at(nested);
+        if (blocker(emit.layouts, *nested, at.open, pending_classes(*at.pending)) != nullptr) {
+            at.pending->emplace_back(nested, std::move(nested_path));
+        } else {
+            emit_message_body(emit, *nested, nested_path, false, at);
+        }
     }
     for (const OneofPlan& o : layout.oneofs) {
         emit_oneof_visit_tags(emit, o);
@@ -662,8 +795,8 @@ void emit_message_body(const Emit& emit, const MessageNode& message) {
         }
     }
 
-    // Accessors in declaration order (fields, then maps, then oneofs). A profile-DROPPED field
-    // has no member and gets NO accessor: touching it is a compile error, the loud failure mode.
+    // Accessors in declaration order: fields, then maps, then oneofs. A dropped field has no member
+    // and no accessor, so code that reads it doesn't compile.
     const std::unordered_map<const void*, const MemberPlan*> by_node = by_node_map(layout);
     for (const FieldNode& field : message.fields) {
         if (const auto it = by_node.find(&field); it != by_node.end()) {
@@ -678,16 +811,16 @@ void emit_message_body(const Emit& emit, const MessageNode& message) {
     for (const OneofPlan& o : layout.oneofs) {
         emit_oneof_accessors(emit, o, relative_type_name(emit.names, layout.fqn));
     }
-    if (layout.unknown_bit >= 0) {  // --unknown-present: a per-message "saw an unknown field" flag
+    if (layout.unknown_bit >= 0) {  // has_unknown_fields(), when the profile selects this message
         p.print("bool $h$() const noexcept { return $b$ != 0; }\n",
                 {{"h", emit.synth.unknown.at(&message)},
                  {"b", bit_test(emit.synth.mask.at(layout.fqn), layout, layout.unknown_bit)}});
     }
 
-    // decode() materializes the whole tree in `arena`; the private rp_decode_into (the wire loop) fills
-    // an already-allocated node. Both are defined out-of-line, after every class shell, so all
-    // referenced field types are complete (handles forward + cyclic references). rp_decode_into is
-    // reached only through the ::rapidproto::arena_detail::decode_into forwarder, befriended below.
+    // decode() decodes the whole message into `arena`; the private rp_decode_into, the wire loop,
+    // fills a message already allocated. Both are defined out of line (emit_decode_def). decode()
+    // calls rp_decode_into directly, and a parent's decoder reaches a sub-message's through the
+    // ::rapidproto::arena_detail::decode_into forwarder, befriended below.
     p.print(
         "[[nodiscard]] static const $T$* decode(::rapidproto::ByteView input, ::rapidproto::Arena&"
         " arena, ::rapidproto::ArenaDecodeError* err = nullptr) noexcept;\n",
@@ -711,6 +844,77 @@ void emit_message_body(const Emit& emit, const MessageNode& message) {
     emit_storage(emit, layout);
     p.outdent();
     p.print("};\n");
+    at.open.pop_back();
+}
+
+// Define the classes put off while defining a top-level class (see Nesting), each once nothing it
+// needs is still pending. A class defined here can put off classes nested in it in turn. If none is
+// ready the schema can't be expressed, which find_order_cycle reports first; the first is taken.
+void emit_later_definitions(const Emit& emit,
+                            std::vector<std::pair<const MessageNode*, std::string>>& pending) {
+    while (!pending.empty()) {
+        const std::size_t next = next_ready(emit.layouts, pending_classes(pending)).value_or(0);
+        const auto [message, path] = pending[next];
+        pending.erase(pending.begin() + static_cast<std::ptrdiff_t>(next));
+        emit.printer.print("\n");
+        Nesting at{{}, &pending};
+        emit_message_body(emit, *message, path, true, at);
+    }
+}
+
+// Places `message` and its nested classes as emit_message_body does, without writing them; the
+// nested classes it puts off go to `pending`. The caller has checked `message` itself.
+void place(const LayoutSet& layouts, const MessageNode& message,
+           std::vector<const MessageNode*>& open, std::vector<const MessageNode*>& pending) {
+    open.push_back(&message);
+    for (const MessageNode* nested : ordered_siblings(layouts, message.nested_messages)) {
+        if (blocker(layouts, *nested, open, pending) != nullptr) {
+            pending.push_back(nested);
+        } else {
+            place(layouts, *nested, open, pending);
+        }
+    }
+    open.pop_back();
+}
+
+// Two classes in `file` that no placement can define, each waiting for the other, or nullopt: a
+// top-level class that waits for a class nested in it, as in
+// `message A { A.B.C c = 1; message B { A a = 1; message C {} } }`, or classes put off that
+// wait for each other.
+std::optional<std::pair<const MessageNode*, const MessageNode*>> placement_problem(
+    const LayoutSet& layouts, const FileNode& file) {
+    for (const MessageNode* top : ordered_siblings(layouts, file.messages)) {
+        if (const MessageNode* b = blocker(layouts, *top, {}, {}); b != nullptr) {
+            return std::make_pair(top, b);
+        }
+        std::vector<const MessageNode*> open;
+        std::vector<const MessageNode*> pending;
+        place(layouts, *top, open, pending);
+        while (!pending.empty()) {
+            const std::optional<std::size_t> ready = next_ready(layouts, pending);
+            if (!ready) {
+                // Follow the waits until one is on a class inside the waiting one, or comes back
+                // to a class already seen: that pair each needs the other first.
+                std::vector<const MessageNode*> seen;
+                const MessageNode* at = pending.front();
+                for (;;) {
+                    seen.push_back(at);
+                    std::vector<const MessageNode*> others = pending;
+                    others.erase(std::find(others.begin(), others.end(), at));
+                    const MessageNode* waits_for = blocker(layouts, *at, {}, others);
+                    if (std::find(others.begin(), others.end(), waits_for) == others.end() ||
+                        std::find(seen.begin(), seen.end(), waits_for) != seen.end()) {
+                        return std::make_pair(at, waits_for);
+                    }
+                    at = waits_for;
+                }
+            }
+            const MessageNode* next = pending[*ready];
+            pending.erase(pending.begin() + static_cast<std::ptrdiff_t>(*ready));
+            place(layouts, *next, open, pending);
+        }
+    }
+    return std::nullopt;
 }
 
 // Assign every synthesized identifier for `message` a name unique within its class scope (seeded
@@ -719,11 +923,9 @@ void synth_for_message(const CppNameTable& names, const LayoutSet& layouts,
                        const MessageNode& message, SynthNames& out) {
     const MessageLayout& layout = *layouts.find(message.fqn);
     std::unordered_set<std::string> taken;
-    // The class's OWN name is taken too: C++ forbids a member with the same name as its class
-    // ([class.mem]), and the injected-class-name would shadow the member anyway. A oneof reaching
-    // this is ordinary in real schemas -- `message Callback { oneof callback { ... } }` capitalizes
-    // to a `Callback` tag struct inside `class Callback` -- and it made the generated header fail to
-    // compile at the CONSUMER, since nothing here compiles what it emits.
+    // The class's own name is taken too: C++ forbids a member named like its class ([class.mem]).
+    // Real schemas hit this with a oneof: `message Callback { oneof callback { ... } }`
+    // capitalizes to a `Callback` tag struct inside `class Callback`.
     taken.insert(names.local.at(&message));
     for (const EnumNode& e : message.enums) {
         taken.insert(names.local.at(&e));
@@ -738,7 +940,7 @@ void synth_for_message(const CppNameTable& names, const LayoutSet& layouts,
         taken.insert(names.local.at(&mp));
     }
     for (const OneofNode& o : message.oneofs) {
-        taken.insert(names.local.at(&o));  // the oneof READER method shares this class scope
+        taken.insert(names.local.at(&o));  // the oneof reader shares this class scope
         for (const FieldNode& f : o.fields) {
             taken.insert(names.local.at(&f));
         }
@@ -747,12 +949,11 @@ void synth_for_message(const CppNameTable& names, const LayoutSet& layouts,
     const auto dedup = [&taken](std::string name) {
         return codegen::dedup_suffix(taken, std::move(name));
     };
-    // capitalize() can MANUFACTURE a name in reserved space out of one that was not: a field spelled
-    // `rP_x` passes sanitize (which tests `rp_`/`RP_`, not `rP_`) and capitalizes into `RP_x`. So
-    // every name synthesized from a proto name re-checks, whether it came from the raw name or from
-    // an already-sanitized id. Narrow on purpose -- only what would macro-expand. The full reserved
-    // set holds names that are legal here (`oneof value` -> `Value`), and escaping those renames the
-    // public tag struct of 77 corpus schemas for no compile benefit.
+    // capitalize() can turn a name sanitize() passed into a macro name: a map or oneof named `rP_x`
+    // passes (sanitize tests `rp_` and `RP_`, not `rP_`) and capitalizes to `RP_x`. So every name
+    // built from a proto name is checked again, whether it came from the raw name or a sanitized
+    // id, but only for macro expansion. The rest of the reserved set is legal here (`oneof value`
+    // gives `Value`), and escaping it would rename public tag structs (see expands_as_macro).
     const auto synth = [](std::string name) {
         if (codegen::expands_as_macro(name)) {
             name += '_';
@@ -766,23 +967,16 @@ void synth_for_message(const CppNameTable& names, const LayoutSet& layouts,
         }
     }
     for (const OneofPlan& o : layout.oneofs) {
-        // Visit-tag struct, e.g. "Pick". Built from the RAW proto name, so codegen::sanitize never
-        // sees it at all -- `struct EOF` would macro-expand.
+        // The visit-tag struct, such as `Pick`, built from the raw proto name, which sanitize()
+        // never sees; synth() stops a `struct EOF`, which would macro-expand.
         out.case_tag[o.oneof] = dedup(synth(capitalize(o.oneof->name)));
     }
     if (layout.unknown_bit >= 0) {
         out.unknown[&message] = dedup("has_unknown_fields");
     }
-    // Storage LAST, so the public names above keep the ids they had before storage joined this
-    // scope -- the dedup is then inert for every schema that does not actually collide.
-    //
-    // Two mechanisms keep generated identifiers collision-free, and they are deliberately different.
-    // Anything `rp_`-prefixed is UNREACHABLE by construction: codegen::sanitize escapes every proto
-    // name starting with `rp_`, so no user name can land there (that is why streamgen's byte span is
-    // `rp_span` and needs no dedup). Everything else -- the `m_` storage members below, and the
-    // public names above -- is ASSIGNED here instead, which additionally protects generated names
-    // from each other (storage vs the presence mask vs a oneof union), something a prefix alone
-    // cannot do.
+    // Storage last, so on a collision with a public name above, the private member takes the `_`
+    // and the public name keeps its spelling. Dedup also keeps the generated `m_` names (storage, a
+    // oneof's case and union, the presence mask) apart from each other.
     for (const MemberPlan& m : layout.members) {
         if (m.size > 0) {
             const void* node = m.field != nullptr ? static_cast<const void*>(m.field)
@@ -791,10 +985,9 @@ void synth_for_message(const CppNameTable& names, const LayoutSet& layouts,
         }
     }
     for (const OneofPlan& o : layout.oneofs) {
-        // Off the oneof's deduped id rather than its raw proto name. The collision itself is
-        // handled by dedup -- `oneof mask { ... }` derives `m_rp_mask` either way, and dedup gives
-        // the presence mask below the `_` suffix. (The union's TYPE name is still built from the raw
-        // proto name, `rp_<oneof>_union`; that one is `rp_`-prefixed, so it needs no dedup.)
+        // Built from the oneof's deduped id, not its raw name. A collision goes through dedup:
+        // `oneof mask { ... }` stores its union in `m_rp_mask`, so the presence mask below becomes
+        // `m_rp_mask_`.
         const std::string& oneof_id = names.local.at(o.oneof);
         out.case_member[o.oneof] = dedup("m_rp_" + oneof_id + "_case");
         out.storage[o.oneof] = dedup("m_rp_" + oneof_id);
@@ -807,20 +1000,18 @@ void synth_for_message(const CppNameTable& names, const LayoutSet& layouts,
     }
 }
 
-// ── parse emission ───────────────────────────────────────────────────────────────────────────────
+// ── decode emission ──────────────────────────────────────────────────────────────────────────────
 
-// A scalar proto type -> the shared wire/conversion facts (wire enumerator, read method, value
-// conversion) from the codegen table (rapidproto/codegen/wire.hpp). Returns the table's view directly;
-// its string_view fields feed straight into the Printer (which binds string_view). Precondition:
-// `type` is a scalar keyword (asserted; resolution/analysis guarantees it before codegen).
+// A scalar keyword's wire facts (wire type, read function, value conversion) from the table in
+// codegen/wire.hpp; its string_view fields go straight to the Printer. Resolution guarantees that
+// `type` is a scalar keyword; a debug build asserts it.
 const codegen::ScalarWire& scalar_wire(std::string_view type) {
     const codegen::ScalarWire* w = codegen::find_scalar_wire(type);
     assert(w != nullptr && "scalar_wire called on a non-scalar type");
     return *w;
 }
 
-// The wire enumerator for a message field given its encoding (length-prefixed vs the
-// group/delimited wire form). (Once also carried a read expression; that half was dead.)
+// The wire type a message field's tag carries: `Len`, or `SGroup` for a delimited (group) field.
 std::string message_wire(const FieldNode& field) {
     return field.message_encoding == MessageEncoding::Delimited ? "SGroup" : "Len";
 }
@@ -850,8 +1041,8 @@ std::string clear_bit_stmt(const std::string& mask, const MessageLayout& layout,
            mask_word_one(layout, bit) + ")));";
 }
 
-// The transient required-presence bitmask `rp_req` is a single uint64 for <=64 required fields, else
-// a uint64[] (a message can legally have more than 64 required fields).
+// The transient required-presence bitmask `rp_req` is a single uint64 for <=64 required fields,
+// else a uint64[] (a message can legally have more than 64 required fields).
 std::string req_word_ref(int index, std::size_t total) {
     return total > kWordBits ? "rp_req[" + std::to_string(index / kWordBits) + "]" : "rp_req";
 }
@@ -898,18 +1089,19 @@ void emit_presence_set(const Emit& emit, const MessageLayout& layout, const Memb
     }
 }
 
-// The decode body of a singular LEN sub-message (reject-if-seen, read the payload, recursively decode
-// into the inline struct or an arena-allocated pointee, set presence) -- TAG-CONSUMED: no wire check,
-// no `case`, no `continue`. Shared by the general singular arm and the expected-order threaded label.
+// The decode of a singular sub-message, length-delimited or group: fail if it was seen, read the
+// payload, decode it into the member stored by value or a new arena object, set presence.
+// Tag-consumed: no wire check, no `case`, no `continue`. The general singular arm and the threaded
+// label share it.
 void emit_message_decode_body(const Emit& emit, const MessageLayout& layout, const MemberPlan& m,
                               const std::unordered_map<const FieldNode*, int>& required_bit) {
     Printer& p = emit.printer;
     const FieldNode& field = *m.field;
     const std::string id = emit.names.local.at(&field);
-    // "Already present" reuses existing state: a null pointer, the presence bit, or the transient
-    // required bit. A singular sub-message appearing more than once on the wire would, in protoc,
-    // merge; a read-only arena tree does not implement merge, so it rejects the (exotic,
-    // concatenation-style) input rather than silently take the last (or a partial merge).
+    // Seen means a non-null pointer, the presence bit, or the transient required bit. Protobuf
+    // merges a singular sub-message that appears twice (as when two encoded messages are
+    // concatenated); the arena decoder doesn't merge, so it fails on such input rather than keep
+    // the last occurrence.
     std::string seen;
     if (m.kind == FieldKind::PointerSubMsg) {
         seen = "out." + storage_id(emit, m) + " != nullptr";
@@ -1001,13 +1193,13 @@ void emit_singular_arm(const Emit& emit, const MessageLayout& layout, const Memb
 
 void emit_growable_setup(const Emit& emit, const std::string& id, const std::string& elem);
 
-// A repeated field accumulates into a single-pass arena-growable array (geometric realloc-and-copy).
-// Shares the array + grow-and-return-slot emission with maps via emit_growable_setup.
+// A repeated field accumulates into a growable arena array, filled in one pass, that doubles by
+// copying when full. Maps share the array and its grow-and-return-slot code (emit_growable_setup).
 void emit_repeated_setup(const Emit& emit, const FieldNode& field) {
     emit_growable_setup(emit, emit.names.local.at(&field), repeated_elem_type(emit, field));
 }
 
-// Read one element (from `reader`) and append it to the field's accumulator.
+// Reads one element at rp_c and appends it to the field's growable array.
 void emit_repeated_element(const Emit& emit, const FieldNode& field) {
     Printer& p = emit.printer;
     const std::string id = emit.names.local.at(&field);
@@ -1027,38 +1219,30 @@ void emit_repeated_element(const Emit& emit, const FieldNode& field) {
     }
 }
 
-// Packed scalar fill: reserve the element count up front from the packed span -- exact for fixed-
-// width elements (span.size()/width), an upper bound for varints (>=1 byte each, so span.size()) --
-// then fill without a per-element capacity check or geometric grow (which the shared growable
-// accumulator does on the expanded path). For the varint upper-bound case the array is trimmed to
-// its exact length afterward: the fill allocates nothing, so it is still the arena's last allocation
-// (Arena::shrink_last), and rp_cap is reset so a later occurrence of the same field re-grows. `rp_p`
-// (the packed span) is already read by the caller.
+// Packed fill, from the span the caller read into `rp_p`. The array grows at most once to hold the
+// span's element count, exact for fixed-width elements (span.size() / width) and an upper bound for
+// varints (at least one byte each, so span.size()), and the fill then runs without per-element
+// capacity checks. A varint array is trimmed to its length afterwards with Arena::shrink_last,
+// which does nothing if anything was allocated after the array, and rp_cap is reset so a later
+// occurrence of the field grows the array again.
 void emit_packed_fill(const Emit& emit, const FieldNode& field) {
     Printer& p = emit.printer;
     const std::string id = emit.names.local.at(&field);
     const std::string elem = repeated_elem_type(emit, field);
     const std::string wire = elem_wire_enum(field);  // Varint / I32 / I64
     const bool varint = wire == "Varint";
-    // Element-count bound from the packed byte length: exact for fixed-width (span/width), an upper
-    // bound for varints (>=1 byte each, so span.size()).
     if (varint) {
-        // Packed varint fill. The array grow, the SMALL-span byte-loop (the common repeated-field case),
-        // and the trim stay INLINE here; only the ~2k-instruction SWAR kernel for a LARGE span is a
-        // shared out-of-line call (arena_detail::decode_packed_varints_large). That split keeps decode()
-        // from carrying a kernel copy per packed field -- code size and gcc register pressure no longer
-        // grow with the field count -- yet tiny arrays pay no call and no kernel-setup overhead. `acc`'s
-        // address never escapes (the kernel takes `acc + n` by value), so neither compiler spills it. The
-        // per-element conversion is a NAMED functor so the template instantiates once per proto type
-        // (shared across fields and TUs), not once per field; enums use conv_enum<TheEnum> (a cast --
-        // open-enum semantics, any value stored as-is, identical to the per-element read). The
-        // emitted guard is wire::kPackedKernelMinSpan -- decode_packed_varints's own kernel-vs-
-        // byte-loop threshold -- so the kernels always engage in the out-of-line arm (a smaller
-        // span would only run the byte-loop tail, done inline below).
+        // A span of at least wire::kPackedKernelMinSpan bytes goes to the out-of-line
+        // arena_detail::decode_packed_varints_large, a shorter one to the inline byte loop,
+        // decode_packed_varints_small (arena_runtime.hpp says why). The threshold is
+        // decode_packed_varints's own, so the out-of-line call always runs a kernel. Both take
+        // `acc + n` by value, so `acc`'s address never escapes and it isn't spilled. The
+        // conversion is a named functor, so each template instantiates once per protobuf type
+        // rather than per field; enums use conv_enum, a cast that keeps any value, as an open enum
+        // does.
         const std::string conv = field.is_enum_type
                                      ? "::rapidproto::wire::conv_enum<" + elem + ">"
                                      : std::string(scalar_wire(field.type_name).packed_conv);
-        // Grow the array to fit the span's element upper bound (>=1 byte/element, so span.size()).
         p.print("const std::size_t rp_ub = rp_p.size();\n");
         p.print("if (rp_ub != 0 && rp_cap_$id$ < rp_n_$id$ + rp_ub) {\n", {{"id", id}});
         p.indent();
@@ -1087,7 +1271,6 @@ void emit_packed_fill(const Emit& emit, const FieldNode& field) {
         p.outdent();
         p.print("} else {\n");
         p.indent();
-        // Small span: the tuned byte-loop tail (no kernel), inlined -- the common repeated-field shape.
         p.print(
             "const std::size_t rp_dc = ::rapidproto::arena_detail::decode_packed_varints_small<$E$,"
             " $conv$>(rp_vp, rp_ve, rp_acc_$id$ + rp_n_$id$, err);\n",
@@ -1102,7 +1285,6 @@ void emit_packed_fill(const Emit& emit, const FieldNode& field) {
         p.print("rp_cap_$id$ = rp_n_$id$;\n", {{"id", id}});
         return;
     }
-    // Element-count bound from the packed byte length: exact for fixed-width (span/width).
     const char* div = "";
     if (wire == "I32") {
         div = " / 4";
@@ -1123,11 +1305,10 @@ void emit_packed_fill(const Emit& emit, const FieldNode& field) {
     p.print("rp_cap_$id$ = rp_nc;\n", {{"id", id}});
     p.outdent();
     p.print("}\n");
-    // Fixed-width elements are little-endian on the wire, so on a little-endian host the packed span IS
-    // the array's byte image: fill it in one memcpy (protoc does the same) instead of a per-element read.
-    // Only for a whole-multiple span; a trailing partial (malformed packed) falls through to the
-    // per-element loop, which reports the exact truncation error. A big-endian host also takes the
-    // per-element (byte-swapping) path.
+    // Fixed-width values are little-endian on the wire, so on a little-endian host the packed span
+    // is the array's bytes, copied with one memcpy. Only a span of whole elements is copied; a
+    // partial last element falls through to the per-element loop, which reports the truncation at
+    // its offset. A big-endian host always takes that loop, which swaps the bytes.
     p.print("if constexpr (::rapidproto::arena_detail::kFixedIsNativeLE) {\n");
     p.indent();
     p.print("if (rp_p.size() % sizeof($E$) == 0) {\n", {{"E", elem}});
@@ -1142,8 +1323,8 @@ void emit_packed_fill(const Emit& emit, const FieldNode& field) {
     p.print("}\n");
     p.outdent();
     p.print("}\n");
-    // Packed fixed (big-endian host / partial-span fallback): per-element read from the span, cursor
-    // threaded by value.
+    // Packed fixed on a big-endian host or a partial span: read element by element from the span,
+    // the cursor passed by value.
     p.print("const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);\n");
     p.print("const std::uint8_t* const rp_vbeg = rp_vp;\n");
     p.print("const std::uint8_t* const rp_ve = rp_vp + rp_p.size();\n");
@@ -1189,7 +1370,7 @@ void emit_repeated_finalize(const Emit& emit, const FieldNode& field) {
         {{"s", emit.synth.storage.at(&field)}, {"id", id}, {"E", repeated_elem_type(emit, field)}});
 }
 
-// ── field-modes `raw` (see modes.hpp): store the message field's payload, decode later ──────────
+// ── raw fields (modes.hpp) ───────────────────────────────────────────────────────────────────────
 
 // Only a repeated raw member needs setup: the growable array of per-element payload views. A
 // singular raw payload writes straight into its member.
@@ -1199,12 +1380,11 @@ void emit_raw_setup(const Emit& emit, const MemberPlan& m) {
     }
 }
 
-// The raw arm mirrors its materialized counterpart exactly -- same wire-type guard (a mismatched
-// record falls to the shared skip), same RepeatedSingularMessage rejection, same presence/required
-// bits -- but instead of decoding the payload it BORROWS a view of it (an ArenaString, exactly like a
-// string/bytes field), deferring the decode to whenever the consumer hands the view to the field
-// type's own decode(). read_length_delimited/read_group both yield exactly that payload (a group's
-// body carries no SGROUP/EGROUP framing), which points into the input, so the borrow is in-bounds.
+// A raw field's case. It decodes as the field would if decoded, with the same wire-type check (a
+// mismatched record falls to the shared skip), RepeatedSingularMessage rejection and required bit,
+// but keeps the payload as an ArenaString that borrows from the input, like a string or bytes
+// field, for the user to pass to the field type's own decode(). The payload is the length-delimited
+// body, or a group's body without its SGROUP/EGROUP tags.
 void emit_raw_arm(const Emit& emit, const MessageLayout& layout, const MemberPlan& m,
                   const std::unordered_map<const FieldNode*, int>& required_bit) {
     Printer& p = emit.printer;
@@ -1216,8 +1396,7 @@ void emit_raw_arm(const Emit& emit, const MessageLayout& layout, const MemberPla
     p.print("if (rp_tag.wire_type == ::rapidproto::WireType::$w$) {\n", {{"w", wire}});
     p.indent();
     if (!field.is_repeated) {
-        // "Already present" is the stored view's non-null data -- the same state the accessor
-        // reads, mirroring the materialized pointer arm's null check.
+        // Seen means non-null data, as the accessor reads it (raw_member in layout.cpp).
         p.print(
             "if (out.$s$.data() != nullptr) {"
             " ::rapidproto::rp_fail_repeated_singular(err, $n$); return false; }\n",
@@ -1251,7 +1430,8 @@ void emit_raw_finalize(const Emit& emit, const MemberPlan& m) {
     }
 }
 
-// A growable arena array {acc, n, cap} + a grow-and-return-slot lambda (shared by repeated and map).
+// A growable arena array {acc, n, cap} and a grow-and-return-slot lambda, for repeated fields and
+// maps.
 void emit_growable_setup(const Emit& emit, const std::string& id, const std::string& elem) {
     Printer& p = emit.printer;
     p.print("$E$* rp_acc_$id$ = nullptr;\n", {{"E", elem}, {"id", id}});
@@ -1283,11 +1463,11 @@ void emit_map_setup(const Emit& emit, const MemberPlan& m) {
                         emit.synth.entry_type.at(m.map_field));
 }
 
-// Value-threaded scalar/enum/string read: reads one value from a raw byte cursor threaded by
-// value (`cur`/`end` stay in registers) instead of a WireReader member. On failure reports the wire
-// error at (cur - beg) -- the same offset the reader path records, since a leaf read fails at its entry
-// cursor. `cur` is advanced to the returned cursor only on success. Emitted inside a scope of its own
-// (an if/else-if arm), so the rp_raw/rp_v/rp_np temporaries do not collide across reads.
+// Emits the read of one scalar, enum or string value at `cur`. The rapidproto::wire:: free
+// functions take the cursor by value and return the advanced one, so `cur` and `end` stay in
+// registers. On failure the read reports the wire error at `cur - beg`, where it started; only on
+// success does `cur` advance. The caller puts it in a scope of its own (an if or else-if arm), so
+// the rp_raw/rp_v/rp_np temporaries don't collide across reads.
 // NOLINTBEGIN(bugprone-easily-swappable-parameters): enum FQN, target lvalue, and the cursor triple
 // cur/end/beg are distinct string operands of the emitted read.
 void emit_vt_scalar_read(const Emit& emit, FieldKind kind, std::string_view proto_type,
@@ -1307,8 +1487,8 @@ void emit_vt_scalar_read(const Emit& emit, FieldKind kind, std::string_view prot
             {{"c", cur}, {"e", end}});
         p.print(fail);
         p.print("$c$ = rp_np;\n", {{"c", cur}});
-        // Borrow a {ptr,len} view into the input -- never fails post the top-level input-size guard, so
-        // no failure check follows (the value always fits the 32-bit length; nothing is allocated).
+        // Borrows a view into the input, which can't fail: decode() rejects input over UINT32_MAX
+        // bytes, so the length fits in 32 bits, and nothing is allocated.
         p.print("$t$ = ::rapidproto::ArenaString::make(rp_v, arena);\n", {{"t", target}});
     } else if (kind == FieldKind::InlineEnum) {
         p.print("std::uint64_t rp_raw = 0;\n");
@@ -1337,9 +1517,9 @@ void emit_vt_scalar_read(const Emit& emit, FieldKind kind, std::string_view prot
     }
 }
 
-// Dispatches a value-threaded scalar/enum/string read against the cursor names cur/end/beg -- the main
-// loop's rp_c/rp_cend/byte_ptr(body), or a packed sub-span's cursor.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): target lvalue + cursor triple, distinct roles
+// Emits a scalar, enum or string read (emit_vt_scalar_read) on the cursor names cur/end/beg: the
+// main loop's rp_c/rp_cend/byte_ptr(body), or a packed span's cursor.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): target lvalue and cursor triple
 void emit_vt_value_read(const Emit& emit, const FieldNode& field, const std::string& target,
                         const std::string& cur, const std::string& end, const std::string& beg) {
     if (!field.is_message_type && !field.is_enum_type &&
@@ -1355,8 +1535,8 @@ void emit_vt_value_read(const Emit& emit, const FieldNode& field, const std::str
     }
 }
 
-// Value-threaded LEN read into a fresh ByteView `view`, advancing rp_c. Mirrors
-// reader.read_length_delimited(); used for LEN message payloads, packed spans, and map entries.
+// Emits a length-delimited read at rp_c into a new ByteView `view`, advancing rp_c: a message
+// payload, a packed span or a map entry.
 void emit_vt_len_read(const Emit& emit, const std::string& view) {
     emit.printer.print(
         "::rapidproto::ByteView $v$;\n"
@@ -1369,8 +1549,8 @@ void emit_vt_len_read(const Emit& emit, const std::string& view) {
         {{"v", view}});
 }
 
-// Value-threaded message-payload read into a fresh ByteView `view` (the LEN payload, or a group body up
-// to its EGROUP), advancing rp_c. Mirrors reader.read_length_delimited() / reader.read_group().
+// Emits the read of a message field's payload at rp_c into a new ByteView `view`, advancing rp_c:
+// the length-delimited body, or a group's body up to its EGROUP.
 void emit_vt_message_read(const Emit& emit, const FieldNode& field, const std::string& view) {
     if (message_wire(field) != "SGroup") {
         emit_vt_len_read(emit, view);
@@ -1413,19 +1593,18 @@ void emit_map_arm(const Emit& emit, const MemberPlan& m) {
     p.print("$ET$* const rp_slot = rp_slot_$id$();\n", {{"ET", et}, {"id", id}});
     p.print("if (rp_slot == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }\n");
     p.print("*rp_slot = $ET${};\n", {{"ET", et}});
-    // Value-threaded entry loop: thread a byte cursor over the entry payload (stays in registers).
-    // Offsets are entry-payload-relative (rp_we is the main loop's shared error slot).
+    // The entry loop passes its own cursor over the entry payload by value, so it stays in a
+    // register. Offsets count from the entry payload; rp_we is the main loop's shared error slot.
     p.print("const std::uint8_t* rp_ec = ::rapidproto::wire::byte_ptr(rp_ent);\n");
     p.print("const std::uint8_t* const rp_ee = rp_ec + rp_ent.size();\n");
-    // The offset base equals byte_ptr(rp_ent) (rp_ec's initial value); recompute it on the cold fail
-    // paths rather than holding it live across the hot loop (a free reinterpret_cast off rp_ent).
+    // The offset base is byte_ptr(rp_ent), rp_ec's initial value. The cold fail paths recompute
+    // it, a free reinterpret_cast, rather than hold it live across the hot loop.
     const std::string beg = "::rapidproto::wire::byte_ptr(rp_ent)";
     p.print("::rapidproto::Tag rp_et{};\n");
     if (e.value_kind == FieldKind::InlineFixedSubMsg || e.value_kind == FieldKind::PointerSubMsg) {
-        // An entry's `value` is a singular sub-message, and protobuf MERGES it when the entry
-        // repeats it -- so the same rejection a singular sub-message field gets applies here, or
-        // this path would hand back a tree protobuf never produces. Per ENTRY, not per map: two
-        // entries repeating a KEY is the ordinary duplicate-key case, which stays last-wins.
+        // A message value that appears twice in one entry is a singular sub-message protobuf
+        // would merge, so it fails like one (emit_message_decode_body). The flag is per entry: two
+        // entries with the same key are ordinary duplicates, and the last one wins.
         p.print("bool rp_vseen = false;\n");
     }
     p.print("for (;;) {\n");
@@ -1454,10 +1633,8 @@ void emit_map_arm(const Emit& emit, const MemberPlan& m) {
     p.indent();
     if (e.value_kind == FieldKind::InlineFixedSubMsg || e.value_kind == FieldKind::PointerSubMsg) {
         const std::string sub = cpp_type_name(emit.names, e.value_fqn);
-        // Reported against the MAP's field number, not the entry's `value` (always 2): the entry is
-        // a synthetic type the user never wrote, so 2 would name nothing they can look up, and would
-        // be indistinguishable from a real field 2. This matches the oneof guard, which likewise
-        // reports the field the user can find in their schema.
+        // Reported against the map's field number, not the entry's `value` (always 2): the entry
+        // is a type the user never wrote, and 2 would read as their own field 2.
         p.print(
             "if (rp_vseen) { ::rapidproto::rp_fail_repeated_singular(err, $n$); return false; }\n",
             {{"n", std::to_string(map.number)}});
@@ -1518,7 +1695,7 @@ void emit_map_finalize(const Emit& emit, const MemberPlan& m) {
         {{"s", storage_id(emit, m)}, {"id", id}, {"ET", et}});
 }
 
-// The wire type a oneof member's tag carries (also the label/probe THREAD wire).
+// The wire type a oneof member's tag carries, which its threaded label and probes also use.
 std::string oneof_member_wire(const OneofMemberPlan& member) {
     if (member.kind == FieldKind::BorrowString) {
         return "Len";
@@ -1532,10 +1709,9 @@ std::string oneof_member_wire(const OneofMemberPlan& member) {
     return std::string(scalar_wire(member.field->type_name).wire);
 }
 
-// The tag-consumed decode of one oneof member -- the interior the general arm's wire guard and a
-// threaded label share: store the value into the union slot (message members first rejecting a
-// re-occurrence while the oneof still holds them), then set the discriminant. Last-wins across
-// members is the store+discriminant itself; the shapes around it differ per call site.
+// The tag-consumed decode of one oneof member, shared by the general arm's wire check and a
+// threaded label: store the value in the union (a message member first fails if the oneof still
+// holds it), then set the discriminant. That store alone makes the last member win.
 void emit_oneof_member_body(const Emit& emit, const OneofPlan& o, const OneofMemberPlan& member,
                             int index) {
     Printer& p = emit.printer;
@@ -1544,11 +1720,10 @@ void emit_oneof_member_body(const Emit& emit, const OneofPlan& o, const OneofMem
     const std::string ofield = "out." + emit.synth.storage.at(o.oneof) + "." + id;
     if (member.kind == FieldKind::InlineFixedSubMsg || member.kind == FieldKind::PointerSubMsg) {
         const std::string sub = cpp_type_name(emit.names, member.target_fqn);
-        // A message-typed member occurring again while the oneof ALREADY holds it is the case
-        // protobuf MERGES, and a read-only tree cannot -- so reject it, exactly as a singular
-        // sub-message field outside a oneof is rejected. Keyed on the case value rather than a
-        // seen-flag because a different member in between CLEARS the oneof: protobuf then starts
-        // the later occurrence fresh, which is what the plain last-wins below already does.
+        // A message member that appears again while the oneof holds it is one protobuf would
+        // merge, so it fails like a singular sub-message field. The test is on the case value,
+        // not a seen flag: another member in between clears the oneof, protobuf then starts the
+        // later occurrence fresh, and so does the store below.
         p.print(
             "if (out.$c$ == $i$) { ::rapidproto::rp_fail_repeated_singular(err, $n$);"
             " return false; }\n",
@@ -1578,9 +1753,9 @@ void emit_oneof_member_body(const Emit& emit, const OneofPlan& o, const OneofMem
             {{"c", emit.synth.case_member.at(o.oneof)}, {"i", std::to_string(index)}});
 }
 
-// The general-switch arm for an UNTHREADED oneof member (a group member, or a number past the
-// 2-byte tag range): the classic case + wire guard around the shared body. Threaded members get
-// a wire-guarded goto to their label instead (emit_threaded_general_case).
+// The general-switch arm for a oneof member that doesn't thread (a group, or a number past the
+// 2-byte tag range): a case and wire check around the shared body. A threaded member gets a
+// wire-guarded goto to its label instead (emit_threaded_general_case).
 void emit_oneof_arm(const Emit& emit, const OneofPlan& o, const OneofMemberPlan& member,
                     int index) {
     Printer& p = emit.printer;
@@ -1598,11 +1773,10 @@ void emit_oneof_arm(const Emit& emit, const OneofPlan& o, const OneofMemberPlan&
     p.print("}\n");
 }
 
-// A field is threaded (has a rp_do_<n> label): a repeated 1-byte non-group field, or any singular
-// field the shared codegen::is_threadable_singular admits -- scalar/enum/string/LEN-message with a
-// 1- or 2-byte tag; groups are excluded for correctness (see the predicate's comment). Threading
-// is always on. Raw-mode fields and maps never reach this (excluded at both call sites), and
-// threadable oneof MEMBERS are collected separately -- they don't pass through here.
+// Whether a field gets a threaded rp_do_<n> label: a repeated non-group field with a 1-byte tag,
+// or a singular field codegen::is_threadable_singular admits, one with a 1- or 2-byte tag that
+// isn't a group (that predicate says why). The caller skips raw fields, and oneof members are
+// collected separately.
 bool is_threaded(const FieldNode& field) {
     if (field.is_repeated) {
         return field.number >= 1 && field.number <= codegen::kMaxOneByteTagField &&
@@ -1622,18 +1796,18 @@ std::string fast_singular_wire(const MemberPlan& m) {
     return std::string(scalar_wire(m.field->type_name).wire);  // InlineScalar, incl. bool -> Varint
 }
 
-// The tag a threaded field is routed on (its label rp_do_<n>): a singular scalar's scalar/len tag, a
-// singular message's Len tag, or a repeated field's native-element tag (the packed Len form has its own
-// rp_do_<n>_p label).
+// The wire type a threaded field's label rp_do_<n> is entered on: a singular field's own wire type
+// (`Len` for a message), or a repeated field's element wire type. The packed `Len` form has its own
+// rp_do_<n>_p label.
 std::string primary_fast_wire(const MemberPlan& m) {
     if (m.field->is_repeated) {
         return elem_wire_enum(*m.field);
     }
     if (m.kind == FieldKind::InlineFixedSubMsg || m.kind == FieldKind::PointerSubMsg) {
-        // A threaded singular message is always LEN: is_threadable_singular excludes delimited
-        // fields before any reaches here. Assert it AT the wire derivation, because the
-        // emit_hub_and_labels wire assert cannot see this route (a wrongly-admitted group would
-        // arrive there already spelled "Len").
+        // A threaded singular message is always length-delimited: is_threadable_singular excludes
+        // groups before any reaches here. The assert sits here, where the wire type is derived,
+        // because emit_hub_and_labels' wire assert can't see this route: a wrongly admitted group
+        // would arrive there already spelled "Len".
         assert(m.field->message_encoding != MessageEncoding::Delimited &&
                "primary_fast_wire: delimited fields never thread");
         return "Len";
@@ -1641,9 +1815,9 @@ std::string primary_fast_wire(const MemberPlan& m) {
     return fast_singular_wire(m);
 }
 
-// The VALUE decode of a fast singular field (read value, set presence) -- TAG ALREADY CONSUMED, no
-// `case`, no `++rp_c` for the tag, no `continue`. Emitted inside a threaded label (rp_do_<n>) whose
-// entry has already consumed the tag.
+// The value decode of a threaded singular scalar, enum or string field: read the value, set
+// presence. It goes inside a label (rp_do_<n>) whose entry has consumed the tag, so there is no
+// `case`, no `++rp_c` for the tag and no `continue`.
 void emit_fast_singular_value(const Emit& emit, const MessageLayout& layout, const MemberPlan& m,
                               const std::unordered_map<const FieldNode*, int>& required_bit) {
     Printer& p = emit.printer;
@@ -1686,10 +1860,9 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
     p.print(
         "if (depth > ::rapidproto::kMaxDecodeDepth) { ::rapidproto::rp_fail_recursion(err);"
         " return false; }\n");
-    // Setup, routed per plan in DECLARATION order (layout.members is memory-order; iterating it
-    // here would reorder every existing golden): a repeated raw member gets its growable array of
-    // payload views (a singular one needs none); a dropped field (absent from the plan) gets
-    // nothing; materialized repeated/maps their growable arrays.
+    // Setup, in declaration order (layout.members is in memory order): a growable array for each
+    // repeated field and map; for a repeated raw field, an array of payload views. A singular raw
+    // field and a dropped one, which has no plan, need none.
     for (const FieldNode& f : message.fields) {
         const auto it = by_node.find(&f);
         if (it == by_node.end()) {
@@ -1715,30 +1888,22 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
     } else if (!required_fields.empty()) {
         p.print("std::uint64_t rp_req = 0;\n");
     }
-    // Value-threaded wire loop: the cursor (rp_c) is threaded by value through the rapidproto::wire:: reader/skip free
-    // functions and stays in registers -- no WireReader member whose address escapes to memory. Fail
-    // offsets are anchored at byte_ptr(body); rp_we is the shared error slot used by every arm/sub-loop.
+    // The wire loop. The cursor rp_c goes by value through the rapidproto::wire:: read and skip
+    // functions, so it stays in a register. Fail offsets count from byte_ptr(body), and rp_we is
+    // the error slot every arm and entry loop shares.
     p.print("const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(body);\n");
     p.print("const std::uint8_t* const rp_cend = rp_c + body.size();\n");
     p.print("::rapidproto::Tag rp_tag{};\n");
     p.print("::rapidproto::WireError rp_we = ::rapidproto::WireError::None;\n");
     p.print("for (;;) {\n");
     p.indent();
-    // Field-order threading (always on): every message threads its fields. Each threaded field
-    // (is_threaded) gets ONE tag-consumed label rp_do_<n>: the tag is consumed on entry, the body
-    // decodes the value (no `case`, no wire guard, no tag `++rp_c`). Entries reach a label three ways,
-    // all of which consume the tag FIRST:
-    //   - the hub (a 1-byte peek `switch(*rp_c)`) for 1-byte-tag fields: `++rp_c; goto rp_do_n;`;
-    //   - the general switch (a wire-guarded goto) for a non-minimal (over-long) tag or a 2-byte tag,
-    //     after read_tag_or_end already consumed the tag;
-    //   - a depth-2 constant-tag successor probe / repeated self-loop at the end of each label.
-    // The general switch's threaded cases are wire-guarded gotos (NOT full arms, NOT bare skips): this
-    // removes body duplication AND correctly decodes a non-minimally-encoded tag (hub miss -> general
-    // -> wire guard -> label). A wrong-wire tag `break`s to the shared skip, exactly as an untouched
-    // field would. End must break (not return) so the post-loop required-field checks still run.
-    // The threaded fields, in any order (the shape generator sorts by field number). Kept
-    // alongside a parallel MemberPlan lookup so the body hooks can recover the arena-specific plan
-    // from the generator-agnostic codegen::ThreadField the shape generator hands back.
+    // Field-order threading: codegen::emit_hub_and_labels (emit.hpp) writes the hub, the labels and
+    // the probes, and the hooks below write each label's body. Raw fields don't thread. The end of
+    // the input breaks out of the loop rather than returning, so the required-field checks after
+    // it still run.
+    //
+    // The threaded fields, in any order (emit_hub_and_labels sorts them by field number), and the
+    // MemberPlan of each, which the hooks look up by number.
     std::vector<codegen::ThreadField> threaded;
     std::unordered_map<int, const MemberPlan*> threaded_plan;
     for (const FieldNode& f : message.fields) {
@@ -1753,9 +1918,9 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
                             f.repeated_encoding == RepeatedEncoding::Packed});
         threaded_plan.emplace(f.number, m);
     }
-    // Oneof members thread too (each gets a hub case + label; the probe walk knows the oneof
-    // grouping, so siblings are never probed as successors). Unthreadable members (groups,
-    // numbers past the 2-byte range) keep their classic general arm.
+    // Oneof members thread too, each with a label, and a hub case when its tag is one byte. The
+    // probes skip a member's own siblings, which a conformant encoder never writes next. Members
+    // that don't thread (groups, numbers past the 2-byte range) keep a general arm.
     struct OneofThreadInfo {
         const OneofPlan* plan;
         const OneofMemberPlan* member;
@@ -1774,8 +1939,8 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
                                    OneofThreadInfo{&o, &member, static_cast<int>(mi) + 1});
         }
     }
-    // Number -> the exact ThreadField the label is emitted from. The general switch's wire-guarded
-    // gotos reuse these, so a case's guard can never disagree with its label's thread wire.
+    // Number -> the ThreadField its label is emitted from. The general switch's wire-guarded gotos
+    // reuse these, so a case's guard can't disagree with its label's wire type.
     std::unordered_map<int, codegen::ThreadField> threaded_by_number;
     for (const codegen::ThreadField& tf : threaded) {
         threaded_by_number.emplace(tf.number, tf);
@@ -1783,10 +1948,6 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
     const auto is_msg_kind = [](const MemberPlan& m) {
         return m.kind == FieldKind::InlineFixedSubMsg || m.kind == FieldKind::PointerSubMsg;
     };
-    // The identical decode-loop SHAPE (hub, tag-consumed labels, depth-2 probes, general-case routing)
-    // is shared with streamgen via codegen::emit_hub_and_labels; only the per-field label BODY differs,
-    // supplied here as arena body emitters. End must break (not return) so the post-loop required-field
-    // checks still run.
     codegen::ThreadedLoopHooks hooks;
     hooks.emit_body = [&](const codegen::ThreadField& tf) {
         if (const auto ot = threaded_oneof.find(tf.number); ot != threaded_oneof.end()) {
@@ -1809,10 +1970,9 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
         emit_packed_fill(emit, *threaded_plan.at(tf.number)->field);
     };
     codegen::emit_hub_and_labels(p, std::move(threaded), hooks, "break;");
-    // General path: multi-byte tags, unknown fields, wrong wire types, groups, messages, raw, maps,
-    // oneofs, and the wire-guarded-goto routing for the threaded fields above.
-    // Fused end-or-tag read: one bounds check drives the loop (see WireReader::read_tag_or_end).
-    // End breaks out so the post-loop required-field checks still run.
+    // The general path: every tag the hub doesn't take (multi-byte, unknown, a wrong wire type) and
+    // every field that doesn't thread (groups, raw fields, maps and others), plus the wire-guarded
+    // gotos into the threaded labels. wire::read_tag_or_end reads the next tag or reports the end.
     p.print("::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;\n");
     p.print(
         "const std::uint8_t* const rp_tp ="
@@ -1828,18 +1988,13 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
     for (const FieldNode& f : message.fields) {
         const auto it = by_node.find(&f);
         if (it == by_node.end()) {
-            // Dropped: an explicit no-op case, NOT the default arm -- the record must fall to the
-            // shared skip (validated) without tripping the --unknown-present bit (it IS known).
+            // Dropped: an explicit no-op case rather than the default arm, so the record falls to
+            // the shared skip, which checks it, without setting the unknown-fields bit.
             p.print("case $n$: break;  // dropped by the decode profile\n",
                     {{"n", std::to_string(f.number)}});
             continue;
         }
-        // A THREADED field's case here is a wire-guarded goto into its (shared) tag-consumed label, NOT
-        // a full arm and NOT a bare skip. read_tag_or_end has already consumed the tag (possibly a
-        // multi-byte / non-minimal encoding that missed the 1-byte hub), so on the expected wire type
-        // jump straight to the label; a wrong wire type `break`s to the shared skip. This carries both
-        // 2-byte-tag threaded fields (never in the hub) and the rare non-minimally-encoded tag of a
-        // 1-byte threaded field -- with zero body duplication, and no silent drop.
+        // A threaded field's case: a wire-guarded goto into its label (emit_threaded_general_case).
         const auto tt = threaded_by_number.find(f.number);
         if (tt != threaded_by_number.end()) {
             codegen::emit_threaded_general_case(p, tt->second);
@@ -1863,9 +2018,8 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
     for (const OneofPlan& o : layout.oneofs) {
         for (std::size_t mi = 0; mi < o.members.size(); ++mi) {
             const OneofMemberPlan& member = o.members[mi];
-            const int idx = static_cast<int>(mi) + 1;  // same position-derived discriminant as
-                                                       // OneofThreadInfo::index -- never a
-                                                       // separately-advanced counter
+            const int idx = static_cast<int>(mi) + 1;  // the discriminant, as in
+                                                       // OneofThreadInfo::index
             const auto tt = threaded_by_number.find(member.field->number);
             if (tt != threaded_by_number.end()) {
                 // Threaded member: wire-guarded goto into its label, like every threaded field.
@@ -1925,18 +2079,13 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
     p.print("return true;\n");
 }
 
-// Out-of-line decode()/rp_decode_into() for `message` + its nested messages. Emitted after all class
-// shells so every field type is complete.
+// The out-of-line decode() and rp_decode_into() for `message` and its nested messages, emitted
+// after every class shell so every field type is complete, cyclic references included.
 //
-// The qualifier is the ABSOLUTE `::pkg::A::B` name, never one assembled by joining local names down
-// the nesting -- and the `out` PARAMETER is spelled with that same name, which is the part that
-// matters. Naming the definition enters the class scope for the rest of the declarator, so a
-// relative `A::B& out` is resolved from INSIDE `A::B`, where a nested type called `A` shadows the
-// top-level `A` and the header stops compiling. The qualifier itself was never at risk (each
-// component resolves in its own scope, so shadowing cannot misdirect it); it is shared with the
-// parameter, so deriving it absolutely here fixes the parameter. Anything else added AFTER the
-// declarator-id -- a further parameter, a trailing return type -- is exposed the same way and must
-// likewise be `::`-rooted; the absolute qualifier alone does not protect it.
+// The rest of the declarator after the declarator-id is looked up inside the class, where a nested
+// type named `A` hides the top-level `A`. So the `out` parameter is spelled with the absolute
+// `::pkg::A::B` name, and anything else added after the declarator-id (another parameter, a
+// trailing return type) must be `::`-rooted too.
 void emit_decode_def(const Emit& emit, const MessageNode& message) {
     Printer& p = emit.printer;
     const std::string qualifier = cpp_type_name(emit.names, message.fqn);
@@ -1944,15 +2093,10 @@ void emit_decode_def(const Emit& emit, const MessageNode& message) {
     p.print(
         "// NOLINTNEXTLINE(readability-function-cognitive-complexity): generated field dispatch\n");
     // out/arena are [[maybe_unused]]: an empty message writes nothing to `out`, and a scalar-only
-    // message allocates nothing from `arena`.
-    // RP_FLATTEN: force the calls in this function inline. GCC's flatten goes on to any depth (the
-    // wire primitives, dispatch, sub-decodes); Clang's takes only the calls written here. Without
-    // it, neither compiler inlines enough in a large TU, and decoding is slower.
-    //
-    // RP_NOINLINE additionally when the layout planner's flatten budget marked this message: that
-    // stops a parent's flatten from absorbing this decoder's body, which is what bounds GCC's
-    // whole-closure growth on a large schema. RP_FLATTEN still applies here, so this decoder keeps
-    // inlining its own callees (with GCC, down to the next marked message).
+    // message allocates nothing from `arena`. RP_FLATTEN on every decoder (layout.cpp's flatten
+    // budget says why), plus RP_NOINLINE when the flatten budget marked the message (layout.cpp): a
+    // parent's flatten then stops here, and this decoder still inlines its own callees, with GCC
+    // down to the next marked message.
     p.print(
         "RP_FLATTEN $NI$inline bool $Q$::rp_decode_into([[maybe_unused]] $Q$& out,"
         " ::rapidproto::ByteView body, [[maybe_unused]] ::rapidproto::Arena& arena,"
@@ -1983,7 +2127,6 @@ void emit_decode_def(const Emit& emit, const MessageNode& message) {
     }
 }
 
-// An import path -> the arena header it produces: "foo/bar.proto" -> "foo/bar.rp.hpp".
 }  // namespace
 
 SynthNames build_synth_names(const CppNameTable& names, const LayoutSet& layouts,
@@ -2004,8 +2147,8 @@ std::string generate_header(const FileNode& file, const CppNameTable& names,
     printer.print("// Generated by rapidprotoc $v$. DO NOT EDIT.\n", {{"v", kVersion}});
     printer.print("// Arena decoders. Depends on rapidproto/arena_runtime.hpp (Apache-2.0).\n");
     if (profiled) {
-        // Which profile built this header, human-readably: the first place to look when two TUs
-        // disagree about a message's shape.
+        // Which profile built this header, in readable form: the first place to look when two
+        // files disagree about a message's shape.
         std::string lines;
         for (const std::string& line : modes->normalized) {
             lines += lines.empty() ? line : ", " + line;
@@ -2020,9 +2163,9 @@ std::string generate_header(const FileNode& file, const CppNameTable& names,
     printer.print("#include <type_traits>\n");
     printer.print("#include <variant>\n\n");  // std::monostate = a oneof reader's unset state
     printer.print("#include \"rapidproto/arena_runtime.hpp\"\n");
-    // The schema's TOP-LEVEL enums live in the shared common header (one C++ type, shared with the
-    // streaming decoder); include this file's own sibling common. The IWYU export makes a TU that
-    // includes only this decoder still "directly provide" the shared enums (which used to live here).
+    // The schema's enums, nested ones included, are defined in this file's common header, shared
+    // with the streaming decoder. The IWYU export lets a file that includes only this header use
+    // them as if this header provided them.
     printer.print("#include \"$c$\"  // IWYU pragma: export\n",
                   {{"c", codegen::common_sibling_include(file.filename)}});
     codegen::emit_import_includes(printer, file, ".rp.hpp");
@@ -2031,16 +2174,14 @@ std::string generate_header(const FileNode& file, const CppNameTable& names,
     const std::string ns = codegen::message_namespace(names, file);
     printer.print(profiled ? "namespace $ns$ {\n" : "namespace $ns$ {\n\n", {{"ns", ns}});
     if (profiled) {
-        // The profile identity as an INLINE namespace: users still write pkg::Msg, but the
-        // mangled type identity encodes the profile -- two TUs generated under different
-        // profiles hold genuinely distinct types (safe coexistence), and passing one across
-        // the boundary is a LINK error instead of a silent ODR violation.
+        // The profile id as an inline namespace: users still write pkg::Msg, but the mangled
+        // names carry the profile (modes.hpp says what that buys).
         printer.print("inline namespace rp_modes_$id$ {\n\n", {{"id", modes->profile_id}});
     }
-    // Top-level enums live in the shared common header under their own root (one C++ type, shared
-    // with the streaming decoder); alias each into this model namespace so `<prefix>::arena::<pkg>::
-    // Enum` resolves and the two models spell one enum the same way. Nested enums are aliased the
-    // same way, from inside their message's class.
+    // Top-level enums live in the common header under their own root, one C++ type shared with the
+    // streaming decoder. Each is aliased into this namespace, so `<prefix>::arena::<pkg>::Enum`
+    // resolves and both decoders spell one enum the same way. Nested enums are aliased from inside
+    // their message's class.
     for (const auto& node : file.enums) {
         printer.print("using $e$;\n", {{"e", cpp_type_name(names, node.fqn)}});
     }
@@ -2053,14 +2194,15 @@ std::string generate_header(const FileNode& file, const CppNameTable& names,
     if (!file.messages.empty()) {
         printer.print("\n");
     }
-    for (const MessageNode* message : ordered_siblings(emit, file.messages)) {
-        emit_message_body(emit, *message);
-        printer.print("static_assert(::std::is_trivially_destructible_v<$T$>);\n\n",
-                      {{"T", names.local.at(message)}});
+    for (const MessageNode* message : ordered_siblings(emit.layouts, file.messages)) {
+        const std::string name = names.local.at(message);
+        std::vector<std::pair<const MessageNode*, std::string>> pending;
+        Nesting at{{}, &pending};
+        emit_message_body(emit, *message, name, false, at);
+        emit_later_definitions(emit, pending);
+        printer.print("static_assert(::std::is_trivially_destructible_v<$T$>);\n\n", {{"T", name}});
     }
-    // Out-of-line decode()/rp_decode_into() definitions, after every class shell so all field types are
-    // complete (handles forward + cyclic references).
-    for (const MessageNode* message : ordered_siblings(emit, file.messages)) {
+    for (const MessageNode* message : ordered_siblings(emit.layouts, file.messages)) {
         emit_decode_def(emit, *message);
     }
     if (profiled) {
@@ -2077,6 +2219,14 @@ std::string generate_header(const FileNode& file, const ResolvedFileSet& set,
                                  std::string(codegen::kArenaRoot));
     const LayoutSet layouts = plan_layouts(set, symbols);
     return generate_header(file, names, layouts);
+}
+
+std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_cycle(
+    const FileNode& file, const LayoutSet& layouts) {
+    if (auto cycle = sibling_order_cycle(layouts, file.messages)) {
+        return cycle;
+    }
+    return placement_problem(layouts, file);
 }
 
 }  // namespace rapidproto::arenagen

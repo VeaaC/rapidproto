@@ -1,14 +1,14 @@
 #pragma once
 
-// Access to the embedded runtime header. include/rapidproto/runtime.hpp is amalgamated into a
-// generated translation unit at build time (cmake/embed_runtime.cmake), so the CLI can drop a
-// self-contained copy next to its output (<out-dir>/rapidproto/runtime.hpp).
+// The runtime header's text, embedded at build time. cmake/embed_runtime.cmake writes
+// include/rapidproto/runtime.hpp into a generated source file as raw-string chunks joined at run
+// time, so the CLI can write a self-contained copy to <out-dir>/rapidproto/runtime.hpp.
 
 #include <string_view>
 
 namespace rapidproto::codegen {
 
-// The exact text of include/rapidproto/runtime.hpp, embedded at build time.
+// The text of include/rapidproto/runtime.hpp as it was at build time, byte for byte.
 std::string_view runtime_header();
 
 }  // namespace rapidproto::codegen

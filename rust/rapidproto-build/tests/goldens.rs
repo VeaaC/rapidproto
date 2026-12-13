@@ -173,7 +173,7 @@ fn goldens_match(backend: Backend) {
         (
             "arena_unknown_tracked",
             "arena_unknown.proto",
-            "unknown-fields au.Holder\nunknown-fields au.Flag\n",
+            "unknown-fields au.Holder\nunknown-fields au.Flag\nunknown-fields au.Clash\n",
         ),
         (
             "messageset_unknown",

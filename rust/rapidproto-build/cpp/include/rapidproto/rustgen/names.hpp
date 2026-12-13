@@ -2,10 +2,11 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// Rust identifier naming for the Rust emitter: keyword-safe identifiers, case conversion, and the
-// per-enum const/variant names. The prefix-detection (enum_value_prefix) is reused from the shared
-// codegen layer; everything escaping-related is Rust-specific (Rust's keyword set and `r#` raw
-// identifiers differ from C++'s), so it lives here rather than in codegen/naming.hpp.
+// Identifier rules for the Rust emitter: keyword escaping, the `rp_` reservation, dedup by
+// identity, case conversion, and the names of enum consts, classify variants and oneof variants.
+// Only the enum prefix rule (enum_value_prefix) comes from the shared codegen layer. Escaping lives
+// here rather than in codegen/naming.hpp because Rust's keywords and `r#` raw identifiers differ
+// from C++'s.
 
 #include <algorithm>
 #include <string>
@@ -19,8 +20,8 @@
 
 namespace rapidproto::rustgen {
 
-// Rust strict + reserved keywords (2015/2018/2021/2024). A proto identifier equal to one of these
-// is not a legal bare Rust identifier.
+// Rust's strict and reserved keywords in the 2015 to 2024 editions. A proto identifier equal to
+// one of these is not a legal bare Rust identifier.
 inline bool is_rust_keyword(std::string_view s) {
     static const std::unordered_set<std::string_view> kKeywords = {
         // strict
@@ -28,7 +29,7 @@ inline bool is_rust_keyword(std::string_view s) {
         "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref",
         "return", "self", "Self", "static", "struct", "super", "trait", "true", "type", "unsafe",
         "use", "where", "while", "async", "await",
-        // reserved (2015+) and 2024's `gen`
+        // reserved, `try` since 2018 and `gen` since 2024
         "abstract", "become", "box", "do", "final", "gen", "macro", "override", "priv", "typeof",
         "unsized", "virtual", "yield", "try"};
     return kKeywords.count(s) != 0;
@@ -56,12 +57,13 @@ inline std::string escape_rust_ident(std::string name) {
     return name;
 }
 
-// A schema-derived name that shares a namespace with the generator's own names never starts with `rp_`
-// followed by anything but `_`: such a name gains a `_` after the prefix (`rp_x` -> `rp__x`). That shape
-// belongs to the generator: a message's `rp_presence` / `rp_unknown` storage and `rp_decode_into` worker,
-// which accessors share a namespace with, and a generated body's locals, which an enum newtype's
-// constructor would capture. A name already starting `rp__` keeps its spelling; if it meets a reserved
-// `rp_x` -> `rp__x` in one scope, the scope's dedup separates them like any other collision.
+// A schema-derived name that shares a namespace with the generator's own names never starts with
+// `rp_` followed by anything but `_`: such a name gains a `_` after the prefix (`rp_x` -> `rp__x`).
+// That shape belongs to the generator: a message's `rp_presence`/`rp_unknown` storage and
+// `rp_decode_into` worker, which accessors share a namespace with, and a generated body's locals,
+// which an enum newtype's constructor would capture. A name already starting `rp__` keeps its
+// spelling; if it meets a reserved `rp_x` -> `rp__x` in one scope, the scope's dedup separates them
+// like any other collision.
 inline std::string reserve_rp_prefix(std::string name) {
     if (name.rfind("rp_", 0) == 0 && name.rfind("rp__", 0) != 0) {
         name.insert(3, 1, '_');
@@ -69,9 +71,9 @@ inline std::string reserve_rp_prefix(std::string name) {
     return name;
 }
 
-// Rust's primitive type names. Not keywords -- a struct may be called `u8` -- but a schema TYPE of
-// that name would shadow the primitive for every generated reference in its module (`&'a [u8]`,
-// `u32::MAX`, an `enum i32` newtype wrapping itself).
+// Rust's primitive type names. They aren't keywords (a struct may be called `u8`), but a schema
+// type of that name would shadow the primitive for every generated reference in its module:
+// `&'a [u8]`, `u32::MAX`, an `enum i32` newtype wrapping itself.
 inline bool is_rust_primitive(std::string_view s) {
     static const std::unordered_set<std::string_view> kPrimitives = {
         "bool", "char", "str", "i8",  "i16",  "i32",   "i64", "i128", "isize",
@@ -79,9 +81,9 @@ inline bool is_rust_primitive(std::string_view s) {
     return kPrimitives.count(s) != 0;
 }
 
-// A schema-derived TYPE name (a message struct / stream handle, an enum newtype): keyword-escaped, with
-// a primitive name gaining a trailing `_` (no generated item is ever named like a primitive). Not yet
-// deduped.
+// A schema-derived type name (a message's arena and stream structs, an enum newtype):
+// keyword-escaped, with a primitive name gaining a trailing `_`, so no generated item is named like
+// a primitive. Not yet deduped.
 inline std::string type_ident(std::string_view raw) {
     std::string name = escape_rust_ident(std::string(raw));
     if (is_rust_primitive(name)) {
@@ -90,17 +92,17 @@ inline std::string type_ident(std::string_view raw) {
     return name;
 }
 
-// The identifier an escaped name denotes: the raw identifier `r#type` IS `type`. Dedup sets and
-// derived names (`<T>Visitor`, `<T>Class`, `<snake>_stream`) work on this, never on the spelling.
+// The identifier an escaped name denotes: the raw identifier `r#type` is the identifier `type`.
+// Dedup sets and derived names (`<T>Visitor`, `<T>Class`, `<snake>_stream`) work on this, never on
+// the spelling.
 inline std::string_view ident_identity(std::string_view name) {
     return name.rfind("r#", 0) == 0 ? name.substr(2) : name;
 }
 
-// Make the escaped identifier `name` unique within `taken` by IDENTITY -- `taken` holds identities,
-// so `r#type` collides with a plain `type` -- appending `_` to the bare name until it is free, and
-// record it. A suffixed name needs no re-escaping: no keyword ends in `_`. The Rust counterpart of
-// codegen::dedup_suffix, which compares spellings and so would let `r#type_` and `type_` (one
-// identifier) through.
+// Makes the escaped identifier `name` unique within `taken`, which holds identities (so `r#type`
+// collides with a plain `type`), by appending `_` to the bare name until it is free, and records
+// it. A suffixed name needs no re-escaping, since no keyword ends in `_`. codegen::dedup_suffix
+// compares spellings, so it would let `r#type_` and `type_`, one identifier, through.
 inline std::string dedup_ident(std::unordered_set<std::string>& taken, const std::string& name) {
     std::string bare(ident_identity(name));
     if (taken.insert(bare).second) {
@@ -113,9 +115,10 @@ inline std::string dedup_ident(std::unordered_set<std::string>& taken, const std
     return bare;
 }
 
-// `SCREAMING_SNAKE` or `snake` or anything_ -> `PascalCase`, splitting on `_` and digits-as-words
-// boundaries kept simple: each `_`-separated run is lower-cased then title-cased. Used for enum
-// classify-variant names (Rust enum variants are UpperCamelCase; a non-camel name warns).
+// `SCREAMING_SNAKE` or `snake_case` -> `PascalCase`: each `_`-separated run is lower-cased, then
+// its first character upper-cased. Only `_` splits words: `HTTP2_SERVER` -> `Http2Server`, and
+// `myX` -> `Myx`. Through pascal_ident it names classify variants, oneof enums and oneof variants
+// (Rust enum variants are UpperCamelCase; a non-camel name warns).
 inline std::string to_pascal_case(std::string_view s) {
     std::string out;
     bool start_word = true;
@@ -134,10 +137,10 @@ inline std::string to_pascal_case(std::string_view s) {
     return out;
 }
 
-// A proto name -> a legal Rust UpperCamelCase identifier, used for every synthesized enum-variant and
-// oneof name (NOT yet deduped -- the caller dedups with dedup_ident). PascalCase, then a `V`
-// prepended when that leaves an empty or digit-headed name (an all-underscore `_`/`__` yields "", a
-// `_2D`-style name a digit head -- neither a valid identifier head), then keyword-escaped.
+// A proto name -> a legal Rust UpperCamelCase identifier, for every classify variant, oneof enum
+// and oneof variant; the caller dedups it with dedup_ident. PascalCase, then a `V` in front of an
+// empty or digit-headed result (`_` and `__` give an empty one, `_2D` gives `2d` and so `V2d`),
+// then keyword-escaped (`self` -> `Self_`).
 inline std::string pascal_ident(std::string_view raw) {
     std::string name = to_pascal_case(raw);
     if (name.empty() || (name.front() >= '0' && name.front() <= '9')) {
@@ -147,8 +150,9 @@ inline std::string pascal_ident(std::string_view raw) {
 }
 
 // `PascalCase`/`camelCase`/`ALLCAPS` -> `snake_case`, for the per-message module a message's nested
-// types live in. A `_` is inserted before an uppercase letter that follows a lowercase/digit, or
-// that begins a word after an acronym run (`HTTPServer` -> `http_server`, `MyMsg` -> `my_msg`).
+// types live in and the `<snake>_stream` macro names. A `_` is inserted before an uppercase letter
+// that follows a lowercase/digit, or that begins a word after an acronym run
+// (`HTTPServer` -> `http_server`, `MyMsg` -> `my_msg`).
 inline std::string to_snake_case(std::string_view s) {
     std::string out;
     for (std::size_t i = 0; i < s.size(); ++i) {
@@ -170,9 +174,9 @@ inline std::string to_snake_case(std::string_view s) {
 }
 
 // Whether the enum's conventional `<ENUMNAME>_` prefix can be stripped from every value: all values
-// carry it and the remainder is a usable identifier head (non-empty, not a leading digit). Rust can
-// escape a bare keyword with `r#`, so -- unlike the C++ rule -- a keyword remainder does NOT disable
-// stripping. All-or-nothing per enum, so a conventionally-named enum reads `Color::RED`.
+// carry it and each remainder can start an identifier (non-empty, no leading digit). Unlike the C++
+// rule, a keyword remainder still allows stripping, since Rust escapes it with `r#`. All or nothing
+// per enum, so a conventionally named enum reads `Color::RED`.
 inline bool rust_prefix_strippable(const EnumNode& node, std::string_view prefix) {
     if (node.values.empty()) {
         return false;
@@ -188,10 +192,10 @@ inline bool rust_prefix_strippable(const EnumNode& node, std::string_view prefix
 }
 
 // The newtype const name for each value, in declaration order: prefix stripped where the enum
-// allows, Rust-escaped, deduped within the enum (two names colliding gain trailing `_`) and against the
-// `classify` method of the same `impl` (consts and methods share its value namespace). Kept in the
-// value's as-written case (proto enum values are SCREAMING_SNAKE by convention, which is also Rust's
-// convention for associated consts).
+// allows, Rust-escaped, deduped within the enum (two names colliding gain trailing `_`) and against
+// the `classify` method of the same `impl` (consts and methods share its value namespace). Kept in
+// the value's as-written case (proto enum values are SCREAMING_SNAKE by convention, which is also
+// Rust's convention for associated consts).
 inline std::vector<std::string> enum_const_names(const EnumNode& node) {
     const std::string prefix = codegen::enum_value_prefix(node.name);
     const bool strip = rust_prefix_strippable(node, prefix);
@@ -209,7 +213,7 @@ inline std::vector<std::string> enum_const_names(const EnumNode& node) {
 }
 
 // The classify-enum variant name for each value, in declaration order: PascalCase of the (prefix-
-// stripped) value, Rust-escaped, deduped within the enum AND against the reserved `Unknown` variant
+// stripped) value, Rust-escaped, deduped within the enum and against the reserved `Unknown` variant
 // the classify enum always carries (a proto `UNKNOWN` value must not shadow it).
 inline std::vector<std::string> enum_variant_names(const EnumNode& node) {
     const std::string prefix = codegen::enum_value_prefix(node.name);
@@ -229,9 +233,9 @@ inline std::vector<std::string> enum_variant_names(const EnumNode& node) {
 }
 
 // The variant name for each field of a oneof, in declaration order: PascalCase of the field name,
-// escaped and deduped within the oneof (two fields that PascalCase alike -- e.g. `my_x`/`myX` -- get
-// a trailing `_`). No prefix stripping (a oneof has no enum-style value prefix) and no reserved seed
-// (a oneof enum is closed, with no synthesized `Unknown` variant).
+// escaped and deduped within the oneof (`my_x` and `MY_X` both give `MyX`, so the second becomes
+// `MyX_`). No prefix stripping (a oneof has no enum-style value prefix) and no reserved seed (a
+// oneof enum is closed, with no synthesized `Unknown` variant).
 inline std::vector<std::string> oneof_variant_names(const OneofNode& oneof) {
     std::unordered_set<std::string> taken;
     std::vector<std::string> out;

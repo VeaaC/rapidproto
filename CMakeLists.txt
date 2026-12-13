@@ -309,8 +309,25 @@ if(RAPIDPROTO_BUILD_TESTS)
                                                       rapidproto_arenagen_lib
                                                PRIVATE rapidproto_strict)
 
+  # Each public header in a translation unit of its own, compiled under the strict flags, so a
+  # header that relies on another header's includes fails to build.
+  file(GLOB_RECURSE _rp_public_headers CONFIGURE_DEPENDS
+       RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp)
+  set(_rp_header_tus)
+  foreach(_rp_header IN LISTS _rp_public_headers)
+    string(MAKE_C_IDENTIFIER "${_rp_header}" _rp_stem)
+    set(_rp_tu ${CMAKE_CURRENT_BINARY_DIR}/header_alone/${_rp_stem}.cpp)
+    # Written through configure_file, which leaves an unchanged file alone. A reconfigure then
+    # rebuilds nothing.
+    file(WRITE ${_rp_tu}.in "#include \"${_rp_header}\"  // IWYU pragma: keep\n")
+    configure_file(${_rp_tu}.in ${_rp_tu} COPYONLY)
+    list(APPEND _rp_header_tus ${_rp_tu})
+  endforeach()
+  add_library(rapidproto_header_alone OBJECT ${_rp_header_tus})
+  target_link_libraries(rapidproto_header_alone PRIVATE rapidproto rapidproto_strict)
+
   add_executable(rapidproto_tests
-    src/header_self_contained.cpp  # headers compile standalone under strict flags
+    src/header_self_contained.cpp  # every public header under clang-tidy's strict config
     tests/test_range.cpp
     tests/test_result.cpp
     tests/test_source.cpp
