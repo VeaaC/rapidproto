@@ -10,13 +10,18 @@
 # Build a fresh <target> under build/gcc, refusing to proceed on a renamed/dropped target.
 # `cmake --build --target X` degenerates to `make X` under Makefiles, so a renamed target with
 # build/gcc/X still on disk prints "Nothing to be done" and exits 0 -- and every golden would
-# then be regenerated from that stale binary.
+# then be regenerated from that stale binary. Ninja rejects an unknown target itself, and its
+# `help` lists only the root targets, so the check runs for the other generators.
 ensure_gcc_target() {
-  local target=$1
-  if ! grep -qE "(^|\\.\\.\\. )${target}\$" <<<"$(cmake --build --preset gcc --target help 2>/dev/null)"; then
-    echo ">> '${target}' is not a target of build/gcc -- the goldens would be regenerated from a" >&2
-    echo "   stale binary. Re-run cmake --preset gcc." >&2
-    exit 1
+  local target=$1 generator targets
+  generator=$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' build/gcc/CMakeCache.txt 2>/dev/null) || true
+  if [[ "$generator" != Ninja* ]]; then
+    targets=$(cmake --build --preset gcc --target help 2>/dev/null) || true
+    if ! grep -qE "(^|\\.\\.\\. )${target}\$" <<<"$targets"; then
+      echo ">> '${target}' is not a target of build/gcc -- the goldens would be regenerated" >&2
+      echo "   from a stale binary. Re-run cmake --preset gcc." >&2
+      exit 1
+    fi
   fi
   cmake --build --preset gcc --target "$target" -j"${JOBS:-$(nproc)}" >/dev/null
 }
@@ -45,7 +50,7 @@ sync_goldens() {
     if [[ -f "$tmp/$rel" ]]; then
       cp "$tmp/$rel" "$g"
     else
-      echo ">> MISSING in regen: $rel (add its entry to this script)"
+      echo ">> MISSING in regen: $rel (add its entry to this script)" >&2
       miss=1
     fi
   done < <(find "$golden" -name "$primary")

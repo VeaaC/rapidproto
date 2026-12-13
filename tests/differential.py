@@ -8,8 +8,7 @@ protobuf is the oracle. For each schema it builds random messages through reflec
 them, and hands the bytes to the generated arena decoder; the decoded tree comes back as text from
 the debug dumper, and both sides are canonicalized against the descriptor and compared. A schema
 needs no hand-written comparator -- `rapidproto_diffgen` emits the C++ harness -- so this scales to
-any schema protoc and rapidprotoc both accept, and whose generated header a program with an
-`int main()` can include (which rules out `package main`; C++ has one namespace for both).
+any schema protoc and rapidprotoc both accept.
 
 Why the dumper is the comparison surface: RapidProto has no reflection, so something has to turn a
 decoded tree into data a script can walk, and the dumper is the only thing that does. It reads
@@ -720,13 +719,6 @@ def build_schema(schema: Path, work: Path, tools: dict, cxx: str):
     file_set.ParseFromString(descriptor_set.read_bytes())
     for file_proto in file_set.file:
         pool.Add(file_proto)
-
-    # A schema whose package starts with `main` generates `namespace main`, and C++ forbids a
-    # namespace and a function of the same name in one scope -- so no program with an `int main()`
-    # can include that header, this harness included. An inherent conflict, not a decode question.
-    entry_package = next((f.package for f in file_set.file if f.name == schema.name), "")
-    if entry_package.split(".")[0] == "main":
-        raise Skip("package `main` cannot coexist with a program's int main()")
 
     generated = run([str(tools["rapidprotoc"]), "--arena", "--dump", f"-I{include}",
                      "--out-dir", str(work), str(schema)])

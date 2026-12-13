@@ -15,13 +15,31 @@
 set -euo pipefail
 
 dest=${1:?usage: tests/site_stage.sh <dest-dir>}
-root=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd -P)
 
-# The wipe below is unconditional, so refuse a destination that is (or contains) a repo before
-# it costs someone a working tree.
-if [[ -e "$dest/.git" || "$(cd "$dest" 2>/dev/null && pwd)" == "$root" ]]; then
+# The wipe below is unconditional, so refuse a destination that is a repo, contains this one or
+# lies inside a tracked directory of it, before it costs someone a working tree. Both paths are
+# physical (symlinks resolved); python because the destination need not exist yet.
+abs=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$dest")
+if [[ -e "$dest/.git" ]]; then
   echo "site_stage: refusing to wipe $dest (it looks like a repository)" >&2
   exit 1
+fi
+if [[ "$abs" == / || "$root/" == "$abs/"* ]]; then
+  echo "site_stage: refusing to wipe $dest (it contains this repository)" >&2
+  exit 1
+fi
+if [[ "$abs" == "$root"/* ]]; then
+  top=${abs#"$root"/}
+  top=${top%%/*}
+  if ! tracked=$(git -C "$root" ls-files -- "$top"); then
+    echo "site_stage: refusing to wipe $dest (git cannot list what it tracks under $top)" >&2
+    exit 1
+  fi
+  if [[ -n "$tracked" ]]; then
+    echo "site_stage: refusing to wipe $dest (git tracks $top)" >&2
+    exit 1
+  fi
 fi
 rm -rf "$dest"
 mkdir -p "$dest/examples"

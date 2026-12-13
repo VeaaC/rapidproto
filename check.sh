@@ -139,7 +139,7 @@ fi
 
 ensure_targets() {  # $1 = build dir; $@ = the targets THIS stage consumes
   local dir=$1; shift
-  local out target targets
+  local out target targets generator
   # `cmake --build --target X` is NOT a target-existence check: under Makefiles it degenerates to
   # `make X`, and if X is no longer a target but <dir>/X still exists as a file, make prints
   # "Nothing to be done" and exits 0. A renamed target -- or one disabled by a stale
@@ -148,14 +148,19 @@ ensure_targets() {  # $1 = build dir; $@ = the targets THIS stage consumes
   # MATCH when the writer is still going (grep exits early, upstream takes SIGPIPE). The inversion
   # has bitten this file twice, and `help` output being short enough to fit a pipe buffer today is
   # not a reason to write the fragile form.
-  targets=$(cmake --build "$dir" --target help 2>/dev/null)
-  for target in "$@"; do
-    if ! grep -qE "(^|\.\.\. )$target\$" <<<"$targets"; then
-      echo ">> '$target' is not a target of $dir: the configure is stale or the target was"
-      echo "   renamed, and this stage would run against a frozen binary (re-run cmake)"
-      return 1
-    fi
-  done
+  # Ninja needs no list: it rejects an unknown target even when a file of that name exists, so the
+  # build below fails. Its `help` lists only the root targets, which would reject every target here.
+  generator=$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' "$dir/CMakeCache.txt" 2>/dev/null)
+  if [[ "$generator" != Ninja* ]]; then
+    targets=$(cmake --build "$dir" --target help 2>/dev/null)
+    for target in "$@"; do
+      if ! grep -qE "(^|\.\.\. )$target\$" <<<"$targets"; then
+        echo ">> '$target' is not a target of $dir: the configure is stale or the target was"
+        echo "   renamed, and this stage would run against a frozen binary (re-run cmake)"
+        return 1
+      fi
+    done
+  fi
   # Built explicitly, not merely listed: a target excluded from `all` (EXCLUDE_FROM_ALL) stays in
   # the help output and is never rebuilt by a plain `cmake --build`, so the stage would keep
   # running whatever binary an earlier run left behind while every check above passed.
@@ -393,20 +398,32 @@ if [[ "${1:-}" == "deep" ]]; then
         [[ -e "$dst" ]] && echo ">> seed name collision: $seed flattens onto an already-staged name"
         cp "$seed" "$dst" && staged=$((staged + 1))
       done < <(find tests/corpus -name '*.proto')
-      # Counted, not inferred from `ls -A`: the two synthetic seeds below are written afterwards,
+      # Counted, not inferred from `ls -A`: the six synthetic seeds below are written afterwards,
       # so the directory is never empty for this target and the emptiness check could not fire.
       # A moved tests/corpus dropped this target from 30 seeds to 2 with nothing said.
       if [[ $staged -eq 0 ]]; then
         echo ">> no corpus schemas staged for fuzz_parser (tests/corpus moved?) -- it would run"
-        echo "   on the two synthetic depth seeds alone"
+        echo "   on the six synthetic depth seeds alone"
         deep_fail=1; return 1
       fi
-      # The parser's recursion DepthGuard is its one explicit anti-crash mechanism, and no corpus
-      # schema nests more than a few levels -- so mutation never assembles a run deep enough to
-      # reach it, and deleting the guard goes unnoticed for as long as anyone cares to fuzz. These
-      # two start just under the cap, at the two recursion points, for the mutator to extend.
-      printf 'option x = %s' "$(printf '[%.0s' $(seq 1 2000))" >"$dir/zz_deep_list.proto"
-      printf '%s' "$(printf 'message M{%.0s' $(seq 1 300))" >"$dir/zz_deep_message.proto"
+      # No corpus schema nests deep enough to reach the parser's DepthGuard, so each recursion point
+      # (list literal, message literal, message body) gets two seeds around the cap read from
+      # src/parser.cpp. The ones just under it let the mutator reach the limit; the ones far past
+      # it hit the guard on every run and, if the guard is gone, overflow the stack on the first
+      # execution (about twice the depth that overflows an 8 MB stack under ASan).
+      local cap tag list lit message levels
+      cap=$(sed -n 's/^constexpr int kMaxParseDepth = \([0-9][0-9]*\);.*/\1/p' src/parser.cpp)
+      if [[ -z "$cap" ]]; then
+        echo ">> cannot read kMaxParseDepth from src/parser.cpp -- the depth seeds are built on it"
+        deep_fail=1; return 1
+      fi
+      for levels in "under $((cap - 1)) $((cap - 1)) $((cap - 1))" \
+                    "past $((cap + 4000)) $((cap + 1200)) $((cap + 600))"; do
+        read -r tag list lit message <<<"$levels"
+        printf 'option x = %s' "$(printf '[%.0s' $(seq 1 "$list"))" >"$dir/zz_list_$tag.proto"
+        printf 'option x = %s' "$(printf '{a:%.0s' $(seq 1 "$lit"))" >"$dir/zz_literal_$tag.proto"
+        printf '%s' "$(printf 'message M{%.0s' $(seq 1 "$message"))" >"$dir/zz_message_$tag.proto"
+      done
     else
       # Counted like the parser's, and for the same reason: `ls -A` cannot tell "the fixtures are
       # gone" from "an old payload-seeds directory is still here". Measured with tests/wire_fixtures
@@ -516,44 +533,50 @@ if [[ "${1:-}" == "deep" ]]; then
   # stopped reproducing the tree stayed invisible until somebody regenerated by hand. Comparing the
   # tree afterwards is the whole check -- if the scripts are faithful, nothing changes.
   #
-  # Skipped on a tree that already has uncommitted changes under tests/, where a diff afterwards
-  # says nothing about the scripts.
+  # Skipped on a tree that already has uncommitted changes under the golden paths, where a diff
+  # afterwards says nothing about the scripts.
   section "goldens reproduce from the regen scripts"
+  # Everything tests/regen_goldens.sh writes: tests/, plus the Rust goldens its test-binary run
+  # writes under rust/ (test_rustgen.cpp). Exact paths there, because rust/ also holds untracked
+  # build output that is no golden and that the restore below must not delete.
+  golden_paths=(tests/ rust/rustgen-golden/goldens/ rust/rustgen-golden/src/lib.rs
+                rust/rapidproto/src/example/weather.rs)
   # `git status --porcelain`, not `git diff`: a regen script that CREATES a file (a generator that
   # starts emitting an additional header) leaves it untracked, which `git diff` does not see.
   # Its EXIT STATUS is checked both times it decides anything: a git that cannot run prints
   # nothing, which reads as "clean" -- so a broken git turned this into a leg that compares
   # nothing and reports the goldens reproduced.
-  tests_dirty() {
+  goldens_dirty() {
     local out
-    out=$(git status --porcelain -- tests/) || { echo ">> git status failed"; return 2; }
+    out=$(git status --porcelain -- "${golden_paths[@]}") \
+      || { echo ">> git status failed"; return 2; }
     [[ -n "$out" ]]
   }
-  tests_dirty; dirty_rc=$?
+  goldens_dirty; dirty_rc=$?
   if [[ $dirty_rc -eq 2 ]]; then
     deep_fail=1
   elif [[ $dirty_rc -eq 0 ]]; then
-    echo "uncommitted changes under tests/ -- skipped"
+    echo "uncommitted changes under tests/ or the Rust goldens -- skipped"
     deep_skipped+=("golden regen")
   elif ! tests/regen_goldens.sh >/dev/null 2>&1; then
     echo ">> tests/regen_goldens.sh failed"; deep_fail=1
     # Restore BOTH directions here too: a regen that died halfway may already have created
     # untracked files, and checkout alone leaves them behind -- where they flip every later run
     # of this leg into the "skipped" branch above, permanently.
-    git checkout -- tests/ 2>/dev/null || true
-    git clean -fdq -- tests/ 2>/dev/null || true
+    git checkout -- "${golden_paths[@]}" 2>/dev/null || true
+    git clean -fdq -- "${golden_paths[@]}" 2>/dev/null || true
   else
-    tests_dirty; dirty_rc=$?
+    goldens_dirty; dirty_rc=$?
     if [[ $dirty_rc -eq 1 ]]; then
       echo "the checked-in goldens are exactly what the regen scripts produce"
     else
       [[ $dirty_rc -eq 2 ]] || {
         echo ">> the regen scripts no longer reproduce the checked-in goldens:"
-        git status --porcelain -- tests/ | head -5
+        git status --porcelain -- "${golden_paths[@]}" | head -5
       }
       # Restore BOTH directions -- checkout alone leaves behind any file the regen created.
-      git checkout -- tests/ 2>/dev/null || true
-      git clean -fdq -- tests/ 2>/dev/null || true
+      git checkout -- "${golden_paths[@]}" 2>/dev/null || true
+      git clean -fdq -- "${golden_paths[@]}" 2>/dev/null || true
       deep_fail=1
     fi
   fi
@@ -1053,22 +1076,16 @@ job_tidy() {
 # The real-world compatibility check (see tests/corpus_gate.py for WHY it is load-bearing): every
 # fetched schema through rapidprotoc, plus the [corpus] resolver cases. The `~[sweep]` filter drops
 # the lex+parse sweep -- rapidprotoc already parsed all 8018, so re-parsing them costs ~47s to
-# re-prove a strict subset. Runs AFTER the build stages: it consumes their rapidprotoc.
+# re-prove a strict subset. It builds the binaries it consumes in build/gcc, so it needs no `gcc`
+# stage before it (CI's corpus job runs it alone).
 #
-# A missing build is a FAILURE, not a skip: if this quietly returned 0 whenever build/gcc was
-# absent, dropping `gcc` from a stage list would silently disarm the gate instead of breaking it.
-# (Absence of the corpus itself IS a legitimate skip -- nobody must fetch ~100 MB to run the gate --
-# and corpus_gate.py decides that, distinguishing "nothing fetched" from "partially fetched".)
+# Absence of the corpus itself IS a legitimate skip -- nobody must fetch ~100 MB to run the gate --
+# and corpus_gate.py decides that, distinguishing "nothing fetched" from "partially fetched".
 # A stage that consumes build/gcc's binaries must not silently test a STALE one: `rapidprotoc`
 # embeds the runtime headers at build time, so with an out-of-date binary the differential happily
 # reported 0 mismatches against a decoder bug that was already in the tree. Existence is not enough.
 job_corpus() {
   local rc=0 out
-  if [[ ! -x ./build/gcc/rapidprotoc || ! -x ./build/gcc/rapidproto_tests ]]; then
-    echo ">> build/gcc missing: the corpus stage needs the gcc stage's binaries"
-    echo "   (run ./check.sh, or include 'gcc' in RAPIDPROTO_GATE_STAGES)"
-    return 1
-  fi
   ensure_gcc_binaries rapidprotoc rapidproto_tests || return 1
   local sweep_rc=0
   python3 tests/corpus_gate.py --rapidprotoc ./build/gcc/rapidprotoc --jobs "$JOBS" || sweep_rc=$?
@@ -1103,11 +1120,6 @@ job_corpus() {
 # so this must not be the only thing standing between a change and the gate. With rustc + cargo
 # installed it checks the generated Rust decoders too, and a failed Rust build fails the stage.
 job_differential() {
-  if [[ ! -x ./build/gcc/rapidprotoc || ! -x ./build/gcc/rapidproto_diffgen ]]; then
-    echo ">> build/gcc missing: the differential stage needs the gcc stage's binaries"
-    echo "   (run ./check.sh, or include 'gcc' in RAPIDPROTO_GATE_STAGES)"
-    return 1
-  fi
   ensure_gcc_binaries rapidprotoc rapidproto_diffgen || return 1
   python3 tests/differential.py --build-dir ./build/gcc --jobs "$JOBS"
 }

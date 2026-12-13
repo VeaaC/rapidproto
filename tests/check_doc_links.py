@@ -6,7 +6,6 @@ match a GitHub-style anchor of a heading in the target. The docs are split acros
 architecture.md with heavy cross-linking, so a renamed heading or a moved page rots silently without
 a mechanical check. External (http/https/mailto) links are not checked -- this is a structure check,
 not a reachability probe."""
-import glob
 import os
 import re
 import subprocess
@@ -24,6 +23,25 @@ def doc_files():
          ":(glob)examples/**/*.md", ":(glob)rust/**/*.md"],
         check=True, capture_output=True).stdout.decode("utf-8")
     return sorted(os.path.join(ROOT, p) for p in listed.split("\0") if p)
+
+
+def tracked_paths():
+    """Every tracked file and every directory holding one, relative to ROOT. Link targets and the
+    docs/ page list come from here, not the filesystem, for the reason doc_files() gives."""
+    listed = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"],
+                            check=True, capture_output=True).stdout.decode("utf-8")
+    paths = set()
+    for path in listed.split("\0"):
+        while path and path not in paths:
+            paths.add(path)
+            path = os.path.dirname(path)
+    return paths
+
+
+def exists_tracked(path, tracked):
+    """Tracked, and still in the working tree (a deleted file stays listed until it is staged)."""
+    rel = os.path.relpath(path, ROOT)
+    return (rel == "." or rel in tracked) and os.path.exists(path)
 
 
 def strip_fenced(text):
@@ -62,14 +80,14 @@ def anchors_of(path, cache={}):
     return cache[path]
 
 
-def check_index_coverage():
+def check_index_coverage(tracked):
     """Both manual indexes -- README.md's Documentation list and docs/README.md's list -- must
     link every docs/*.md page. The two carry independently-phrased descriptions on purpose (each
     serves its own reader), so wording is free; what must not drift is COVERAGE: a new page
     forgotten in either index is unreachable from that entry point, silently."""
     errors = 0
-    pages = {os.path.basename(p)
-             for p in glob.glob(os.path.join(ROOT, "docs", "*.md"))} - {"README.md"}
+    pages = {os.path.basename(p) for p in tracked
+             if os.path.dirname(p) == "docs" and p.endswith(".md")} - {"README.md"}
     for index, link_shape in ((os.path.join(ROOT, "README.md"), "docs/{page}"),
                               (os.path.join(ROOT, "docs", "README.md"), "{page}")):
         with open(index, encoding="utf-8") as f:
@@ -84,7 +102,8 @@ def check_index_coverage():
 
 
 def main():
-    errors = check_index_coverage()
+    tracked = tracked_paths()
+    errors = check_index_coverage(tracked)
     checked = 0
     files = doc_files()
     # A zero-file run is a broken invocation, not a pass: the gate stage would report success
@@ -109,7 +128,7 @@ def main():
                 tfile = os.path.normpath(os.path.join(ROOT, own.group(1)))
                 frag = own.group(2)[1:] if own.group(2) else None
                 checked += 1
-                if not os.path.exists(tfile):
+                if not exists_tracked(tfile, tracked):
                     print(f">> {rel}: broken link ({target}): no such file on main")
                     errors += 1
                 elif frag is not None and tfile.endswith(".md") and frag not in anchors_of(tfile):
@@ -126,8 +145,8 @@ def main():
             else:
                 tfile, frag = os.path.normpath(os.path.join(base, target)), None
             checked += 1
-            if not os.path.exists(tfile):
-                print(f">> {rel}: broken link ({target}): no such file")
+            if not exists_tracked(tfile, tracked):
+                print(f">> {rel}: broken link ({target}): no such tracked file")
                 errors += 1
             elif frag is not None and tfile.endswith(".md") and frag not in anchors_of(tfile):
                 print(f">> {rel}: broken link ({target}): no such anchor")

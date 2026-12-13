@@ -331,8 +331,15 @@ write_fixture "$outputs_dir" imported \
 gen_flag=()
 command -v ninja >/dev/null 2>&1 && gen_flag=(-G Ninja)
 if ! cmake "${gen_flag[@]}" -S "$outputs_dir" -B "$outputs_dir/b" >/dev/null 2>&1 ||
-   ! cmake --build "$outputs_dir/b" --target schema_generate >/dev/null 2>&1; then
+   ! first_build="$(cmake --build "$outputs_dir/b" --target schema_generate 2>&1)"; then
   echo ">> declared outputs: the fixture project does not configure/build"; exit 1
+fi
+# The two rebuild checks below key on the helper's COMMENT. The build that ran the generator must
+# print it, or a reworded COMMENT would turn both checks green without testing anything.
+if ! grep -q "rapidproto: schema" <<<"$first_build"; then
+  echo ">> declared outputs: the generating build never printed 'rapidproto: schema' -- the"
+  echo "   rebuild checks below look for that COMMENT and would pass without testing anything"
+  exit 1
 fi
 rebuild="$(cmake --build "$outputs_dir/b" --target schema_generate 2>&1)"
 if grep -q "rapidproto: schema" <<<"$rebuild"; then

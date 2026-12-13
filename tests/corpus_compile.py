@@ -124,10 +124,14 @@ def main() -> int:
     if not present:
         print("corpus compile: not fetched (run tests/fetch_corpus.py) -- skipped")
         return NOT_FETCHED
-    if absent:
+    # Proto-less sources (bench baselines) hold no schema to sample, so only a missing schema
+    # source makes the corpus partial (corpus_gate treats this the same way).
+    protoless = {s.name for s in fetch_corpus.SOURCES if s.protoless}
+    schema_absent = [name for name in absent if name not in protoless]
+    if schema_absent:
         # Partial is an ERROR, not a smaller run (the 0.1-era lesson: a corpus 0.09% present
         # passed identically to a full one). All-absent above is the one legitimate skip.
-        print(f">> corpus partially fetched (missing: {', '.join(absent)}) -- "
+        print(f">> corpus partially fetched (missing: {', '.join(schema_absent)}) -- "
               f"re-run tests/fetch_corpus.py", file=sys.stderr)
         return 1
     binary = pathlib.Path(args.rapidprotoc).resolve()

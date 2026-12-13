@@ -40,11 +40,9 @@ jobs:
 
   # The real-world compatibility check (see tests/corpus_gate.py for what it covers and why).
   # Its own job because it needs a ~100 MB fetch the other jobs don't, keeping that off the main
-  # gate's critical path. Two known costs, accepted deliberately rather than hidden: the fetch is
+  # gate's critical path. One known cost, accepted deliberately rather than hidden: the fetch is
   # uncached (if it becomes the slow part, key an actions/cache on the pinned SHAs in
-  # tests/fetch_corpus.py), and the 'gcc' stage is here to produce the rapidprotoc the sweep drives
-  # -- which re-runs the unit tests and consumer examples the `gate` job already ran. Splitting a
-  # build-only stage out of job_build_test would fix that if it ever matters.
+  # tests/fetch_corpus.py). The corpus stage builds the rapidprotoc and test binary it drives.
   # Expect minutes rather than the ~3 min a 20-core dev box sees: the sweep is ~48 CPU-minutes and
   # the compile sample ~13 more, so a 2-core runner is the constraint.
   corpus:
@@ -55,8 +53,8 @@ jobs:
       - uses: ./.github/actions/setup-toolchain
       - name: Fetch the corpus at its pinned refs
         run: python3 tests/fetch_corpus.py
-      - name: Sweep it (./check.sh; gcc builds the rapidprotoc the sweep drives)
-        run: RAPIDPROTO_GATE_STAGES='gcc corpus' ./check.sh
+      - name: Sweep it (./check.sh, corpus stage)
+        run: RAPIDPROTO_GATE_STAGES='corpus' ./check.sh
       # The deep tier's other corpus leg, run here because this is the job with the fetch: the
       # sweep above GENERATES every schema and compiles none, so this compiles a bounded sample,
       # both models in one TU -- the only shape that can catch a collision between them. In the

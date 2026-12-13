@@ -25,13 +25,22 @@ fi
 N=$((10#$N))
 
 mode="time"
-CXX="c++"
+CXX=""
 for arg in "$@"; do
   case "$arg" in
     --check) mode="check" ;;
-    *) CXX="$arg" ;;
+    *)
+      # An option this script doesn't know, or a second compiler: refused, not taken as the
+      # compiler (which fell back to c++ when it wasn't found and timed that instead).
+      if [[ "$arg" == -* || -n "$CXX" ]]; then
+        echo "stress-bench: unexpected argument '$arg'" \
+             "(usage: tests/streamgen_compile_bench.sh [--check] [compiler])" >&2
+        exit 2
+      fi
+      CXX="$arg" ;;
   esac
 done
+CXX="${CXX:-c++}"
 command -v "$CXX" >/dev/null 2>&1 || CXX="c++"
 
 if [[ ! -x "$BIN" ]]; then
@@ -80,21 +89,24 @@ fi
 
 FLAGS=(-std=c++17 -fsyntax-only -I"$ROOT/include" -I"$tmp/out")
 
+compile_failed() {
+  echo "stress-compile FAILED (${N} fields x ${N} callbacks):"
+  head -20 "$tmp/err"
+  exit 1
+}
+
 if [[ "$mode" == "check" ]]; then
-  if "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>"$tmp/err"; then
-    echo "stress-compile: ${N}-field x ${N}-callback decoder builds"
-  else
-    echo "stress-compile FAILED (${N} fields x ${N} callbacks):"
-    head -20 "$tmp/err"
-    exit 1
-  fi
+  "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>"$tmp/err" || compile_failed
+  echo "stress-compile: ${N}-field x ${N}-callback decoder builds"
 else
   echo "compiling a ${N}-field x ${N}-callback stress decoder with $CXX ..."
   if command -v /usr/bin/time >/dev/null 2>&1; then
-    /usr/bin/time -v "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>&1 |
-      grep -E "Elapsed \(wall clock\)|Maximum resident set size"
+    # The report shares stderr with the compiler's errors, so it is filtered out only after the
+    # status says the compile succeeded.
+    /usr/bin/time -v "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>"$tmp/err" || compile_failed
+    grep -E "Elapsed \(wall clock\)|Maximum resident set size" "$tmp/err"
   else
-    time "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp"
+    time "$CXX" "${FLAGS[@]}" "$tmp/consumer.cpp" 2>"$tmp/err" || compile_failed
   fi
   echo "(scale with N=<count>; add -ftime-report to FLAGS for a per-pass breakdown)"
 fi

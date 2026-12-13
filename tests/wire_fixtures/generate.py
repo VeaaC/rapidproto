@@ -44,11 +44,18 @@ def main() -> int:
         for inc in includes:
             cmd.append(f"-I{inc}")
         cmd.append(str(schema))
-        with txtpb.open("rb") as stdin, out.open("wb") as stdout:
-            result = subprocess.run(cmd, stdin=stdin, stdout=stdout, check=False)
-        if result.returncode != 0:
-            print(f"protoc failed for {name} ({message})", file=sys.stderr)
-            return result.returncode
+        # Written beside the fixture and renamed over it only on success, so a failed protoc
+        # leaves the checked-in .bin as it was.
+        tmp = out.with_name(out.name + ".tmp")
+        try:
+            with txtpb.open("rb") as stdin, tmp.open("wb") as stdout:
+                result = subprocess.run(cmd, stdin=stdin, stdout=stdout, check=False)
+            if result.returncode != 0:
+                print(f"protoc failed for {name} ({message})", file=sys.stderr)
+                return result.returncode
+            tmp.replace(out)
+        finally:
+            tmp.unlink(missing_ok=True)
         print(f"wrote {out.relative_to(HERE.parent.parent)} ({out.stat().st_size} bytes)")
     return 0
 
