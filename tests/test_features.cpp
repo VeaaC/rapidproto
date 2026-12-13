@@ -39,9 +39,9 @@ TEST_CASE("features: a file-level feature applies to all fields") {
 }
 
 TEST_CASE("features: explicitly setting features to their edition defaults is accepted") {
-    // Covers the "set the feature to the value the edition already defaults to" branch of every
-    // feature that affects decoding, distinct from the non-default overrides tested elsewhere, and
-    // checks that utf8_validation, which the schema reader ignores, is accepted.
+    // Sets every feature that affects decoding to the value the edition already defaults to; the
+    // non-default overrides are tested elsewhere. utf8_validation, which the schema reader
+    // ignores, must be accepted too.
     FileNode f = parse_file_ok(R"(
         edition = "2023";
         option features.field_presence = EXPLICIT;

@@ -38,12 +38,12 @@ namespace rapidproto {
 namespace {
 
 // --- recursion-depth guard --------------------------------------------------
-// The parser recurses for nested messages, groups and extends and for nested option literals, and
-// the input can nest them without bound. Past kMaxParseDepth levels the parse fails with an error
-// instead of overflowing the stack, even on input protoc would reject. Every later walk that
-// recurses into nested messages or literals, in the analysis passes and the generators, relies on
-// this cap. The combinator frames are large, so the cap stays low enough for a small thread
-// stack.
+// The parser recurses for nested messages, groups and extends and for nested option literals,
+// which the input can nest without bound. Past kMaxParseDepth levels the parse fails with an error
+// instead of overflowing the stack, even on input protoc would reject.
+//
+// Every later walk that recurses into nested messages or literals relies on this cap. The
+// combinator frames are large, and the cap stays low enough for a small thread stack.
 constexpr int kMaxParseDepth = 50;
 
 // The nesting depth of the active parse. thread_local, so parses on different threads don't
@@ -1070,10 +1070,11 @@ Result<Parsed<EnumNode, Token>> parse_enum(Range<Token> in, const ParseContext& 
 // FieldDecl = [Cardinality] TypeName ident "=" intLit [CompactOptions] ";". The "= number" is
 // folded into one tuple slot with preceded(), and the "=" takes no slot of its own.
 //
-// Ordering: parse_field reads a leading keyword as a type name and commits at "=", so in any alt
-// it has to come after every keyword-led declaration (option, map, oneof, reserved, extensions,
-// extend, message, enum, group). A group looks like a field up to "= number", and parse_field
-// then fails fatally at its "{", so group goes first. enum_body orders its branches the same way.
+// Ordering: parse_field reads a leading keyword as a type name and commits at "=". In any alt it
+// has to come after every keyword-led declaration (option, map, oneof, reserved, extensions,
+// extend, message, enum, group). A group looks like a field up to "= number" and then fails
+// parse_field fatally at its "{", which is why group goes first. enum_body orders its branches
+// the same way.
 Result<Parsed<FieldNode, Token>> parse_field(Range<Token> in, const ParseContext& ctx) {
     const SyntaxLevel syntax = ctx.syntax_level;
     return map(seq(opt(cardinality()), type_name(), name_token(),
