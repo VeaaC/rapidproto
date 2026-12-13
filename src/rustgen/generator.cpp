@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Christian Vetter
+//
+// The Rust generator's emitters (see rapidproto/rustgen/generator.hpp).
+//
+// Docs written into generated code link only within the user's crate, because the user's
+// `cargo doc --no-deps` can't reach the runtime's pages and rustdoc prints such a link as its raw
+// path. They name runtime items, such as `ErrorKind::InputTooLarge`, in code font.
 
 #include "rapidproto/rustgen/generator.hpp"
 
@@ -15,9 +21,9 @@
 #include <vector>
 
 #include "rapidproto/arenagen/layout.hpp"  // LayoutSet / MessageLayout / MemberPlan / FieldKind
-#include "rapidproto/arenagen/modes.hpp"  // FieldMode / FieldModes (the shared field-modes resolver)
+#include "rapidproto/arenagen/modes.hpp"   // FieldMode / FieldModes, the resolved decode profile
 #include "rapidproto/ast.hpp"
-#include "rapidproto/codegen/emit.hpp"  // holds_enum
+#include "rapidproto/codegen/emit.hpp"  // holds_enum, is_threadable_singular, tag constants
 #include "rapidproto/codegen/printer.hpp"
 #include "rapidproto/rustgen/names.hpp"
 
@@ -44,8 +50,8 @@ std::vector<std::string> dotted_components(std::string_view name) {
     return out;
 }
 
-// Pointers to a vector's elements, so one module scope can gather members from several files (same-
-// package imports) without copying. Nested recursion addrs() a single node's child vector.
+// Pointers to a vector's elements, so one module scope can gather members from several files
+// (same-package imports) without copying. A nested scope takes them from one message's children.
 template <class T>
 std::vector<const T*> addrs(const std::vector<T>& items) {
     std::vector<const T*> out;
@@ -56,15 +62,15 @@ std::vector<const T*> addrs(const std::vector<T>& items) {
     return out;
 }
 
-// The package tree for a whole generation (the import closure merged into ONE module tree, Option A).
-// Each node is a package-path prefix; `files` are the files whose package is EXACTLY this node's path
-// (several when same-package files are imported together), `children` the next path components. The
-// node's `emitted` Rust module name is assigned by its PARENT (escaped + deduped among siblings), so
-// two sibling packages whose escapes collide (`self`/`self_`) still get distinct `pub mod`s, and the
-// name table and emission share the exact same module path.
+// The package tree of a whole generation: the import closure merged into one module tree. Each node
+// is a package-path prefix; `files` holds the files whose package is this node's path (several when
+// same-package files are imported together), `children` the next path components. A node's
+// `emitted` module name is set by its parent, escaped and deduped among siblings, so packages whose
+// escapes collide (`self`, `self_`) still get distinct `pub mod`s, and the name table and emission
+// use the same module path.
 struct PkgTrie {
     std::vector<const FileNode*> files;
-    std::map<std::string, PkgTrie> children;  // RAW component -> child (sorted => deterministic)
+    std::map<std::string, PkgTrie> children;  // unescaped component -> child, sorted for stability
     std::string emitted;  // this node's deduped Rust module name (empty at root)
     std::string package;  // this node's dotted package path, for its module doc (empty at root)
 };
@@ -84,9 +90,9 @@ PkgTrie build_pkg_trie(const std::vector<const FileNode*>& files) {
     return root;
 }
 
-// Assign each child node its deduped Rust module name (escaped raw component, made unique among its
-// siblings). A sub-package module is a path segment, so it keeps its name; a colliding message
-// submodule/struct is bumped against it later (see build_scope's reserved set).
+// Assign each child node its Rust module name: the escaped component, deduped among its siblings. A
+// sub-package module is a path segment, so it keeps its name; a message submodule or struct that
+// collides with it is bumped later (see build_scope's reserved set).
 void assign_emitted_names(PkgTrie& node) {
     std::unordered_set<std::string> taken;
     for (auto& [component, child] : node.children) {
@@ -95,9 +101,9 @@ void assign_emitted_names(PkgTrie& node) {
     }
 }
 
-// The deduped module names of a node's direct sub-packages (as identities, like every dedup set) --
-// reserved in that node's scope so a message submodule, struct or visitor trait cannot collide with a
-// sub-package `pub mod`.
+// The module names of a node's direct sub-packages, as identities like every dedup set. They are
+// reserved in the node's scope, so no message submodule, struct, visitor trait, enum newtype or
+// Class there takes a sub-package's name.
 std::unordered_set<std::string> child_module_names(const PkgTrie& node) {
     std::unordered_set<std::string> names;
     for (const auto& [component, child] : node.children) {
@@ -106,30 +112,33 @@ std::unordered_set<std::string> child_module_names(const PkgTrie& node) {
     return names;
 }
 
-// --- Name table -------------------------------------------------------------------------------
-// Every message/enum's placement in its model tree, with all Rust identifier dedup applied, computed
-// ONCE per file. Emission and cross-reference path computation both read it, so an emitted `pub mod`
-// / `pub struct` / newtype name and the path that refers to it can never disagree -- the reason this
-// is a table and not recomputed at each use.
+// --- Name table ----------------------------------------------------------------------------------
+// Where each message and enum sits in its tree, with all Rust identifier dedup applied.
+// generate_common, generate_arena, generate_stream and arena_type_paths each build the table over
+// the whole import closure; naming depends on neither the tree nor the decode profile, so every
+// build gives the same names. Emission and cross-references both read it, so a definition and every
+// path to it agree.
 //
-// Dedup is per scope (one proto package level or message = one Rust module). Within a scope these
-// share the Rust TYPE namespace and so must be mutually unique:
-//   - arena tree: each message's struct, and the `pub mod <snake>` holding its nested types;
+// Dedup is per scope, a package level or a message, each one Rust module. Within a scope these
+// share Rust's type namespace, so they must differ from each other and from the scope's sub-package
+// modules:
+//   - arena tree: each message's struct, the `pub mod <snake>` holding its nested types, and the
+//     oneof enums of the message whose submodule the scope is;
 //   - common tree: each enum's newtype and its `<Name>Class`, and the `pub mod <snake>` holding a
-//     nested message's enums.
-//   - stream tree: each message's handle (the arena struct's name) and its `<Name>Visitor` trait,
-//     and the same `pub mod <snake>`s.
-// A message's submodule name (snake of the message) is deduped among sibling messages ALONE, so it
-// is the SAME string in both trees: the module PATH is shared (an enclosing message nests both its
-// messages in arena and its enums in common), so renaming a module in one tree would desync the other
-// and the stored paths. A leaf type (struct / newtype / Class / visitor) that collides with a module
-// name is bumped instead -- a leaf name is never used as a path component, so bumping it stays local.
-// Every set holds identities and every derived name is built from one (see dedup_ident).
+//     nested message's enums;
+//   - stream tree: each message's stream struct (named like the arena struct), its `<Name>Visitor`
+//     trait, and the same `pub mod <snake>`s.
+// A message's submodule name is deduped only against its siblings' submodule names and the
+// sub-package modules, so it is the same in all three trees. The module path is shared (a message
+// nests its messages in arena and its enums in common), and renaming a module in one tree would
+// break the paths into the others. A leaf (struct, newtype, Class, visitor) that collides with a
+// module is bumped instead, since a leaf is never a path component. Every set holds identities,
+// and every derived name is built from one (see dedup_ident).
 struct MsgNames {
     std::vector<std::string> module;  // enclosing module segments, from the model root
-    std::string type_name;            // the arena struct / stream handle identifier
+    std::string type_name;            // the arena struct and stream struct identifier
     std::string visitor_name;         // the stream tree's `<Name>Visitor` trait identifier
-    std::string submodule;  // the `pub mod` that holds nested types (snake); shared by both trees
+    std::string submodule;  // the `pub mod` that holds nested types (snake); shared by all trees
 };
 struct EnumNames {
     std::vector<std::string> module;
@@ -141,31 +150,28 @@ struct NameTable {
     std::string tree;  // the model tree being emitted: `arena` or `stream`
     std::unordered_map<std::string, MsgNames> messages;  // message FQN -> names
     std::unordered_map<std::string, EnumNames> enums;    // enum FQN -> names
-    // A oneof's enum type name (e.g. `Payload`), keyed by the OneofNode (oneofs carry no FQN). The
-    // enum lives in the owning MESSAGE's arena submodule, deduped against that submodule's other
-    // arena items (nested structs + their modules); see build_scope. The pointer keys index into the
-    // FileNode passed to build_name_table; generate_arena/_common build the table and emit from that
-    // one un-mutated FileNode, so the keys stay live -- do not copy or rebuild the AST between them.
+    // A oneof's enum name (`Payload`), keyed by its OneofNode since oneofs carry no FQN. The enum
+    // lives in the owning message's arena submodule, deduped against that submodule's other items
+    // (see build_scope). The keys point into the caller's FileNodes, which must stay alive and in
+    // place from build_name_table to the last emit.
     std::unordered_map<const OneofNode*, std::string> oneofs;
 };
 
-// Assign deduped names for ONE scope -- the child messages/enums declared directly at `module`, plus
-// `scope_oneofs` (the oneofs of the MESSAGE whose submodule this scope is; empty at the package root,
-// since oneofs always live in their owning message's submodule) -- then recurse into each message's
-// own scope. `module` is the enclosing module path (mutated in place across the recursion).
+// Assign deduped names for one scope: the messages and enums declared directly at `module`, plus
+// `scope_oneofs`, the oneofs of the message whose submodule the scope is (none at a package level).
+// `reserved_modules` holds the scope's sub-package module names. Then recurse into each message's
+// own scope. `module` is the enclosing module path, pushed and popped across the recursion.
 void build_scope(const std::vector<const MessageNode*>& msgs,
                  const std::vector<const EnumNode*>& enums,
                  const std::vector<const OneofNode*>& scope_oneofs,
                  const std::unordered_set<std::string>& reserved_modules,
                  std::vector<std::string>& module, NameTable& table) {
-    // Submodule names first: `reserved_modules` (sub-package `pub mod`s at this scope, fixed path
-    // segments) are claimed up front, then each message's snake name, deduped among siblings. Both
-    // trees and the paths agree on them. A message claims a name iff it emits a `pub mod` SOMEWHERE
-    // -- arena when it has nested messages OR oneofs, common when it holds enums; a message that emits
-    // none leaves `submodule` empty (never read). The reserved names are ONE shared set that both
-    // trees' leaf dedup starts from, so a struct/enum name is bumped off a submodule (or a sub-package
-    // module) even in the tree where that module does not exist. That over-dedup is cosmetic -- the
-    // bumped name is stored and used uniformly, never a wrong path -- and keeps the set single.
+    // Submodule names first: the sub-package modules, fixed path segments, are claimed up front,
+    // then each message's snake name, deduped among siblings. A message claims a name when some
+    // tree emits its `pub mod`: arena when it has nested messages or oneofs, common when it holds
+    // an enum (stream needs nested messages, which arena covers). Otherwise `submodule` stays
+    // empty. Every tree's leaf dedup starts from this one set, so a leaf is bumped off a module
+    // even in a tree without that module; the bumped name is stored and used everywhere.
     std::unordered_set<std::string> submods = reserved_modules;
     std::vector<std::string> submodule(msgs.size());
     for (std::size_t i = 0; i < msgs.size(); ++i) {
@@ -174,12 +180,10 @@ void build_scope(const std::vector<const MessageNode*>& msgs,
             submodule[i] = dedup_ident(submods, escape_rust_ident(to_snake_case(msgs[i]->name)));
         }
     }
-    // Arena submodule items: submodule + sub-package names reserved first (shared type namespace),
-    // then each nested struct, then this message's oneof enums -- all deduped against the reserved
-    // modules and each other. A module keeps its name (path segment); a colliding leaf is bumped.
-    // The stream tree's visitor traits sit beside the same structs (as handles) and modules, but not
-    // the oneof enums (arena only): they are deduped after every struct, so a trait is bumped and a
-    // struct -- which arena-only users see too -- never is.
+    // Arena items: the module names above, then each struct, then this scope's oneof enums, all
+    // deduped against each other. The stream tree's visitor traits sit beside the same structs and
+    // modules but not the oneof enums. They are deduped after every struct, so a trait is bumped
+    // and a struct, which arena-only users see too, never is.
     {
         std::unordered_set<std::string> taken = submods;
         std::vector<MsgNames> names(msgs.size());
@@ -198,8 +202,8 @@ void build_scope(const std::vector<const MessageNode*>& msgs,
             table.oneofs.emplace(oneof, dedup_ident(taken, pascal_ident(oneof->name)));
         }
     }
-    // Common enum names: the SAME reserved set first (so a nested message's/sub-package's `pub mod`
-    // and an enum newtype in this common scope cannot collide), then each newtype and its Class.
+    // Common enum names: the same reserved set first, so an enum newtype can't take a submodule's
+    // or a sub-package's name, then each newtype and its Class.
     {
         std::unordered_set<std::string> taken = submods;
         for (const EnumNode* node : enums) {
@@ -211,9 +215,8 @@ void build_scope(const std::vector<const MessageNode*>& msgs,
             table.enums.emplace(node->fqn, std::move(names));
         }
     }
-    // Recurse into each message that has its own scope to record (nested messages, enums and/or
-    // oneofs), descending through its (non-empty) submodule name. Nested scopes have no sub-packages,
-    // so they reserve nothing.
+    // Recurse into each message with a scope of its own (nested messages, enums or oneofs), through
+    // its submodule name. Nested scopes have no sub-packages, so they reserve nothing.
     for (std::size_t i = 0; i < msgs.size(); ++i) {
         if (submodule[i].empty()) {
             continue;  // no nested messages, enums or oneofs: nothing to record
@@ -225,9 +228,9 @@ void build_scope(const std::vector<const MessageNode*>& msgs,
     }
 }
 
-// Record one package node's own types (the top-level messages/enums of every file at this exact
-// package, gathered together so same-package imports share one scope and dedup against each other),
-// then recurse into its sub-packages. `module` is the node's emitted package path.
+// Record one package node's own types (the top-level messages and enums of every file in this
+// package, gathered so same-package imports share one scope and dedup against each other), then
+// recurse into its sub-packages. `module` is the node's emitted package path.
 void build_names_for_node(const PkgTrie& node, std::vector<std::string>& module, NameTable& table) {
     std::vector<const MessageNode*> msgs;
     std::vector<const EnumNode*> enums;
@@ -239,8 +242,8 @@ void build_names_for_node(const PkgTrie& node, std::vector<std::string>& module,
             enums.push_back(&node_enum);
         }
     }
-    // The package root declares no oneofs; sub-package module names are reserved so a message here
-    // cannot collide with a `pub mod <subpackage>`.
+    // A package level declares no oneofs. Its sub-package module names are reserved, so a message
+    // here can't collide with a `pub mod <subpackage>`.
     build_scope(msgs, enums, /*scope_oneofs=*/{}, child_module_names(node), module, table);
     for (const auto& [component, child] : node.children) {
         module.push_back(child.emitted);
@@ -249,8 +252,9 @@ void build_names_for_node(const PkgTrie& node, std::vector<std::string>& module,
     }
 }
 
-// Build the name table over the whole generation (the import closure). Every type's module path +
-// name is recorded, so a reference across files or packages is written like an intra-file one.
+// Build the name table over the whole generation (the import closure), so a reference across files
+// or packages is written like one inside a file. `root` and `tree` stay empty; the caller sets them
+// before computing any path.
 NameTable build_name_table(const PkgTrie& root) {
     NameTable table;
     std::vector<std::string> module;
@@ -271,7 +275,7 @@ std::string proto_name(std::string_view fqn) {
     return std::string(fqn);
 }
 
-// Emit the newtype + classify enum for one proto enum.
+// Emit the newtype and classify enum for one proto enum:
 //
 //   #[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]
 //   #[repr(transparent)]
@@ -280,15 +284,15 @@ std::string proto_name(std::string_view fqn) {
 //   impl Color {
 //       pub const RED: Color = Color(1);
 //       ...
-//       #[inline] pub fn classify(self) -> ColorClass { match self.0 { 1 => ColorClass::Red, ..,
-//                                                rp_other => ColorClass::Unknown(rp_other) } }
+//       #[inline] #[must_use] pub fn classify(self) -> ColorClass { match self.0 {
+//           1 => ColorClass::Red, .., rp_other => ColorClass::Unknown(rp_other) } }
 //   }
 //   #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 //   pub enum ColorClass { Red, .., Unknown(i32) }
 //
-// Storage is the raw `i32` (open enum, full range); the classify enum is the ergonomic match
-// surface and `classify()` fuses to a branchless switch at the call site. The newtype and Class names
-// come from the name table (deduped against everything else in the enum's common scope).
+// The newtype stores the raw `i32`, so it holds any value of an open enum; the Class enum is what a
+// user matches on. With `serde`, the newtype also serializes. The newtype and Class names come from
+// the name table, deduped within the enum's common scope.
 void emit_enum(Printer& printer, const NameTable& table, const EnumNode& node, bool serde) {
     const EnumNames& names = table.enums.at(node.fqn);
     const std::vector<std::string> consts = enum_const_names(node);
@@ -304,15 +308,14 @@ void emit_enum(Printer& printer, const NameTable& table, const EnumNode& node, b
         "/// A field can hold a number the schema does not name, so this wraps any `i32`.\n"
         "/// Each named value is a constant, which also works as a `match` pattern. For an\n"
         "/// exhaustive `match`, use [`classify`](Self::classify).\n");
-    // `Default` yields the all-zero enum value (`$T$(0)`), protobuf's default for an enum field.
+    // `Default` is `$T$(0)`, what an absent implicit-presence enum field reads as.
     printer.print("#[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]\n");
-    // `repr(transparent)`: a zero-cost wrapper, layout-identical to its `i32`. (It does NOT let a
-    // wire enum array be aliased -- enum values are varint-encoded, so variable-width and decoded
-    // one at a time; the guarantee only matters for reinterpreting an in-memory `i32` buffer.)
+    // The newtype has the layout of its `i32`.
     printer.print("#[repr(transparent)]\n");
     printer.print("pub struct $T$(pub i32);\n\n");
 
-    // `Debug` prints the value's name, or `Unknown(7)` for a number the schema does not name.
+    // `Debug` prints the Class variant (`Red` for `COLOR_RED`), or `Unknown(7)` for a number the
+    // schema does not name.
     printer.print("impl ::core::fmt::Debug for $T$ {\n");
     printer.indent();
     printer.print(kDebugFmt);
@@ -324,8 +327,7 @@ void emit_enum(Printer& printer, const NameTable& table, const EnumNode& node, b
     printer.print("}\n\n");
 
     if (serde) {
-        // An open enum serializes as its raw `i32`, preserving any value the schema does not name --
-        // the lossless choice for a forward-compatible enum.
+        // An open enum serializes as its raw `i32`, so a value the schema does not name survives.
         printer.print("impl ::rapidproto::serde::Serialize for $T$ {\n");
         printer.indent();
         printer.print(
@@ -361,7 +363,7 @@ void emit_enum(Printer& printer, const NameTable& table, const EnumNode& node, b
     printer.indent();
     printer.print("match self.0 {\n");
     printer.indent();
-    // One arm per DISTINCT number (aliases share a number; duplicate match arms would not compile).
+    // One arm per number, for the first value declared with it; an alias's arm can't be reached.
     std::unordered_set<std::int32_t> seen;
     for (std::size_t i = 0; i < node.values.size(); ++i) {
         if (!seen.insert(node.values[i].number).second) {
@@ -401,8 +403,9 @@ void emit_enum(Printer& printer, const NameTable& table, const EnumNode& node, b
     printer.print("}\n");
 }
 
-// The Rust type for a proto scalar keyword. `string`/`bytes` are `ProtoStr<'a>` / `ProtoBytes<'a>`,
-// 12-byte values borrowing the input for `'a`, which both models hand out as they are.
+// The Rust type for a proto scalar keyword. `string` and `bytes` are `ProtoStr<'a>` and
+// `ProtoBytes<'a>`, 12-byte values that borrow the input for `'a`; both decoders hand them out as
+// they are.
 std::string rust_scalar_type(std::string_view t) {
     if (t == "int32" || t == "sint32" || t == "sfixed32") {
         return "i32";
@@ -434,12 +437,12 @@ std::string rust_scalar_type(std::string_view t) {
     return "()";  // defensive: not reached for a resolved scalar field
 }
 
-// Every reference to a generated type is an absolute path from the module the file is included at, so
-// it reads the same from anywhere in the tree, and no schema name in between can capture it.
+// Every reference to a generated type is an absolute path from the module the file is included at,
+// so it reads the same from anywhere in the tree, and no schema name in between can capture it.
 //
-// The two path helpers look the target up in the name table. `.at`: every referenced type is in the
-// table, so a miss is a generator invariant breach (e.g. a cross-file reference before the table is
-// built over the import closure) and aborts rather than silently emitting a wrong path.
+// The three path helpers below look the target up in the name table with `.at`. Every referenced
+// type is in the table, so a miss is a generator bug, such as a table not built over the whole
+// import closure; the throw fails the generation instead of emitting a wrong path.
 
 // The path to a module of model tree `tree`.
 std::string tree_module_path(const NameTable& table, const std::string& tree,
@@ -452,7 +455,7 @@ std::string tree_module_path(const NameTable& table, const std::string& tree,
     return out;
 }
 
-// The path to an ENUM, which lives in the `common` tree. Enum newtypes carry no lifetime.
+// The path to an enum, which lives in the `common` tree. Enum newtypes carry no lifetime.
 std::string common_type_path(const NameTable& table, const std::string& fqn) {
     const EnumNames& loc = table.enums.at(fqn);
     return tree_module_path(table, "common", loc.module) + "::" + loc.type_name;
@@ -471,9 +474,10 @@ std::string oneof_path(const NameTable& table, const MessageNode& msg, const One
            "::" + table.oneofs.at(&oneof);
 }
 
-// The Rust type of a field's singular VALUE as a decoded message stores it, ignoring repeated/presence
-// wrapping: scalar -> a Rust primitive, enum -> the common-tree path, string -> ProtoStr<'a>, bytes ->
-// ProtoBytes<'a>, message -> the arena-tree path with its lifetime (`Inner<'a>`).
+// The Rust type of a field's singular value as a decoded message stores it, without repeated or
+// presence wrapping: scalar -> a Rust primitive, enum -> the common-tree path, string ->
+// ProtoStr<'a>, bytes -> ProtoBytes<'a>, message -> the arena-tree path with its lifetime
+// (`Inner<'a>`).
 std::string field_value_type(const NameTable& table, const FieldNode& field) {
     if (field.is_message_type) {
         return message_path(table, field.resolved_type_fqn) + "<'a>";
@@ -491,9 +495,9 @@ bool is_string_or_bytes(const FieldNode& field) {
            (field.type_name == "string" || field.type_name == "bytes");
 }
 
-// The type carried by a oneof variant for `field`: a singular message is borrowed (`&'a T<'a>`, like
-// a singular message FIELD); everything else is the stored value type (ProtoStr<'a>, ProtoBytes<'a>,
-// the enum newtype, or a scalar primitive). Oneof fields are never repeated or maps.
+// The type a oneof variant carries for `field`: a message as a borrow (`&'a T<'a>`), since a
+// oneof's message member always lives in the arena; anything else as its value type (ProtoStr<'a>,
+// ProtoBytes<'a>, the enum newtype or a primitive). Oneof members are never repeated or maps.
 std::string variant_payload_type(const NameTable& table, const FieldNode& field) {
     if (field.is_message_type) {
         return "&'a " + field_value_type(table, field);
@@ -501,21 +505,19 @@ std::string variant_payload_type(const NameTable& table, const FieldNode& field)
     return field_value_type(table, field);
 }
 
-// Does any variant of `oneof` borrow the input, so the enum needs a `<'a>`? Message, string and bytes
-// variants borrow; scalar and enum (Copy newtype) variants do not.
+// Does any variant of `oneof` borrow the input, so the enum needs a `<'a>`? Message, string and
+// bytes variants borrow; scalar and enum (Copy newtype) variants do not.
 bool oneof_borrows(const OneofNode& oneof) {
     return std::any_of(oneof.fields.begin(), oneof.fields.end(), [](const FieldNode& field) {
         return field.is_message_type || is_string_or_bytes(field);
     });
 }
 
-// Emit `pub enum <Name>['a] { Variant(T), .. }` for one oneof, in the owning message's arena submodule.
-// The enum is closed: a oneof has a fixed variant set, and an off-list wire field is just an unknown
-// field, not a new case. The `<'a>` is present only when a variant borrows -- an enum cannot carry an
-// unused lifetime without a bogus phantom variant, unlike a struct's PhantomData field. No `Copy`
-// derive: the oneof getter hands back a borrow (`Option<&Payload>`), matching C++ (a reference into the
-// union, no copy) and keeping `Copy` off the public API -- deriving it would be a hard-to-revert
-// commitment, and `Copy` is for cheap integer-like values, not a sum type.
+// Emit `pub enum <Name>['a] { Variant(T), .. }` for one oneof, in the owning message's arena
+// submodule. The enum is closed: a oneof has a fixed member set, and a field off the list is an
+// unknown field. It has `<'a>` only when a variant borrows, since an enum can't carry an unused
+// lifetime without a phantom variant. It doesn't derive `Copy`: the getter hands out a borrow
+// (`Option<&Payload>`), so nothing needs it, and a derive on the public API can't be taken back.
 void emit_oneof_enum(Printer& printer, const NameTable& table, const MessageNode& msg,
                      const OneofNode& oneof) {
     const std::vector<std::string> variants = oneof_variant_names(oneof);
@@ -534,15 +536,13 @@ void emit_oneof_enum(Printer& printer, const NameTable& table, const MessageNode
     printer.print("}\n");
 }
 
-// Deduped accessor method names for a message's regular fields, map fields and oneofs, in that order.
-// Each name also names the member's struct storage field. Each proto name is escaped and `rp_`-reserved
-// (reserve_rp_prefix), then deduped against the others AND the non-`rp_` names the same type defines,
-// with a trailing `_` on collision. Without this, a field named `decode`, or two members escaping to
-// one identifier (`self` -> `self_` beside a field `self_`, or a field and a oneof with the same name),
-// would emit duplicate items -- non-compiling Rust for a protoc-valid schema. Mirrors the enum dedup.
-// Every other name in the type's method and field namespaces (`rp_decode_into`, `rp_default`, the
-// `rp_presence` / `rp_unknown` storage) is `rp_`-prefixed, and the decode body's locals are too, so the
-// reservation alone keeps an accessor off them.
+// Accessor names for a message's regular fields, map fields and oneofs, in that order; each also
+// names the member's storage field. A proto name is escaped and `rp_`-reserved (reserve_rp_prefix),
+// then deduped with a trailing `_` against the others and the reserved names below. So a field
+// named `decode` becomes `decode_`, and fields `self` and `self_` become `self_` and `self__`,
+// where duplicate items wouldn't compile. Every other name in the type's method and field
+// namespaces (`rp_decode_into`, `rp_default`, `rp_presence`, `rp_unknown`) and every decode-body
+// local starts with `rp_`, so the reservation alone keeps an accessor off them.
 struct AccessorNames {
     std::vector<std::string> fields;
     std::vector<std::string> maps;
@@ -551,8 +551,8 @@ struct AccessorNames {
 AccessorNames message_accessor_names(const MessageNode& msg) {
     std::unordered_set<std::string> taken = {
         "decode",              // the generated decode() method
-        "decode_owned",        // the alloc-gated owning-handle constructor (impl_decode_owned!)
-        "has_unknown_fields",  // the field-modes unknown-fields accessor (when enabled)
+        "decode_owned",        // the owned-message constructor (impl_decode_owned!, with `alloc`)
+        "has_unknown_fields",  // the unknown-field tracking accessor
         "_marker",             // the PhantomData storage field of a message with no `'a` field
     };
     AccessorNames names;
@@ -574,7 +574,7 @@ AccessorNames message_accessor_names(const MessageNode& msg) {
     return names;
 }
 
-// The resolved field mode for a field / map field (Materialize when the profile is silent on it).
+// A field's or map's mode in the decode profile: Materialize when the profile doesn't name it.
 arenagen::FieldMode field_mode(const FieldModes& modes, const FieldNode& field) {
     const auto it = modes.fields.find(&field);
     return it == modes.fields.end() ? arenagen::FieldMode::Materialize : it->second;
@@ -584,10 +584,10 @@ arenagen::FieldMode map_mode(const FieldModes& modes, const MapFieldNode& map) {
     return it == modes.maps.end() ? arenagen::FieldMode::Materialize : it->second;
 }
 
-// Does the message's struct use the `'a` lifetime through a field (string/bytes borrow the input; a
-// message field is a borrowed pointer; any repeated field is a borrowed slice; a `MapView<'a, ..>`
-// always carries it; a oneof does when a variant borrows)? If not (only singular numeric / enum / bool
-// fields), the struct carries a `PhantomData<&'a ()>` to use `'a`.
+// Whether the message's struct uses `'a` through a field: a string or bytes field borrows the
+// input, a message field is a borrowed pointer or an inline `T<'a>`, a repeated field a borrowed
+// slice, a `MapView<'a, ..>` always carries it, and a oneof does when a variant borrows. A struct
+// without one (only singular numeric, enum and bool fields) gets a `PhantomData<&'a ()>` marker.
 bool message_uses_lifetime(const MessageNode& msg, const FieldModes& modes) {
     if (std::any_of(msg.map_fields.begin(), msg.map_fields.end(), [&](const MapFieldNode& map) {
             return map_mode(modes, map) != arenagen::FieldMode::Drop;  // a MapView<'a, ..>
@@ -604,14 +604,13 @@ bool message_uses_lifetime(const MessageNode& msg, const FieldModes& modes) {
     return std::any_of(msg.oneofs.begin(), msg.oneofs.end(), oneof_borrows);
 }
 
-// ---------------------------------------------------------------------------------------------------
-// Shared storage-layout planner (arenagen::plan_layouts) consumption. The Rust decoder reuses the C++
-// planner's DECISIONS -- which singular sub-messages inline by value vs behind a pointer, and the
-// bit-packed presence/bool mask -- so both decoders inline and track presence for the same fields. The
-// planner's C++ byte offsets/sizes are ignored (Rust lays out its own structs).
+// --- Layout plan ---------------------------------------------------------------------------------
+// generator.hpp's LayoutSet says which planner decisions the generator reads. Besides the members
+// below, `noinline_decode` picks the decode function's inline attribute (see emit_decode), and a
+// message that some layout stores inline gets an `rp_default` (see stored_inline).
 
-// The planner's MemberPlan for `field` in `layout`, or null for a map entry's key or value field,
-// which isn't a member of the message. Matched by FieldNode identity.
+// The planner's MemberPlan for `field` in `layout`, matched by FieldNode identity, or null for a
+// dropped field, which has none.
 const arenagen::MemberPlan* member_for(const arenagen::MessageLayout* layout,
                                        const FieldNode& field) {
     for (const arenagen::MemberPlan& m : layout->members) {
@@ -626,22 +625,17 @@ const arenagen::MemberPlan* member_for(const arenagen::MessageLayout* layout,
 enum class RustStore : std::uint8_t {
     Bare,         // bare value, no presence bit (Implicit/Required scalar/enum/string/bytes)
     MaskedValue,  // bare value + a mask presence bit (Explicit scalar/enum/string/bytes)
-    MaskedBool,   // NO struct field; a mask value bit (+ a presence bit iff Explicit)
-    InlineMsg,    // bare `T<'a>` + a mask presence bit; `T::default()` when absent
+    MaskedBool,   // no struct field; a mask value bit (+ a presence bit iff Explicit)
+    InlineMsg,    // bare `T<'a>`, `T::rp_default()` until decoded; a presence bit unless Required
     PointerMsg,   // `Option<&'a T<'a>>`, no bit (null = absent)
 };
 
-// Classify a singular (non-repeated), materialized field. `member` may be null (no layout plan, or a
-// fallback); then the pre-planner behavior (Explicit -> Option, message -> pointer) is reproduced.
-RustStore rust_store(const arenagen::MemberPlan* member, const FieldNode& field) {
+// Classify a singular, kept field by its MemberPlan. A map entry's key and value have no plan, so
+// field_default_expr passes them with a null `member`, and they are stored Bare; a message value
+// never gets here.
+RustStore rust_store(const arenagen::MemberPlan* member) {
     if (member == nullptr) {
-        if (field.is_message_type) {
-            return RustStore::PointerMsg;
-        }
-        if (field.type_name == "bool" && field.presence != FieldPresence::Required) {
-            return RustStore::Bare;  // no planner: keep a plain bool byte
-        }
-        return field.presence == FieldPresence::Explicit ? RustStore::MaskedValue : RustStore::Bare;
+        return RustStore::Bare;
     }
     switch (member->kind) {
         case arenagen::FieldKind::InlineFixedSubMsg:
@@ -664,14 +658,14 @@ RustStore rust_store(const arenagen::MemberPlan* member, const FieldNode& field)
     return RustStore::Bare;
 }
 
-// Bits the Rust mask word carries: the planner's presence + value bits (NOT the unknown bit -- Rust
-// keeps `rp_unknown: bool` as a separate field). Presence/value bits are assigned before the unknown
-// bit, so they occupy [0, unknown_bit) when an unknown bit exists, else [0, mask_bits). 0 = no mask.
+// Bits the Rust mask word carries: the planner's presence and value bits, without its unknown bit,
+// since Rust keeps `rp_unknown: bool` as a field of its own. The planner assigns the unknown bit
+// last, so the others occupy [0, unknown_bit) when it exists, else [0, mask_bits). 0 means no mask.
 int rust_mask_bits(const arenagen::MessageLayout& layout) {
     return layout.unknown_bit >= 0 ? layout.unknown_bit : layout.mask_bits;
 }
 
-// A `[u64; N]` array mask is used past this many bits; at or below it a single uint word holds the mask.
+// Past this many bits the mask is a `[u64; N]` array; up to it, a single uint word.
 constexpr int kMaskWordBits = 64;
 
 // The Rust mask word type for `bits` (> 0): the smallest uint covering them, or a `[u64; N]` array.
@@ -701,8 +695,8 @@ std::string mask_zero(int bits) {
                : std::string("0");
 }
 
-// The lvalue holding `bit` for a mask of `total` bits: the word itself, or `word[bit/64]` when the mask
-// is a `[u64; N]` array (> 64 bits).
+// The lvalue holding `bit` for a mask of `total` bits: the word itself, or `word[bit/64]` when the
+// mask is a `[u64; N]` array (> 64 bits).
 std::string mask_word_at(const std::string& base, int bit, int total) {
     return total > kMaskWordBits ? base + "[" + std::to_string(bit / kMaskWordBits) + "]" : base;
 }
@@ -710,8 +704,7 @@ int mask_bit_pos(int bit, int total) {
     return total > kMaskWordBits ? bit % kMaskWordBits : bit;
 }
 
-// `(<base>[word] & (1 << pos)) != 0` -- a bit-set test over the mask word, or `== 0` with
-// `set = false`.
+// A bit test over the mask word, `(<base>[word] & (1 << pos)) != 0`, or `== 0` with `set = false`.
 std::string mask_test(const std::string& base, int bit, int total, bool set = true) {
     return "(" + mask_word_at(base, bit, total) + " & (1 << " +
            std::to_string(mask_bit_pos(bit, total)) + (set ? ")) != 0" : ")) == 0");
@@ -725,15 +718,13 @@ bool slice_local(const FieldNode& field) {
     return !field.is_repeated && is_string_or_bytes(field);
 }
 
-// The struct storage type for a field: a repeated field is a `PackedSlice` of its elements (12 bytes,
-// like the C++ decoder's views); a singular message is `Option<&'a T<'a>>`; everything else is the
-// bare value type, a string or `bytes` being its 12-byte cell (an explicit-presence scalar keeps its
-// presence in the mask). A proto2 `[default = ...]` is NOT materialized (matching the C++ decoder,
-// which reads an absent defaulted field as `None` and leaves the default to the consumer), so a
-// defaulted field is stored exactly like any other field of its presence. A `raw` message field keeps
-// its undecoded LEN payload instead of the decoded tree, as `bytes`: `Option<ProtoBytes<'a>>` singular
-// (still 12 bytes, `None` being the null pointer), a `PackedSlice` of them repeated (the consumer feeds
-// a payload to the field type's `decode` itself).
+// The struct storage type for a field. A repeated field is a `PackedSlice` of its elements (12
+// bytes); a message behind a pointer is `Option<&'a T<'a>>`; anything else is the bare value type,
+// a string or bytes being its 12-byte cell, with explicit presence kept in the mask. A `raw`
+// message field keeps its undecoded payload (for a group, the group's body) as bytes:
+// `Option<ProtoBytes<'a>>` singular, still 12 bytes with `None` as the null pointer, and a
+// `PackedSlice` of them repeated. A `[default = ...]` isn't applied (docs/semantics.md), so a
+// defaulted field is stored like any other field of its presence.
 std::string field_storage_type(const NameTable& table, const FieldNode& field,
                                const FieldModes& modes, const arenagen::MemberPlan* member) {
     const bool raw = field_mode(modes, field) == arenagen::FieldMode::Raw;
@@ -744,18 +735,18 @@ std::string field_storage_type(const NameTable& table, const FieldNode& field,
     if (raw) {
         return "::core::option::Option<" + value + ">";
     }
-    if (rust_store(member, field) == RustStore::PointerMsg) {
+    if (rust_store(member) == RustStore::PointerMsg) {
         return "::core::option::Option<&'a " + value + ">";
     }
-    // Everything else is stored bare: Bare / MaskedValue (presence in the mask) / InlineMsg (by value,
-    // presence in the mask). A MaskedBool has no struct field at all, so this is never emitted for it.
+    // Everything else is stored bare: Bare, MaskedValue and InlineMsg, the last two with any
+    // presence in the mask. A MaskedBool has no struct field, so this is never emitted for it.
     return value;
 }
 
-// The getter's return type -- the SEMANTIC presence-wrapped type, which (unlike the storage type) still
-// wraps explicit presence in `Option`: masked scalar/enum/string -> `Option<T>`; inline/pointer message
-// -> `Option<&T>`; bool -> `bool` / `Option<bool>`; bare -> the plain value; repeated -> the plain
-// slice its `PackedSlice` holds; raw -> `Option<ProtoBytes<'a>>` singular, a slice of them repeated.
+// The getter's return type, which wraps explicit presence in `Option` where the storage type keeps
+// it in the mask: masked scalar, enum or string -> `Option<T>`; inline or pointer message ->
+// `Option<&T>`; bool -> `bool` or `Option<bool>`; bare -> the plain value; repeated -> the slice
+// its `PackedSlice` holds; raw -> `Option<ProtoBytes<'a>>` singular, a slice of them repeated.
 std::string field_getter_type(const NameTable& table, const FieldNode& field,
                               const FieldModes& modes, const arenagen::MemberPlan* member) {
     if (field_mode(modes, field) == arenagen::FieldMode::Raw) {
@@ -766,7 +757,7 @@ std::string field_getter_type(const NameTable& table, const FieldNode& field,
         return "&'a [" + field_value_type(table, field) + "]";
     }
     std::string value = field_value_type(table, field);
-    switch (rust_store(member, field)) {
+    switch (rust_store(member)) {
         case RustStore::PointerMsg:
             // A Copy arena borrow, outlives `&self`.
             return "::core::option::Option<&'a " + value + ">";
@@ -784,15 +775,15 @@ std::string field_getter_type(const NameTable& table, const FieldNode& field,
     return value;
 }
 
-// The default initializer for a NON-repeated field's or a map entry key/value's decode local (a
-// string/bytes or raw field's local is a plain slice instead, see `emit_decode_locals`): `None` for a
-// pointer message; its `rp_default()` for an inlined-by-value message; else the proto3 zero value
-// (shared by Bare and masked-with-a-presence-bit fields -- the presence bit, not the value, records
-// absence). A proto2 `[default = ...]` is not materialized (matching the C++ decoder). A bool has no
-// local (it lives in the mask). Repeated fields use a `DecodeVec`, not this.
+// The initial value of a singular field's decode local, of a map entry's key or value local, and of
+// a field in `rp_default()`: `None` for a pointer message, `rp_default()` for an inline one, else
+// the zero value, masked fields included, since their presence bit records absence. A
+// `[default = ...]` isn't applied. A string, bytes or raw field's decode local is a plain slice
+// instead (see `emit_decode_locals`), a MaskedBool has no local or struct field, and a repeated
+// field uses a `DecodeVec`.
 std::string field_default_expr(const NameTable& table, const FieldNode& field,
                                const arenagen::MemberPlan* member) {
-    switch (rust_store(member, field)) {
+    switch (rust_store(member)) {
         case RustStore::PointerMsg:
             return "::core::option::Option::None";
         case RustStore::InlineMsg:
@@ -833,8 +824,8 @@ std::string scalar_wire_variant(const FieldNode& field) {
     return "Varint";  // int*/uint*/sint*/bool/enum
 }
 
-// Whether a field also arrives as a packed LEN run: a repeated numeric (not a message, string or
-// bytes).
+// Whether a field can also arrive packed, as one length-delimited run: a repeated numeric (not a
+// message, string or bytes).
 bool is_packable_repeated(const FieldNode& field) {
     return field.is_repeated && !field.is_message_type && scalar_wire_variant(field) != "Len";
 }
@@ -844,16 +835,16 @@ enum WireCode : std::uint8_t {
     kWireVarint = 0,
     kWireI64 = 1,
     kWireLen = 2,
-    kWireSGroup = 3,  // proto2 group start (a materialized group message field dispatches on this)
+    kWireSGroup = 3,  // start group: every delimited message field, decoded or raw, keys on it
     kWireI32 = 5,
 };
 
-// The raw tag key `field << 3 | wire_code` a decode arm matches on -- the value the loop's one-byte
-// peek hub dispatches with (the tag byte itself for a one-byte tag, else `(field << 3) | wire` rebuilt
-// after a full read). `wire` is a `scalar_wire_variant` result, "Len" or "SGroup". A valid field
-// number (up to 2^29 - 1) keeps the key within u32, the loop's dispatch type. The schema reader
-// leaves the range to protoc, so a number out of range arrives too, possibly negative; the shift is
-// done unsigned to stay defined, and the u32 literal it gives then doesn't compile.
+// The raw tag key `field << 3 | wire_code` a decode arm matches on, the value the hub dispatches
+// on: the tag byte itself for a one-byte tag, else `(field << 3) | wire` rebuilt after a full read.
+// `wire` is a `scalar_wire_variant` result, "Len" or "SGroup"; any other string reads as I32. A
+// valid field number (up to 2^29 - 1) keeps the key within u32, the loop's dispatch type. The
+// schema reader leaves the range to protoc, so a number out of range arrives too, possibly
+// negative; the shift is unsigned to stay defined, and the u32 literal it gives won't compile.
 std::int64_t raw_tag_value(std::int64_t number, const std::string& wire) {
     std::int64_t code = kWireI32;
     if (wire == "Varint") {
@@ -873,16 +864,14 @@ std::string raw_tag_key(std::int64_t number, const std::string& wire) {
     return std::to_string(raw_tag_value(number, wire)) + "u32";
 }
 
-// The expression converting the just-read raw wire value (`rp_v`: u64 for Varint, u32 for I32, u64 for
-// I64; `rp_p`: &[u8] for Len) into the field's Rust value type. A string or `bytes` value skips the
-// length check of `new`: both decoders reject an input over `u32::MAX` bytes, so `rp_p` fits.
+// The expression converting the just-read raw wire value (`rp_v`: u64 for Varint, u32 for I32, u64
+// for I64; `rp_p`: &[u8] for Len) into the field's Rust value type. A string or `bytes` value skips
+// the length check of `new`: both decoders reject an input over `u32::MAX` bytes, so `rp_p` fits.
 std::string scalar_convert_expr(const NameTable& table, const FieldNode& field) {
     if (field.is_enum_type) {
         return field_value_type(table, field) + "(rp_v as i32)";
     }
     const std::string& t = field.type_name;
-    // `rp_v` is u64 for a Varint field, u32 for an I32 (fixed32) field, u64 for an I64 (fixed64)
-    // field -- so a fixed32/fixed64 value needs no cast, while the varint-coded types do.
     if (t == "int32" || t == "sfixed32") {
         return "rp_v as i32";
     }
@@ -957,10 +946,9 @@ std::string field_accessor_doc(const FieldNode& field, bool raw, const std::stri
     return "/// Returns the " + name + " field, which is " + absent + " when it is absent.\n";
 }
 
-// Emit a `pub fn <field>(&self) -> ...` accessor. The return type is the SEMANTIC presence-wrapped
-// type; the body reads the bare storage and -- for presence/bool-packed fields -- tests the
-// `rp_presence` mask (set-index == test-index, both from the shared planner's bit assignment).
-// `mask_bits` is the message's Rust mask width.
+// Emit a `pub fn <field>(&self) -> ...` accessor returning field_getter_type. The body reads the
+// bare storage and, for a field with mask bits, tests `rp_presence` at the bits the planner
+// assigned, the ones the decode sets. `mask_bits` is the message's Rust mask width.
 void emit_field_accessor(Printer& printer, const NameTable& table, const FieldNode& field,
                          const std::string& accessor, const FieldModes& modes,
                          const arenagen::MemberPlan* member, int mask_bits) {
@@ -969,23 +957,21 @@ void emit_field_accessor(Printer& printer, const NameTable& table, const FieldNo
         field_accessor_doc(field, field_mode(modes, field) == arenagen::FieldMode::Raw, ret));
     printer.print("pub fn $a$(&self) -> $t$ {\n", {{"a", accessor}, {"t", ret}});
     printer.indent();
-    const RustStore store = rust_store(member, field);
-    const bool masked = field_mode(modes, field) != arenagen::FieldMode::Raw &&
-                        !field.is_repeated && member != nullptr;
-    // A field with no plan has neither bit.
-    const int presence_bit = member != nullptr ? member->presence_bit : -1;
-    const int value_bit = member != nullptr ? member->value_bit : -1;
-    // Only an Explicit field carries a resting presence bit (planner `needs_presence`); an Implicit
-    // bool (value bit only) or a Required inlined message has `presence_bit == -1`, so computing the
-    // test would emit `1 << -1`. Leave it empty there -- the branches that lack a presence bit never
-    // read `pbit`.
-    // A present-iff-bit getter is `(<bit test>).then_some(<value>)`, or the `Some`-then-`None` form
-    // below for a string or bytes: the value is a field read or a bit test, so evaluating it eagerly
-    // costs nothing.
+    const RustStore store = rust_store(member);
+    const bool masked = field_mode(modes, field) != arenagen::FieldMode::Raw && !field.is_repeated;
+    const int presence_bit = member->presence_bit;
+    const int value_bit = member->value_bit;
+    // Only an Explicit field can carry a resting presence bit (the planner's `needs_presence`). An
+    // Implicit bool (value bit only) or a Required inline message has `presence_bit == -1`, and the
+    // test would emit `1 << -1`, so `pbit` stays empty; the branches without the bit never read it.
+    //
+    // A getter whose value is present iff a bit is set is `(<bit test>).then_some(<value>)`, or the
+    // `Some`-then-`None` form below for a string or bytes. The value is a field read or a bit test,
+    // so evaluating it eagerly costs nothing.
     const std::string pbit =
         (masked && presence_bit >= 0) ? mask_test("self.rp_presence", presence_bit, mask_bits) : "";
-    // The stored value as the getter returns it: a `PackedSlice` hands back its plain slice, for the
-    // full `'a`.
+    // The stored value as the getter returns it: a `PackedSlice` hands back its plain slice, for
+    // the full `'a`.
     std::string value = "self." + accessor;
     if (field.is_repeated) {
         value += ".as_slice()";
@@ -1003,17 +989,16 @@ void emit_field_accessor(Printer& printer, const NameTable& table, const FieldNo
         case RustStore::MaskedValue:
             if (is_string_or_bytes(field)) {
                 // Rebuilt from its fields, not copied whole. Rust copies the packed 12 bytes as raw
-                // memory, and the copy loses LLVM's knowledge that the pointer is non-null. `None` is
-                // the null pointer, so every test of the returned `Option` would then load and test it.
+                // memory, and the copy loses LLVM's knowledge that the pointer is non-null. `None`
+                // is the null pointer, so testing the returned `Option` would load and test it.
                 const std::string cell =
                     field.type_name == "string"
                         ? "::rapidproto::ProtoStr::new_truncating(" + value + ".as_bytes())"
                         : "::rapidproto::ProtoBytes::new_truncating(" + value + ".as_slice())";
-                // `Some`, then overwritten with `None`, so the length is written on both paths. An
-                // `Option` of a packed cell is an aggregate, not a scalar pair, so it lives in a stack
-                // slot, and in a caller's loop that slot is reused on every pass. `then_some` writes
-                // the length only on `Some`, so on `None` the slot keeps the previous pass's length,
-                // and LLVM keeps the length load behind a branch with a second test of the bit.
+                // `Some`, then overwritten with `None`, so both paths write the length. An `Option`
+                // of a packed cell is an aggregate in a stack slot that a caller's loop reuses on
+                // every pass; with `then_some`, `None` would leave the previous pass's length
+                // there, and LLVM would keep the length load behind a second test of the bit.
                 printer.print(
                     "let mut rp_v = ::core::option::Option::Some($v$);\n"
                     "if $c$ {\n  rp_v = ::core::option::Option::None;\n}\nrp_v\n",
@@ -1041,8 +1026,9 @@ void emit_field_accessor(Printer& printer, const NameTable& table, const FieldNo
     printer.print("}\n");
 }
 
-// The struct storage (= getter return) type for one map field: a borrowed `MapView<'a, K, V>`. Keys
-// are scalar; a message value is stored inline by value (`Inner<'a>`), like a repeated-message element.
+// The struct storage type for one map field, also the getter's return type: a borrowed
+// `MapView<'a, K, V>`. Keys are scalar; a message value is stored by value (`Inner<'a>`), like a
+// repeated-message element.
 std::string map_view_type(const NameTable& table, const MapFieldNode& map) {
     const std::string key = rust_scalar_type(map.key_type);
     std::string value;
@@ -1056,8 +1042,8 @@ std::string map_view_type(const NameTable& table, const MapFieldNode& map) {
     return "::rapidproto::MapView<'a, " + key + ", " + value + ">";
 }
 
-// The struct storage (= getter return) type for one oneof: `Option<<Enum>['a]>` (None = unset). The
-// `<'a>` is present only when a variant borrows (matching the enum definition).
+// The struct storage type for one oneof: `Option<<Enum>['a]>`, `None` when unset; the getter
+// returns `Option<&..>` instead. The `<'a>` is there only when a variant borrows, as on the enum.
 std::string oneof_storage_type(const NameTable& table, const MessageNode& msg,
                                const OneofNode& oneof) {
     return "::core::option::Option<" + oneof_path(table, msg, oneof) +
@@ -1077,9 +1063,10 @@ void emit_map_accessor(Printer& printer, const NameTable& table, const MapFieldN
     printer.print("}\n");
 }
 
-// Emit a `pub fn <oneof>(&self) -> Option<&Payload['a]>` accessor (None = unset), borrowing the stored
-// enum (`as_ref`). The getter hands back a reference -- the oneof is not `Copy` (see `emit_oneof_enum`)
-// -- so matching binds the variant payloads by reference. `accessor` is the pre-deduped method name.
+// Emit a `pub fn <oneof>(&self) -> Option<&Payload['a]>` accessor (`None` when unset), borrowing
+// the stored enum (`as_ref`). The enum isn't `Copy` (see `emit_oneof_enum`), so the getter hands
+// back a reference, and a match binds the variant payloads by reference. `accessor` is the
+// pre-deduped method name.
 void emit_oneof_accessor(Printer& printer, const NameTable& table, const MessageNode& msg,
                          const OneofNode& oneof, const std::string& accessor) {
     const std::string ret = "::core::option::Option<&" + oneof_path(table, msg, oneof) +
@@ -1095,9 +1082,9 @@ void emit_oneof_accessor(Printer& printer, const NameTable& table, const Message
     printer.print("}\n");
 }
 
-// A wire read in a decode frame: `src` is the `rest` slice variable to read from and advance, and `off`
-// is the body-relative offset expression to report on error -- both resolved to the current frame. The
-// readers leave `src` unadvanced on `Err`, so `src`'s position is where the failing item began.
+// A wire read in a decode frame: `src` is the slice variable to read from and advance, and `off`
+// the frame-relative offset expression to report on error. The readers leave `src` unadvanced on
+// `Err`, so its position is where the failing item began.
 struct ReadAt {
     std::string src;
     std::string off;
@@ -1106,14 +1093,14 @@ struct ReadAt {
 // The main message loop's body-relative offset: the readers leave `rp_rest` at the failing item.
 constexpr const char* kLoopOff = "rp_body.len() - rp_rest.len()";
 
-// The read context for the main message loop: read from `rp_rest`, error at its position in `rp_body`.
+// The read context for the main message loop: read from `rp_rest`, fail at its offset in `rp_body`.
 ReadAt loop_read() {
     return {"rp_rest", kLoopOff};
 }
 
-// The read context for one element inside a packed run: read from the payload suffix `rp_p`. `rp_rest`
-// is already fixed past the whole payload and `rp_p` shrinks as elements are read, so this points at
-// the element being read -- not at the end of the field, as `loop_read`'s offset would here.
+// The read context for one element inside a packed run: read from the payload suffix `rp_p`.
+// `rp_rest` is already past the whole payload and `rp_p` shrinks as elements are read, so this
+// offset points at the element being read, where `loop_read`'s would point at the field's end.
 ReadAt packed_read() {
     return {"rp_p", "rp_body.len() - rp_rest.len() - rp_p.len()"};
 }
@@ -1131,14 +1118,14 @@ void emit_read_arms(Printer& printer, const std::string& off) {
     printer.print("};\n");
 }
 
-// How a varint value is read: `Split` (`read_varint`) inlines only the one-byte case and calls out of
-// line for the rest, which keeps a decoder that reads every field compact (the arena's); `Inline`
-// (`read_varint_inline`) inlines the multibyte decode too, for the stream decoders, where only the
-// selected fields' reads remain.
+// How a varint value is read: `Split` (`read_varint`) inlines only the one-byte case and calls out
+// of line for the rest, which keeps a decoder that reads every field compact (the arena's);
+// `Inline` (`read_varint_inline`) inlines the multibyte decode too, for the stream decoders, where
+// only the selected fields' reads remain.
 enum class VarintRead : std::uint8_t { Split, Inline };
 
-// Emit a scalar (Varint/I32/I64) value read from `at.src` into `rp_v`, erroring at `at.off`. After it
-// `scalar_convert_expr` yields the typed value.
+// Emit a scalar (Varint/I32/I64) value read from `at.src` into `rp_v`, erroring at `at.off`. After
+// it `scalar_convert_expr` yields the typed value.
 void emit_scalar_value_read(Printer& printer, const FieldNode& field, const ReadAt& at,
                             VarintRead varint = VarintRead::Split) {
     const std::string wire = scalar_wire_variant(field);
@@ -1167,16 +1154,16 @@ void emit_len_read(Printer& printer, const ReadAt& at) {
     emit_read_arms(printer, at.off);
 }
 
-// The wire form a message field arrives in: a proto2 group (delimited) is `SGroup` (start-group tag,
-// scanned to its matching end), every other message field is length-prefixed (`Len`). Drives both the
-// dispatch key and which payload reader runs.
+// The wire form a message field arrives in: a delimited field (a proto2 group, or editions
+// `message_encoding = DELIMITED`) is `SGroup`, its start-group tag scanned to the matching end;
+// every other message field is `Len`. It sets both the dispatch key and the payload reader.
 std::string message_field_wire(const FieldNode& field) {
     return field.message_encoding == MessageEncoding::Delimited ? "SGroup" : "Len";
 }
 
-// Read a message field's payload from `at.src` into `rp_p`: a length-delimited body for a normal
-// message, or a group body (start-tag already consumed, scanned to the matching end-group) via
-// `read_group` for a proto2 group field. Either way `rp_p` is the bytes to decode as the message body.
+// Read a message field's payload from `at.src` into `rp_p`: a length-delimited body, or for a
+// delimited field the group body via `read_group` (start tag already consumed, scanned to the
+// matching end-group). Either way `rp_p` is the message body to decode.
 void emit_msg_payload_read(Printer& printer, const FieldNode& field, const ReadAt& at) {
     if (field.message_encoding != MessageEncoding::Delimited) {
         emit_len_read(printer, at);
@@ -1196,8 +1183,8 @@ void emit_push(Printer& printer, const std::string& acc, const std::string& valu
         {{"acc", acc}, {"v", value}});
 }
 
-// A `DecodeVec::reserve`, mapping arena exhaustion to a DecodeError. Packed decode calls it once
-// before the fill loop to pre-size the array (mirrors the C++ decoder's up-front `allocate_array`).
+// A `DecodeVec::reserve`, mapping arena exhaustion to a DecodeError. The fixed-width packed
+// fallback calls it once before its read loop to size the array.
 void emit_reserve(Printer& printer, const std::string& acc, const std::string& count) {
     printer.print(
         "$acc$.reserve($c$).map_err(|_| "
@@ -1205,13 +1192,12 @@ void emit_reserve(Printer& printer, const std::string& acc, const std::string& c
         {{"acc", acc}, {"c", count}});
 }
 
-// Advance the slice `at.src` past the current field via `skip_field`, given its raw tag key `key`,
-// erroring at `at.off`. The loop's `_` catch-all passes `rp_tagkey`: the peek hub dispatches on the raw
-// key, so an unknown or wrong-wire field reaches here with only the key (no rebuilt Tag), and
-// `skip_field` reconstructs the wire type -- rejecting a malformed one-byte tag (field 0 / reserved
-// wire code) as InvalidTag, the kind a full tag read would have raised. A threading probe (a stream
-// decoder's unselected field, an arena decoder's dropped field) passes its field's constant key, for
-// which `skip_field` folds to that wire type's skip.
+// Advance `at.src` past the current field with `skip_field`, given its raw tag key `key`, erroring
+// at `at.off`. The loop's `_` catch-all passes `rp_tagkey`: the hub dispatches on the raw key, so
+// an unknown or wrong-wire field arrives with only the key, and `skip_field` rebuilds the wire
+// type. It rejects a malformed one-byte tag (field 0, or wire type 6 or 7) as InvalidTag, as a full
+// tag read would. A probe that skips (a stream decoder's unselected field, an arena decoder's
+// dropped field) passes its field's constant key, and `skip_field` folds to that wire type's skip.
 void emit_skip_field_body(Printer& printer, const ReadAt& at,
                           const std::string& key = "rp_tagkey") {
     printer.print("$s$ = match ::rapidproto::wire::skip_field($s$, $k$) {\n",
@@ -1219,13 +1205,12 @@ void emit_skip_field_body(Printer& printer, const ReadAt& at,
     emit_read_arms(printer, at.off);
 }
 
-// Emit the field loop's one-byte peek hub: read the next tag's raw key into `rp_tagkey` (u32), or
-// `break` at end of the slice `at.src`. A one-byte tag (high bit clear) becomes the key directly after
-// bumping the slice past it -- no Tag built and no field/wire validation (a malformed one-byte tag
-// flows to the `_` arm's `skip_field`, which rejects it); a multi-byte tag goes through the fused
-// `read_tag` and is rebuilt as `(field << 3) | wire`. The caller then `match`es `rp_tagkey` against
-// each field's raw key (see `raw_tag_key`). `tag` is the scratch Tag local (`rp_tag` / `rp_etag`);
-// `at.off` is the body-relative error offset for a malformed multi-byte tag.
+// Emit the peek that feeds the hub: read the next tag's raw key into `rp_tagkey` (u32), or `break`
+// at the end of `at.src`. A one-byte tag (high bit clear) is consumed and is the key as is, with no
+// Tag built and no validation; a malformed one reaches the `_` arm's `skip_field`, which rejects
+// it. A multi-byte tag goes through `read_tag` and is rebuilt as `(field << 3) | wire`. The caller
+// then matches `rp_tagkey` against each field's raw key (see `raw_tag_key`). `tag` is the scratch
+// Tag local (`rp_tag` or `rp_etag`); `at.off` is the error offset for a malformed multi-byte tag.
 void emit_peek_hub(Printer& printer, const ReadAt& at, const std::string& tag) {
     printer.print("let rp_b = match $s$.first() {\n", {{"s", at.src}});
     printer.indent();
@@ -1252,28 +1237,25 @@ void emit_peek_hub(Printer& printer, const ReadAt& at, const std::string& tag) {
     printer.print("};\n");
 }
 
-// Emit the packed (length-delimited run) arm for a repeated numeric field, pre-sizing the
-// accumulator from the span before the fill -- the Rust mirror of the C++ decoder's standalone
-// `emit_packed_fill` (src/arenagen/generator.cpp). Varint elements reserve the span's byte length as
-// an element upper bound (each varint is >= 1 byte), fill, then trim the over-estimate back to the
-// exact count (`shrink_to_fit`). Fixed-width elements reserve the exact count (span / width); on a
-// little-endian host a whole-multiple span fills in one bulk copy (`extend_from_le_bytes`, the span
-// IS the native byte image), else a per-element read reports an exact truncation error.
-// Body of the packed (length-delimited run) decode for a repeated numeric field (no arm wrapper),
-// shared by the hub `(n,Len)` arm and the threaded prologue's packed probe.
+// Emit the decode of a packed run of a repeated numeric field, without the arm around it; the hub's
+// packed arm and the threaded prologue's packed probe share it. Each path sizes the array from the
+// span before it fills it.
 void emit_packed_body(Printer& printer, const NameTable& table, const FieldNode& field) {
     const std::string acc = "rp_acc_" + std::to_string(field.number);
     const std::string wire = scalar_wire_variant(field);
     const std::string conv = scalar_convert_expr(table, field);
     emit_len_read(printer, loop_read());
     if (wire == "Varint") {
-        // Packed varint: the width-classified SWAR kernel (large spans) / scalar loop (small) reserves
-        // the element upper bound, fills, and trims -- the Rust mirror of the C++ decoder's
-        // `decode_packed_varints`. `$off$` is the span's byte offset in the body; the kernel adds the
-        // offset of a malformed varint within the span. `conv` reads the raw value named `rp_v`.
+        // `fill_packed_varints` reserves one element per span byte (a varint takes at least one),
+        // fills with the SWAR kernel or the scalar loop, then trims the rest. `$off$` is the span's
+        // offset in the body, to which the kernel adds a malformed varint's offset in the span.
+        // `conv` reads the raw value as `rp_v`.
         printer.print("$acc$.fill_packed_varints(rp_p, $off$, |rp_v| $conv$)?;\n",
                       {{"acc", acc}, {"off", packed_read().off}, {"conv", conv}});
     } else {
+        // On a little-endian host a span of whole elements is their native image, copied in one
+        // go. Otherwise reserve `span / width` elements and read them one by one, so a truncated
+        // last element fails at its own offset.
         const std::string width = wire == "I32" ? "4" : "8";
         printer.print("if ::core::cfg!(target_endian = \"little\") && rp_p.len() % $w$ == 0 {\n",
                       {{"w", width}});
@@ -1297,9 +1279,7 @@ void emit_packed_body(Printer& printer, const NameTable& table, const FieldNode&
     }
 }
 
-// Emit the packed arm for a repeated numeric field (body shared with the threaded prologue). Pre-sizes
-// the accumulator from the span before the fill -- the Rust mirror of the C++ decoder's standalone
-// `emit_packed_fill`.
+// Emit the packed arm for a repeated numeric field (see emit_packed_body).
 void emit_packed_arm(Printer& printer, const NameTable& table, const FieldNode& field) {
     printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, "Len")}});
     printer.indent();
@@ -1308,10 +1288,10 @@ void emit_packed_arm(Printer& printer, const NameTable& table, const FieldNode& 
     printer.print("}\n");
 }
 
-// Body of one repeated-field element decode (no arm wrapper): read ONE native element and push it into
-// the accumulator -- a numeric value, a string/bytes payload, or a sub-message decoded into the growable
-// slot. Shared by the hub arm and the threaded prologue's element self-loop (both read `rp_rest` via
-// `loop_read()`), so the element decode cannot drift.
+// Decode one element of a repeated field, without the arm around it, and push it onto the
+// accumulator: a numeric value, a string or bytes payload, or a sub-message decoded in place into
+// the array's next slot. The hub arm and the threaded prologue's self-loop share it, both reading
+// `rp_rest` (`loop_read()`).
 void emit_repeated_native_body(Printer& printer, const NameTable& table, const FieldNode& field) {
     const std::string acc = "rp_acc_" + std::to_string(field.number);
     if (field.is_message_type) {
@@ -1333,8 +1313,9 @@ void emit_repeated_native_body(Printer& printer, const NameTable& table, const F
 }
 
 // The decode-body local holding a singular field's value until the construct stores it under the
-// field's accessor name. `rp_`-named like every decode-body name, so no field name -- `Some`, which as
-// a binding would be the prelude variant's pattern, or a decode parameter's -- can clash with one.
+// field's accessor name. It starts with `rp_` like every decode-body name, so no field name can
+// clash with one: not `Some`, which as a binding would be the prelude variant's pattern, nor a
+// decode parameter's name.
 std::string field_local(const FieldNode& field) {
     return "rp_field_" + std::to_string(field.number);
 }
@@ -1344,23 +1325,22 @@ std::string map_local(const MapFieldNode& map) {
     return "rp_map_" + std::to_string(map.number);
 }
 
-// Body of a singular (non-repeated) MATERIALIZED message decode (no arm wrapper): reject a second
-// occurrence, read the LEN payload, decode it in place -- by value into inline storage
-// (`decode_value`, no alloc, presence = a mask bit) if the planner inlined it, else into an arena slot
-// behind a pointer (`emplace`, presence = `Option` is `Some`) -- and record presence/required. Shared
-// by the hub `(n,Len)` arm and the threaded prologue; both operate on `rp_rest` (`loop_read()`), so the
-// body is identical either way.
+// Decode a singular message field, without the arm around it: reject a second occurrence, read the
+// payload, decode it in place, and record presence and the required flag. A message the planner
+// inlined decodes by value into its local (`decode_value`, no allocation), with presence in a mask
+// bit if Explicit; any other goes into an arena slot behind a pointer (`emplace`), present when the
+// `Option` is `Some`. The hub arm and the threaded prologue share it, both reading `rp_rest`.
 void emit_singular_message_body(Printer& printer, const NameTable& table, const FieldNode& field,
                                 bool required, const arenagen::MemberPlan* member, int mask_bits) {
     const std::string local = field_local(field);
     const std::string nstr = std::to_string(field.number);
     const std::string path = message_path(table, field.resolved_type_fqn);
-    const bool inlined = rust_store(member, field) == RustStore::InlineMsg;
+    const bool inlined = rust_store(member) == RustStore::InlineMsg;
     const bool inlined_masked =
         inlined && member->presence_bit >= 0;  // Explicit: mask-bit presence
-    // Duplicate-singular-message rejection tests "already seen": an Explicit inlined message by its
-    // mask presence bit, a Required inlined message by its transient `rp_req_<n>` flag (it has no
-    // resting bit), and a pointer message by its `Option` being `Some`.
+    // "Already seen", for the duplicate check: an Explicit inline message tests its presence bit, a
+    // Required inline one its transient `rp_req_<n>` flag (it has no resting bit), and a pointer
+    // message whether its `Option` is `Some`.
     std::string seen;
     if (inlined_masked) {
         seen = mask_test("rp_presence", member->presence_bit, mask_bits);
@@ -1379,14 +1359,15 @@ void emit_singular_message_body(Printer& printer, const NameTable& table, const 
     printer.print("}\n");
     emit_msg_payload_read(printer, field, loop_read());
     if (inlined) {
-        // Decode by value directly into the inline storage slot (no arena alloc, no pointer).
+        // By value: `decode_value` decodes into a stack slot and moves the message into the local,
+        // with no arena allocation.
         printer.print(
             "$l$ = ::rapidproto::decode_value(|rp_out| $p$::rp_decode_into(rp_out, rp_p, rp_arena, "
             "rp_depth + 1))?;\n",
             {{"l", local}, {"p", path}});
         if (inlined_masked) {
-            // Explicit: record presence in the mask. (Required has no resting bit -- `rp_req_<n>`
-            // below both rejects a duplicate and drives the post-loop MissingRequired check.)
+            // Explicit: record presence in the mask. Required has no resting bit; `rp_req_<n>`
+            // below both rejects a duplicate and drives the MissingRequired check after the loop.
             printer.print("$w$ |= 1 << $b$;\n",
                           {{"w", mask_word_at("rp_presence", member->presence_bit, mask_bits)},
                            {"b", std::to_string(mask_bit_pos(member->presence_bit, mask_bits))}});
@@ -1403,8 +1384,7 @@ void emit_singular_message_body(Printer& printer, const NameTable& table, const 
     }
 }
 
-// Emit the `(n, Len) => { .. }` arm for a singular materialized message field (body shared with the
-// threaded prologue). A second occurrence is rejected (matching C++).
+// Emit the arm for a singular decoded message field (see emit_singular_message_body).
 void emit_singular_message_arm(Printer& printer, const NameTable& table, const FieldNode& field,
                                bool required, const arenagen::MemberPlan* member, int mask_bits) {
     printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, message_field_wire(field))}});
@@ -1414,11 +1394,10 @@ void emit_singular_message_arm(Printer& printer, const NameTable& table, const F
     printer.print("}\n");
 }
 
-// Read a singular scalar/enum/string/bytes/bool VALUE at `at` and store it into the field's local per
-// the field's layout: a bare value, a masked value + presence bit, or a bool packed into value (and,
-// if explicit, presence) mask bits. Then set the proto2 `required` seen-flag. Shared by the general
-// match arm and the threaded prologue so the two cannot drift on storage semantics;
-// `member`/`mask_bits` drive the presence/bool mask.
+// Read a singular scalar, enum, string, bytes or bool value at `at` and store it as the field's
+// layout says: a bare value, a value plus presence bit, or a bool held in a value bit (and, if
+// Explicit, a presence bit). Then set the `required` seen-flag. `member` and `mask_bits` locate the
+// bits. The hub arm and the threaded prologue share it, so they store alike.
 void emit_singular_scalar_store(Printer& printer, const NameTable& table, const FieldNode& field,
                                 bool required, const arenagen::MemberPlan* member, int mask_bits,
                                 const ReadAt& at) {
@@ -1438,10 +1417,10 @@ void emit_singular_scalar_store(Printer& printer, const NameTable& table, const 
     } else {
         emit_scalar_value_read(printer, field, at);
     }
-    switch (rust_store(member, field)) {
+    switch (rust_store(member)) {
         case RustStore::MaskedBool:
-            // The bool value is a mask bit (no byte field): set it from the varint (clear on false, so
-            // a later `false` overrides an earlier `true`); Explicit also records the presence bit.
+            // The bool is a mask bit, not a byte field: set it from the varint, and clear it on
+            // false so a later `false` overrides an earlier `true`. Explicit also sets presence.
             printer.print("if rp_v != 0 {\n");
             printer.indent();
             printer.print(set_bit(member->value_bit));
@@ -1470,12 +1449,11 @@ void emit_singular_scalar_store(Printer& printer, const NameTable& table, const 
     }
 }
 
-// Emit the `match rp_tagkey` arm(s) for one field, keyed by its raw tag `field << 3 | wire`: one arm
-// for a singular value, two for a repeated numeric (unpacked + packed), reading via the value-threaded
-// wire primitives and storing
-// into the field's local (field_local) or pushing into its accumulator (`rp_acc_<n>`). A singular
-// message is decoded in place (see emit_singular_message_arm); a repeated message's element is decoded
-// into the growable array slot. A singular message seen twice is rejected (matching C++).
+// Emit the `match rp_tagkey` arm(s) for one field, keyed by its raw tag `field << 3 | wire`: one
+// for a singular value, two for a repeated numeric (unpacked and packed). An arm reads with the
+// value-threaded wire functions and stores into the field's local (field_local) or pushes onto its
+// accumulator (`rp_acc_<n>`). A singular message decodes in place and fails if seen twice (see
+// emit_singular_message_body); a repeated message's element decodes into the array's next slot.
 void emit_field_arms(Printer& printer, const NameTable& table, const FieldNode& field,
                      bool required, const FieldModes& modes, const arenagen::MemberPlan* member,
                      int mask_bits) {
@@ -1484,15 +1462,14 @@ void emit_field_arms(Printer& printer, const NameTable& table, const FieldNode& 
 
     const arenagen::FieldMode mode = field_mode(modes, field);
     if (mode == arenagen::FieldMode::Drop) {
-        // A dropped field gets no arm: it falls to the loop's `_` catch-all, which skips it. Its
-        // number is still in the catch-all's known-number set, so (in an unknown-tracked message) it
-        // never trips the unknown-fields bit -- matching the old explicit `(n, _)` known-skip arm.
+        // A dropped field gets no arm; the loop's `_` catch-all skips it. Its number is in the
+        // catch-all's known set, so in an unknown-tracked message it never counts as unknown.
         return;
     }
     if (mode == arenagen::FieldMode::Raw) {
-        // A message field kept as its undecoded payload bytes (no recursion): the LEN payload, or -- for
-        // a proto2 group field -- the scanned group body via `read_group` (dispatched on the SGroup
-        // key). Singular rejects a second occurrence like a materialized singular message; repeated
+        // A raw message field keeps its payload bytes and doesn't recurse: the length-delimited
+        // payload, or a delimited field's group body via `read_group`, dispatched on the SGroup
+        // key. Singular rejects a second occurrence like a decoded singular message; repeated
         // pushes each payload.
         printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, message_field_wire(field))}});
         printer.indent();
@@ -1536,7 +1513,7 @@ void emit_field_arms(Printer& printer, const NameTable& table, const FieldNode& 
     const std::string wire = scalar_wire_variant(field);
     if (is_packable_repeated(field)) {
         // Repeated numeric: an unpacked arm (one value per occurrence) and a packed arm (a
-        // length-delimited run of values). proto permits mixing both on the wire.
+        // length-delimited run of values). The input may mix both forms.
         printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, wire)}});
         printer.indent();
         emit_repeated_native_body(printer, table, field);
@@ -1561,8 +1538,8 @@ void emit_field_arms(Printer& printer, const NameTable& table, const FieldNode& 
     printer.print("}\n");
 }
 
-// A map entry is a sub-message with field 1 = key, field 2 = value; synthesize the two `FieldNode`s so
-// the scalar/message read + convert + storage-type helpers apply unchanged. Keys are always scalar.
+// A map entry is a sub-message with field 1 = key, field 2 = value, and keys are always scalar.
+// These synthesize its two `FieldNode`s, so the read, convert and storage-type helpers apply.
 FieldNode map_key_field(const MapFieldNode& map) {
     FieldNode f;
     f.name = "key";
@@ -1583,16 +1560,8 @@ FieldNode map_value_field(const MapFieldNode& map) {
     return f;
 }
 
-// Emit the match arm for one oneof member field: read its value and set the oneof's local to
-// `Some(<Enum>::<Variant>(value))`. The last tag wins -- the slot simply overwrites -- EXCEPT a message
-// member seen while the oneof already holds THAT member is rejected (`RepeatedSingularMessage`): two
-// occurrences of the same sub-message would be merged by protobuf, which a read-only tree cannot do, so
-// last-wins there would hand back a value differing from protobuf (matching the C++ decoder and the
-// singular-message-field / map-value rules). An intervening different member clears the slot, so that
-// later occurrence starts fresh and keeps the plain last-wins. `enum_path` is the path to the oneof's
-// enum; a message variant carries a borrowed `&'a T` (arena-allocated).
-// Body of one oneof member decode (no arm wrapper), shared by the hub arm and the threaded prologue
-// (both read from `rp_rest` via `loop_read()`).
+// Decode one oneof member, without the arm around it; the hub arm and the threaded prologue share
+// it, both reading `rp_rest` (`loop_read()`).
 void emit_oneof_body(Printer& printer, const NameTable& table, const FieldNode& field,
                      const std::string& oneof_local, const std::string& enum_path,
                      const std::string& variant) {
@@ -1630,14 +1599,12 @@ void emit_oneof_body(Printer& printer, const NameTable& table, const FieldNode& 
                   {{"l", oneof_local}, {"e", enum_path}, {"v", variant}, {"c", conv}});
 }
 
-// Emit the match arm for one oneof member field: read its value and set the oneof's local to
-// `Some(<Enum>::<Variant>(value))`. The last tag wins -- the slot simply overwrites -- EXCEPT a message
-// member seen while the oneof already holds THAT member is rejected (`RepeatedSingularMessage`): two
-// occurrences of the same sub-message would be merged by protobuf, which a read-only tree cannot do, so
-// last-wins there would hand back a value differing from protobuf (matching the C++ decoder and the
-// singular-message-field / map-value rules). An intervening different member clears the slot, so that
-// later occurrence starts fresh and keeps the plain last-wins. `enum_path` is the path to the oneof's
-// enum; a message variant carries a borrowed `&'a T` (arena-allocated).
+// Emit the match arm for one oneof member: read its value and set the oneof's local to
+// `Some(<Enum>::<Variant>(value))`. The last member on the wire wins, except that a message member
+// seen while the oneof already holds that same member fails with `RepeatedSingularMessage`, since
+// protobuf would merge the two (docs/semantics.md). A different member in between replaces it, so a
+// later occurrence starts fresh. `enum_path` is the path to the oneof's enum; a message variant
+// carries a `&'a T` into the arena.
 void emit_oneof_arm(Printer& printer, const NameTable& table, const FieldNode& field,
                     const std::string& oneof_local, const std::string& enum_path,
                     const std::string& variant) {
@@ -1650,10 +1617,10 @@ void emit_oneof_arm(Printer& printer, const NameTable& table, const FieldNode& f
     printer.print("}\n");
 }
 
-// Emit the key (field 1) or value (field 2) arm inside a map entry loop, reading into `local` (`rp_key`
-// / `rp_val`) at `at` (entry-relative offsets). A message value is decoded by value and, seen twice in
-// one entry, rejected (`RepeatedSingularMessage`, keyed to the map field `map_number`) -- matching C++;
-// a scalar key/value silently last-wins.
+// Emit the key (field 1) or value (field 2) arm inside a map entry's loop, reading into `local`
+// (`rp_key` or `rp_val`) at `at`, with entry-relative offsets. A message value decodes by value and
+// fails with `RepeatedSingularMessage`, keyed to the map field `map_number`, if it appears twice in
+// one entry; a scalar key or value keeps the last occurrence.
 void emit_map_component(Printer& printer, const NameTable& table, const FieldNode& field,
                         const std::string& local, const ReadAt& at, std::int32_t map_number) {
     if (field.is_message_type) {  // the value field; held in an `Option` (None = not yet seen)
@@ -1669,8 +1636,8 @@ void emit_map_component(Printer& printer, const NameTable& table, const FieldNod
         printer.outdent();
         printer.print("}\n");
         emit_len_read(printer, at);
-        // Map value message is stored by value in the entry's `Option`; `decode_value` runs the
-        // destination-slot decode and moves the result out (its `unsafe` stays in the runtime).
+        // The value message is stored by value in the entry's `Option`; `decode_value` runs the
+        // in-place decode and moves the result out, keeping its `unsafe` in the runtime.
         printer.print(
             "$l$ = ::core::option::Option::Some(::rapidproto::decode_value(|rp_out| "
             "$p$::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?);\n",
@@ -1693,11 +1660,10 @@ void emit_map_component(Printer& printer, const NameTable& table, const FieldNod
     printer.print("}\n");
 }
 
-// Body of one map ENTRY decode (no arm wrapper): read the length-delimited entry, decode its key/value
-// in an inner loop (unknown entry fields skipped), and push `(key, value)` into the map's `DecodeVec`.
-// The entry is its own decode frame -- offsets inside it are entry-relative (matching C++'s map
-// re-anchor). Shared by the hub `(n,Len)` arm and the threaded prologue's map self-loop; both read the
-// entry from `rp_rest` (`loop_read()`), so one call decodes exactly one entry.
+// Decode one map entry, without the arm around it: read the length-delimited entry, decode its key
+// and value in an inner loop (skipping unknown entry fields), and push `(key, value)` onto the
+// map's `DecodeVec`. The entry is its own decode frame, so offsets inside it are entry-relative.
+// The hub arm and the threaded prologue's self-loop share it; a call reads one entry.
 void emit_map_body(Printer& printer, const NameTable& table, const MapFieldNode& map) {
     const FieldNode key = map_key_field(map);
     const FieldNode val = map_value_field(map);
@@ -1706,8 +1672,8 @@ void emit_map_body(Printer& printer, const NameTable& table, const MapFieldNode&
     printer.print("let rp_ent_body: &'a [u8] = rp_p;\n");
     printer.print("let mut rp_key: $t$ = $d$;\n", {{"t", field_value_type(table, key)},
                                                    {"d", field_default_expr(table, key, nullptr)}});
-    // A message value is stored by value (no `Option`), so it is accumulated in an `Option` here --
-    // `None` until seen -- and filled with the default (empty) message if the entry omits field 2.
+    // A message value is stored without an `Option`, so here it waits in one (`None` until seen)
+    // and becomes the empty message if the entry omits field 2.
     if (val.is_message_type) {
         printer.print(
             "let mut rp_val: ::core::option::Option<$t$> = ::core::option::Option::None;\n",
@@ -1735,9 +1701,9 @@ void emit_map_body(Printer& printer, const NameTable& table, const MapFieldNode&
     printer.outdent();
     printer.print("}\n");  // loop
     if (val.is_message_type) {
-        // An entry that omitted field 2 gets the default (empty) message. (On non-protoc input where
-        // the value message has `required` fields, this empty decode surfaces MissingRequired rather
-        // than C++'s zero-init; protoc always serializes field 2, so protoc-valid input is unaffected.)
+        // An entry without field 2 gets the empty message. If the value type has `required` fields,
+        // that empty decode fails with MissingRequired; protobuf's encoders always write field 2,
+        // so their output never gets here.
         const std::string path = message_path(table, val.resolved_type_fqn);
         printer.print("let rp_val = match rp_val {\n");
         printer.indent();
@@ -1761,17 +1727,11 @@ void emit_map_arm(Printer& printer, const NameTable& table, const MapFieldNode& 
     printer.print("}\n");
 }
 
-// Emit `decode()` + the `rp_decode_into()` worker for a decodable message: a field loop over `rp_body`
-// driven by a one-byte peek hub (`emit_peek_hub`) that reads each tag's raw key into `rp_tagkey`, then
-// `match rp_tagkey` to read each known regular / oneof-member / map field by its `field << 3 | wire`
-// key (a wrong wire type for a known field falls to `skip_field`, like an unknown field), accumulating
-// repeated fields and maps in `DecodeVec`s and recursing into sub-messages, then constructing the
-// message (checking proto2 `required` fields were all seen). `rp_decode_into` is visible to the whole
-// arena tree, so sub-messages in other modules can recurse into it.
-// The decode locals: a repeated field / map accumulates into a `DecodeVec`; a oneof holds its enum
-// (None until a member is seen); a proto2 `required` field a transient seen-flag; `unknown-fields` a
-// bool; the rest plain values at their proto3 zero / None default. A dropped field/map has no local
-// (it is skip-validated and discarded).
+// The decode locals: the presence/bool mask `rp_presence`; a `DecodeVec` per repeated field and
+// map; per oneof its enum, `None` until a member is seen; per `required` field a seen-flag;
+// `rp_unknown` for unknown-field tracking; and per other singular field a local starting at
+// field_default_expr's value, or a slice for a string, bytes or raw field. A dropped field or map
+// has no local; the decode skips it.
 void emit_decode_locals(Printer& printer, const NameTable& table, const MessageNode& msg,
                         const FieldModes& modes, const arenagen::MessageLayout* layout) {
     const int mask_bits = rust_mask_bits(*layout);
@@ -1788,10 +1748,10 @@ void emit_decode_locals(Printer& printer, const NameTable& table, const MessageN
         if (field.is_repeated) {
             printer.print("let mut rp_acc_$n$ = ::rapidproto::DecodeVec::new(rp_arena);\n",
                           {{"n", std::to_string(field.number)}});
-        } else if (rust_store(member, field) != RustStore::MaskedBool) {
-            // A packed bool has no local -- its value and presence live entirely in the mask. A
-            // string/bytes local holds the plain slice (see `slice_local`) and a raw field's local
-            // the payload slice, `None` while absent; the construct packs either into its cell.
+        } else if (rust_store(member) != RustStore::MaskedBool) {
+            // A MaskedBool has no local; its value and presence live in the mask. A string or bytes
+            // local holds the plain slice (see `slice_local`), and a raw field's local its payload
+            // slice, `None` while absent; the construct packs either into its cell.
             std::string type;
             std::string init;
             if (slice_local(field)) {
@@ -1827,21 +1787,18 @@ void emit_decode_locals(Printer& printer, const NameTable& table, const MessageN
     }
 }
 
-// The `match rp_tagkey` arm for every regular / map / oneof-member field (keyed by its raw tag
-// `field << 3 | wire`), then a `_` catch-all that skips anything else. A dropped field/map gets no
-// arm -- it falls to the catch-all and is skipped like an unknown field. The catch-all reconstructs
-// and skips via `skip_field` (the peek hub handed it only the raw key). In an unknown-tracked message
-// the catch-all first routes on the field NUMBER (`rp_tagkey >> 3`): a declared number (a kept or
-// dropped field/map/oneof member arriving with the wrong wire type) is skipped silently, an undeclared
-// one trips the unknown-fields bit -- matching C++ (which flags only unrecognized field numbers, never
-// a known number with a wrong wire type).
+// The `match rp_tagkey` arms for every regular, map and oneof-member field, keyed by raw tag, then
+// a `_` catch-all that skips anything else with `skip_field` (the hub handed it only the raw key).
+// A dropped field or map has no arm, so the catch-all skips it like an unknown field. In an
+// unknown-tracked message the catch-all first checks the field number (`rp_tagkey >> 3`): a
+// declared number, kept or dropped, that arrives with a wrong wire type is skipped and doesn't
+// count, and only an undeclared number sets `rp_unknown`.
 void emit_decode_arms(Printer& printer, const NameTable& table, const MessageNode& msg,
                       const FieldModes& modes, const arenagen::MessageLayout* layout) {
     const bool wants_unknown = modes.wants_unknown(&msg);
     const int mask_bits = rust_mask_bits(*layout);
-    // Every declared field number (regular -- kept OR dropped -- plus map and oneof-member numbers)
-    // as an or-pattern: the set the catch-all treats as "known" so a wrong-wire occurrence never trips
-    // the unknown bit. Built only for an unknown-tracked message (unused otherwise).
+    // Every declared field number, kept or dropped, map and oneof-member numbers included, as an
+    // or-pattern for the catch-all. Collected for every message, used only when tracking unknowns.
     std::string known_numbers;
     const auto note_known = [&](std::int64_t number) {
         if (!known_numbers.empty()) {
@@ -1873,17 +1830,15 @@ void emit_decode_arms(Printer& printer, const NameTable& table, const MessageNod
     printer.print("_ => {\n");
     printer.indent();
     if (wants_unknown) {
-        // A declared field number with a wrong wire type is still "known" (skip, no bit); only an
-        // undeclared number trips the unknown bit. The `_` arm cannot pattern out the field bits of a
-        // single key, so route on `rp_tagkey >> 3` in the cold catch-all. A fieldless message has no
-        // known numbers, so every field on the wire is unknown -- set the bit unconditionally (an empty
-        // `matches!(.., )` pattern is a Rust syntax error).
+        // The `_` arm can't pattern out the field bits of one key, so the cold catch-all routes on
+        // `rp_tagkey >> 3`. A message without fields knows no numbers, so every field is unknown;
+        // set the flag outright there, since an empty `matches!(.., )` pattern doesn't parse.
         if (known_numbers.empty()) {
             printer.print("rp_unknown = true;\n");
         } else {
             printer.print("if !::core::matches!(rp_tagkey >> 3, $k$) {\n", {{"k", known_numbers}});
             printer.indent();
-            printer.print("rp_unknown = true;\n");  // a genuinely unknown field number was seen
+            printer.print("rp_unknown = true;\n");  // an undeclared field number
             printer.outdent();
             printer.print("}\n");
         }
@@ -1893,14 +1848,14 @@ void emit_decode_arms(Printer& printer, const NameTable& table, const MessageNod
     printer.print("}\n");
 }
 
-// The `Ok(Msg { .. })` construct from the decode locals; a dropped field/map contributes no storage,
-// `unknown-fields` the bit, and a message with no `'a`-using field the `PhantomData` marker.
+// The `Ok(rp_out.write(Msg { .. }))` that ends a decode, built from the locals. A dropped field or
+// map has no storage; unknown-field tracking adds `rp_unknown`, and a message with no field using
+// `'a` the `PhantomData` marker. The field list must match emit_message_struct's and
+// emit_message_default's.
 void emit_decode_construct(Printer& printer, const MessageNode& msg, const FieldModes& modes,
                            const AccessorNames& accessors, const arenagen::MessageLayout* layout) {
-    // Construct the message directly into the caller's slot (`Slot::write` is safe -- no `unsafe` in
-    // generated code) and return the `Init` proof it yields, so LLVM builds the struct in place and
-    // the caller's `emplace`/`decode_value` needs no init-on-trust. Mirrors the C++ decoder writing
-    // fields straight into `out`.
+    // Build the message straight into the caller's slot, so LLVM constructs it in place, and return
+    // the `Init` proof `Slot::write` gives (see emit_decode).
     printer.print("::core::result::Result::Ok(rp_out.write($M$ {\n");
     printer.indent();
     for (std::size_t i = 0; i < msg.fields.size(); ++i) {
@@ -1911,9 +1866,9 @@ void emit_decode_construct(Printer& printer, const MessageNode& msg, const Field
         if (field.is_repeated) {
             printer.print("$a$: ::rapidproto::PackedSlice::new(rp_acc_$n$.into_slice()),\n",
                           {{"a", accessors.fields[i]}, {"n", std::to_string(field.number)}});
-        } else if (rust_store(member_for(layout, field), field) != RustStore::MaskedBool) {
-            // A packed bool contributes no struct field (its value/presence are in `rp_presence`). A
-            // string/bytes/raw local is packed here (see `slice_local`).
+        } else if (rust_store(member_for(layout, field)) != RustStore::MaskedBool) {
+            // A MaskedBool has no struct field. A string, bytes or raw local is packed into its
+            // cell here (see `slice_local`).
             const char* fmt = "$a$: $l$,\n";
             if (slice_local(field)) {
                 fmt = field.type_name == "string"
@@ -1948,14 +1903,14 @@ void emit_decode_construct(Printer& printer, const MessageNode& msg, const Field
     printer.print("}))\n");
 }
 
-// A field the threaded prologue will probe, with everything its body emitter needs. Collected across a
-// message's regular fields and oneof members by `collect_threaded_items`, then emitted in ascending
-// field-number order. A `Skip` item is a dropped field or map: its probe only skips the value.
+// A field the threaded prologue probes, with everything its body emitter needs. The items come from
+// a message's regular fields, maps and oneof members (collect_threaded_items), and the prologue
+// sorts them by field number. A `Skip` item is a dropped field or map; its probe skips the value.
 enum class ThreadKind : std::uint8_t { Scalar, Message, Oneof, Repeated, Map, Skip };
 struct ThreadItem {
     int number;
     ThreadKind kind;
-    bool packable;     // repeated numeric: also probe its packed LEN form
+    bool packable;     // repeated numeric: also probe its packed run
     std::string wire;  // the native/singular tag's wire variant (what the probe matches)
     const FieldNode* field;
     bool required;
@@ -1964,20 +1919,18 @@ struct ThreadItem {
     const MapFieldNode* map = nullptr;  // non-null for a map, kept (Map) or dropped (Skip)
 };
 
-// Whether the Rust prologues (arena and stream) can thread a repeated field, which self-loops on its
-// own element tag: up to a two-byte tag (see `emit_threaded_prologue` for why that is broader than the
-// C++ reference), and never a group. A group element (SGROUP/EGROUP-delimited) must NOT thread as a
-// bare LEN self-loop -- it dispatches on the SGroup hub arm and reads via `read_group` -- so a repeated
-// group field is excluded (mirroring arenagen's `is_threaded` "delimited never thread"); its elements
-// decode through the hub.
+// Whether the Rust prologues (arena and stream) can thread a repeated field, which self-loops on
+// its element tag: a one- or two-byte tag (see `emit_threaded_prologue` for why the C++ decoders
+// thread less), and not a delimited message. A group element dispatches on the SGroup arm and is
+// read by `read_group`, so it can't self-loop as a length-delimited field and goes to the hub.
 bool is_threadable_repeated(const FieldNode& field) {
     const bool group =
         field.is_message_type && field.message_encoding == MessageEncoding::Delimited;
     return field.number >= 1 && field.number <= codegen::kMaxTwoByteTagField && !group;
 }
 
-// Whether the Rust prologues can thread a map: a repeated series of LEN entries, so it self-loops like
-// a repeated field, up to a two-byte tag (<= 2047).
+// Whether the Rust prologues can thread a map: a series of length-delimited entries, so it
+// self-loops like a repeated field, up to a two-byte tag (<= 2047).
 bool is_threadable_map(const MapFieldNode& map) {
     return map.number >= 1 && map.number <= codegen::kMaxTwoByteTagField;
 }
@@ -1996,8 +1949,8 @@ void append_map_threaded_items(const MessageNode& msg, const FieldModes& modes,
     }
 }
 
-// Append the threadable oneof members of `msg` to `items` (each oneof member shares the field-number
-// space, so they interleave with regular fields once the caller sorts).
+// Append the threadable oneof members of `msg` to `items` (each oneof member shares the
+// field-number space, so they interleave with regular fields once the caller sorts).
 void append_oneof_threaded_items(const NameTable& table, const MessageNode& msg,
                                  std::vector<ThreadItem>& items) {
     for (std::size_t oi = 0; oi < msg.oneofs.size(); ++oi) {
@@ -2017,8 +1970,8 @@ void append_oneof_threaded_items(const NameTable& table, const MessageNode& msg,
     }
 }
 
-// Collect the fields this message threads (see `emit_threaded_prologue` for the scope). Regular fields
-// and oneof members are gathered together; the caller sorts by field number before emitting.
+// Collect the fields, maps and oneof members this message threads (see `emit_threaded_prologue` for
+// the scope), unsorted; the caller sorts them by field number.
 std::vector<ThreadItem> collect_threaded_items(const NameTable& table, const MessageNode& msg,
                                                const FieldModes& modes,
                                                const arenagen::MessageLayout* layout) {
@@ -2052,10 +2005,10 @@ std::vector<ThreadItem> collect_threaded_items(const NameTable& table, const Mes
     return items;
 }
 
-// Open a threading probe: an `if`/`while` that matches the field's whole constant tag against the next
-// input byte(s) and, on a match, consumes exactly that tag. `wire` is the tag's wire variant; one byte
-// for field <= 15, two for 16..2047 (`b0` = low 7 bits + continuation, `b1` = next 7). The caller emits
-// the body, then `emit_probe_close`.
+// Open a probe: an `if` or `while` that compares the field's whole constant tag with the next input
+// byte or two and, on a match, consumes that tag. `number` must be 1..2047: one tag byte up to 15,
+// two for 16..2047 (`b0` = low 7 bits plus continuation, `b1` = the next 7). `wire` is the tag's
+// wire variant. The caller emits the body, then `emit_probe_close`.
 void emit_probe_open(Printer& printer, int number, const std::string& wire, bool self_loop) {
     const std::int64_t v = raw_tag_value(number, wire);
     const char* kw = self_loop ? "while" : "if";
@@ -2081,31 +2034,27 @@ void emit_probe_close(Printer& printer) {
     printer.print("}\n");
 }
 
-// Field-order threading: before the general peek-hub loop, probe each threadable field in field-number
-// order with a cheap constant-tag compare; on a match, consume the tag and decode+store the value
-// inline (via the SAME body emitters the hub arms use), then fall through to the next probe. Encoders
-// write fields in ascending order, so the common case runs this straight-line chain with no tag-varint
-// parse and no `match` dispatch -- the hub loop then handles only what the prologue did not consume
-// (out-of-order, repeats, unknown/wrong-wire, or non-threaded fields), so correctness and last-wins
-// semantics are unchanged (the prologue is a pure fast path over the SAME validated reads and stores).
-// Rust has no goto, so each threaded field's body is duplicated here and in its hub arm (decode code
-// grows for threaded fields); the tail-call form that would share one body relies on opportunistic TCO
-// (an unbounded-stack risk on adversarial input), so the robust straight-line form is used -- the same
-// choice the C++ reference makes.
+// Field-order threading. Before the hub loop, a probe per threadable field, in field-number order,
+// compares the next bytes with the field's constant tag; on a match it consumes the tag, decodes
+// and stores the value with the body emitter its hub arm uses, and falls through to the next probe.
+// Encoders write fields in ascending order, so the common case needs no tag read and no `match`.
+// The hub loop decodes whatever the prologue didn't consume (fields out of order, repeats, unknown
+// or wrong-wire fields, fields that don't thread), through the same reads and stores, so the result
+// is the same either way.
 //
-// Scope: every singular field admitted by codegen::is_threadable_singular (scalar/enum/bool/string/
-// bytes/message, one- or two-byte tag, non-group) AND oneof members likewise; plus repeated non-group
-// fields and maps (one- or two-byte tag <= 2047), which self-loop on their own tag (a repeated numeric
-// also probes its packed LEN form). This is BROADER than the C++ reference's is_threaded (repeated
-// one-byte only; maps never): C++ re-enters threading from its hub via goto, so an unthreaded field
-// mid-message costs it nothing, but Rust's straight-line prologue can't re-enter -- once it falls to
-// the hub it stays there -- so leaving a map or a two-byte repeated field unthreaded would end
-// threading for every later field of a well-ordered message. For the same reason a dropped field or
-// map is probed by the same rules, its probe skipping the value through `skip_field` with the
-// constant tag (as the stream prologue skips an unselected field); C++ leaves dropped fields to its
-// hub. A well-ordered message (fields <= 2047) thus stays on the fast path end to end, except past a
-// group or a raw field, which still end threading. Decoded output is unchanged either way (threading
-// is a pure fast path; the hub decodes whatever the prologue did not).
+// Rust has no goto, so the prologue is straight-line code that repeats each threaded field's body.
+// Tail calls could share the body, but Rust doesn't guarantee them, and without them the stack
+// would grow with every field in the input.
+//
+// Scope: the singular fields and oneof members is_threadable_singular admits (a one- or two-byte
+// tag, not a group), and the repeated non-group fields and maps numbered up to 2047, which
+// self-loop on their tag; a repeated numeric also probes its packed run. That is more than the C++
+// decoders thread (repeated fields only up to 15, no maps): their hub jumps back into the threaded
+// code, but this prologue can't be re-entered, so a field left to the hub would end threading for
+// every later field. For the same reason a dropped field or map is probed too, its probe skipping
+// the value through `skip_field` with the constant tag, where C++ leaves dropped fields to its hub.
+// Raw fields never thread, so a well-ordered message with field numbers up to 2047 stays on the
+// fast path to the end unless it reaches a group or a raw field.
 void emit_threaded_prologue(Printer& printer, const NameTable& table, const MessageNode& msg,
                             const FieldModes& modes, const arenagen::MessageLayout* layout) {
     const int mask_bits = rust_mask_bits(*layout);
@@ -2143,8 +2092,7 @@ void emit_threaded_prologue(Printer& printer, const NameTable& table, const Mess
         }
         emit_probe_close(printer);
         if (it.packable) {
-            // A packed run of the same field: one LEN payload. Probed once (a second run falls to the
-            // hub loop).
+            // A packed run of the field, probed once; a second run falls to the hub loop.
             emit_probe_open(printer, it.number, "Len", /*self_loop=*/false);
             if (it.kind == ThreadKind::Skip) {
                 emit_skip_field_body(printer, loop_read(), raw_tag_key(it.number, "Len"));
@@ -2156,9 +2104,9 @@ void emit_threaded_prologue(Printer& printer, const NameTable& table, const Mess
     }
 }
 
-// Reject an `input` over `u32::MAX` bytes, the most a `ProtoStr`, `ProtoBytes` or `PackedSlice` holds.
-// It runs once per root, in the arena `decode` and the stream `new`. Every nested message and value is
-// a part of that input, so they need no check of their own and are built unchecked.
+// Reject an `input` over `u32::MAX` bytes, the most a `ProtoStr`, `ProtoBytes` or `PackedSlice`
+// holds. It runs once per root, in the arena `decode` and the stream `new`. Every nested message
+// and value is a part of that input, so they need no check of their own and are built unchecked.
 void emit_input_size_check(Printer& printer, const std::string& input) {
     printer.print("if $i$.len() > u32::MAX as usize {\n", {{"i", input}});
     printer.indent();
@@ -2169,6 +2117,11 @@ void emit_input_size_check(Printer& printer, const std::string& input) {
     printer.print("}\n");
 }
 
+// Emit `decode()` and the `rp_decode_into()` worker behind it. `decode` rejects an oversized input
+// and decodes the root into an arena slot. `rp_decode_into` checks the depth limit, runs the
+// threaded prologue, then the hub loop, which matches each tag's raw key against the field arms; a
+// known field with the wrong wire type is skipped like an unknown one. After the loop it checks the
+// `required` fields and builds the message in place.
 void emit_decode(Printer& printer, const NameTable& table, const MessageNode& msg,
                  const AccessorNames& accessors, const FieldModes& modes,
                  const arenagen::MessageLayout* layout) {
@@ -2183,28 +2136,26 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
         "-> ::core::result::Result<&'a $M$<'a>, ::rapidproto::DecodeError> {\n");
     printer.indent();
     emit_input_size_check(printer, "input");
-    // Decode the root message directly into its final arena slot (no by-value copy), mirroring the
-    // caller side of every sub-message decode below.
+    // Decode the root straight into its arena slot, as a sub-message behind a pointer decodes, with
+    // no by-value copy.
     printer.print(
         "let rp_root = arena.emplace(|rp_out| Self::rp_decode_into(rp_out, input, arena, 0))?;\n");
     printer.print("::core::result::Result::Ok(&*rp_root)\n");
     printer.outdent();
     printer.print("}\n\n");
 
-    // Emulate the C++ decoder's RP_FLATTEN / RP_NOINLINE, driven by the SAME flatten-budget decision
-    // (`plan_layouts` sets `noinline_decode`, so the two generators flatten identically). A message
-    // under budget is `#[inline(always)]`, so a parent's decode absorbs it -- and, since its own
-    // sub-message decoders are likewise `#[inline(always)]` until the next marked message, the whole
-    // closure collapses into one function (the Rust analog of flatten). A budget-marked message is
-    // `#[inline(never)]`: the out-of-line boundary that stops a parent from absorbing it, which bounds
-    // whole-closure (and compile-time) growth on a large or recursive schema.
+    // The flatten-budget mark that adds RP_NOINLINE in the C++ decoder (`noinline_decode`, set by
+    // plan_layouts) picks the attribute, so both generators keep the same decoders out of line. An
+    // unmarked message is `#[inline(always)]`: a parent's decode absorbs it and the unmarked ones
+    // below it, collapsing the closure into one function as RP_FLATTEN does. A marked message is
+    // `#[inline(never)]`, which bounds code size and compile time on a large or recursive schema.
     printer.print(layout->noinline_decode ? "#[inline(never)]\n" : "#[inline(always)]\n");
     printer.print("#[doc(hidden)]\n");
-    // Takes a branded write-once `Slot` and returns the `Init<'id>` proof that `Slot::write` yields --
-    // an unforgeable witness that the slot was initialized. The in-place helpers
-    // (`Arena::emplace`/`DecodeVec::emplace`/`decode_value`) publish the slot only against that proof,
-    // so they stay sound for ANY safe caller (no init-on-trust), not just this generated one.
-    // Visible to the whole arena tree, which decodes sub-messages through it, and to nothing else.
+    // Takes a branded write-once `Slot` and returns the `Init<'id>` proof that the safe
+    // `Slot::write` gives, which can't be forged. The in-place helpers (`Arena::emplace`,
+    // `DecodeVec::emplace`, `decode_value`) publish a slot only against that proof, so they stay
+    // sound for any safe caller and generated code needs no `unsafe`. Visible to the whole arena
+    // tree, which decodes sub-messages through it, and to nothing else.
     printer.print(
         "pub(in $root$::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, $M$<'a>>, "
         "rp_body: "
@@ -2232,8 +2183,7 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
     printer.print("}\n");  // match
     printer.outdent();
     printer.print("}\n");  // loop
-    // proto2 `required`: every required field must have appeared on the wire (checked after the loop,
-    // matching C++), else the message is incomplete.
+    // Fail if a `required` field never appeared.
     for (const FieldNode& field : msg.fields) {
         if (field.presence == FieldPresence::Required) {
             const std::string nstr = std::to_string(field.number);
@@ -2252,8 +2202,9 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
     printer.print("}\n");
 }
 
-// Emit `pub struct Msg<'a> { .. }` -- the storage fields (= getters' return types). A dropped field/map
-// has no storage; a `raw` message field stores its payload bytes; `unknown-fields` adds the bit.
+// Emit `pub struct Msg<'a> { .. }` with the storage fields (field_storage_type). A dropped field or
+// map has no storage, a `raw` message field stores its payload bytes, and unknown-field tracking
+// adds `rp_unknown: bool`.
 void emit_message_struct(Printer& printer, const NameTable& table, const MessageNode& msg,
                          const FieldModes& modes, const AccessorNames& accessors,
                          const arenagen::MessageLayout* layout) {
@@ -2267,8 +2218,8 @@ void emit_message_struct(Printer& printer, const NameTable& table, const Message
             continue;
         }
         const arenagen::MemberPlan* member = member_for(layout, field);
-        if (!field.is_repeated && rust_store(member, field) == RustStore::MaskedBool) {
-            continue;  // a packed bool has no struct field (it lives in `rp_presence`)
+        if (!field.is_repeated && rust_store(member) == RustStore::MaskedBool) {
+            continue;  // a MaskedBool has no struct field (it lives in `rp_presence`)
         }
         printer.print("$l$: $t$,\n", {{"l", accessors.fields[i]},
                                       {"t", field_storage_type(table, field, modes, member)}});
@@ -2311,8 +2262,8 @@ bool message_has_accessors(const MessageNode& msg, const FieldModes& modes) {
     });
 }
 
-// Emit `impl<'a> Msg<'a> { <getters> }` (skipped when nothing is exposed). A dropped field/map has no
-// getter; `unknown-fields` adds `has_unknown_fields()`. The decode impl is emitted separately, later.
+// Emit `impl<'a> Msg<'a> { <getters> }`, or nothing when there is no getter. A dropped field or map
+// has no getter; unknown-field tracking adds `has_unknown_fields()`. The decode impl comes later.
 void emit_message_accessors(Printer& printer, const NameTable& table, const MessageNode& msg,
                             const FieldModes& modes, const AccessorNames& accessors,
                             const arenagen::MessageLayout* layout) {
@@ -2351,16 +2302,18 @@ void emit_message_accessors(Printer& printer, const NameTable& table, const Mess
     printer.print("}\n\n");
 }
 
-// --- Debug and serde Serialize --------------------------------------------------------------------
-// Both walk a message's fields the same way and carry exactly the fields the debug dumper prints, keyed
-// by PROTO field names: explicit => when set; proto3 implicit => when non-default; required => always;
-// repeated/map => when non-empty; a oneof => its active member as a direct entry. A dropped field is
-// left out. Values go through their own impls: `bytes` as one opaque value (not a sequence of u8), an
-// enum by its own impl, strings, sub-messages and maps through theirs. The walk reads the SAME public
-// getters as a user, so a wrong decoded value shows up here too.
+// --- Debug and serde Serialize -------------------------------------------------------------------
+// Both walk a message as the debug dumper prints it: its fields under their proto names, in its
+// order, by its presence rules (docs/dumper.md). An explicit-presence field appears when set, an
+// implicit one when not the default, a required one always, a repeated field or map when non-empty,
+// and a oneof as its set member's entry. The differential test relies on this, comparing the
+// Serialize output with protobuf through the canonicalizer it uses for the C++ dump. Debug also
+// opens with the dumper's `has_unknown_fields` entry, which Serialize leaves out. Each value goes
+// through its own impl, `bytes` as one value. The walk reads the public getters, so a wrong decoded
+// value shows up here too.
 
-// How the walk records one field: `entry` for a value bound as `rp_v`, `member` for a oneof match arm
-// whose member is bound by reference. `$n$` is the proto name.
+// How the walk records one field: `entry` for a value bound as `rp_v`, `member` for the oneof match
+// arm `$e$::$v$` (enum path, variant), whose value is bound by reference. `$n$` is the proto name.
 struct FieldWalk {
     const char* entry;
     const char* member;
@@ -2383,8 +2336,8 @@ std::string rust_str_lit(std::string_view name) {
     return "\"" + std::string(name) + "\"";
 }
 
-// The name a message's `Debug` impl prints, as a string literal: the identifier, as `derive(Debug)`
-// prints it, so `r#type` prints as `type`.
+// The name a message's `Debug` impl prints, for the arena message and the stream struct, as a
+// string literal: the identifier as `derive(Debug)` prints it, so `r#type` prints as `type`.
 std::string debug_name(const NameTable& table, const MessageNode& msg) {
     return rust_str_lit(ident_identity(table.messages.at(msg.fqn).type_name));
 }
@@ -2402,8 +2355,8 @@ void emit_field_walk(Printer& printer, const FieldNode& field, const std::string
         printer.outdent();
         printer.print("}\n");
     } else if (field.is_message_type || field.presence == FieldPresence::Explicit) {
-        // The getter returns an `Option`: a singular message for every presence (required => Some), a
-        // raw one as its payload's `ProtoBytes`, and any explicit-presence field.
+        // The getter returns an `Option`: a singular message for every presence (required => Some),
+        // a raw one as its payload's `ProtoBytes`, and any explicit-presence field.
         printer.print("if let ::core::option::Option::Some(rp_v) = self.$a$() {\n",
                       {{"a", accessor}});
         printer.indent();
@@ -2413,15 +2366,15 @@ void emit_field_walk(Printer& printer, const FieldNode& field, const std::string
     } else if (field.presence == FieldPresence::Required) {
         printer.print("let rp_v = self.$a$();\n", {{"a", accessor}});
         printer.print(walk.entry, {{"n", key}});
-    } else {  // Implicit (proto3 singular): emit only a non-default value, as protobuf JSON does.
+    } else {  // Implicit presence: emit only a non-default value, as protobuf JSON does.
         std::string cond;
         if (field.is_enum_type) {
             cond = "rp_v.0 != 0";
         } else if (field.type_name == "bool") {
             cond = "rp_v";
         } else if (field.type_name == "float" || field.type_name == "double") {
-            // Only +0.0 is the omittable default; -0.0 (and NaN) are present -- matching the dumper's
-            // is_positive_zero rule and protobuf. `!= 0.0` would wrongly drop -0.0.
+            // Only +0.0 is the default to omit; -0.0 and NaN are present, as in the dumper
+            // (is_positive_zero) and protobuf. `!= 0.0` would drop -0.0.
             cond = "rp_v.to_bits() != 0";
         } else if (field.type_name == "string" || field.type_name == "bytes") {
             cond = "!rp_v.is_empty()";
@@ -2490,7 +2443,8 @@ void emit_message_walk(Printer& printer, const NameTable& table, const MessageNo
     }
 }
 
-// `Name { field: value, .. }`, like `derive(Debug)`, with only the walk's fields.
+// `Name { field: value, .. }`, like `derive(Debug)`, with the walk's fields after an optional
+// `has_unknown_fields` entry.
 void emit_message_debug(Printer& printer, const NameTable& table, const MessageNode& msg,
                         const FieldModes& modes, const AccessorNames& accessors) {
     printer.print("impl<'a> ::core::fmt::Debug for $M$<'a> {\n");
@@ -2547,13 +2501,10 @@ void emit_message_serialize(Printer& printer, const NameTable& table, const Mess
     printer.print("}\n\n");
 }
 
-// The owning-handle API: one runtime macro expands to the `ArenaDecode` tag impl on `$M$<'static>` (no
-// separate marker type) + the `$M$::decode_owned` convenience over the runtime
-// `::rapidproto::decode_owned` -- the Rust pendant of C++'s `decode_owned`. Emitting the macro call,
-// not the boilerplate, keeps each message to one line and the SAFETY rationale in one place (the
-// macro definition). Without the runtime's `alloc` feature the macro expands to nothing. Ends with a
-// single newline (no trailing blank): the caller separates items with its own blank lines. `$M$` is
-// set by the caller.
+// The owned-message API: `impl_decode_owned!` expands to the `ArenaDecode` impl for `$M$<'static>`
+// and `$M$::decode_owned` over `::rapidproto::decode_owned`, or to nothing without the runtime's
+// `alloc` feature. The macro keeps the SAFETY argument in one place. Ends with one newline; the
+// caller adds blank lines. `$M$` is set by the caller.
 void emit_message_owned(Printer& printer) {
     printer.print("::rapidproto::impl_decode_owned!($M$);\n");
 }
@@ -2564,16 +2515,12 @@ void emit_message(Printer& printer, const NameTable& table, const MessageNode& m
     const arenagen::MessageLayout* layout = layouts.find(msg.fqn);
     const AccessorNames accessors = message_accessor_names(msg);
     emit_message_struct(printer, table, msg, modes, accessors, layout);
-    // The `decode`/`rp_decode_into` impl is emitted at the end of the arena module
-    // ([`emit_message_decode`]) so a reader skims the whole getter API without the wire-loop bodies in
-    // between.
+    // The decode impl comes after the module's other items (see emit_message_decode).
     emit_message_accessors(printer, table, msg, modes, accessors, layout);
-    // The `Debug` and `serde::Serialize` impls read those same getters.
     emit_message_debug(printer, table, msg, modes, accessors);
     if (serde) {
         emit_message_serialize(printer, table, msg, modes, accessors);
     }
-    // The owning-handle API (`decode_owned`).
     emit_message_owned(printer);
 }
 
@@ -2588,8 +2535,9 @@ bool stored_inline(const LayoutSet& layouts, const std::string& fqn) {
         });
 }
 
-// Emit `rp_default`, the value a parent's decode starts from for a fixed-size message it stores inline:
-// every field at its zero value. A `Default` impl would do the same, but users could reach it.
+// Emit `rp_default`, the value a parent's decode starts from for a message it stores inline: every
+// field at its zero value, visible only in the arena tree. A `Default` impl would do the same, but
+// users could reach it.
 void emit_message_default(Printer& printer, const NameTable& table, const MessageNode& msg,
                           const FieldModes& modes, const AccessorNames& accessors,
                           const arenagen::MessageLayout& layout) {
@@ -2602,7 +2550,7 @@ void emit_message_default(Printer& printer, const NameTable& table, const Messag
         const FieldNode& field = msg.fields[i];
         const arenagen::MemberPlan* member = member_for(&layout, field);
         if (field_mode(modes, field) != arenagen::FieldMode::Drop &&
-            rust_store(member, field) != RustStore::MaskedBool) {
+            rust_store(member) != RustStore::MaskedBool) {
             printer.print("$a$: $d$,\n", {{"a", accessors.fields[i]},
                                           {"d", field_default_expr(table, field, member)}});
         }
@@ -2622,11 +2570,11 @@ void emit_message_default(Printer& printer, const NameTable& table, const Messag
     printer.print("}\n");
 }
 
-// Emit the `decode` + `rp_decode_into` impl for one message, in its OWN module but
-// after that module's structs/getters and submodules, so a reader skims the getters first and the
-// wire-loop bodies sit at the bottom of each module. It must stay in the message's module:
-// `rp_decode_into` constructs the struct from its PRIVATE storage fields, which only the defining
-// module may do.
+// Emit the `decode` and `rp_decode_into` impl for one message, plus its `rp_default` if some
+// message stores it inline. It goes at the end of the module that defines the struct, after the
+// structs, getters and submodules, so a reader meets the getters first. It must stay in that
+// module: `rp_decode_into` builds the struct from its private fields, which only the defining
+// module can name. `$M$` is set again because the nested messages emitted since changed it.
 void emit_message_decode(Printer& printer, const NameTable& table, const MessageNode& msg,
                          const FieldModes& modes, const LayoutSet& layouts) {
     printer.set("M", table.messages.at(msg.fqn).type_name);
@@ -2642,16 +2590,16 @@ void emit_message_decode(Printer& printer, const NameTable& table, const Message
     printer.print("}\n");
 }
 
-// Open `pub mod <name> {` for the types declared in `msg`, with its doc, and indent. Each tree opens one
-// for a message whose nested types it emits.
+// Open `pub mod <name> {` for the types declared in `msg`, with its doc, and indent. Each tree
+// opens one for a message whose nested types it emits.
 void emit_nested_module_open(Printer& printer, const std::string& name, const MessageNode& msg) {
     printer.print("/// Types declared in `$m$`.\n", {{"m", proto_name(msg.fqn)}});
     printer.print("pub mod $n$ {\n", {{"n", name}});
     printer.indent();
 }
 
-// Open `pub mod <name> {` for a package, with its doc, and indent. A node with no files of its own is
-// only a prefix of the packages below it.
+// Open `pub mod <name> {` for a package, with its doc, and indent. A node with no files of its own
+// is only a prefix of the packages below it.
 void emit_package_module_open(Printer& printer, const PkgTrie& node) {
     printer.print(node.files.empty() ? "/// Packages under `$p$`.\n" : "/// The `$p$` package.\n",
                   {{"p", node.package}});
@@ -2659,11 +2607,9 @@ void emit_package_module_open(Printer& printer, const PkgTrie& node) {
     printer.indent();
 }
 
-// Recursively emit arena message structs: each message as a struct+impl, then -- in a
-// `pub mod <snake>` one level deeper -- its oneof enums followed by its nested messages. The submodule
-// name comes from the name table (deduped against sibling messages and struct/oneof-enum names), so it
-// matches the paths referring in. The submodule is emitted when the message has nested messages OR
-// oneofs (both live there).
+// Recursively emit arena messages: each message's struct and impls, then, one level down in
+// `pub mod <snake>`, its oneof enums and nested messages. The submodule is emitted when the message
+// has nested messages or oneofs, under the name table's name, so it matches every path into it.
 void emit_arena_messages(Printer& printer, const NameTable& table,
                          const std::vector<const MessageNode*>& msgs, const FieldModes& modes,
                          const LayoutSet& layouts, bool serde) {
@@ -2692,16 +2638,16 @@ void emit_arena_messages(Printer& printer, const NameTable& table,
             printer.print("}\n");
         }
     }
-    // The decode impls for this module's messages, grouped at the bottom (after the structs/getters and
-    // submodules above), so the getters read uninterrupted. Each stays in its message's own module.
+    // The decode impls last (see emit_message_decode).
     for (const MessageNode* msg : msgs) {
         printer.print("\n");
         emit_message_decode(printer, table, *msg, modes, layouts);
     }
 }
 
-// Recursively emit nested enums into the common tree: a message holding enums gets a `pub mod <snake>`
-// (the same table-assigned submodule name as the arena tree) with its own enums plus the recursion.
+// Recursively emit nested enums into the common tree: a message holding enums gets a
+// `pub mod <snake>` (the table's submodule name, as in the arena tree) with its own enums and those
+// of its nested messages.
 void emit_common_message_enums(Printer& printer, const NameTable& table,
                                const std::vector<const MessageNode*>& msgs, bool serde) {
     for (const MessageNode* msg : msgs) {
@@ -2763,8 +2709,9 @@ bool subtree_has_messages(const PkgTrie& node) {
            });
 }
 
-// Emit the `common` subtree for one package node: this package's enums (its files', plus the per-
-// message nested-enum mirror), then a `pub mod <component>` per sub-package that has any.
+// Emit the `common` subtree for one package node: this package's enums (its files', then the
+// submodules holding its messages' nested enums), then a `pub mod <component>` per sub-package that
+// has any.
 void emit_common_node(Printer& printer, const NameTable& table, const PkgTrie& node, bool serde) {
     const std::vector<const EnumNode*> enums = node_enums(node);
     for (std::size_t i = 0; i < enums.size(); ++i) {
@@ -2802,51 +2749,29 @@ void emit_arena_node(Printer& printer, const NameTable& table, const PkgTrie& no
     }
 }
 
-// ===== streaming decoder =====
-//
-// The `stream` tree is the counterpart to `arena`: a consumer that only wants a few fields visits them
-// as they appear on the wire and never materializes the message. Per message it emits a reader handle
-// `Msg<'a>` (`Msg::new(bytes).decode(visitor)`), a `MsgVisitor<'a>` trait (one
-// `const WANT_<field>: bool = false` + a defaulted `on_<field>(&mut self, V) -> Result<Flow, _>` per
-// field, plus an `unknown` handler), and a per-message `<msg>_stream! { field => closure, .. }` macro
-// building an anonymous visitor whose closures capture local state. The macro also takes a shared-state
-// form, `<msg>_stream!(&mut state; { field => |state, value| .. })`: the driver lends one `&mut state`
-// to every handler instead of each closure capturing it, so a walk can aggregate many fields into one
-// accumulator (or parse into one struct) -- which exclusive-`&mut` captures cannot. The decode driver
-// gates each field on `V::WANT_<field>` (const-folded: unselected => a wire-skip), and a handler's
-// `Err` or `Flow::Stop` ends `decode`, which returns the `Flow` so that a handler returning a child's
-// `decode` passes a stop on. The loop, peek hub, wire reads and skip are shared with the arena emitter
-// above; streaming replaces storage+construct with a gate + a direct visitor call.
-//
-// The generated code is O(N): the trait, the driver and the macro are each one unit per field -- no
-// quadratic setter reconstruction (there is no builder). A map field is a selectable slot too: its
-// handler receives `(key, value)` per entry (`emit_stream_map_body`), mirroring C++ streamgen. Field
-// modes (drop/raw/unknown-fields) are arena-STORAGE options and do not apply to a streaming visitor,
-// which materializes nothing, so streaming ignores the modes. Groups ride the message path
-// (`message_field_wire` / `emit_msg_payload_read`).
-//
-// Enum- and message-typed fields deliver their generated type (the enum newtype, the child's reader
-// handle). The `*_stream!` macro expands at the CONSUMER'S call site, so it names everything through
-// `$crate` and the module the file is included at (`emit_stream_macro`).
+// --- Streaming decoder ---------------------------------------------------------------------------
+// The `stream` tree, whose per-message API generator.hpp describes. It shares the decode loop, the
+// hub, the wire reads and the skip with the arena code, and replaces storage and construction with
+// a `WANT_` gate and a handler call. The trait, the driver and the macro each grow by one unit per
+// field. Decode profiles don't apply, since nothing is stored. Groups go through the message path
+// (`message_field_wire`, `emit_msg_payload_read`).
 
-// One selectable field on a message's stream visitor: the escaped proto field name (names `WANT_<name>`,
-// `on_<name>` -- which the built visitor also uses as its field and type parameter -- and the macro
-// key) plus the field. Exactly one of `field` / `map` is set: `field` for a regular or oneof-member field, `map` for
-// a map field (delivered as a `(key, value)` entry).
+// One selectable field of a message's stream visitor: the escaped proto field name, which names
+// `WANT_<name>`, `on_<name>` (also the built visitor's field and type parameter) and the macro key,
+// plus the field. Exactly one of `field` (a regular or oneof-member field) and `map` (a map field,
+// delivered as a `(key, value)` entry) is set.
 struct StreamSlot {
     std::string name;
     const FieldNode* field = nullptr;
     const MapFieldNode* map = nullptr;
 };
 
-// A proto field name as a PLAIN, non-keyword Rust identifier safe both to prefix (`on_`/`WANT_`) and
-// to capture as a macro `:ident`: a keyword (or a raw-ineligible `self`/`crate`/..) gets a
-// trailing `_`, NEVER an `r#` raw-escape (which cannot be prefixed, and which a macro key/`:ident`
-// cannot always carry). The consumer types this escaped name as the macro key. For a keyword this is
-// the same as the arena accessor (`self` -> `self_`). A name the arena accessor changes only to keep
-// clear of the message type's own items -- `decode` (-> `decode_`) and the other reserved methods, or
-// an `rp_` name (-> `rp__x`) -- stays bare here: the stream's own names are `on_`/`WANT_`-prefixed or
-// `unknown`, so it cannot collide.
+// A proto field name as a plain Rust identifier that can take an `on_` or `WANT_` prefix: `_`
+// becomes `_x`, and a keyword or raw-ineligible name gets a trailing `_` rather than `r#`, which
+// can't be prefixed. The user writes this name as the macro key. The arena accessor writes a
+// keyword as `r#kw` instead (only `self`, `Self`, `super` and `crate` get `_` there too). It also
+// renames `decode`, the other reserved methods and `rp_` names, which stay as they are here: the
+// stream's own names are prefixed or `unknown`, so they can't collide.
 std::string stream_ident(const std::string& name) {
     if (name == "_") {
         return "_x";
@@ -2857,11 +2782,10 @@ std::string stream_ident(const std::string& name) {
     return name;
 }
 
-// The visitor slots for a message: one per regular field, then one per map field (delivered as a
-// `(key, value)` entry), then one per oneof MEMBER (each member is individually selectable) -- the
-// arena accessor order. Escaped via `stream_ident`, deduped against each other AND the reserved
-// `unknown` handler names (a field literally named `unknown`/`UNKNOWN` is bumped, so it cannot collide
-// with the per-message unknown-field handler's `WANT_UNKNOWN`/`on_unknown`/`unknown` macro key).
+// The visitor slots for a message, in accessor order: one per regular field, per map field
+// (delivered as a `(key, value)` entry) and per oneof member, each selectable on its own. Escaped
+// with `stream_ident` and deduped against each other and the unknown handler's names, so a field
+// named `unknown` or `UNKNOWN` is bumped off `WANT_UNKNOWN`, `on_unknown` and the macro key.
 std::vector<StreamSlot> collect_stream_slots(const MessageNode& msg) {
     std::unordered_set<std::string> taken = {"unknown", "UNKNOWN"};
     std::vector<StreamSlot> slots;
@@ -2907,10 +2831,10 @@ std::string encoded_fqn(const MessageNode& msg) {
     return out;
 }
 
-// The crate-root name of `msg`'s macro: `__rp_<path>_<fqn>`, with the segments of the module path after
-// `crate` length-prefixed, raw prefixes dropped. Two generated files in one crate can share a message,
-// so the path keeps their names apart. A schema-derived name cannot clash: the only other macro names
-// the file defines are friendly ones, inside the `stream` tree.
+// The crate-root name of `msg`'s macro: `__rp_<path>_<fqn>`, with the segments of the module path
+// after `crate` length-prefixed, raw prefixes dropped. Two generated files in one crate can share a
+// message, so the path keeps their names apart. A schema-derived name can't clash with it: the
+// file's other macro names are the friendly re-exports inside the `stream` tree.
 std::string stream_export_name(std::string_view root, const MessageNode& msg) {
     std::string name = "__rp_";
     std::size_t pos = std::min(root.find("::"), root.size());
@@ -2934,12 +2858,13 @@ std::string stream_runtime_path(const NameTable& table) {
     return "$" + table.root + "::rp_rt";
 }
 
-// The handler value type for a field, with its borrow written as lifetime `lt`: message/group -> the
-// child reader handle `Child<lt>`; enum -> the newtype (no lifetime); string -> `ProtoStr<lt>`;
-// bytes -> `ProtoBytes<lt>`; scalar -> a primitive. `in_macro` is for the macro, which expands at the
-// caller's call site: a generated type's path starts at `$crate`, the runtime is reached through the
-// `rp_rt` re-export (see generate_stream), since the caller's crate may not depend on it directly, and
-// a primitive is `::core::primitive::*`, since the caller's scope can hold an item of that name.
+// The handler value type for a field, with its borrow written as lifetime `lt`: message or group ->
+// the child's stream struct `Child<lt>`; enum -> the newtype (no lifetime); string ->
+// `ProtoStr<lt>`; bytes -> `ProtoBytes<lt>`; scalar -> a primitive. `in_macro` is for the macro,
+// which expands at the caller's call site: a generated type's path starts at `$crate`, the runtime
+// is reached through the `rp_rt` re-export (see generate_stream), since the caller's crate may not
+// depend on it directly, and a primitive is `::core::primitive::*`, since the caller's scope can
+// hold an item of that name.
 std::string stream_value_type(const NameTable& table, const FieldNode& field, const std::string& lt,
                               bool in_macro) {
     const std::string dollar = in_macro ? "$" : "";
@@ -2958,8 +2883,9 @@ std::string stream_value_type(const NameTable& table, const FieldNode& field, co
     return prim + rust_scalar_type(t);  // numeric: no lifetime
 }
 
-// The handler value type for a whole slot: a regular/oneof field's value type, or -- for a map slot --
-// the `(key, value)` tuple a map entry delivers (key always scalar; value scalar/enum/child handle).
+// The handler value type for a whole slot: a regular or oneof field's value type, or for a map slot
+// the `(key, value)` tuple of one entry. The key is an integer, bool or string; the value can be of
+// any type but a map.
 std::string stream_slot_value_type(const NameTable& table, const StreamSlot& slot,
                                    const std::string& lt, bool in_macro) {
     if (slot.map != nullptr) {
@@ -2971,7 +2897,6 @@ std::string stream_slot_value_type(const NameTable& table, const StreamSlot& slo
     return stream_value_type(table, *slot.field, lt, in_macro);
 }
 
-// The doc of a slot's `on_<field>` handler, which names the proto field.
 std::string handler_doc(const StreamSlot& slot) {
     if (slot.map != nullptr) {
         return "/// Handles one entry of the `" + slot.map->name + "` map.\n";
@@ -2986,17 +2911,15 @@ std::string handler_doc(const StreamSlot& slot) {
     return doc;
 }
 
-// `pub trait <Msg>Visitor<'a> { const WANT_<f>: bool = false; fn on_<f>(&mut self, V) -> Result<Flow>
-// { Ok(Continue) } .. const WANT_UNKNOWN; fn on_unknown(..) .. }` -- the handler surface a consumer
-// overrides. Every const defaults false and every method to a no-op continue, so an un-overridden field
-// is genuinely unselected (its read compiles away, leaving only its skip). The `<'a>` is always present.
+// `pub trait <Msg>Visitor<'a> { const WANT_<f>: bool = false; fn on_<f>(&mut self, V) ->
+// Result<Flow> { Ok(Continue) } .. const WANT_UNKNOWN; fn on_unknown(..) .. }`, the handlers a user
+// overrides. Every const defaults to false and every method to continuing, so a field left alone is
+// unselected: its read compiles away, leaving only its skip. The trait always has `<'a>`, which
+// `on_unknown`'s `UnknownField<'a>` uses.
 void emit_stream_visitor_trait(Printer& printer, const NameTable& table,
                                const std::vector<StreamSlot>& slots) {
-    // The doc steers the reader to the macro and pins the one hand-impl footgun: a field is selected by
-    // overriding BOTH `WANT_<field>` and `on_<field>` -- the macro always emits the pair, but a
-    // hand-impl that sets only `on_<field>` leaves `WANT_<field>` false, so the field is silently never
-    // decoded. It names the macro without a link: docs that include private items leave out the
-    // macro's re-export, and the link would show as literal brackets there.
+    // The doc names the macro without a link: docs that include private items leave out the macro's
+    // re-export, and the link would show as literal brackets there.
     printer.print(
         "/// Receives the selected fields of `$proto$`.\n"
         "///\n"
@@ -3019,8 +2942,7 @@ void emit_stream_visitor_trait(Printer& printer, const NameTable& table,
             "Continue) }\n",
             {{"n", slot.name}, {"t", stream_slot_value_type(table, slot, "'a", false)}});
     }
-    // The unknown-field handler: fires for a field number the schema does not declare (a declared
-    // number with a wrong wire type is skipped, not delivered), when selected.
+    // The unknown-field handler; emit_stream_unknown_arm decides which fields reach it.
     printer.print("/// Whether the decoder calls [`on_unknown`](Self::on_unknown).\n");
     printer.print("const WANT_UNKNOWN: bool = false;\n");
     printer.print("/// Handles a field the schema does not declare.\n");
@@ -3033,9 +2955,8 @@ void emit_stream_visitor_trait(Printer& printer, const NameTable& table,
     printer.print("}\n");
 }
 
-// `match visitor.on_<name>(<value>)? { Flow::Stop => return Ok(Flow::Stop), Flow::Continue => {} }` --
-// deliver one occurrence to the handler, propagating an `Err` out of `decode` and honoring an early
-// stop.
+// Deliver one occurrence to the handler, passing an `Err` out of `decode` and honoring an early
+// stop: `match visitor.on_<name>(<value>)? { Flow::Stop => return Ok(Flow::Stop), .. }`.
 void emit_stream_dispatch(Printer& printer, const std::string& name, const std::string& value) {
     printer.print("match visitor.on_$n$($v$)? {\n", {{"n", name}, {"v", value}});
     printer.indent();
@@ -3047,9 +2968,9 @@ void emit_stream_dispatch(Printer& printer, const std::string& name, const std::
     printer.print("}\n");
 }
 
-// Deliver each varint of the packed payload `rp_p` to `on_<name>`, as `conv` of the raw value `rp_v`,
-// read with `wire::PackedVarints`. A malformed varint errors at its own offset (`remaining` starts at
-// it after the error).
+// Deliver each varint of the packed payload `rp_p` to `on_<name>`, as `conv` of the raw value
+// `rp_v`, read with `wire::PackedVarints`. A malformed varint errors at its own offset (`remaining`
+// starts at it after the error).
 void emit_packed_varints_loop(Printer& printer, const std::string& name, const std::string& conv) {
     printer.print("let mut rp_pv = ::rapidproto::wire::PackedVarints::new(rp_p);\n");
     printer.print("loop {\n");
@@ -3070,8 +2991,8 @@ void emit_packed_varints_loop(Printer& printer, const std::string& name, const s
 }
 
 // Read one map-entry component (field 1 = key, field 2 = value) from `rp_ent` into `local`: a
-// length-delimited key/value (string/bytes) or a scalar/enum, last-wins on a repeat. A message value is
-// NOT read here (it is captured as payload bytes by the caller's own arm).
+// length-delimited key or value (string, bytes) or a scalar or enum, the last one winning. A
+// message value isn't read here; the caller's own arm captures its payload bytes.
 void emit_stream_map_component(Printer& printer, const NameTable& table, const FieldNode& field,
                                const std::string& local, const ReadAt& at) {
     printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, scalar_wire_variant(field))}});
@@ -3086,9 +3007,9 @@ void emit_stream_map_component(Printer& printer, const NameTable& table, const F
     printer.print("}\n");
 }
 
-// Open the `match rp_tagkey` arm for raw key `key`, guarded by the slot's `V::WANT_<name>`. The guard
-// is a constant, so an arm the visitor does not select compiles away and its field falls to the `_`
-// catch-all, which skips it: one skip site in the loop for every unselected field.
+// Open the `match rp_tagkey` arm for raw key `key`, guarded by the slot's `V::WANT_<name>`. The
+// guard is a constant, so an arm the visitor does not select compiles away and its field falls to
+// the `_` catch-all, which skips it: one skip site in the loop for every unselected field.
 void emit_stream_arm_open(Printer& printer, const std::string& key, const std::string& name) {
     printer.print("$k$ if V::WANT_$n$ => {\n", {{"k", key}, {"n", name}});
     printer.indent();
@@ -3099,11 +3020,11 @@ void emit_stream_arm_close(Printer& printer) {
     printer.print("}\n");
 }
 
-// One MAP entry, its tag consumed: decode the length-delimited entry's `{ key=1, value=2 }` in an inner
-// loop (absent key/value default to zero, unknown entry fields skipped) and deliver `(key, value)` to
-// the handler -- the Rust mirror of C++ streamgen's per-entry map callback. A scalar/enum value is
-// delivered by value; a message value as the child's reader handle over the (possibly empty) value
-// payload. Shared by the map's `match` arm and its threaded probe.
+// Decode one map entry, its tag consumed, and deliver `(key, value)` to the handler; the map's arm
+// and probe share it. An inner loop reads the key (1) and value (2) with entry-relative offsets: an
+// absent key or value is zero, unknown entry fields are skipped, and a repeated key or value keeps
+// the last, a message value included (the arena decoder fails there). A message value is delivered
+// as the child's stream struct over its payload, possibly empty, any other value by value.
 void emit_stream_map_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const MapFieldNode& map = *slot.map;
     const FieldNode key = map_key_field(map);
@@ -3112,13 +3033,10 @@ void emit_stream_map_body(Printer& printer, const NameTable& table, const Stream
 
     emit_len_read(printer, loop_read());  // the entry payload -> rp_p
     printer.print("let rp_ent_body: &'a [u8] = rp_p;\n");
-    // An entry that omits its key or value delivers the zero value, as protobuf specifies.
     printer.print("let mut rp_key: $t$ = $d$;\n",
                   {{"t", stream_value_type(table, key, "'a", false)},
                    {"d", field_default_expr(table, key, nullptr)}});
     if (val.is_message_type) {
-        // A message value is handed over as a child reader handle; capture its payload bytes (empty
-        // when the entry omits field 2 -> an empty child).
         printer.print("let mut rp_val: &'a [u8] = &[];\n");
     } else {
         printer.print("let mut rp_val: $t$ = $d$;\n",
@@ -3157,9 +3075,8 @@ void emit_stream_map_body(Printer& printer, const NameTable& table, const Stream
     emit_stream_dispatch(printer, slot.name, "(rp_key, " + value_expr + ")");
 }
 
-// One occurrence of a non-map field, its tag consumed: read the value and deliver it (a message/group
-// field as the child's reader handle `<Child>::rp_new(payload)`). Shared by the `match` arm and the
-// threaded probe.
+// One occurrence of a non-map field, its tag consumed: read the value and deliver it, a message or
+// group as the child's stream struct `<Child>::rp_new(payload)`. The arm and the probe share it.
 void emit_stream_value_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const FieldNode& field = *slot.field;
     if (field.is_message_type) {
@@ -3176,8 +3093,8 @@ void emit_stream_value_body(Printer& printer, const NameTable& table, const Stre
     emit_stream_dispatch(printer, slot.name, scalar_convert_expr(table, field));
 }
 
-// A packed run of a repeated numeric field, its tag consumed: deliver each element. Shared by the
-// `match` arm and the threaded probe.
+// A packed run of a repeated numeric field, its tag consumed: deliver each element. The `match` arm
+// and the probe share it.
 void emit_stream_packed_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const FieldNode& field = *slot.field;
     const std::string conv = scalar_convert_expr(table, field);
@@ -3194,8 +3111,8 @@ void emit_stream_packed_body(Printer& printer, const NameTable& table, const Str
     printer.print("}\n");
 }
 
-// The wire form one occurrence of a slot's field arrives in: LEN for a map entry, the message wire for
-// a message/group field, else the scalar's (for a repeated numeric, its unpacked element).
+// The wire form one occurrence of a slot's field arrives in: `Len` for a map entry, the message
+// wire for a message or group, else the scalar's (for a repeated numeric, its unpacked element's).
 std::string stream_slot_wire(const StreamSlot& slot) {
     if (slot.map != nullptr) {
         return "Len";
@@ -3204,19 +3121,18 @@ std::string stream_slot_wire(const StreamSlot& slot) {
                                        : scalar_wire_variant(*slot.field);
 }
 
-// Whether the slot is a repeated numeric field, which also arrives as a packed LEN run.
+// Whether the slot is a repeated numeric field, which can also arrive as a packed run.
 bool stream_slot_packable(const StreamSlot& slot) {
     return slot.field != nullptr && is_packable_repeated(*slot.field);
 }
 
-// The field number of the slot's field or map.
 int stream_slot_number(const StreamSlot& slot) {
     return slot.map != nullptr ? slot.map->number : slot.field->number;
 }
 
-// The `match rp_tagkey` arm(s) for one slot in the decode driver, each read + deliver (unselected
-// fields are skipped by the catch-all, see `emit_stream_arm_open`). A repeated numeric field emits an
-// unpacked arm + a packed arm (per element).
+// The `match rp_tagkey` arm(s) for one slot in the decode driver, each reading and delivering (the
+// catch-all skips an unselected field, see `emit_stream_arm_open`). A repeated numeric field gets
+// an unpacked arm and a packed arm.
 void emit_stream_arm(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const int number = stream_slot_number(slot);
     emit_stream_arm_open(printer, raw_tag_key(number, stream_slot_wire(slot)), slot.name);
@@ -3233,16 +3149,13 @@ void emit_stream_arm(Printer& printer, const NameTable& table, const StreamSlot&
     }
 }
 
-// Field-order threading for the stream driver: the arena prologue's straight-line probe chain (see
-// `emit_threaded_prologue` for why it is straight-line and why its scope is broader than the C++
-// reference's), with the same scope: singular fields and oneof members admitted by
-// codegen::is_threadable_singular, plus the repeated fields and maps admitted by
-// `is_threadable_repeated` / `is_threadable_map`, which self-loop (a repeated numeric also probes its
-// packed run). A probed field is delivered when the visitor selects it and skipped otherwise, through
-// `skip_field` with its constant tag, which folds to that wire type's skip -- as C++ streamgen skips an
-// unselected threaded field. So a well-ordered message with few selected fields costs one tag compare
-// per field, with no `match` and no runtime wire-type switch. The hub loop after it decodes whatever
-// the chain did not consume.
+// Field-order threading for the stream driver: the arena prologue's probe chain over the same
+// fields (see `emit_threaded_prologue` for the scope, why it is straight-line and why it threads
+// more than the C++ decoders). A probed field the visitor selects is delivered; one it doesn't is
+// skipped through `skip_field` with its constant tag, which folds to that wire type's skip. A
+// well-ordered message with few selected fields then costs one tag compare per field, with no
+// `match` and no wire-type switch at run time. The hub loop after it decodes whatever the chain
+// didn't consume.
 void emit_stream_prologue(Printer& printer, const NameTable& table,
                           const std::vector<StreamSlot>& slots) {
     std::vector<const StreamSlot*> items;
@@ -3294,10 +3207,10 @@ void emit_stream_prologue(Printer& printer, const NameTable& table,
     }
 }
 
-// The `_ =>` catch-all: a field number the schema declares (regular / oneof member / map) is skipped
-// silently -- an unselected field, whose guarded arm compiled away, or one with a wrong wire type; a
-// number the schema does NOT declare is delivered to the `unknown` handler (when selected) as an
-// `UnknownField` carrying its value bytes, else skipped.
+// The `_ =>` catch-all. A field number the schema declares (regular field, oneof member or map) is
+// skipped: an unselected field, whose guarded arm compiled away, or one with a wrong wire type. An
+// undeclared number goes to the `unknown` handler when it is selected, as an `UnknownField` with
+// its value bytes, and is skipped otherwise.
 void emit_stream_unknown_arm(Printer& printer, const MessageNode& msg) {
     std::string known;
     const auto note = [&](std::int64_t number) {
@@ -3319,8 +3232,8 @@ void emit_stream_unknown_arm(Printer& printer, const MessageNode& msg) {
     }
     printer.print("_ => {\n");
     printer.indent();
-    // A fieldless message has no declared numbers, so every field on the wire is unknown (an empty
-    // `matches!(.., )` pattern is a syntax error, so gate on the flag alone there).
+    // A message without fields declares no numbers, so every field is unknown; gate on the flag
+    // alone there, since an empty `matches!(.., )` pattern doesn't parse.
     if (known.empty()) {
         printer.print("if V::WANT_UNKNOWN {\n");
     } else {
@@ -3344,13 +3257,11 @@ void emit_stream_unknown_arm(Printer& printer, const MessageNode& msg) {
     printer.print("}\n");
 }
 
-// `pub struct Msg<'a> { .. }` reader handle (`Msg::new(bytes)?.decode(visitor)`) + the decode driver:
-// the field-order probes, then the shared peek-hub field loop, each arm gated on its field's `WANT_`
-// const.
+// Emit the stream struct `pub struct Msg<'a>` (`Msg::new(bytes)?.decode(visitor)`) with its
+// `Debug`, `new`, `rp_new` and `bytes`, and the decode driver: the probes, then the hub loop, each
+// arm gated on its field's `WANT_` const.
 void emit_stream_decode(Printer& printer, const NameTable& table, const MessageNode& msg,
                         const std::vector<StreamSlot>& slots) {
-    // Generated docs link only within the user's crate. Their `cargo doc --no-deps` cannot reach the
-    // runtime's pages, and rustdoc then writes a link into it as its raw path.
     printer.print(
         "/// An encoded `$proto$` message, read field by field with [`decode`](Self::decode).\n");
     printer.print("#[derive(Clone, Copy)]\n");
@@ -3359,7 +3270,7 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
     printer.print("rp_input: &'a [u8],\n");
     printer.outdent();
     printer.print("}\n\n");
-    // A handle has not decoded anything, so `Debug` prints only how many bytes it holds.
+    // A stream struct hasn't decoded anything, so `Debug` prints only how many bytes it holds.
     printer.print("impl ::core::fmt::Debug for $M$<'_> {\n");
     printer.indent();
     printer.print(kDebugFmt);
@@ -3372,9 +3283,8 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
     printer.print("}\n\n");
     printer.print("impl<'a> $M$<'a> {\n");
     printer.indent();
-    // The size check sits here, not in `decode`: a handler decodes a nested message through the same
-    // `decode`, so a check there would run at every level. Inline in `decode`, it also grew every decode
-    // enough that LLVM stopped inlining the wire reads into some of them.
+    // The size check sits here, not in `decode`: a handler decodes a nested message through the
+    // same `decode`, so a check there would run at every level.
     printer.print(
         "/// Wraps an encoded message.\n"
         "///\n"
@@ -3388,16 +3298,14 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
     printer.print("::core::result::Result::Ok($M$ { rp_input: input })\n");
     printer.outdent();
     printer.print("}\n\n");
-    // The handle a parent hands its handler for a nested message, a part of an input `new` checked.
-    // Visible to the whole stream tree, so parents in other modules can build it, and to nothing else.
+    // The stream struct a parent hands its handler for a nested message, part of an input `new`
+    // already checked. Visible to the whole stream tree, so parents in other modules can build it,
+    // and to nothing else.
     printer.print("#[inline(always)]\n");
     printer.print(
         "pub(in $root$::stream) fn rp_new(rp_input: &'a [u8]) -> $M$<'a> { $M$ { rp_input } }\n\n",
         {{"root", table.root}});
-    // The handle wraps the message BODY (post-length-prefix) -- the same bytes the arena model's
-    // `decode(bytes, &arena)` expects -- so exposing them lets a consumer stream the outer message and
-    // materialize a chosen sub-message mid-stream (the stream->arena hybrid), composing the two models
-    // without any coupling in the generated code.
+    // The message body without its length prefix, the bytes the arena `decode` takes.
     // `$bytes_arena$` (see generate_stream) points to the arena decoder when the file has one.
     printer.print("/// Returns the encoded message.\n$bytes_arena$");
     printer.print("#[inline(always)]\n");
@@ -3435,26 +3343,24 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
     printer.print("}\n");  // impl
 }
 
-// The per-message `<name>_stream!` macro. The expansion runs at the caller's call site, so everything
-// it names (the trait, the value types, its own recursion, the runtime) is a path from `$crate` through
-// the module the file is included at. So the caller needs nothing in scope but the macro's own name, and
-// every module on that path must be visible to the caller.
+// The per-message `<name>_stream!` macro. It expands at the caller's call site and names everything
+// (the trait, the value types, its own recursion, the runtime) by a path from `$crate` through the
+// module the file is included at, so every module on that path must be visible to the caller.
 //
-// The macro is a token muncher. Its two public arms (`{ field => |value| .. }` and `(&mut state;
-// { field => |state, value| .. })`) start one `@f` accumulator whose head records the form (`[]` /
-// `[state]`); one arm per field (plus `unknown`) appends a row `WANT_<f> on_<f>: V = closure;`; a
-// fallback turns a mistyped field into a `compile_error!` listing the selectable ones; and the
-// terminal arm hands the rows to the runtime's `stream_visitor!`, which builds the visitor -- so the
-// per-field boilerplate lives once, in the runtime. Expands to O(k) for k selected fields; the
-// definition is O(N).
+// It is a token muncher. The two public arms (`{ field => |value| .. }` and `(&mut state; { field
+// => |state, value| .. })`) start an `@f` accumulator whose head records the form (`[]` or
+// `[state]`). One arm per field, plus `unknown`, appends a row `WANT_<f> on_<f>: V = closure;`; a
+// fallback turns a mistyped field into a `compile_error!` listing the valid keys; the last arm
+// hands the rows to the runtime's `stream_visitor!`, so the per-field boilerplate lives once, in
+// the runtime. A call expands to O(k) for k selected fields; the definition is O(N).
 //
-// A macro reachable from another crate must be `#[macro_export]`, which defines it at the crate root,
-// hence the crate-root-unique `__rp_<path>_<fqn>`. It is re-exported at the module path under its
-// friendly name (`#[doc(inline)]`, so rustdoc shows it there). The `pub use` binds ONLY the macro
-// namespace, since the hidden name exists only there: a same-named submodule (`message FooStream {
-// message In {} }` holds its nested types in `foo_stream`) does not clash with it (E0255). The recursion
-// goes through that friendly path, unlike `$crate::<hidden>!`, which the deny-by-default
-// `macro_expanded_macro_exports_accessed_by_absolute_paths` rejects for `include!`d code.
+// A macro reachable from another crate must be `#[macro_export]`, which puts it at the crate root
+// under the hidden name (stream_export_name). It is re-exported at the module path under its
+// friendly name (`#[doc(inline)]`, so rustdoc shows it there). That `pub use` binds only the macro
+// namespace, so it doesn't clash with a same-named module (E0255), such as `foo_stream` holding the
+// nested types of a `message FooStream` beside a `message Foo`. The recursion goes through the
+// friendly path: in `include!`d code, the deny-by-default lint
+// `macro_expanded_macro_exports_accessed_by_absolute_paths` rejects `$crate::<hidden>!`.
 void emit_stream_macro(Printer& printer, const NameTable& table, const MessageNode& msg,
                        const std::vector<StreamSlot>& slots, const std::string& macro_name) {
     const std::string module =
@@ -3501,9 +3407,9 @@ void emit_stream_macro(Printer& printer, const NameTable& table, const MessageNo
     }
     row("unknown", "WANT_UNKNOWN", stream_runtime_path(table) + "::stream::UnknownField<'rp_a>");
     // Fallback: an `ident =>` that matched none of the field arms above is a mistyped field, or a
-    // field written as in the schema when its key was escaped (`type` for `type_`). Name it and list
-    // the keys, instead of the bare "no rules expected this token" a muncher would otherwise give.
-    // Must come after every field arm.
+    // field written as in the schema when its key was escaped (`type` for `type_`). Name it and
+    // list the keys, instead of the bare "no rules expected this token" a muncher would give. Must
+    // come after every field arm.
     printer.print(
         "(@f $$a:tt $$bad:ident => $$c:expr, $$($$r:tt)*) => { "
         "::core::compile_error!(::core::concat!(\"`$mac$!` takes no field `\", "
@@ -3514,8 +3420,8 @@ void emit_stream_macro(Printer& printer, const NameTable& table, const MessageNo
     printer.print("#[doc(inline)]\npub use $def$ as $mac$;\n");
 }
 
-// Emit one message's streaming decoder: the visitor trait, the reader handle + decode driver, and the
-// builder macro. `macro_name` is pre-deduped against siblings.
+// Emit one message's streaming decoder: the visitor trait, the stream struct with its decode
+// driver, and the builder macro. `macro_name` is pre-deduped against siblings.
 void emit_stream_message(Printer& printer, const NameTable& table, const MessageNode& msg,
                          const std::string& macro_name) {
     const std::vector<StreamSlot> slots = collect_stream_slots(msg);
@@ -3530,10 +3436,10 @@ void emit_stream_message(Printer& printer, const NameTable& table, const Message
     emit_stream_macro(printer, table, msg, slots, macro_name);
 }
 
-// Recursively emit the stream decoders for a list of sibling messages: each message, followed -- when
-// it has nested messages -- by a `pub mod <submodule>` (the same table-assigned name as the arena tree)
-// holding the nested decoders. Builder-macro names (`<snake>_stream`) are deduped among siblings (macros
-// share one namespace).
+// Recursively emit the stream decoders for a list of sibling messages: each message, followed, when
+// it has nested messages, by a `pub mod <submodule>` (the table's name, as in the arena tree)
+// holding the nested decoders. Builder-macro names (`<snake>_stream`) are deduped among siblings,
+// since macros share one namespace.
 void emit_stream_messages(Printer& printer, const NameTable& table,
                           const std::vector<const MessageNode*>& msgs) {
     std::unordered_set<std::string> macro_names;
@@ -3556,7 +3462,7 @@ void emit_stream_messages(Printer& printer, const NameTable& table,
 }
 
 // Emit the `stream` subtree for one package node: this package's message decoders, then a
-// `pub mod <component>` per sub-package that has any (mirroring `emit_arena_node`).
+// `pub mod <component>` per sub-package that has any, as `emit_arena_node` does.
 void emit_stream_node(Printer& printer, const NameTable& table, const PkgTrie& node) {
     emit_stream_messages(printer, table, node_messages(node));
     for (const auto& [component, child] : node.children) {
@@ -3572,13 +3478,14 @@ void emit_stream_node(Printer& printer, const NameTable& table, const PkgTrie& n
 }
 
 // Goes on every top-level generated item, so that including a generated file adds no diagnostics to
-// the consumer's crate. `warnings` covers every lint the crate has at warning level. The other names
+// the user's crate. `warnings` covers every lint the crate has at warning level. The other names
 // cover a crate that raises a lint to `deny`: the lints a private include trips, including clippy's
 // restriction lints, two of which (`allow_attributes`, `allow_attributes_without_reason`) this
 // attribute itself trips. Naming a lint the crate forbids is a hard error (E0453) even if the lint
-// would not fire, so a crate that forbids one of these, such as `unused_variables` or any restriction
-// lint, cannot include generated code. Nothing else is named for that reason. A crate that denies an
-// unnamed lint, such as `missing_docs` on a public include, can add its own allow around the include.
+// would not fire, so a crate that forbids one of these, such as `unused_variables` or any
+// restriction lint, cannot include generated code. Nothing else is named for that reason. A crate
+// that denies an unnamed lint, such as `missing_docs` on a public include, can add its own allow
+// around the include.
 constexpr const char* kModuleLints =
     "#[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, "
     "nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, "
@@ -3589,21 +3496,20 @@ constexpr const char* kModuleLints =
 constexpr int kGeneratedAbi = 1;
 
 // A module of compile-time checks on the file.
-// The first fails unless the runtime accepts this code's version number. rustc reports macro errors
-// before name and type errors, so mismatched versions of rapidproto and rapidproto-build report this
-// error first instead of dozens about the runtime's internals. A runtime older than the check has no
-// `rp_abi!`, and the comment on the line is then the only hint, so it must fit an 80-column error.
-// The second fails unless the file is included at `module_path`, by reaching its own private constant
-// through that path. Nothing else checks the path of a file whose types never refer to each other,
-// whose macros would then fail at their first call, possibly in another crate. The comment shares the
-// path's line because rustc shows that line in the error.
 std::string file_checks(const std::string& module_path) {
     Printer printer;
     printer.print(kModuleLints);
     printer.print("#[doc(hidden)]\nmod rp_check {\n");
     printer.indent();
+    // Fails unless the runtime accepts this code's version number. A runtime older than the check
+    // has no `rp_abi!`, and the comment on the line is then the only hint, so it must fit an
+    // 80-column error.
     printer.print("::rapidproto::rp_abi!($abi$); // rapidproto must match rapidproto-build.\n",
                   {{"abi", std::to_string(kGeneratedAbi)}});
+    // Fails unless the file is included at `module_path`, by reaching its own private constant
+    // through that path. Nothing else checks the path of a file whose types never refer to each
+    // other, whose macros would then fail at their first call, possibly in another crate. The
+    // comment shares the path's line because rustc shows that line in the error.
     printer.print("const C: () = ();\n");
     printer.print(
         "const _: () = $p$::rp_check::C; // This path must be where this file is included.\n",
@@ -3638,9 +3544,6 @@ std::string generate_common(const std::vector<const FileNode*>& files, bool serd
 
 std::vector<std::pair<std::string, std::string>> arena_type_paths(
     const std::vector<const FileNode*>& files, const std::string& module_path) {
-    // Rebuilds the name table independently of generate_rust (a caller may want the paths alone, and
-    // naming is modes-independent, so this stays a standalone entry point). The rebuild is
-    // generation-time and O(small).
     PkgTrie root = build_pkg_trie(files);
     assign_emitted_names(root);
     NameTable table = build_name_table(root);
@@ -3692,8 +3595,9 @@ std::string generate_stream(const std::vector<const FileNode*>& files,
         arena ? "///\n/// To decode a sub-message whole, pass these bytes to the arena decoder's "
                 "`decode`.\n"
               : "");
-    // The runtime's module of this name, for the macros (stream_runtime_path), which can expand in a
-    // crate with no direct `rapidproto` dependency. Beside the trees, so no schema name can meet it.
+    // The runtime's module of this name, for the macros (stream_runtime_path), which can expand in
+    // a crate with no direct `rapidproto` dependency. It sits beside the trees, out of reach of any
+    // schema name.
     printer.print(kModuleLints);
     printer.print("#[doc(hidden)]\npub use ::rapidproto::rp_rt;\n\n");
     printer.print("/// Streaming decoders, which pass the fields you select to your handlers.\n");
@@ -3708,10 +3612,9 @@ std::string generate_stream(const std::vector<const FileNode*>& files,
 
 std::string generate_file(const std::vector<const FileNode*>& files, const LayoutSet& layouts,
                           const FieldModes& modes, const RustOptions& options) {
-    // A header comment records the active field-modes profile (its id + canonical drop/raw/unknown
-    // lines) for traceability. Rust needs no ODR-style identity guard: a generated file is included
-    // once as a self-contained module tree, so two differently-profiled generations cannot silently
-    // merge (including both into one scope is a duplicate-module compile error).
+    // The banner records the decode profile: its id and normalized drop, raw and unknown lines.
+    // Unlike the C++ headers, the file needs no per-profile namespace: two generations included in
+    // one module fail to compile on duplicate modules.
     std::string banner = "// @generated by rapidproto-build. DO NOT EDIT.\n";
     if (modes.active()) {
         banner += "// Decode profile " + modes.profile_id + ":\n";
@@ -3719,9 +3622,6 @@ std::string generate_file(const std::vector<const FileNode*>& files, const Layou
             banner += "//   " + line + "\n";
         }
     }
-    // `common` (shared enum/newtype defs) is emitted whenever any decoder model is, since both the
-    // arena and stream trees reference it. At least one model is always selected (the caller enforces
-    // it); default is arena only. A tree with nothing in it is left out.
     std::string out = banner + "\n" + file_checks(options.module_path);
     const auto append = [&out](const std::string& tree) {
         if (!tree.empty()) {

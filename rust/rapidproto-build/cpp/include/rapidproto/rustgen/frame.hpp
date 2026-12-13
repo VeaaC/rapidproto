@@ -2,28 +2,29 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// The Rust generator's request frame: how the `rapidproto-build` crate hands it a schema -- the
-// sources it can offer, the entries, the options -- and gets the generated Rust back. The crate runs
-// the generator either in-process (src/rustgen/native_entry.cpp, compiled by its build script) or as
-// the embedded wasm command (src/rustgen/wasm_entry.cpp); both decode the frame here, so the two
-// produce the same bytes and the same errors.
+// The request frame the `rapidproto-build` crate sends the Rust generator (the entries, the sources
+// it can offer and the options), and the output it gets back. The crate runs the generator
+// in-process (src/rustgen/native_entry.cpp, compiled by its build script) or as the embedded wasm
+// command (src/rustgen/wasm_entry.cpp). Both decode the frame with the code here, so they produce
+// the same bytes and the same errors.
 //
-// Frame (all lengths little-endian u32; bodies are raw bytes, so a proto's newlines/quotes need no
-// escaping):
+// Frame (every count and length a little-endian u32, every body raw bytes):
 //   "RPWF6\n"                                     magic
 //   u32 n_entries   { u32 len, bytes }*n_entries  entry names (the import-closure roots)
-//   u32 n_files     { u32 len, name,              every source the host could offer (a superset);
-//                     u32 len, body }*n_files      the resolver pulls exactly the closure it needs
-//   u32 n_profiles  { u32 len, name,              decode profiles, `.modes` texts; the name is what
-//                     u32 len, text }*n_profiles   their errors call them
+//   u32 n_files     { u32 len, name,              every source the host could offer, a superset
+//                     u32 len, body }*n_files      of the closure the resolver reads
+//   u32 n_profiles  { u32 len, name,              decode profiles as `.modes` text; errors refer
+//                     u32 len, text }*n_profiles   to a profile by its name
 //   u32 n_lines     { u32 len, directive,         profile lines given on their own: "drop",
 //                     u32 len, name }*n_lines      "raw" or "unknown-fields", and the name
-//   u8  unknown_all                               1 => reserve the unknown-fields bit on every message
-//   u8  arena                                     1 => emit the random-access `arena` decoder model
-//   u8  stream                                    1 => emit the `stream` visitor decoder model
+//   u8  unknown_all                               1 => `has_unknown_fields()` on every message
+//   u8  arena                                     1 => emit the arena decoder (`arena` tree)
+//   u8  stream                                    1 => emit the streaming decoder (`stream` tree)
 //   u8  serde                                     1 => implement `serde::Serialize`
-//   u32 len, module_path                          where the file is included: `crate` or `crate::<path>`
-// At least one of arena/stream must be set. This is the one place the options are validated.
+//   u32 len, module_path                          `crate` or `crate::<path>`, the including module
+// Any nonzero flag byte counts as 1. The crate's `Config` passes the options through unchecked;
+// check_options in frame.cpp validates them: at least one entry, arena or stream set, known
+// directives and a well-formed module path.
 //
 // Output (frame_output): on kOk, a little-endian u32 length and that many bytes of warnings, each a
 // rendered diagnostic line, then the generated Rust; otherwise the rendered error, with any `note:`
@@ -35,11 +36,11 @@
 
 namespace rapidproto::rustgen {
 
-// Distinct per failure stage, so a host can tell a malformed frame from a bad schema without parsing
-// the message. The wasm command exits with these.
+// One status per failure stage, so a host can tell a malformed frame from a bad schema without
+// parsing the message. The wasm command exits with these, and rapidproto_rustgen_run returns them.
 enum class FrameStatus : std::uint8_t {
     kOk = 0,
-    kBadFrame = 2,      // not a well-formed RPWF6 frame
+    kBadFrame = 2,      // not a well-formed RPWF6 frame, or its options are invalid
     kResolveError = 3,  // an entry/import was missing or the schema failed to parse/analyze
     kModesError = 4,    // a decode profile was malformed or named something that does not exist
 };

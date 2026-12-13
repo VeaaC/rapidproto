@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Christian Vetter
 //
-// rapidproto's Rust generator as a standalone wasm32-wasi command module: the request frame
+// The Rust generator as a standalone wasm32-wasi command: the request frame
 // (rapidproto/rustgen/frame.hpp) on stdin, its output (frame_output: the warnings, then the
-// generated Rust) on stdout. On an error: the message on stderr, the frame status as the exit code,
-// stdout empty.
+// generated Rust) on stdout. On an error, stdout stays empty, stderr gets the message and a
+// newline, and the exit code is the frame status.
 //
-// The blob runs the same code as native rustgen -- the frame decode and rustgen::generate_rust, the
-// tail the `[rustgen-golden]` test pins -- so its output is byte-identical to native for the same
-// input. A CI gate rebuilds the blob and byte-diffs it against the committed copy, and the golden
-// dogfood diffs blob output against the native goldens, so the two cannot silently drift.
+// It runs the same frame decode and generate_rust as the native build, so both write the same
+// bytes for a frame. check-wasm.sh checks that the committed blob is current, and
+// rust/rapidproto-build/tests/goldens.rs checks the blob's output against the goldens.
 //
-// No filesystem: wasi gives only stdin/stdout/stderr, so the host (the build crate) sends the whole
-// source closure in the frame.
+// The host preopens no directory and wires up only stdin, stdout and stderr, so the frame carries
+// every source the generator may read.
 
 #include <array>
 #include <cstddef>
@@ -25,8 +24,6 @@ namespace {
 
 std::string read_all_stdin() {
     std::string data;
-    // Modest stack buffer: the wasm stack is small (see the linker's stack-size), so a large
-    // on-stack read buffer would overflow it. 8 KiB keeps the read loop cheap and the stack safe.
     static constexpr std::size_t kReadChunk = 8192;
     std::array<char, kReadChunk> buffer{};
     std::size_t n = 0;

@@ -2,14 +2,12 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// The post-analysis Rust generation pipeline, shared by the `[rustgen-golden]` test
-// (tests/test_rustgen.cpp), which pins the committed goldens, and the request-frame front-end
-// (src/rustgen/frame.cpp) that the rapidproto-build crate runs natively or as the wasm blob. Each
-// caller resolves the field-modes profile its own way and reports errors its own way; from the
-// resolved FieldModes on, the sequence -- plan the (arena-shared) storage layout, then emit the one
-// merged Rust module tree for the whole import closure -- is identical and lives here once. That
-// single shared tail is what makes the crate's output byte-identical to the goldens by
-// construction, not just golden-by-golden.
+// The Rust generator's steps after analysis: plan the layouts, then write the file. The callers
+// are the `[rustgen-golden]` test (tests/test_rustgen.cpp), which pins the committed goldens; the
+// request frame (src/rustgen/frame.cpp), which rapidproto-build runs natively or as the wasm blob;
+// and the differential test's harness generator (tests/diffgen). Each resolves the decode profile
+// and reports errors its own way. Because they share this code, the crate writes the goldens'
+// bytes for the same inputs and options; rust/rapidproto-build/tests/goldens.rs checks that.
 
 #include <string>
 #include <vector>
@@ -23,10 +21,10 @@
 
 namespace rapidproto::rustgen {
 
-// Emit the Rust decoder for an analyzed `set` under the resolved profile `modes`. The Rust decoder
-// shares the arena storage-layout planner, so this plans layouts the same way the arena model does
-// (a default/inactive `modes` means every field materializes). The whole import closure becomes ONE
-// file: every file in the set contributes its types to the single merged module tree.
+// Returns the generated Rust for the analyzed `set` under the decode profile `modes` (inactive:
+// every field decoded): one file with `common` and the decoders `options` selects, covering every
+// file in the set. The layouts are planned with the same options as rapidprotoc's, so the Rust and
+// C++ arena decoders make the same layout decisions.
 inline std::string generate_rust(const ResolvedFileSet& set, const SymbolTable& symbols,
                                  const arenagen::FieldModes& modes,
                                  const RustOptions& options = {}) {

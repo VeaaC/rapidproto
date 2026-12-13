@@ -32,18 +32,17 @@ constexpr unsigned kBitsPerByte = 8;
 constexpr std::uint32_t kByteMask = 0xFFU;
 constexpr std::size_t kU32Bytes = 4;  // width of a little-endian u32 (and of each length prefix)
 
-// A forward cursor over the frame. Every read is bounds-checked against the end, so a truncated or
-// hostile frame fails cleanly rather than reading out of bounds. The first failure sticks: later
-// reads return empty values without advancing, and the caller checks ok() before using anything.
-// Holds a view of the input (which outlives it) and reads by index, so there is no raw pointer
-// arithmetic.
+// A forward cursor over a view of the frame, which must outlive it. Every read is bounds-checked
+// against the end, so a truncated or malformed frame fails cleanly rather than reading out of
+// bounds. The first failure sticks: later reads return empty values without advancing, and the
+// caller checks ok() before using anything.
 class FrameReader {
 public:
     explicit FrameReader(std::string_view data) : m_data(data) {}
 
     void expect_magic() {
         static constexpr std::string_view kMagic = "RPWF6\n";
-        // substr clamps to what is present, so a short input simply compares unequal -- no throw.
+        // substr clamps to what is present, so a short input compares unequal instead of throwing.
         if (m_data.substr(m_pos, kMagic.size()) != kMagic) {
             fail("input is not a RPWF6 frame");
             return;
@@ -56,7 +55,7 @@ public:
             fail("truncated frame: expected a 4-byte length");
             return 0;
         }
-        // Little-endian, byte by byte -- independent of the host's endianness.
+        // Little-endian, assembled byte by byte, so the host's byte order doesn't matter.
         std::uint32_t value = 0;
         for (std::size_t i = 0; i < kU32Bytes; ++i) {
             value |= static_cast<std::uint32_t>(static_cast<unsigned char>(m_data[m_pos + i]))
@@ -91,8 +90,7 @@ public:
         }
     }
 
-    // Bytes not yet consumed. Used to cap a count-driven reserve() at what the input could possibly
-    // hold, so a hostile count cannot turn a tiny frame into a huge (aborting) allocation.
+    // Bytes not yet consumed; read_request caps each reserve() by them.
     [[nodiscard]] std::size_t remaining() const { return m_data.size() - m_pos; }
 
     [[nodiscard]] bool ok() const { return m_error.empty(); }
@@ -110,10 +108,10 @@ private:
     std::string m_error;
 };
 
-// A path from the crate root: `crate`, then `::`-separated ASCII identifiers, each optionally raw, and
-// none that cannot name a module below the root, raw or not. Generated paths and the macros' crate-root
-// names embed it. A bare keyword gets through (`gen` is an identifier in older editions); rustc reports
-// that one.
+// A path from the crate root: `crate`, then `::`-separated ASCII identifiers, each optionally raw,
+// and none that cannot name a module below the root, raw or not. Generated paths and the macros'
+// crate-root names embed it. A bare keyword gets through (`gen` is an identifier in older
+// editions); rustc reports that one.
 bool is_module_path(std::string_view path) {
     constexpr std::string_view kRoot = "crate";
     constexpr std::string_view kSeparator = "::";
@@ -172,9 +170,9 @@ std::optional<std::string> read_request(std::string_view frame, Request& request
     reader.expect_magic();
 
     const std::uint32_t n_entries = reader.u32();
-    // Clamp the reserve to what the rest of the frame could hold (each entry is at least its 4-byte
-    // length prefix): a hostile count alone must not drive a huge allocation. A count that overstates
-    // the real data stops the loop at the first failed read.
+    // Clamp the reserve to what the rest of the frame could hold, at least a 4-byte length prefix
+    // per entry, so a large count in a small frame can't force a huge allocation. A count that
+    // overstates the real data stops the loop at the first failed read.
     request.entries.reserve(std::min<std::size_t>(n_entries, reader.remaining() / kU32Bytes));
     for (std::uint32_t i = 0; i < n_entries && reader.ok(); ++i) {
         request.entries.push_back(reader.bytes());
@@ -233,10 +231,10 @@ std::optional<std::string> check_options(const Request& request) {
     return std::nullopt;
 }
 
-// The request's field modes into `modes`; the rendered error if a profile is malformed or names
-// something that does not exist. The profiles and lines are the C++ CLI's --field-modes and
-// --drop/--raw/--unknown, the lines first, as the C++ CLI applies them; the global
-// --unknown-present rides as its own flag.
+// Resolves the request's decode profile into `modes`, or returns the rendered error if a profile is
+// malformed or names something that doesn't exist. The profiles and lines are rapidprotoc's
+// --field-modes and --drop/--raw/--unknown, applied lines first as rapidprotoc does;
+// --unknown-present comes as its own flag.
 std::optional<std::string> resolve_modes(const Request& request, const ResolvedFileSet& set,
                                          const SymbolTable& symbols, arenagen::FieldModes& modes) {
     if (request.profiles.empty() && request.lines.empty() && !request.unknown_all) {
@@ -304,8 +302,7 @@ FrameResult generate(const Request& request) {
         warnings += '\n';
     }
 
-    // Plan layouts and emit the merged module tree through the shared post-analysis pipeline, the
-    // exact tail native rustgen runs (see rustgen/pipeline.hpp) -- so the two cannot drift.
+    // The golden test runs the same generate_rust (rustgen/pipeline.hpp).
     const RustOptions options{request.emit_arena, request.emit_stream, request.module_path,
                               request.emit_serde};
     return FrameResult{FrameStatus::kOk, generate_rust(set, symbols, modes, options),
