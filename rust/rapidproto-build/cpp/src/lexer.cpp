@@ -283,12 +283,9 @@ Result<Parsed<Range<char>, char>> quoted_string(Range<char> in, char quote) {
     if (in.empty() || in.front() != quote) {
         return Error{0, "expected a string"};
     }
+    // many() can't fail here: string_body_char consumes input whenever it succeeds and never fails
+    // fatally, so the body ends at the first character that is neither.
     auto body = many(string_body_char(quote))(in.subspan(1));
-    if (!body) {
-        Error error = std::move(body.error());
-        error.byte_offset += 1;  // relative to the body, which starts after the quote
-        return error;
-    }
     const Range<char> rest = body.value().remaining;
     const auto at = static_cast<std::size_t>(rest.data() - in.data());
     if (rest.empty() || rest.front() != quote) {

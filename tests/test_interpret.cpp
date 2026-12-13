@@ -23,8 +23,7 @@ FileNode parse_only(std::string src) {
 FileNode interpret_ok(std::string src) {
     FileNode file = parse_only(std::move(src));
     compute_fqns(file);  // message_set_wire_format diagnostics use the FQN
-    auto result = interpret_options(file);
-    REQUIRE(result.is_ok());
+    interpret_options(file);
     return file;
 }
 
@@ -139,7 +138,7 @@ TEST_CASE("interpret: message_set_wire_format = true warns, and does not reject"
     FileNode f = parse_only(src);
     compute_fqns(f);
     std::vector<Error> warnings;
-    REQUIRE(interpret_options(f, &warnings).is_ok());
+    interpret_options(f, &warnings);
     REQUIRE(warnings.size() == 1);
     CHECK(warnings[0].message ==
           "'pk.M' uses the MessageSet wire format, so all of it decodes as unknown fields");
@@ -153,7 +152,7 @@ TEST_CASE("interpret: message_set_wire_format in a nested message warns") {
     )");
     compute_fqns(f);
     std::vector<Error> warnings;
-    REQUIRE(interpret_options(f, &warnings).is_ok());
+    interpret_options(f, &warnings);
     REQUIRE(warnings.size() == 1);
     CHECK(warnings[0].message.rfind("'Outer.Inner' uses", 0) == 0);
 }
@@ -164,7 +163,7 @@ TEST_CASE("interpret: the warnings sink is optional") {
         message M { option message_set_wire_format = true; extensions 1 to max; }
     )");
     compute_fqns(f);
-    CHECK(interpret_options(f).is_ok());  // nullptr sink: no diagnostic, still no error
+    CHECK_NOTHROW(interpret_options(f));  // a null sink drops the warning
 }
 
 TEST_CASE("interpret: message_set_wire_format = false is allowed and silent") {
@@ -172,7 +171,7 @@ TEST_CASE("interpret: message_set_wire_format = false is allowed and silent") {
         parse_only(R"(syntax = "proto2"; message M { option message_set_wire_format = false; })");
     compute_fqns(f);
     std::vector<Error> warnings;
-    CHECK(interpret_options(f, &warnings).is_ok());
+    interpret_options(f, &warnings);
     CHECK(warnings.empty());
 }
 

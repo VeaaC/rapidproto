@@ -1,9 +1,7 @@
 #include "rapidproto/interpret.hpp"
 
-#include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <variant>
 #include <vector>
 
@@ -66,8 +64,7 @@ bool declares_message_set(const MessageNode& message) {
     return value != nullptr && value->name == "true";
 }
 
-std::optional<Error> interpret_message(MessageNode& message, SourceId source,
-                                       std::vector<Error>* warnings) {
+void interpret_message(MessageNode& message, SourceId source, std::vector<Error>* warnings) {
     if (declares_message_set(message) && warnings != nullptr) {
         const std::string name = message.fqn.empty() ? message.name : message.fqn.substr(1);
         warnings->emplace_back(
@@ -89,36 +86,27 @@ std::optional<Error> interpret_message(MessageNode& message, SourceId source,
         }
     }
     for (auto& nested : message.nested_messages) {
-        if (auto error = interpret_message(nested, source, warnings)) {
-            return error;
-        }
+        interpret_message(nested, source, warnings);
     }
-    return std::nullopt;
 }
 
 }  // namespace
 
-Result<std::monostate> interpret_options(FileNode& file, std::vector<Error>* warnings) {
+void interpret_options(FileNode& file, std::vector<Error>* warnings) {
     for (auto& message : file.messages) {
-        if (auto error = interpret_message(message, file.source, warnings)) {
-            return *error;
-        }
+        interpret_message(message, file.source, warnings);
     }
     for (auto& extend : file.extends) {
         for (auto& field : extend.fields) {
             interpret_field(field);
         }
     }
-    return std::monostate{};
 }
 
-Result<std::monostate> interpret_options(ResolvedFileSet& file_set, std::vector<Error>* warnings) {
+void interpret_options(ResolvedFileSet& file_set, std::vector<Error>* warnings) {
     for (auto& file : file_set.files) {
-        if (auto result = interpret_options(file, warnings); result.is_err()) {
-            return std::move(result).error();
-        }
+        interpret_options(file, warnings);
     }
-    return std::monostate{};
 }
 
 }  // namespace rapidproto

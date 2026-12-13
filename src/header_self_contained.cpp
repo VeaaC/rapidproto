@@ -1,9 +1,7 @@
-// Self-containment + strict-lint anchor for the header-only library.
-//
-// Each public header is included alone here, which (1) proves it compiles
-// standalone under the strict warning flags, and (2) gives clang-tidy a non-test
-// translation unit so the headers are linted under the strict ROOT .clang-tidy,
-// independent of the relaxed tests/ config. This TU intentionally defines nothing.
+// Includes every public header, so clang-tidy lints them all under the strict root .clang-tidy
+// rather than the relaxed tests/ config. check.sh fails if a header is missing here. That each
+// header compiles on its own is checked by CMake's rapidproto_header_alone target, one
+// translation unit per header.
 
 #include "rapidproto/arena_runtime.hpp"              // IWYU pragma: keep
 #include "rapidproto/arenagen/generator.hpp"         // IWYU pragma: keep

@@ -802,9 +802,9 @@ job_fixtures() {
   echo "test sources: ${#TEST_SRC[@]} files, each listed in add_executable(rapidproto_tests)"
 
   # Every public header must be in src/header_self_contained.cpp's include list: that TU is what
-  # puts the headers under clang-tidy AND under the standalone-compile proof, while the format
-  # stage's glob covers formatting only -- so a new header used to be format-checked and then
-  # silently escape both. The comparison is glob-vs-includes, so the obligation is a gate, not a
+  # puts the headers under clang-tidy, while the format stage's glob covers formatting only -- so
+  # a new header used to be format-checked and then silently escape the lint. (CMake compiles each
+  # header alone from its own glob.) The comparison is glob-vs-includes, so the obligation is a gate, not a
   # memory. (HEADERS is the same globstar-derived list the format stage uses.)
   local hdr listed_hdrs missing_hdrs=()
   listed_hdrs=$(sed -n 's|^#include "\(rapidproto/.*\.hpp\)".*|include/\1|p' \
@@ -817,12 +817,11 @@ job_fixtures() {
     return 1
   fi
   if [[ ${#missing_hdrs[@]} -gt 0 ]]; then
-    echo ">> public headers missing from src/header_self_contained.cpp -- not tidied, and their"
-    echo "   self-containment is unproven:"
+    echo ">> public headers missing from src/header_self_contained.cpp, so clang-tidy skips them:"
     printf '   %s\n' "${missing_hdrs[@]}"
     return 1
   fi
-  echo "header self-containment list: covers all ${#HEADERS[@]} public headers"
+  echo "clang-tidy header list: covers all ${#HEADERS[@]} public headers"
 
   # The checked-in wellknown embed must reproduce from its generator: editing a vendored .proto
   # without re-running embed_wellknown.py used to ship a silently stale embed (the name-list test

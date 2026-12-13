@@ -19,8 +19,6 @@
 // names FQNs; [packed] applies to packable scalars and to enums, which needs the resolved type
 // kind). The composed `analyze()` (resolve.hpp) runs all the passes in the right order.
 
-#include <string>
-#include <variant>
 #include <vector>
 
 #include "rapidproto/ast.hpp"
@@ -31,8 +29,7 @@ namespace rapidproto {
 struct ResolvedFileSet;  // defined in rapidproto/resolver.hpp
 
 // `warnings` (optional) collects non-fatal diagnostics; render_warning prints one.
-Result<std::monostate> interpret_options(FileNode& file, std::vector<Error>* warnings = nullptr);
-Result<std::monostate> interpret_options(ResolvedFileSet& file_set,
-                                         std::vector<Error>* warnings = nullptr);
+void interpret_options(FileNode& file, std::vector<Error>* warnings = nullptr);
+void interpret_options(ResolvedFileSet& file_set, std::vector<Error>* warnings = nullptr);
 
 }  // namespace rapidproto

@@ -16,15 +16,13 @@
 namespace rapidproto {
 namespace {
 
-// The decode-relevant resolved FeatureSet at a scope. utf8_validation is carried for
-// fidelity but not persisted (the AST has no field for it; it is non-critical for
-// decoding). json_format is out of scope (no JSON).
+// The resolved features at a scope that affect decoding. utf8_validation and json_format don't,
+// so they are ignored.
 struct ResolvedFeatures {
     FieldPresence field_presence = FieldPresence::Explicit;
     EnumOpenness enum_type = EnumOpenness::Open;
     MessageEncoding message_encoding = MessageEncoding::LengthPrefixed;
     RepeatedEncoding repeated_field_encoding = RepeatedEncoding::Packed;
-    bool utf8_validation_verify = true;
 };
 
 // The editions this decoder knows the decode-relevant feature defaults for. THE list -- an edition
@@ -77,12 +75,6 @@ void apply_one_feature(const std::string& name, const std::string& value, Resolv
             out.message_encoding = MessageEncoding::LengthPrefixed;
         } else if (value == "DELIMITED") {
             out.message_encoding = MessageEncoding::Delimited;
-        }
-    } else if (name == "utf8_validation") {
-        if (value == "VERIFY") {
-            out.utf8_validation_verify = true;
-        } else if (value == "NONE") {
-            out.utf8_validation_verify = false;
         }
     }
 }
