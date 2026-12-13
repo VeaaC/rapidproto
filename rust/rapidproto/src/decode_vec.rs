@@ -32,7 +32,7 @@ macro_rules! impl_fixed_le_scalar {
 }
 impl_fixed_le_scalar!(u32, i32, f32, u64, i64, f64);
 
-/// The capacity of the first allocation; each grow after it doubles.
+/// The capacity a `push` or `emplace` gives an empty array; each later grow doubles it.
 const FIRST_CAP: usize = 4;
 
 /// A growable array of decoded `T` in `arena`, built during one field loop and finished with

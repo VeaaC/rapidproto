@@ -80,9 +80,9 @@ pub struct Init<'id> {
 }
 
 /// Decodes a `T` by value: runs `f` on a stack slot and, given the [`Init`] proof, moves the
-/// initialized value out. Generated code uses it for map values and inlined sub-messages, which
-/// get the branded-slot form while every `unsafe` stays in the runtime. Sound for any safe `f`;
-/// doesn't allocate.
+/// initialized value out. Generated code uses it for map values and sub-messages stored by value,
+/// which get the branded-slot form while every `unsafe` stays in the runtime. Sound for any safe
+/// `f`; doesn't allocate.
 // `#[inline(always)]` for the reason given at `Arena::emplace`.
 #[inline(always)]
 pub fn decode_value<T, E, F>(f: F) -> Result<T, E>

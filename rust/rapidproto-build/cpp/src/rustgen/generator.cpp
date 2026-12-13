@@ -2509,7 +2509,7 @@ void emit_message_serialize(Printer& printer, const NameTable& table, const Mess
 // The owned-message API: `impl_decode_owned!` expands to the `ArenaDecode` impl for `$M$<'static>`
 // and `$M$::decode_owned` over `::rapidproto::decode_owned`, or to nothing without the runtime's
 // `alloc` feature. The macro keeps the SAFETY argument in one place; the `unsafe` in the call
-// vouches that the generated message meets ArenaDecode's contract. Ends with one newline; the
+// vouches that the generated message meets `ArenaDecode`'s contract. Ends with one newline; the
 // caller adds blank lines. `$M$` is set by the caller.
 void emit_message_owned(Printer& printer) {
     printer.print("::rapidproto::impl_decode_owned!(unsafe $M$);\n");

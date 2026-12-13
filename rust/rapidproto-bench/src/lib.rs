@@ -242,7 +242,8 @@ pub fn scenario_specs() -> Vec<Scenario> {
             Some("scalar records (dispatch-bound)"),
             recordset_arms,
         ),
-        // `records`' input under a drop profile that keeps three fields, so `records.sum` is moot.
+        // `records`' input under a drop profile that keeps three fields, so `records.sum` doesn't
+        // apply.
         Scenario {
             name: "records sparse (dropped)".to_string(),
             cpp_name: Some("records sparse (dropped)".to_string()),

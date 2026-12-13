@@ -176,7 +176,8 @@ pub mod wire;
 // The generated code in `example` names this crate `::rapidproto`, as it does in a user's crate.
 #[cfg(doc)]
 extern crate self as rapidproto;
-// The doc examples call `Arena::new`, so without `alloc` the module stays out of the doctests.
+// The arena doc examples call `Arena::new`, so without `alloc` the module stays out of the
+// doctests.
 #[cfg(doc)]
 #[cfg_attr(not(feature = "alloc"), cfg(not(doctest)))]
 pub mod example;

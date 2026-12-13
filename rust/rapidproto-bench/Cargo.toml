@@ -75,7 +75,8 @@ path = "src/stream_main.rs"
 
 # The criterion A/B bench over the C++ arena bench's scenarios and shared payloads: the 8 shapes
 # (cold and warm), `records sparse (dropped)` and the repeated-varint sweeps with the generated
-# `bench` decoder, and the real-world datasets with every arm. rust/README.md shows how to run it.
+# `bench` decoder, and the real-world datasets with RapidProto's arms. rust/README.md shows how to
+# run it.
 [[bench]]
 name = "decode"
 harness = false

@@ -8,7 +8,7 @@
 //!     deferred decode of a captured raw payload.
 //!
 //! On a successful decode the message's `Debug` output goes to a counting sink. That calls every
-//! accessor, recursively, so the read side runs on the malformed input too; `black_box` keeps the
+//! accessor, recursively, so the read side runs on the fuzzer's input too; `black_box` keeps the
 //! count from being optimized away.
 //!
 //! cargo-fuzz builds this with AddressSanitizer and debug assertions, which turn on overflow
@@ -81,7 +81,8 @@ fuzz_target!(|data: &[u8]| {
         }
     }
     // 5. Decode profile: raw payloads (required, repeated, group) and dropped-field skips. A
-    //    captured raw payload must then decode as its field's type without UB, whatever it holds.
+    //    captured raw payload must then go through its field type's decoder without UB, whatever
+    //    it holds.
     {
         let arena = Arena::new();
         if let Ok(h) = ModedHolder::decode(data, &arena) {

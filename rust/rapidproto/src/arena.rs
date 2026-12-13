@@ -10,8 +10,8 @@
 //! only growth touches the chunk list.
 //!
 //! Padding and bounds arithmetic use `pointer::addr`, and every pointer is derived from a chunk's
-//! own pointer (`add`, `wrapping_add`, `sub`), never cast from an integer, so the arena is sound
-//! under Miri's strict-provenance model.
+//! own pointer (`add`, `wrapping_add`, `sub`) or is `NonNull::dangling`, never cast from an
+//! integer, so the arena is sound under Miri's strict-provenance model.
 
 use core::cell::Cell;
 use core::fmt;
@@ -118,9 +118,9 @@ fn align_pad(addr: usize, align: usize) -> usize {
     addr.wrapping_neg() & (align - 1)
 }
 
-/// Returns the `MAX_ALIGN`-aligned usable part of `[base, base + len)`, or `None` if the block is
-/// too small to hold one. `pad < len`, so both pointers stay within or one past the block, and
-/// neither is null.
+/// Returns the `MAX_ALIGN`-aligned usable part of `[base, base + len)`, or `None` if no byte is
+/// left after aligning the start. `pad < len`, so both pointers stay within or one past the block,
+/// and neither is null.
 fn aligned_region(base: *mut u8, len: usize) -> Option<(NonNull<u8>, NonNull<u8>)> {
     let pad = align_pad(base.addr(), MAX_ALIGN);
     if pad >= len {
@@ -220,7 +220,7 @@ impl<'buf> Arena<'buf> {
     }
 
     /// Reserves uninitialized storage for `n` values of `T` and returns a pointer to the first. The
-    /// caller initializes all `n` before reading any. A zero `n`, or one whose size overflows, gets
+    /// caller writes each element before reading it. A zero `n`, or one whose size overflows, gets
     /// `Err`. `DecodeVec` allocates its arrays here.
     ///
     /// A zero-sized `T` (such as an empty generated message) needs no storage, so any `n > 0`
@@ -236,7 +236,7 @@ impl<'buf> Arena<'buf> {
 
     /// Shrinks the most recent allocation from `old_bytes` to `new_bytes`, so the next allocation
     /// reuses the tail. It does nothing if `new_bytes > old_bytes`, or if the `old_bytes` block at
-    /// `ptr` doesn't end at the bump cursor inside the active chunk.
+    /// `ptr` doesn't lie in the active chunk and end at the bump cursor.
     ///
     /// Packed decodes use it through
     /// [`DecodeVec::shrink_to_fit`](crate::DecodeVec::shrink_to_fit): they pre-size an array to an

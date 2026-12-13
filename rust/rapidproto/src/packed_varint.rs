@@ -1,7 +1,8 @@
 //! The packed-varint decode of the arena decoders. A span of at least `KERNEL_MIN_SPAN` bytes is
-//! decoded a word at a time by a kernel chosen from the varint widths at its start, instead of a
-//! byte loop per element (docs/optimizations.md#swar-varint-kernels). The C++ decoder's
-//! `decode_packed_varints` in include/rapidproto/runtime.hpp has the same kernels and thresholds.
+//! decoded a word at a time by a kernel chosen from the varint widths at its start, and again after
+//! a long run of one width, instead of a byte loop per element
+//! (docs/optimizations.md#swar-varint-kernels). The C++ decoder's `decode_packed_varints` in
+//! include/rapidproto/runtime.hpp has the same kernels and thresholds.
 //!
 //! The kernels load 8 or 64 bytes at a time through raw pointers, past the end of the current
 //! varint, so every such load sits inside a window the caller has bounds-checked (`end - q >= 8`,

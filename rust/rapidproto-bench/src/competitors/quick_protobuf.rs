@@ -7,9 +7,9 @@
 //! The decode entry point is `M::from_reader(&mut BytesReader, bytes)`, the top-level read with no
 //! length prefix; `deserialize_from_slice` would read a length prefix the bare payloads don't have.
 //!
-//! Its borrowed packed fixed-width fields are undefined behavior. For every packed fixed-width
-//! field (wire types 1 and 5; in bench.proto only `Big.reals`, `repeated double`) pb-rs emits a
-//! `Cow<'a, [T]>` filled by `BytesReader::read_packed_fixed`, which does
+//! Reading its borrowed packed fixed-width fields is undefined behavior. For every packed
+//! fixed-width field (wire types 1 and 5; in bench.proto only `Big.reals`, `repeated double`) pb-rs
+//! emits a `Cow<'a, [T]>` filled by `BytesReader::read_packed_fixed`, which does
 //! `slice::from_raw_parts(input_ptr as *const T, n)` with no alignment handling: a `&[f64]` into
 //! the align-1 input, misaligned whenever the input puts the data off an 8-byte boundary. It works
 //! on x86 in a release build, where the alignment check is compiled out, but a debug build aborts

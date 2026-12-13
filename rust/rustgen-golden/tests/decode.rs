@@ -2,7 +2,7 @@
 //!
 //! They decode the test schemas the C++ tests use, plus tests/wire_fixtures/wire_all.proto. Where
 //! `tests/test_arena_decode.cpp` decodes a protoc-encoded fixture (tests/wire_fixtures/*.bin), this
-//! file decodes the same bytes, and a test that pairs with a C++ case names it, minus its
+//! file decodes the same bytes. Some tests name the C++ case they pair with, minus its
 //! `arena-decode: ` or `arena: ` prefix, in a `C++: "<case>"` note. The code under test is the
 //! committed goldens, which the crate's `lib.rs` includes.
 
@@ -644,7 +644,7 @@ fn proto2_every_scalar_type_set_on_the_wire() {
 #[test]
 fn proto2_absent_fields_are_none_defaults_not_materialized() {
     // Only the `required` field 1 is present. Every absent optional reads None: the decoder doesn't
-    // apply a proto2 `[default = ...]`, and the caller applies it with `unwrap_or`.
+    // apply a proto2 `[default = ...]`, and a caller applies it with `unwrap_or`.
     let arena = Arena::new();
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 7); // i32 (required) must be present

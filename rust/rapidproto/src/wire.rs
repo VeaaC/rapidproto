@@ -86,8 +86,9 @@ const MAX_FIELD_NUMBER: u32 = (1 << 29) - 1;
 /// Deeper nesting fails with that error, which bounds recursion on untrusted input.
 const MAX_GROUP_DEPTH: u32 = crate::MAX_DECODE_DEPTH;
 
-// Value-threaded readers. Each is `#[inline]` or `#[inline(always)]`, so its `Result` folds into
-// the caller's branches instead of going through memory.
+// Value-threaded readers. The hot ones are `#[inline]` or `#[inline(always)]`, so their `Result`
+// folds into the caller's branches instead of going through memory; the cold paths and `skip` stay
+// out of line.
 
 /// Reads a base-128 varint of up to 10 bytes. Fails with `Truncated` at the end of the input, and
 /// with `VarintOverflow` for an over-long encoding (a 10th byte above 1, or ten continuation

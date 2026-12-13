@@ -1194,9 +1194,9 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
                  gen_corpus_modes("messageset.proto", messageset_unknown_spec(),
                                   kMessageSetUnknownGoldenStem));
     stems.emplace_back(kMessageSetUnknownGoldenStem);
-    // The shared benchmark schema (tests/bench/bench.proto, package `bench`) -- generated so the Rust
-    // decode benchmark (rust/rustgen-golden/benches/decode.rs) measures a realistic record decoder over
-    // the SAME schema the C++ arena bench uses.
+    // The shared benchmark schema (tests/bench/bench.proto, package `bench`), generated so the Rust
+    // decode benchmark (rust/rapidproto-bench/benches/decode.rs) measures a record decoder over the
+    // schema the C++ arena bench uses.
     check_golden("bench", gen_corpus("../bench/bench.proto", both("bench")));
     stems.emplace_back("bench");
     // The same schema under the `records sparse (dropped)` profile, the Rust bench's decoder for it.
@@ -1231,7 +1231,7 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
     // golden and one module. Pin that invariant rather than trust the hand-kept list.
     CHECK(std::set<std::string>(stems.begin(), stems.end()).size() == stems.size());
     // The golden crate's lib.rs, one module per golden, each `include!`-ing its file at
-    // golden_module(stem). Regen rewrites it; otherwise it must match, so that every golden compiles.
+    // golden_module(stem). Regen rewrites it; otherwise it must match, so every golden compiles.
     {
         std::string lib =
             "//! Compile check for the Rust generator's emitted output: each committed golden is\n"

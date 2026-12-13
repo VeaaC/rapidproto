@@ -17,8 +17,8 @@
 //! 20 fields (`tests/bench/records_sparse.modes`). Each shape runs cold (group `decode`) and warm
 //! (group `decode_warm`). Also: the repeated-varint sweeps `rv <dist> <count>`, `rv-zz ..`,
 //! `rv-enum ..` (group `decode_rv`: a single `Big` carrying one packed varint field, across element
-//! byte width x count) and the real-world datasets with every arm (group `decode_external`, see
-//! `rapidproto_bench::external`).
+//! byte width x count) and the real-world datasets with RapidProto's arms (group `decode_external`,
+//! see `rapidproto_bench::external`).
 //!
 //! Input: the shared payload directory (`RAPIDPROTO_BENCH_DIR`), so this bench and the C++ one
 //! decode the same bytes. Without it the 8 shapes use built-in payloads (fine for a Rust A/B; not
@@ -349,7 +349,7 @@ fn load_scenario(name: &str, fallback: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
 }
 
 // One shape's bench, cold or warm. The payload is read whole before the timed loop, so the measured
-// region is the decode and the checksum walk (see the crate docs): no file I/O, no first-touch page
+// region is the decode and the checksum walk (see src/lib.rs): no file I/O, no first-touch page
 // faults.
 macro_rules! scenario {
     ($group:ident, $warm:expr, $name:literal, $payload:expr, $ty:ty, $ck:path) => {{
