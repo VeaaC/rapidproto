@@ -1,6 +1,6 @@
-// rapidproto CLI: resolve a .proto entry file and its imports, run the full semantic
-// pipeline (features -> FQNs -> type resolution -> option interpretation), and print a
-// summary. A thin driver over the library; not part of the linted library surface.
+// rapidproto_cli: resolves an entry .proto file and its imports, runs analyze() (features, FQNs,
+// type resolution, option interpretation) and prints a summary. A thin driver over the schema
+// reader; clang-tidy skips this file.
 
 #include <iostream>
 #include <string>
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     }
     rapidproto::ResolvedFileSet set = std::move(resolved).value();
 
-    auto analyzed = rapidproto::analyze(set);  // features -> FQNs -> types -> options
+    auto analyzed = rapidproto::analyze(set);
     if (analyzed.is_err()) {
         std::cerr << rapidproto::render_error(analyzed.error(), sources) << '\n';
         return 1;

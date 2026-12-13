@@ -1,14 +1,14 @@
 #pragma once
 
-// Editions feature-inheritance pass. After parsing, this walks the AST top-down and
-// resolves each decode-relevant FeatureSet field through the inheritance chain:
+// Editions feature resolution. After parsing, this walks the AST top-down and resolves each
+// feature that affects decoding. A scope starts from its parent's features and applies its own
+// `features.*` options: the edition's defaults, then the file, each enclosing message, a oneof,
+// and last a field's `[features.*]` or an enum's `option features.*`. An extend block passes its
+// scope through.
 //
-//   edition defaults -> file option features.* -> message option features.*
-//                    -> field/enum element [features.*]
-//
-// Resolved values are written back into the typed AST fields (FieldNode::presence,
-// FieldNode::repeated_encoding, FieldNode::message_encoding, EnumNode::openness).
-// Proto2/proto3 files are a no-op: their values were finalized at parse time.
+// The results go into FieldNode::presence, repeated_encoding and message_encoding and into
+// EnumNode::openness. Proto2 and proto3 files keep what the parser set. Type resolution and
+// [packed] can still change a field afterwards.
 
 #include <variant>
 
@@ -19,10 +19,9 @@ namespace rapidproto {
 
 struct ResolvedFileSet;  // defined in rapidproto/resolver.hpp
 
-// Resolve editions features into the AST's decode-relevant fields. A no-op for proto2/proto3, whose
-// presence/openness/encoding are fixed at parse time. Errors on an edition whose feature defaults
-// this decoder does not know: applying another edition's defaults could decode the schema wrongly,
-// and silently, so the file is refused instead.
+// Resolves the features of every editions file in place and leaves proto2 and proto3 files alone.
+// Fails on an edition the schema reader has no defaults for: a later edition may change a
+// default, and reading it with another edition's defaults would give wrong code without an error.
 Result<std::monostate> resolve_features(FileNode& file);
 Result<std::monostate> resolve_features(ResolvedFileSet& file_set);
 

@@ -1,9 +1,8 @@
 #pragma once
 
-// Source registry + diagnostic renderer. The lexer/parser/resolver record errors as a (SourceId,
-// byte_offset, message) -- see Error in result.hpp. To turn that into a human-readable
-// `file:line:col: error: message`, something must remember each SourceId's filename and text: that
-// is the SourceRegistry, populated as files are loaded. `render_error` resolves an Error against it.
+// Source registry and diagnostic rendering. An Error (result.hpp) locates itself by SourceId and
+// byte offset. The SourceRegistry keeps each source's filename and text as files load, and
+// render_error looks the Error up in it to print `file:line:col: error: message`.
 
 #include <cstddef>
 #include <string>

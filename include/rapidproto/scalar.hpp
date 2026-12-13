@@ -2,9 +2,10 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// Scalar-type classification for proto field types, shared across the front-end passes (parsing,
-// feature resolution, type resolution). The full keyword set lives in ONE place (is_scalar_type); the
-// narrower predicates derive from it by exclusion, so the list can never drift between callers.
+// Scalar-type classification for field type names, used by type resolution and option
+// interpretation. is_scalar_type holds the full keyword list, and the narrower predicates are
+// defined by excluding types from it. The parser and the feature pass test "string" and "bytes"
+// by hand.
 
 #include <string_view>
 
@@ -18,14 +19,13 @@ inline bool is_scalar_type(std::string_view type) {
            type == "bool" || type == "string" || type == "bytes";
 }
 
-// Scalars that may be PACKED in a repeated field: every scalar except the length-delimited
-// string/bytes (which are never packable).
+// Scalars a repeated field may pack: all but the length-delimited string and bytes.
 inline bool is_packable_scalar(std::string_view type) {
     return is_scalar_type(type) && type != "string" && type != "bytes";
 }
 
-// Scalars valid as a MAP KEY: integral and string types only. Proto forbids float/double/bytes as
-// keys (and never an enum or message); a malformed schema with any other key is rejected in analysis.
+// Scalars allowed as a map key: the integer types, bool and string. Protobuf forbids float,
+// double, bytes, enums and messages as keys, and resolve_map rejects them.
 inline bool is_valid_map_key_type(std::string_view type) {
     return is_scalar_type(type) && type != "float" && type != "double" && type != "bytes";
 }

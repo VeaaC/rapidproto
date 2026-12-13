@@ -15,19 +15,17 @@
 #include "rapidproto/range.hpp"
 #include "rapidproto/result.hpp"
 
-// The tokenizer is one combinator: many(alt(<one parser per token kind>)). Each
-// token parser is a near-verbatim transcription of the corresponding production in
-// the protobuf.com lexical grammar (the EBNF is quoted above each one), so the
-// recognition layer can be read and validated line-by-line against the spec.
+// The tokenizer is one combinator, many(alt(...)) with one parser per token kind (token_stream).
+// Each token parser transcribes its production in the protobuf.com lexical grammar, whose EBNF is
+// quoted above it, so the two can be checked against each other line by line.
 //
-// A string or block comment is committed once its opening quote or "/*" matches, so a
-// later failure (missing close quote, bad escape, missing "*/") becomes a precise,
-// propagating error (fatal, as cut makes one) instead of a silent backtrack.
+// A string or block comment is committed once its opening quote or "/*" matches: a missing
+// closing quote, a bad escape or a missing "*/" is a fatal error at that point instead of a
+// backtrack. string_stop and block_comment set `fatal` themselves.
 //
-// Everything that is not grammar -- filtering whitespace/comments, classifying an
-// identifier as a keyword, classifying a numeric token as int vs float, decoding
-// string escape values, merging adjacent string literals -- is plain code in a
-// post-pass over the raw token stream (build_tokens), rather than combinator grammar.
+// A post-pass over the raw tokens (build_tokens) drops whitespace and comments, rejects a NUL in a
+// comment, tells keywords from identifiers, classifies each numeric token as int or float with the
+// int_literal and float_literal grammars, decodes string escapes and merges adjacent strings.
 
 namespace rapidproto {
 namespace {
@@ -125,9 +123,7 @@ TokenKind keyword_or_identifier(std::string_view text) {
         {"max", TokenKind::KwMax},           {"inf", TokenKind::KwInf},
         {"nan", TokenKind::KwNan},
     };
-    // Both sides of the keyword mirror in one place: an enumerator without a table entry would
-    // lex as Identifier with nothing failing, so derive the expected count from the enum range
-    // (map sizes are not constexpr, hence assert rather than static_assert).
+    // Every keyword enumerator has an entry (see lexer.hpp).
     assert(kKeywords.size() == static_cast<std::size_t>(TokenKind::KwNan) -
                                    static_cast<std::size_t>(TokenKind::KwSyntax) + 1);
     const auto it = kKeywords.find(text);
@@ -207,10 +203,9 @@ auto digit_point_or_exp() {
                recognize(seq(one(is_exp_marker), opt(one(is_sign)))), recognize(one(is_letter)));
 }
 
-// numeric_literal = [ "." ] decimal_digit { digit_point_or_exp }   (the greedy munch;
-// it is then classified as int/float in the post-pass, so "0.0.0"/"1to3" are single
-// invalid tokens per the spec)
-// Function boundary, like string_literal.
+// numeric_literal = [ "." ] decimal_digit { digit_point_or_exp }
+// The spec's greedy munch: the post-pass classifies the whole token, so "0.0.0" and "1to3" are
+// each one invalid token. A plain function, for the reason given at string_literal.
 Result<Parsed<Range<char>, char>> numeric_literal(Range<char> in) {
     return recognize(seq(opt(tag(".")), one(is_decimal_digit), many(digit_point_or_exp())))(in);
 }
@@ -241,17 +236,17 @@ auto rune_escape_seq() {
     return alt(simple_escape_seq(), hex_escape_seq(), octal_escape_seq(), unicode_escape_seq());
 }
 
-// A string body element: an ordinary char (not the quote, newline, NUL, or `\`) or
-// an escape. `quote` selects the closing delimiter.
+// A string body element: an escape, or any character other than `quote`, a newline, a NUL or a
+// backslash.
 auto string_body_char(char quote) {
     return alt(recognize(one(
                    [quote](char c) { return c != quote && c != '\n' && c != '\0' && c != '\\'; })),
                rune_escape_seq());
 }
 
-// Why a string body stopped at `rest`, short of its closing quote: `rest` starts with a newline,
-// a NUL or a backslash that begins no escape, or is empty. `at` is rest's offset from the opening
-// quote, where an unterminated string is reported.
+// The error for a string body that stopped at `rest`, short of its closing quote: `rest` is empty
+// or starts with a newline, a NUL or a backslash that begins no escape. An unterminated string is
+// reported at the opening quote, any other stop at `at`, rest's offset from that quote.
 Error string_stop(Range<char> rest, std::size_t at) {
     Error error;
     const char next = rest.size() > 1 ? rest[1] : '\n';
@@ -276,15 +271,15 @@ Error string_stop(Range<char> rest, std::size_t at) {
 }
 
 // double_quoted_string_literal = `"` { body } `"`, and single_quoted_string_literal the same with
-// `'`. Committed after the opening quote: what stops the body short of the closing quote is
-// reported, not backtracked over.
+// `'`. Committed after the opening quote: whatever stops the body short of the closing quote is a
+// fatal error.
 Result<Parsed<Range<char>, char>> quoted_string(Range<char> in, char quote) {
     using Ok = Parsed<Range<char>, char>;
     if (in.empty() || in.front() != quote) {
         return Error{0, "expected a string"};
     }
-    // many() can't fail here: string_body_char consumes input whenever it succeeds and never fails
-    // fatally, so the body ends at the first character that is neither.
+    // many() can't fail here: string_body_char never fails fatally and consumes input whenever it
+    // matches, so the body ends at the first character it rejects.
     auto body = many(string_body_char(quote))(in.subspan(1));
     const Range<char> rest = body.value().remaining;
     const auto at = static_cast<std::size_t>(rest.data() - in.data());
@@ -294,9 +289,12 @@ Result<Parsed<Range<char>, char>> quoted_string(Range<char> in, char quote) {
     return Ok{rest.subspan(1), in.subspan(0, at + 1)};
 }
 // string_literal = single_quoted_string_literal | double_quoted_string_literal
-// A plain function, not an `auto` combinator: token_stream()'s alt is the lexer's composition
-// hub, and a combinator-typed branch re-spells its whole escape-sequence chain into every
-// enclosing instantiation name (gigabytes of .debug_str; see the matching parser.cpp hubs).
+//
+// A plain function rather than an `auto` combinator. token_stream()'s alt holds it as a function
+// pointer, whose type is only the signature. A combinator's type spells out every combinator it
+// is built from, here the whole escape-sequence chain, and the alt would carry that type into the
+// name of every template instantiation around it, bloating symbol names and debug info. comment
+// and numeric_literal are plain functions for the same reason.
 Result<Parsed<Range<char>, char>> string_literal(Range<char> in) {
     if (!in.empty() && in.front() == '\'') {
         return quoted_string(in, '\'');
@@ -308,8 +306,8 @@ Result<Parsed<Range<char>, char>> string_literal(Range<char> in) {
 auto line_comment() {
     return recognize(seq(tag("//"), take_till(is_eol_or_nul)));
 }
-// block_comment = "/*" ... "*/"  (non-nesting). Committed after "/*": a missing "*/" is reported
-// at the "/*" instead of lexing it as a stray '/'.
+// block_comment = "/*" ... "*/", not nesting. Committed after "/*": a missing "*/" is reported at
+// the "/*" instead of lexing it as a stray '/'.
 Result<Parsed<Range<char>, char>> block_comment(Range<char> in) {
     auto comment = recognize(seq(tag("/*"), take_until("*/"), tag("*/")))(in);
     if (!comment && tag("/*")(in)) {
@@ -319,7 +317,7 @@ Result<Parsed<Range<char>, char>> block_comment(Range<char> in) {
     }
     return comment;
 }
-// Function boundary, like string_literal.
+// A plain function, for the reason given at string_literal.
 Result<Parsed<Range<char>, char>> comment(Range<char> in) {
     return alt(line_comment(), block_comment)(in);
 }
@@ -420,7 +418,7 @@ void append_utf8(std::string& out, std::uint32_t cp) {
 
 // span/i point at hex digits of a \u (4) or \U (8) escape (well-formed, since the
 // string was recognized). Reads `digits`, validates the scalar, appends UTF-8.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): i (cursor, advanced) vs esc_off (error offset)
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): i is the cursor, esc_off the error offset
 std::optional<Error> append_unicode_escape(std::string_view span, std::size_t& i, int digits,
                                            std::size_t esc_off, std::string& out) {
     std::uint32_t cp = 0;
@@ -439,9 +437,9 @@ std::optional<Error> append_unicode_escape(std::string_view span, std::size_t& i
     return std::nullopt;
 }
 
-// Decode one escape sequence in `span` at index i (the backslash); advances i.
-// Only \u/\U can fail (surrogate / out-of-range); other forms are well-formed
-// because the string was recognized by the grammar.
+// Decode one escape sequence in `span` at index i (the backslash); advances i. Only \u and \U can
+// fail, on a surrogate or out-of-range code point; the grammar already checked the other forms.
+// An octal escape above \377 keeps only its low byte, so \777 gives 0xFF.
 std::optional<Error> decode_escape(std::string_view span, std::size_t& i, std::size_t base,
                                    std::string& out) {
     const std::size_t esc_off = base + i;
@@ -613,9 +611,8 @@ Result<std::vector<Token>> build_tokens(const std::vector<RawToken>& raws, std::
                 ++i;
                 break;
             case Cat::Symbol: {
-                // Cat::Symbol was matched via is_symbol_char(sv[0]), which is
-                // symbol_kind(sv[0]).has_value(), so the lookup is always engaged here; assert the
-                // invariant rather than suppress the unchecked-access check.
+                // Cat::Symbol means is_symbol_char(sv[0]) matched, so symbol_kind(sv[0]) has a
+                // value. The assert states that in place of suppressing the unchecked-access check.
                 const std::optional<TokenKind> kind = symbol_kind(sv[0]);
                 assert(kind && "Cat::Symbol implies a symbol kind");
                 tokens.push_back(Token{*kind, sv, {}, off});
@@ -659,11 +656,9 @@ Result<LexResult> lex(std::string source) {
 
     auto stream = token_stream()(input);
     if (!stream) {
-        // A committed (fatal) failure: a missing close quote / bad escape / missing "*/".
-        // This is at a later source position than everything already tokenized, so when
-        // an input has multiple errors (e.g. an invalid numeric *then* an unterminated
-        // string) the reported one may not be the source-leftmost. Files normally carry
-        // one error at a time, so we accept this for the precision committing buys us.
+        // A committed failure: a string with no closing quote, a bad escape or a NUL, or a comment
+        // with no "*/". The post-pass hasn't run, so an earlier error only it finds (an invalid
+        // numeric literal, a NUL in a comment) goes unreported, and this later one wins.
         Error e = std::move(stream.error());
         e.byte_offset += start;
         return e;

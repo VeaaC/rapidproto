@@ -20,8 +20,7 @@
 namespace rapidproto {
 namespace {
 
-// Enum values are SIBLING-scoped: `scope` is the enum's enclosing scope, so a value's FQN is
-// `scope.value` (e.g. ".pkg.RED"), NOT `enum.value`.
+// `scope` is the enum's enclosing scope, which also qualifies its values (see resolve.hpp).
 void assign_enum_fqn(EnumNode& node, const std::string& scope) {
     node.fqn = scope + "." + node.name;
     for (auto& value : node.values) {
@@ -29,8 +28,7 @@ void assign_enum_fqn(EnumNode& node, const std::string& scope) {
     }
 }
 
-// Extension fields are qualified by their DECLARATION scope (where the `extend` block is), not by
-// the extendee.
+// `scope` is where the extend block is declared.
 void assign_extend_fqns(ExtendNode& node, const std::string& scope) {
     for (auto& field : node.fields) {
         field.fqn = scope + "." + field.name;
@@ -101,10 +99,8 @@ private:
 
     std::vector<FileNode>& files() { return m_files->files; }
 
-    // Duplicate FQNs are invalid input protoc rejects, but silently accepting them here would split
-    // the truth (m_symbols last-wins, m_table.messages first-wins) and surface later as a baffling
-    // duplicate-class compile error in generated code -- so they fail with a clear schema error
-    // instead, like the duplicate-extension check below.
+    // Records a message or enum FQN. A second definition is an error: protoc rejects it, and the
+    // generated code would define the type twice.
     [[nodiscard]] std::optional<Error> record(const std::string& fqn, SymbolKind kind,
                                               std::size_t file_index, std::size_t offset) {
         const auto [it, fresh] = m_symbols.emplace(fqn, Sym{kind, file_index, offset});
@@ -193,9 +189,8 @@ private:
     std::unordered_set<std::size_t> visible_files(std::size_t file_index) {
         std::unordered_set<std::size_t> visible{file_index};
         for (const auto& import : files()[file_index].imports) {
-            // `import option` files (editions) define options/features only; their symbols are not
-            // visible as field/extendee types, so they are excluded from type-resolution
-            // visibility.
+            // An `import option` file (editions) serves options only; its types can't be used as
+            // field or extendee types.
             if (import.kind == ImportKind::Option) {
                 continue;
             }
@@ -220,10 +215,9 @@ private:
         if (!name.empty() && name.front() == '.') {  // already absolute
             return is_visible(name) ? std::optional<std::string>(name) : std::nullopt;
         }
-        // Progressive scope-prefix search, innermost-out. For valid schemas this matches protobuf
-        // resolution; it does NOT implement the full "first-component-binds" rule, so it can accept
-        // some schemas protoc would reject -- a wrong-output-for-invalid-input case only (it resolves
-        // to a real symbol or fails cleanly; never unsafe).
+        // Try the whole name in each scope, innermost first. protobuf binds the first component
+        // instead; the two agree on every schema protoc accepts, though some that protoc rejects
+        // resolve here.
         std::string current = scope;
         for (;;) {
             std::string candidate = current;
@@ -302,8 +296,8 @@ private:
             return error;
         }
         if (is_scalar_type(field.value_type)) {
-            return std::
-                nullopt;  // the key is a validated scalar; a scalar value needs no resolution
+            // The key is a checked scalar, and a scalar value needs no resolution.
+            return std::nullopt;
         }
         const auto fqn = resolve_name(field.value_type, scope, &visible);
         if (!fqn) {
@@ -334,8 +328,7 @@ private:
             if (auto err = resolve_field(field, scope, visible)) {
                 return err;
             }
-            // An extension number must be unique per extendee; protoc rejects a collision and it is
-            // cheap to detect, so reject it here too rather than silently last-winning.
+            // An extension number must be unique per extendee, as protoc also requires.
             if (const auto other = m_table.extensions.find({*extendee, field.number});
                 other != m_table.extensions.end()) {
                 return Error{m_source, field.offset,
@@ -348,8 +341,7 @@ private:
         return std::nullopt;
     }
 
-    // Recurses into nested messages; the parser caps nesting depth (kMaxParseDepth), so input deep
-    // enough to overflow this walk is rejected before analysis runs.
+    // Recursive; the parser's depth cap (kMaxParseDepth) bounds it.
     std::optional<Error> resolve_message(MessageNode& message,
                                          const std::unordered_set<std::size_t>& visible) {
         const std::string& scope = message.fqn;  // contents resolve relative to this message
@@ -418,18 +410,17 @@ Result<SymbolTable> resolve_types(ResolvedFileSet& file_set) {
 }
 
 Result<SymbolTable> analyze(ResolvedFileSet& file_set) {
-    // Editions features (no-op for proto2/proto3). First, and fatal on an unknown edition: every
-    // later pass reads the presence/openness/encoding it resolves.
+    // Features first: type resolution's fixup and [packed] overwrite what the feature pass writes.
     if (auto features = resolve_features(file_set); !features) {
         return std::move(features).error();
     }
-    compute_fqns(file_set);                  // FQN computation
-    auto symbols = resolve_types(file_set);  // type resolution
+    compute_fqns(file_set);
+    auto symbols = resolve_types(file_set);
     if (!symbols) {
         return std::move(symbols).error();
     }
-    // Option interpretation: interpret_options only mutates fields in place (no reallocation), so
-    // the extension FieldNode* pointers in `symbols` remain valid.
+    // interpret_options edits nodes in place without reallocating, so the pointers in `symbols`
+    // stay valid.
     interpret_options(file_set, &symbols.value().warnings);
     return std::move(symbols).value();
 }

@@ -46,7 +46,6 @@ SourceRegistry::LineCol SourceRegistry::line_col(SourceId id, std::size_t byte_o
 
 namespace {
 
-// "file:line:col: <severity>: message", or "<severity>: message" without a known source.
 std::string render_line(SourceId source, std::size_t byte_offset, std::string_view severity,
                         const std::string& message, const SourceRegistry& registry) {
     std::string line;

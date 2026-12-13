@@ -1,17 +1,15 @@
 #pragma once
 
-// Name resolution passes over the parsed AST.
+// The analysis passes over the parsed AST. analyze() runs them all in order.
 //
-// FQN computation (compute_fqns): compute the fully-qualified name (FQN) of every named
-// element — messages, enums, enum values, and extension fields — in place. FQNs are
-// absolute (leading '.'), e.g. ".pkg.Outer.Inner". Enum VALUES are sibling-scoped: their
-// FQN is qualified by the enum's ENCLOSING scope, not the enum itself (".pkg.VALUE", not
-// ".pkg.Enum.VALUE"), matching protobuf name scoping. Extension fields are qualified by
-// their DECLARATION scope, not the extendee.
+// compute_fqns sets the fully qualified name (FQN) of every message, enum, enum value and
+// extension field in place. FQNs are absolute, such as ".pkg.Outer.Inner". As in protobuf, an
+// enum value is qualified by the enum's enclosing scope (".pkg.VALUE", not ".pkg.Enum.VALUE"),
+// and an extension field by the scope its `extend` block is in rather than by the extendee.
 //
-// Type resolution (resolve_types): resolve every type reference (field/map/extendee/
-// extension/group types) to its FQN and kind, build a symbol table + extension registry.
-// Requires compute_fqns first.
+// resolve_types resolves every type reference (field, map value, extendee, extension and group
+// types) to an FQN and a kind, and builds the symbol table and extension registry. It needs
+// compute_fqns first.
 
 #include <cstdint>
 #include <map>
@@ -33,31 +31,30 @@ enum class SymbolKind : std::uint8_t { Message, Enum };
 
 struct SymbolTable {
     std::unordered_map<std::string, SymbolKind> symbols;  // FQN -> kind
-    // FQN -> the defining node. A generator-agnostic type index: built here, during the same walk
-    // that fills `symbols`, so code generators (which need to inspect or recurse into a referenced
-    // type) reuse it instead of re-walking the AST. The pointers reference nodes inside `file_set`,
-    // which must outlive the table.
+    // FQN -> the defining node, built in the same walk as `symbols` so the generators can look up
+    // a referenced type without walking the AST again. These and `extensions` point into the node
+    // vectors of `file_set`, which must outlive the table. A pass after resolve_types may edit
+    // nodes but must not reallocate a vector; moving `file_set` keeps the pointers valid.
     std::unordered_map<std::string, const MessageNode*> messages;
     std::unordered_map<std::string, const EnumNode*> enums;
-    // (extendee FQN, field number) -> the extension FieldNode (parsers need this). The pointers
-    // reference the FieldNodes inside `file_set`, which must outlive the table.
+    // (extendee FQN, field number) -> the extension's FieldNode. No generator reads it yet.
     std::map<std::pair<std::string, std::int32_t>, const FieldNode*> extensions;
-    // Non-fatal diagnostics from the passes, rendered with render_warning. `rapidprotoc` prints
-    // them to stderr; a library consumer may ignore them. They never mean analysis failed -- a
-    // failure is a Result's Error, and this table only exists on success.
+    // Non-fatal diagnostics from the passes; render_warning prints one. `rapidprotoc` prints them
+    // to stderr, and other callers may ignore them. A failure is the Result's Error instead, so a
+    // table with warnings always means analysis succeeded.
     std::vector<Error> warnings;
 };
 
-// Resolve all type references in `file_set` in place (writing resolved_type_fqn/is_message_type/
-// is_enum_type, plus the post-resolution presence/encoding fixup for user-defined types) and return
-// the symbol table + extension registry. Errors on an unresolved or not-visible type reference.
-// Precondition: compute_fqns(file_set) has run.
+// Resolves every type reference in `file_set` in place (resolved_type_fqn, is_message_type,
+// is_enum_type, and the presence and encoding fixup for message fields) and returns the symbol
+// table. Fails on an unknown or invisible type, a message or enum defined twice, an invalid map
+// key, an extension of a scalar or enum, or an extension number used twice for one extendee.
+// Needs compute_fqns(file_set) first.
 Result<SymbolTable> resolve_types(ResolvedFileSet& file_set);
 
-// Run all semantic passes in order on a resolved file set: editions features ->
-// FQN computation -> type resolution -> decode-relevant option interpretation.
-// Returns the symbol table + extension registry, or the first error. This is the top-level entry a
-// parser/codegen consumer uses after the import resolver builds the file set.
-Result<SymbolTable> analyze(ResolvedFileSet& file_set);  // warnings land in the table
+// Runs every pass in order on a resolved file set: features, FQNs, type resolution, option
+// interpretation. Returns the symbol table, warnings included, or the first error. Callers run it
+// on the file set resolve() (resolver.hpp) returns.
+Result<SymbolTable> analyze(ResolvedFileSet& file_set);
 
 }  // namespace rapidproto

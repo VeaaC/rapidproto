@@ -28,15 +28,12 @@
 namespace rapidproto {
 namespace {
 
-// The import graph is resolved by a recursive DFS (Resolver::visit). A deep import CHAIN (a file
-// imports a file imports ... thousands deep) would overflow the stack, so cap the chain depth and
-// fail cleanly -- the safety floor is unconditional: never crash, even on a hostile input set. Real
-// import chains are double-digit at most.
+// Resolver::visit recurses once per import, so a long enough import chain would overflow the
+// stack. A chain of more files than this fails with an error instead.
 constexpr std::size_t kMaxImportDepth = 100;
 
 // A file's text, or why it can't be read. Only a regular file is read: ifstream opens a directory
-// on Linux and reads nothing, which made a directory an empty schema, and a device such as
-// /dev/zero never ends.
+// on Linux and reads nothing from it, and a device such as /dev/zero never ends.
 Result<std::string> read_file_contents(const std::filesystem::path& path) {
     std::error_code ec;
     const std::filesystem::file_status status = std::filesystem::status(path, ec);
@@ -92,24 +89,23 @@ Result<FileNode> parse_source(const std::string& filename, std::string source, S
 
 enum class Color : std::uint8_t { Gray, Black };
 
-// How the resolver obtains source text. Chosen ONCE from the config -- the filesystem (search the
-// include paths) or the in-memory provider (the request-frame front-end) -- so the resolver body has
-// a single uniform path with no per-call "do we have a provider?" branch.
+// How the resolver gets source text, chosen once from the config: the filesystem, searching the
+// include paths, or the in-memory provider of the Rust generator's request frame.
 struct SourceAccess {
-    // Resolve the entry ARGUMENT to {canonical name, text}, or the reason it cannot be read. The
-    // name is the identity key the file registers under (so an entry that is also imported dedupes);
-    // it is derived differently from how the file is read, which is why this returns both.
+    // Resolves an entry, as given, to {canonical name, text}, or why it can't be read. The name is
+    // the key the file registers under, so an entry that is also imported resolves once. It isn't
+    // always the path the text was read from, so both are returned.
     std::function<Result<std::pair<std::string, std::string>>(const std::string&)> fetch_entry;
-    // Resolve an import by its canonical path to its text: nullopt if neither this source nor the
-    // embedded well-known types have it, an error if this source has it but can't read it. The WKT
-    // fallback lives INSIDE each source (not in the resolver body) so a source that OWNS a path -- a
-    // first include-path match, even an unreadable one -- is never silently shadowed by a stock WKT.
+    // Resolves an import by its canonical path: its text, an error if this source has the file but
+    // can't read it, or nullopt if neither this source nor the embedded well-known types have it.
+    // Each source applies the well-known fallback itself, so a file the source has, such as a first
+    // include-path match, is never replaced by the embedded copy, even when it can't be read.
     std::function<std::optional<Result<std::string>>(const std::string&)> fetch_import;
     // The note under a "cannot find" error for an import: what to do differs by source.
     std::string import_not_found_note;
 };
 
-// The embedded well-known types, the shared last resort when a source does not own an import path.
+// The embedded well-known types, the last resort when a source doesn't have an import.
 std::optional<Result<std::string>> wellknown_fallback(const std::string& import_path,
                                                       bool use_wellknown) {
     if (use_wellknown) {
@@ -120,10 +116,10 @@ std::optional<Result<std::string>> wellknown_fallback(const std::string& import_
     return std::nullopt;
 }
 
-// In-memory (the request-frame front-end, native or wasm): the host hands the entry under the
-// canonical name any importer would use, so that name is both the identity and the lookup key;
-// imports look up the same provider. Filesystem canonicalization is skipped, because the sources do
-// not come from the disk.
+// In-memory, for the Rust generator's request frame (native or wasm). The host passes each entry
+// under the name an importer would use, so that name is both the key and what the provider is
+// asked for, and imports go to the same provider. No filesystem canonicalization runs, since the
+// sources don't come from the disk.
 SourceAccess make_provider_access(const ResolverConfig::SourceProvider& provider,
                                   bool use_wellknown) {
     return SourceAccess{
@@ -135,7 +131,7 @@ SourceAccess make_provider_access(const ResolverConfig::SourceProvider& provider
         },
         [provider,
          use_wellknown](const std::string& import_path) -> std::optional<Result<std::string>> {
-            // The provider owns the file if it has it; otherwise the embedded WKTs.
+            // The provider's copy if it has one, else the embedded well-known types.
             if (auto provided = provider(import_path)) {
                 return Result<std::string>(std::move(*provided));
             }
@@ -145,9 +141,9 @@ SourceAccess make_provider_access(const ResolverConfig::SourceProvider& provider
     };
 }
 
-// Filesystem (native CLI): an entry's identity is its name relative to the include paths, but it is
-// READ from the path given (which may be outside any include path); imports are searched across the
-// include paths, the first match owning the file.
+// Filesystem, for the native CLI. An entry is read from the path given, which may be outside every
+// include path, but named relative to the include paths. An import belongs to the first include
+// path that has it.
 SourceAccess make_filesystem_access(const std::vector<std::string>& include_paths,
                                     bool use_wellknown) {
     return SourceAccess{
@@ -177,14 +173,10 @@ SourceAccess make_filesystem_access(const std::vector<std::string>& include_path
                 // A directory doesn't hold the file, so the search goes on, as protoc's does.
                 // disk_proto_paths (cli/driver.hpp) follows the same rule.
                 if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
-                    // The first include path that has the file owns it: do not fall through to a
-                    // shadowed copy (or the embedded WKT) if it happens to be unreadable -- return
-                    // read_file_contents directly, error and all.
                     return read_file_contents(full);
                 }
             }
-            return wellknown_fallback(import_path,
-                                      use_wellknown);  // no owner: WKTs are last resort
+            return wellknown_fallback(import_path, use_wellknown);
         },
         "point -I at the directory this import path is relative to",
     };
@@ -204,10 +196,6 @@ public:
     Resolver(const ResolverConfig& config, SourceRegistry& sources)
         : m_access(make_source_access(config)), m_sources(sources) {}
 
-    // Resolve every entry into ONE union set. Entries visit in argument order; a file reached
-    // twice -- listed twice, or listed AND imported by an earlier entry -- resolves once (the
-    // canonical name is the identity), so the union stays a set and the topological order holds
-    // across entries.
     Result<ResolvedFileSet> run(const std::vector<std::string>& entry_files) {
         for (const std::string& entry_file : entry_files) {
             auto resolved = m_access.fetch_entry(entry_file);
@@ -216,13 +204,8 @@ public:
             }
             auto& [entry_name, text] = resolved.value();
             if (m_parsed.count(entry_name) != 0) {
-                // Already resolved via an earlier entry (as it, or as its import). We read it to
-                // learn its name; the re-read of an already-resolved file is negligible and keeps
-                // the single fetch_entry op. One intended consequence of reading before this check:
-                // an entry listed by a path that is not readable as typed is now reported above even
-                // if its canonical name was already imported -- where the pre-seam resolver named it
-                // without reading and deduped it silently. Surfacing a typo'd/absent entry path is
-                // the better behavior, and no successful run's output changes.
+                // Already resolved, as an earlier entry or as one's import. The entry was read to
+                // learn its name, so an entry path that can't be read fails above even then.
                 continue;
             }
             // Diagnostics name an entry as it was given, the way a compiler names its input.
@@ -260,8 +243,8 @@ private:
         m_color[name] = Color::Gray;
         m_stack.push_back(name);
 
-        // Register the source (copies the text) so a parse error -- or a later semantic error that
-        // points into this file -- can be rendered as file:line:col.
+        // Register the source (copies the text) so a parse error, or a later semantic error that
+        // points into this file, can be rendered as file:line:col.
         const SourceId id = m_sources.add(display, source);
         auto file_result = parse_source(name, std::move(source), id);
         if (!file_result) {
@@ -328,12 +311,11 @@ std::string canonical_import_path(const std::string& import_path) {
 
 std::string canonical_entry_name(const std::string& entry,
                                  const std::vector<std::string>& include_paths) {
-    // Under no include path, the name is the entry made absolute, which is what decides where its
-    // header lands: header_path reduces an absolute name to its basename, the rule the CMake helper
-    // documents. The spelling as given would become the header's path, and a `../` one would put it
-    // outside --out-dir. absolute() only prepends the cwd; it doesn't collapse `..`, and must not:
-    // that is a textual rewrite, so `lnk/../x.proto` with `lnk` a symlink would name a file the OS
-    // never would.
+    // An entry under no include path is named by its absolute path, because that decides where its
+    // header lands: header_path reduces an absolute name to its basename, while the path as given
+    // would become the header's path, and a `../` one would land outside --out-dir. absolute()
+    // only prepends the cwd. It must not collapse `..`, which is a textual rewrite: with `lnk` a
+    // symlink, `lnk/../x.proto` collapsed would name a file the OS never would.
     std::error_code ec;
     std::filesystem::path fallback = std::filesystem::absolute(entry, ec);
     if (ec) {

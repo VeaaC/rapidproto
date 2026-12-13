@@ -1,13 +1,9 @@
 #pragma once
 
-// SourceId: a lightweight handle identifying one source buffer within a file set.
-//
-// The lexer and parser work on a single buffer, where a byte offset alone locates a position. Once
-// imports pull in many files, a position needs to say WHICH file too — that is this handle. The
-// import resolver assigns a SourceId per loaded file and registers it (filename + text) in a
-// SourceRegistry (see source.hpp); an Error carries that SourceId + a byte offset, which
-// render_error turns into `file:line:col`. A default-constructed SourceId is Invalid (an error not
-// tied to a source — e.g. an entry that can't be read — renders with no location).
+// SourceId: a handle for one source buffer in a file set. The import resolver gives one to each
+// file it loads and registers the file's name and text under it in a SourceRegistry (source.hpp).
+// A default-constructed SourceId is invalid; an error carrying it, such as an unreadable entry
+// file, renders without a location.
 
 #include <cstdint>
 
@@ -15,7 +11,6 @@ namespace rapidproto {
 
 class SourceId {
 public:
-    // Default-constructed SourceId is Invalid (not tied to any source).
     constexpr SourceId() noexcept = default;
     explicit constexpr SourceId(std::uint32_t index) noexcept : m_index(index) {}
 

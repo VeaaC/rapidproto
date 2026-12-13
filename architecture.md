@@ -93,7 +93,7 @@ It leaves protoc's own checks to protoc, such as duplicate field numbers, range 
 first enum value other than zero. It refuses what it couldn't generate correct code for, such
 as:
 
-- a name defined twice
+- a message or enum name defined twice
 - an extension number used twice for one extendee
 - an invalid map key type
 - an extension of a scalar or an enum
@@ -278,7 +278,8 @@ built into [src/features.cpp](src/features.cpp).
 | `enum_type` | `OPEN` |
 | `repeated_field_encoding` | `PACKED` |
 | `message_encoding` | `LENGTH_PREFIXED` |
-| `utf8_validation` | `VERIFY`, resolved but not stored in the AST |
+
+`utf8_validation` and `json_format` don't affect decoding, so the schema reader ignores them.
 
 As of protobuf v35, no feature that affects decoding changes its default after 2023. Before adding
 an edition to the known list, check its defaults against this table.

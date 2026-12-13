@@ -25,17 +25,9 @@ struct ResolvedFeatures {
     RepeatedEncoding repeated_field_encoding = RepeatedEncoding::Packed;
 };
 
-// The editions this decoder knows the decode-relevant feature defaults for. THE list -- an edition
-// absent from it is rejected rather than decoded by these defaults, because a later edition may
-// change one and applying today's rules to it would decode the schema wrongly, and silently.
-//
-// A released protoc rejects an unknown edition too, so no schema one accepts TODAY lands here. That
-// is a fact about protoc's current set, not an invariant: `descriptor.proto` already declares
-// EDITION_2026, and the day it ships, schemas using it arrive here and are refused until this list
-// grows. Growing it means checking that edition's defaults against the table in architecture.md, not
-// appending a string -- though as of protobuf v35 none of the five decode-relevant features carries
-// an `edition_defaults` entry above EDITION_2023, so 2024 and 2026 both still resolve to the 2023
-// values.
+// The editions whose defaults edition_defaults() returns; resolve_features refuses any other.
+// Before adding one, check its defaults against the table in architecture.md (Presence, encoding
+// and enum openness).
 constexpr std::array<std::string_view, 2> kKnownEditions = {"2023", "2024"};
 
 bool is_known_edition(std::string_view edition) {
@@ -83,7 +75,7 @@ void apply_one_feature(const std::string& name, const std::string& value, Resolv
 void apply_aggregate_features(const MessageLiteral& literal, ResolvedFeatures& out) {
     for (const MessageLiteralField& field : literal.fields) {
         if (field.name_kind != MessageFieldNameKind::Simple) {
-            continue;  // extension / Any sub-features (e.g. (pb.cpp).x) are not decode-relevant
+            continue;  // extension and Any fields, such as [pb.cpp], don't affect decoding
         }
         if (const auto* value = std::get_if<Identifier>(&field.value.value)) {
             apply_one_feature(field.name, value->name, out);
@@ -120,9 +112,9 @@ void resolve_field(FieldNode& field, ResolvedFeatures scope, bool is_oneof_membe
     if (!field.is_group) {
         field.message_encoding = scope.message_encoding;
     }
-    // Every repeated field but string/bytes takes the resolved feature: the type kind isn't known
-    // yet (type unresolved), so a user type takes it too, and the type-resolution pass puts message
-    // types back to Expanded while an enum keeps it.
+    // Every repeated field but string and bytes takes the feature. The type kind isn't known yet,
+    // so a message-typed field takes it too, and type resolution puts it back to Expanded; an enum
+    // keeps it.
     if (field.is_repeated && field.type_name != "string" && field.type_name != "bytes") {
         field.repeated_encoding = scope.repeated_field_encoding;
     }
@@ -131,13 +123,12 @@ void resolve_field(FieldNode& field, ResolvedFeatures scope, bool is_oneof_membe
 void resolve_enum(EnumNode& node, ResolvedFeatures scope) {
     apply_features(node.options, scope);
     node.openness = scope.enum_type;
-    // The chain stops here: enum VALUES carry no decode-relevant feature (no FeatureSet field
-    // targets ENUM_ENTRY), so node.values are intentionally not walked.
+    // No feature on an enum value affects decoding, so node.values isn't walked.
 }
 
 void resolve_extend(ExtendNode& node, ResolvedFeatures scope) {
-    // No extend-level options to apply: ExtensionElement admits only fields and groups, so the
-    // scope reaching the fields is the enclosing file's or message's unchanged.
+    // An extend block has no options (ExtensionElement admits only fields and groups), so its
+    // fields get the enclosing file's or message's scope unchanged.
     for (auto& field : node.fields) {
         resolve_field(field, scope, /*is_oneof_member=*/false);
     }
@@ -164,19 +155,17 @@ void resolve_message(MessageNode& message, ResolvedFeatures scope) {
     for (auto& extend : message.extends) {
         resolve_extend(extend, scope);
     }
-    // map_fields are intentionally skipped: MapFieldNode carries no presence/encoding fields to
-    // write back (the entry message is synthesized downstream by codegen).
+    // map_fields aren't walked: MapFieldNode has no presence or encoding to set, and the
+    // generators build the entry message themselves.
 }
 
 }  // namespace
 
 Result<std::monostate> resolve_features(FileNode& file) {
     if (file.syntax_level != SyntaxLevel::Edition) {
-        return std::monostate{};  // proto2/proto3 presence/openness/encoding fixed at parse time
+        return std::monostate{};  // proto2 and proto3 keep what the parser set
     }
     if (!is_known_edition(file.edition)) {
-        // A later edition may change a feature default, so decoding it by known defaults could be
-        // silently wrong.
         std::string known;
         for (const std::string_view name : kKnownEditions) {
             if (!known.empty()) {
@@ -186,8 +175,7 @@ Result<std::monostate> resolve_features(FileNode& file) {
             known += name;
             known += "'";
         }
-        // Cross-file form: an unknown edition can arrive in an IMPORT, so the diagnostic has to name
-        // which file it came from, not only the offset.
+        // The edition may be in an import, so the error carries the file's source with the offset.
         Error error{file.source, file.edition_offset, "unknown edition '" + file.edition + "'"};
         error.note = Note{{}, 0, "use edition " + known};
         return error;
@@ -208,8 +196,8 @@ Result<std::monostate> resolve_features(FileNode& file) {
 
 Result<std::monostate> resolve_features(ResolvedFileSet& file_set) {
     for (auto& file : file_set.files) {
-        // The set is in dependency order, so an unknown edition in an IMPORT is reported before the
-        // importer is resolved against defaults that may not apply to it.
+        // Each file resolves against its own edition. With several unknown ones, the error names
+        // the first in dependency order.
         if (auto resolved = resolve_features(file); !resolved) {
             return std::move(resolved).error();
         }

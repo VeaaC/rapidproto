@@ -26,11 +26,10 @@ const OptionValue* find_option(const std::vector<Option>& options, std::string_v
 }
 
 void interpret_field(FieldNode& field) {
-    // [packed = true/false] overrides the syntax-default repeated encoding, on the packable types:
-    // packable scalars (scalar.hpp's is_packable_scalar, which excludes string/bytes) and enums.
-    // This pass runs after type resolution, so is_enum_type is known. A user type shadowing a
-    // scalar name never matches the scalar predicate, mirroring resolve_field's scalar-first order.
-    // true/false are retained as identifiers since the parser does not interpret bools.
+    // [packed = true|false] overrides the repeated encoding of packable scalars (is_packable_scalar
+    // leaves out string and bytes) and of enums, which type resolution has marked by now. An
+    // unqualified scalar name is always the scalar, as in resolve_field. The parser keeps true and
+    // false as identifiers.
     if (field.is_repeated && (is_packable_scalar(field.type_name) || field.is_enum_type)) {
         if (const OptionValue* packed = find_option(field.options, "packed")) {
             if (const auto* value = std::get_if<Identifier>(&packed->value)) {
@@ -42,19 +41,15 @@ void interpret_field(FieldNode& field) {
             }
         }
     }
-    // proto2 [default = X] -> typed default_value (kept as the parsed text-format value).
+    // [default = X] in any syntax, kept as parsed (see FieldNode::default_value).
     if (const OptionValue* value = find_option(field.options, "default")) {
         field.default_value = *value;
     }
 }
 
-// A MessageSet is a proto1-era container that holds ONLY extensions, encoded as repeated groups in
-// field 1 rather than as ordinary tagged fields. We do not decode extensions at all (see the
-// `extend` non-goal in architecture.md), so its contents are unreadable to us either way -- but the
-// encoding is still well-formed, so the generated decoder skips it as unknown fields exactly like
-// any other extension, and a TRUNCATED group is still rejected. Warn rather than reject: refusing
-// the option fails the whole FILE, which punishes every unrelated message in it (protobuf's own
-// proto2 conformance schema has ~200 that decode perfectly).
+// A MessageSet holds only extensions, so the generated decoders read all of it as unknown fields.
+// The option gets a warning because an error would fail the whole file, every other message in it
+// included. tests/test_interpret.cpp pins the warning.
 bool declares_message_set(const MessageNode& message) {
     const OptionValue* option = find_option(message.options, "message_set_wire_format");
     if (option == nullptr) {

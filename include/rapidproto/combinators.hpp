@@ -1,23 +1,18 @@
 #pragma once
 
-// Parser combinators (header-only).
+// Parser combinators.
 //
-// A *parser* is any callable  Range<I> -> Result<Parsed<O, I>>.
-//   - On success it returns the produced value O plus the unconsumed remainder
-//     (a subspan of the input).
-//   - On failure it returns an Error whose byte_offset is the failure position
-//     measured RELATIVE TO THE INPUT RANGE the parser was given. For Range<char>
-//     that is the byte offset; sequential combinators (seq, preceded, delimited,
-//     separated_list) lift a child's relative offset by the amount already
-//     consumed, so the offset reported by the outermost parser is relative to the
-//     buffer it was handed — i.e. absolute when invoked on the whole source.
+// A parser is any callable Range<I> -> Result<Parsed<O, I>>. On success it returns the value it
+// produced and the unconsumed rest of its input, a subspan of it. On failure it returns an Error
+// whose byte_offset is relative to the range the parser was given. The combinators that consume
+// before running a child (seq, preceded, delimited, separated_list, many) add what they consumed,
+// so the outermost parser's offset is relative to its own input, which makes it absolute when that
+// input is the whole source.
 //
-// (For the token parser the element offset is a token index, not a byte offset;
-// mapping it back to a source byte offset is handled by the import resolver.)
+// Over Range<Token> the offsets count tokens; the import resolver maps them to byte offsets.
 //
-// Most combinators return a generic lambda templated on the input range, so they
-// work for both Range<char> (lexer) and Range<Token> (parser). `tag` and
-// `take_until` are char-specific (they match character subsequences).
+// Most combinators return a generic lambda, so they work over both Range<char> (lexer) and
+// Range<Token> (parser). `tag` and `take_until` match character sequences and are char-only.
 
 #include <cstddef>
 #include <optional>
@@ -74,9 +69,9 @@ R seq_run(Range<I> rest, std::size_t base, Acc acc, const P0& p0, const Ps&... p
     }
 }
 
-// alt: return the first success, else the error from the branch that got farthest
-// (largest byte_offset). All branches see the same input, so offsets compare
-// directly; ties favor the earlier branch (its message is usually the "primary").
+// alt: return the first success, else the error from the branch that got farthest (largest
+// byte_offset). All branches see the same input, so offsets compare directly; a tie goes to the
+// earlier branch, whose message is usually the more useful one.
 template <typename R, typename I, typename P0, typename... Ps>
 R alt_run(Range<I> in, const P0& p0, const Ps&... ps) {
     R r = p0(in);
@@ -178,10 +173,9 @@ auto take_till(Pred pred) {
     };
 }
 
-// Consume up to (not including) the first occurrence of `needle`; produce the
-// span before it. Fails if `needle` is absent — and (unlike the other primitives,
-// which report offset 0 on failure) reports the failure at in.size(), since the
-// needle is "missing at the end of the input". (char-only)
+// Consume up to the first occurrence of `needle`, not including it; produce the span before it.
+// If `needle` is absent it fails at in.size(), where the needle is missing, while the other
+// primitives fail at offset 0. (char-only)
 inline auto take_until(std::string_view needle) {
     return [needle](Range<char> in) -> Result<Parsed<Range<char>, char>> {
         using Ok = Parsed<Range<char>, char>;
@@ -222,10 +216,10 @@ auto seq(Ps... ps) {
     };
 }
 
-// Commit: mark a parser's failure as fatal so the backtracking combinators
-// (alt/many/opt/separated_list) propagate it instead of swallowing it. Use
-// it once a construct is unambiguously entered (e.g. after an opening quote) so a
-// later failure becomes a precise, propagating error rather than a silent backtrack.
+// Commit: mark a parser's failure as fatal, so the backtracking combinators (alt, many, opt,
+// separated_list) propagate it instead of trying something else. Use it once a construct is
+// unambiguously entered, such as after a declaration's name or "=", so a later failure is reported
+// where it happened.
 template <typename P>
 auto cut(P p) {
     return [p](auto in) {
@@ -257,8 +251,8 @@ auto opt(P p) {
     };
 }
 
-// 0+ repetitions; produces a vector<O>. Guards against a sub-parser that succeeds
-// without consuming input (which would loop forever).
+// 0+ repetitions; produces a vector<O>. A sub-parser that succeeds without consuming input would
+// loop forever, so it fails the whole many() with an error instead.
 template <typename P>
 auto many(const P& p) {
     return [p](auto in) {
@@ -423,7 +417,7 @@ auto separated_list(Item item, Sep sep) {
             auto it = item(s.value().remaining);
             if (!it) {
                 if (!it.error().fatal && sadv == 0) {
-                    break;  // zero-width separator: nothing truly separated us — stop here
+                    break;  // a zero-width separator separated nothing, so stop here
                 }
                 // committed failure, or a real separator with no item following it
                 Error e = std::move(it.error());

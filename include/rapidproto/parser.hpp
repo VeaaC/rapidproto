@@ -1,12 +1,10 @@
 #pragma once
 
-// The schema parser: token stream -> AST. Built on the same Range/Result/Parsed
-// combinators as the lexer (now over Range<Token>), with concrete recursive-descent
-// functions at the recursive grammar points (per the protobuf.com grammar).
-//
-// It implements the full schema grammar (file, message, field, enum, oneof, map,
-// options, literals). Error offsets are token indices into the input range; the import
-// resolver maps them back to source byte offsets via Token::byte_offset.
+// The schema parser: token stream to AST, built from the same combinators as the lexer, over
+// Range<Token>. It follows the protobuf.com grammar for files, messages, fields, enums, oneofs,
+// maps, extends, options and literals; a service is skipped as a balanced brace block. Error
+// offsets are token indices into the input range, and the import resolver maps them to byte
+// offsets through Token::byte_offset.
 
 #include <vector>
 
@@ -17,8 +15,8 @@
 
 namespace rapidproto {
 
-// Threaded through the declaration parsers: the syntax level drives presence/enum
-// openness normalization (editions are refined later by the feature pass).
+// Passed to the declaration parsers: the syntax level sets each field's presence and repeated
+// encoding and each enum's openness. The feature pass refines editions files later.
 struct ParseContext {
     SyntaxLevel syntax_level = SyntaxLevel::Proto2;  // absent syntax/edition decl => proto2
 };
@@ -36,17 +34,17 @@ Result<Parsed<std::vector<Option>, Token>> parse_compact_options(Range<Token> in
 Result<Parsed<EnumNode, Token>> parse_enum(Range<Token> in, const ParseContext& ctx);
 
 // FieldDecl = [ "required"|"optional"|"repeated" ] TypeName ident "=" intLit [CompactOptions] ";"
-// Presence/repeated-encoding are normalized from `ctx`; proto3 message-typed presence is finalized
-// later by the type-resolution pass, editions presence/encoding by the feature pass.
+// Presence and repeated encoding come from `ctx`. Type resolution corrects them for message
+// fields, and the feature pass sets them for editions.
 Result<Parsed<FieldNode, Token>> parse_field(Range<Token> in, const ParseContext& ctx);
 
 // MapFieldDecl = "map" "<" KeyType "," TypeName ">" ident "=" intLit [CompactOptions] ";"
 Result<Parsed<MapFieldNode, Token>> parse_map_field(Range<Token> in);
 
-// MessageDecl = [ "export"|"local" ] "message" ident "{" { MessageElement } "}". Nested messages,
-// groups (synthesized as a nested message + an is_group field), extend, and extension ranges are
-// all handled within the body -- including a group inside a oneof, whose synthesized message hoists
-// to this message because a oneof is not a scope.
+// MessageDecl = [ "export"|"local" ] "message" ident "{" { MessageElement } "}". The body's nested
+// messages, groups (a nested message plus an is_group field), extends and extension ranges are read
+// with it. A group's message becomes a nested message of this one, even when the group is declared
+// in a oneof or an extend.
 Result<Parsed<MessageNode, Token>> parse_message(Range<Token> in, const ParseContext& ctx);
 
 // File = [ SyntaxDecl ] { FileElement }. The top-level entry point: determines the syntax level
