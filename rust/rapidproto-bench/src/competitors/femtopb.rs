@@ -1,32 +1,31 @@
-//! femtopb arm -- the no-alloc BORROWED peer, the nearest ecosystem analog to our arena-of-borrowed-
-//! views. Generated types borrow strings as `&'a str`, inline singular sub-messages as `Option<T>`,
-//! and decode repeated/packed fields LAZILY: `Repeated<'a, T, _>` / `Packed<'a, T, _>` are iterators
-//! that decode each element on demand (no backing `Vec`), yielding `Result<T>`. The checksum walk
-//! reads every element, so that lazy work is forced, not skipped.
+//! femtopb arm: a decoder that borrows and doesn't allocate, the nearest ecosystem match for an
+//! arena whose messages borrow from the input. Generated types borrow strings as `&'a str`, store
+//! singular sub-messages inline as `Option<T>`, and decode repeated and packed fields lazily:
+//! `Repeated<'a, T, _>` and `Packed<'a, T, _>` are iterators that decode each element on demand (no
+//! backing `Vec`), yielding `Result<T>`. The checksum walk reads every element, so the lazy work
+//! runs.
 //!
-//! Unlike quick-protobuf, femtopb's packed fixed-width path is SOUND: `Packed<f64>` decodes each
-//! `double` per element (no `slice::from_raw_parts` over the unaligned input), so there is no
-//! misaligned-slice UB -- this arm runs and is tested in debug like the others, and carries no `‡`.
-//! Enums are open: `EnumValue<Kind>::to_raw()` returns the raw i32 for both known and unknown values,
-//! so no open-enum value is lost.
+//! Unlike quick-protobuf, femtopb's packed fixed-width path is sound: `Packed<f64>` decodes each
+//! `double` per element (no `slice::from_raw_parts` over the unaligned input), so this arm runs and
+//! is tested in debug like the others and carries no `‡`. Enums are open:
+//! `EnumValue<Kind>::to_raw()` returns the raw i32 for known and unknown values alike.
 //!
-//! FEATURE GAP: femtopb does NOT support proto3 `map` fields -- its codegen emits a `compile_error!`.
-//! The only map in the schema is `Person.counters`, so `build.rs` strips that field before running
-//! femtopb-build (so the rest of the schema compiles), and the femtopb arm reports `dataset` (the only
-//! scenario using `Person`) as UNSUPPORTED -- `dataset()` returns `Arm::unsupported`, so the gap is
-//! listed and flagged in the table rather than silently skipped. The other scenarios have no maps
-//! and are decoded normally.
+//! femtopb doesn't support `map` fields; its codegen emits a `compile_error!` for them. The
+//! schema's only map is `Person.counters`, so `build.rs` strips that field before running
+//! femtopb-build, and this arm reports `dataset` (the only scenario using `Person`) as unsupported:
+//! `dataset()` returns `Arm::unsupported`, so the table lists and flags the gap. The other
+//! scenarios have no maps and decode normally.
 //!
-//! Decode entry is `M::decode(bytes)` (the top-level, non-length-delimited read).
+//! The decode entry point is `M::decode(bytes)`, the top-level read with no length prefix.
 
 use ::femtopb::Message;
 
 use crate::Arm;
 
-/// femtopb's generated decoders for `bench.proto` (rendered by `build.rs` via femtopb-build's pure
-/// parser; a flat prost-style module -> items at the top level, included directly). `dead_code` is
-/// allowed because the `dataset`-family types (`Dataset`/`Person`/`Address`/`Attribute`) are generated
-/// but unused -- the femtopb arm skips the `dataset` scenario (its `map` field is unsupported).
+/// femtopb's generated decoders for `bench.proto` (rendered by `build.rs` with femtopb-build's pure
+/// parser; a flat prost-style module, so the items sit at the top level, included directly).
+/// `dead_code` is allowed because the `dataset` types (`Dataset`, `Person`, `Address`, `Attribute`)
+/// are generated but unused: this arm doesn't decode `dataset`.
 #[allow(dead_code)]
 pub mod pb {
     include!(concat!(env!("OUT_DIR"), "/femtopb_gen/bench.rs"));
@@ -36,8 +35,7 @@ fn decode<'a, M: Message<'a>>(bytes: &'a [u8]) -> M {
     M::decode(bytes).expect("femtopb accepts the payload")
 }
 
-// femtopb cannot decode `dataset`: `Person` has a `map` field (`counters`) and femtopb rejects maps,
-// so this arm is UNSUPPORTED for that scenario -- listed and flagged in the table, not dropped.
+// No `dataset`: `Person.counters` is a map (see the module docs).
 pub fn dataset() -> Arm {
     Arm::unsupported("femtopb", "no map<> support")
 }
@@ -66,10 +64,10 @@ pub fn particleset() -> Arm {
     })
 }
 
-// Each lazy element is a `Result` (decode can fail mid-walk) and is reached via `.iter()` (only the
-// owning `Packed`/`Repeated` and `.iter()` are iterable, not `&field`). The shared payloads are
-// well-formed, so `expect` is the agreement-gate contract -- a decode error would be a real mismatch,
-// not silently dropped.
+// Each lazy element is a `Result` (decode can fail mid-walk) and is reached through `.iter()` (the
+// owning `Packed`/`Repeated` and `.iter()` are iterable, `&field` isn't). The shared payloads are
+// well-formed, so `expect` holds the agreement gate's contract: a decode error is a real mismatch
+// and panics instead of being dropped.
 fn checksum_bigset(bs: &pb::BigSet) -> u64 {
     bs.items.iter().fold(0u64, |sum, it| {
         sum.wrapping_add(checksum_big(&it.expect("femtopb decodes BigSet.items")))

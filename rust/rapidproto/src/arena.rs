@@ -1,20 +1,17 @@
-//! A chunked bump arena with one allocation API with and without `alloc`.
+//! A chunked bump arena with the same allocation API with and without `alloc`.
 //!
-//! The same [`Arena`] type serves:
-//!   - **no allocator** (embedded): the caller provides the first chunk via
-//!     [`Arena::with_buffer`]; there is no growth, so exhausting the chunk returns
-//!     `Err(ArenaExhausted)`.
-//!   - **`alloc`**: the same, plus geometric heap growth once a chunk fills (chunk
-//!     sizes double up to a cap). [`Arena::reset`] rewinds for reuse and **keeps** the chunks, so
-//!     the next decode allocates nothing until it exceeds what is already held.
+//! Without an allocator, the buffer given to [`Arena::with_buffer`] is the only chunk, and once it
+//! is full an allocation returns `Err(ArenaExhausted)`. With `alloc` the arena also grows on the
+//! heap when a chunk fills, doubling the chunk size up to `MAX_CHUNK`. [`Arena::reset`] keeps the
+//! chunks, so the next decode allocates nothing until it needs more than the arena holds.
 //!
-//! [`Arena::alloc_bytes`] is identical in every tier and **never panics** — a failed host
-//! allocation, or hitting [`set_capacity_limit`](Arena::set_capacity_limit), becomes `Err`, not an
-//! abort. The hot path is a pointer bump; growth touches the chunk list.
+//! [`Arena::alloc_bytes`] never panics, in either configuration: a failed host allocation or the
+//! [capacity limit](Arena::set_capacity_limit) becomes an `Err`. The hot path is a pointer bump;
+//! only growth touches the chunk list.
 //!
-//! The bump path does its padding and bounds arithmetic on `pointer::addr` and forms pointers only
-//! with `pointer::add`, with no integer-to-pointer casts, so it is sound under Miri's
-//! strict-provenance model.
+//! Padding and bounds arithmetic use `pointer::addr`, and every pointer is derived from a chunk's
+//! own pointer (`add`, `wrapping_add`, `sub`) or is `NonNull::dangling`, never cast from an
+//! integer, so the arena is sound under Miri's strict-provenance model.
 
 use core::cell::Cell;
 use core::fmt;
@@ -28,8 +25,10 @@ use core::cell::RefCell;
 #[cfg(feature = "alloc")]
 use core::mem::MaybeUninit;
 
-/// The maximum alignment the arena guarantees for a chunk's usable region. Every generated type's
-/// alignment is at most this (protobuf scalars top out at 8). Matches C++'s `alignof(max_align_t)`.
+/// The alignment of each chunk's usable region; `alloc_bytes` pads for a larger `align`. Every
+/// generated type's alignment is at most this (protobuf scalars top out at 8). `with_buffer`
+/// ignores a buffer of this size or smaller, and its docs say 16 bytes, so a change here must
+/// update them.
 const MAX_ALIGN: usize = 16;
 
 #[cfg(feature = "alloc")]
@@ -39,19 +38,19 @@ const DEFAULT_CHUNK: usize = 4096;
 #[cfg(feature = "alloc")]
 const MAX_CHUNK: usize = 96 * 1024;
 
-/// Returned when the arena cannot satisfy an allocation: in the no-allocator tier when the seed
-/// chunk is full, or with `alloc` when the capacity limit is hit or the host allocator
-/// itself fails. Never a panic.
+/// The error of a failed arena allocation, which the arena returns instead of panicking. Without
+/// `alloc` it means the seed chunk is full; with `alloc`, that the capacity limit was reached or
+/// the host allocator failed. A request no arena can serve also gets it: an `align` that isn't a
+/// power of two, an array of zero elements, or a size that overflows.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct ArenaExhausted;
 
-/// One chunk's usable byte range. `storage` is the owning heap block, freed in `Arena`'s `Drop` as
-/// the `Box<[MaybeUninit<u8>]>` it is laid out as; it is `None` for the caller-seeded buffer, which
-/// the arena never frees.
+/// One chunk's usable byte range. `storage` is the heap block the chunk owns, which `Arena`'s
+/// `Drop` frees as the `Box<[MaybeUninit<u8>]>` whose layout it was allocated with. It is `None`
+/// for the caller's seed buffer, which the arena never frees.
 ///
-/// The storage is kept as a raw pointer, not a live `Box`: a pointer derived from a `Box` is
-/// invalidated under Stacked Borrows once the `Box` is moved (e.g. when the `Vec` reallocates),
-/// whereas a raw pointer owns the allocation and survives moves.
+/// `storage` is a raw pointer because Stacked Borrows invalidates the pointers derived from a
+/// `Box` when the `Box` moves, as it would when the chunk list reallocates.
 #[cfg(feature = "alloc")]
 struct Chunk {
     storage: Option<NonNull<[MaybeUninit<u8>]>>,
@@ -59,8 +58,8 @@ struct Chunk {
     limit: NonNull<u8>,
 }
 
-/// The chunk list, as in the C++ arena: chunk 0 inline, so a seeded arena that never grows, and a
-/// heap arena with one chunk, allocate no list.
+/// The chunk list. Chunk 0 is stored inline, so a seeded arena that never grows and a heap arena
+/// with one chunk allocate no list.
 #[cfg(feature = "alloc")]
 struct Grow {
     head: Option<Chunk>, // chunk 0: the seed, or the first grown chunk
@@ -100,17 +99,17 @@ pub struct Arena<'buf> {
     reserved: Cell<usize>,
     #[cfg(feature = "alloc")]
     grow: RefCell<Grow>,
-    // In the no-allocator tier the seed is the only region; remember it to rewind on reset.
+    // Without `alloc` the seed is the only region; remember it to rewind on reset.
     #[cfg(not(feature = "alloc"))]
     seed: Cell<Option<(NonNull<u8>, NonNull<u8>)>>,
     _marker: PhantomData<&'buf mut [u8]>,
 }
 
-// SAFETY: the raw pointers make `Arena` `!Send` by default, but they point only into memory the arena
-// owns (its heap chunks) or holds a `&'buf mut` borrow of (the seed buffer), which moves with it.
-// Moving the arena while something borrows it does not compile, and it keeps no thread-local state, so
-// a move to another thread is like any other move. It stays `!Sync`: the bump pointer is a plain
-// `Cell`, so two threads allocating through `&Arena` at once would race.
+// SAFETY: the raw pointers make `Arena` `!Send` by default, but they point only into memory the
+// arena owns (its heap chunks) or holds a `&'buf mut` borrow of (the seed buffer), which moves with
+// it. Moving the arena while something borrows it doesn't compile, and it keeps no thread-local
+// state, so a move to another thread is like any other move. It stays `!Sync`: the bump pointer is
+// a plain `Cell`, so two threads allocating through `&Arena` at once would race.
 unsafe impl Send for Arena<'_> {}
 
 /// The padding from `addr` up to the next multiple of `align`, which must be a power of two.
@@ -120,9 +119,9 @@ fn align_pad(addr: usize, align: usize) -> usize {
     addr.wrapping_neg() & (align - 1)
 }
 
-// Compute the usable, MAX_ALIGN-aligned sub-range of `[base, base+len)`. Returns `None` if the
-// buffer is too small to carry an aligned region. `pad < len`, so both pointers stay within (or one
-// past) the block and neither is null.
+/// Returns the `MAX_ALIGN`-aligned usable part of `[base, base + len)`, or `None` if no byte is
+/// left after aligning the start. `pad < len`, so both pointers stay within or one past the block,
+/// and neither is null.
 fn aligned_region(base: *mut u8, len: usize) -> Option<(NonNull<u8>, NonNull<u8>)> {
     let pad = align_pad(base.addr(), MAX_ALIGN);
     if pad >= len {
@@ -173,12 +172,11 @@ impl<'buf> Arena<'buf> {
         }
     }
 
-    /// The single allocation primitive: `bytes` aligned to `align` (which must be a power of two).
-    /// Identical signature in all tiers; **never panics** — a non-power-of-two `align` is rejected
-    /// with `Err` rather than aborting (generated code only ever passes `align_of`).
-    // `#[inline(always)]`: every decoded sub-message and array allocates here, so the bump fast path
-    // inlines into the decoder (with `align` a constant there, the checks fold); a grow takes the cold
-    // out-of-line slow path. The C++ decoder inlines its bump too, through `RP_FLATTEN`.
+    /// Allocates `bytes` aligned to `align`. Every arena allocation goes through here. It never
+    /// panics: an `align` that isn't a power of two gets `Err`, like a full arena. `pub` only for
+    /// tests/host_allocator.rs; generated code allocates through `emplace` and `DecodeVec`.
+    // `#[inline(always)]`: every decoded sub-message and array allocates here, so the bump inlines
+    // into the decoder, where `align` is a constant and the checks fold. Growth stays out of line.
     #[doc(hidden)]
     #[inline(always)]
     pub fn alloc_bytes(&self, bytes: usize, align: usize) -> Result<NonNull<u8>, ArenaExhausted> {
@@ -191,21 +189,16 @@ impl<'buf> Arena<'buf> {
         self.allocate_slow(bytes, align)
     }
 
-    /// Allocate a `T` slot and decode into it **in place** -- no by-value construct-then-copy. `f`
-    /// initializes the slot (a generated `rp_decode_into` writing each field straight into it); the
-    /// `&mut T` is returned only if `f` succeeds. On `Err` the slot is abandoned, never read (the
-    /// arena never frees, so the reserved bytes are simply unused). This is the Rust equivalent of the
-    /// C++ decoder allocating the slot then `rp_decode_into(*slot, ...)`.
+    /// Allocates a `T` and decodes into it in place instead of building it by value and copying it.
+    /// `f` initializes the slot (a generated `rp_decode_into` writes each field straight into it),
+    /// and the `&mut T` is returned only if `f` succeeds. On `Err` the slot is abandoned and never
+    /// read; the arena doesn't free, so its bytes stay unused until a reset.
     #[doc(hidden)]
     #[allow(clippy::mut_from_ref)]
-    // `#[inline(always)]`: the closure captures the sub-message payload slice (and arena/depth) by
-    // reference, so an out-of-line `emplace` would pass that environment by pointer and pin the 16-byte
-    // `&[u8]` to memory. Inlining keeps the payload in registers (the C++ by-value shape) and lets the
-    // optimizer fold the element decode into the caller. Both help sub-message-heavy decodes (~15-18%):
-    // on a message with many scalar fields plus sub-messages (bench `records`) it removes a large
-    // store-forward stall -- the pinned slice was reloaded by a wide load that could not forward from the
-    // narrower stores that wrote it; on a small leaf sub-message (bench `particles`) the win is instead
-    // the lower instruction count from folding the decode in. Flat elsewhere.
+    // `#[inline(always)]`: the closure captures the sub-message's input slice by reference. Out of
+    // line, the 16-byte `&[u8]` would sit in memory and be reloaded by one wide load that can't
+    // forward from the two narrower stores that wrote it, which stalls. Inlined, the slice stays in
+    // registers, and the element decode folds into the caller, which also saves instructions.
     #[inline(always)]
     pub fn emplace<T, E, F>(&self, f: F) -> Result<&mut T, E>
     where
@@ -221,18 +214,18 @@ impl<'buf> Arena<'buf> {
         // else aliases, valid to write for the `Slot`'s (this call's) lifetime.
         let slot = unsafe { crate::decode_slot::Slot::new(p) };
         let _init = f(slot)?;
-        // SAFETY: `f` returned `Init<'id>` of this slot's fresh brand, obtainable only via
-        // `Slot::write` on this slot (unforgeable), so `p` is initialized. The returned `&mut T` is
-        // tied to `&self` (elided), so it cannot outlive the arena -- no use-after-free.
+        // SAFETY: `f` returned an `Init<'id>` with this slot's fresh brand, which only
+        // `Slot::write` on this slot can make, so `*p` is initialized. Nothing else aliases `p`
+        // (above), and the returned `&mut T` borrows `&self`, so it can't outlive the arena.
         Ok(unsafe { &mut *p.as_ptr() })
     }
 
-    /// Reserve **uninitialized** storage for `n` values of `T`, returning a pointer to the first.
-    /// The caller must initialize all `n` before reading. `n == 0` and a count that would overflow
-    /// are rejected with `Err`. (Used by repeated/packed decode to pre-size an array.)
+    /// Reserves uninitialized storage for `n` values of `T` and returns a pointer to the first. The
+    /// caller writes each element before reading it. A zero `n`, or one whose size overflows, gets
+    /// `Err`. `DecodeVec` allocates its arrays here.
     ///
-    /// A zero-sized `T` (e.g. an empty generated message) needs no storage, so any `n > 0` yields a
-    /// valid aligned pointer to a 0-byte region, as for any ZST slice.
+    /// A zero-sized `T` (such as an empty generated message) needs no storage, so any `n > 0`
+    /// yields a valid aligned pointer to a 0-byte region, as for any ZST slice.
     pub(crate) fn alloc_array<T>(&self, n: usize) -> Result<NonNull<T>, ArenaExhausted> {
         let elem = core::mem::size_of::<T>();
         if n == 0 || (elem != 0 && n > usize::MAX / elem) {
@@ -242,22 +235,20 @@ impl<'buf> Arena<'buf> {
         Ok(p.cast::<T>())
     }
 
-    /// Reclaim the unused tail of the **most-recent** allocation, shrinking it from `old_bytes` to
-    /// `new_bytes` (`new_bytes <= old_bytes`). A no-op unless the `old_bytes` block at `ptr` lies in
-    /// the active chunk and ends at the bump cursor.
+    /// Shrinks the most recent allocation from `old_bytes` to `new_bytes`, so the next allocation
+    /// reuses the tail. It does nothing if `new_bytes > old_bytes`, or if the `old_bytes` block at
+    /// `ptr` doesn't lie in the active chunk and end at the bump cursor.
     ///
-    /// Packed decode uses this (through
-    /// [`DecodeVec::shrink_to_fit`](crate::DecodeVec::shrink_to_fit)): pre-size an array to an upper
-    /// bound, fill it (allocating nothing in between), then trim the over-estimate to the exact
-    /// element count.
+    /// Packed decodes use it through
+    /// [`DecodeVec::shrink_to_fit`](crate::DecodeVec::shrink_to_fit): they pre-size an array to an
+    /// upper bound, fill it without allocating anything else, then trim it to the element count.
     ///
     /// # Safety
-    /// `ptr` and `old_bytes` must be the start and the exact size of one allocation from this arena,
-    /// made since the last `reset`.
-    /// When it reclaims, no byte from `ptr + new_bytes` to `ptr + old_bytes` may be used afterwards:
-    /// the next allocation reuses them.
-    // `#[inline]`: every packed fill ends here, and generated decoders instantiate the fill in their
-    // own crate, where an un-hinted call would stay out of line.
+    /// `ptr` and `old_bytes` must be the start and size of one allocation from this arena, made
+    /// since the last `reset`. When it reclaims, no byte from `ptr + new_bytes` to
+    /// `ptr + old_bytes` may be used afterwards: the next allocation reuses them.
+    // `#[inline]`: every packed fill ends here, and generated decoders instantiate the fill in
+    // their own crate, where an un-hinted call would stay out of line.
     #[inline]
     pub(crate) unsafe fn shrink_last(&self, ptr: NonNull<u8>, old_bytes: usize, new_bytes: usize) {
         if new_bytes > old_bytes {
@@ -265,9 +256,9 @@ impl<'buf> Arena<'buf> {
         }
         let cur = self.cur.get();
         let addr = ptr.as_ptr().addr();
-        // Addresses only, never `ptr.add(old_bytes)`: forming that pointer would be out-of-bounds
-        // (hence UB) if `ptr` were not actually the last allocation. The block must lie in the
-        // active chunk: one in an earlier chunk can end where the active one starts.
+        // Plain address compares form no pointer, so a `ptr` or `old_bytes` that breaks the
+        // contract can't create an out-of-bounds one here. A block in an earlier chunk can also
+        // end at `cur` (see `start`), hence the second check.
         if addr + old_bytes == cur.as_ptr().addr() && addr >= self.start.get().as_ptr().addr() {
             // SAFETY: the block is an allocation (the contract), so `ptr + old_bytes` does not
             // wrap; it ends at `cur` and starts at or after `start`, so moving the cursor back by
@@ -322,7 +313,7 @@ impl<'buf> Arena<'buf> {
         self.enter(data, limit);
     }
 
-    /// Make `[data, limit)` the active region.
+    /// Makes `[data, limit)` the active region.
     fn enter(&self, data: NonNull<u8>, limit: NonNull<u8>) {
         self.start.set(data);
         self.cur.set(data);
@@ -333,8 +324,7 @@ impl<'buf> Arena<'buf> {
     #[inline(always)]
     fn try_bump(&self, bytes: usize, align: usize) -> Option<NonNull<u8>> {
         let cur = self.cur.get();
-        // Provenance-clean: `addr()` for the arithmetic, `add()` for the actual pointer. `cur <=
-        // limit` is an invariant, so this never underflows.
+        // `cur <= limit` always holds, so this doesn't underflow.
         let avail = self.limit.get().as_ptr().addr() - cur.as_ptr().addr();
         let pad = align_pad(cur.as_ptr().addr(), align);
         if pad > avail || bytes > avail - pad {
@@ -353,7 +343,7 @@ impl<'buf> Arena<'buf> {
     #[cfg(not(feature = "alloc"))]
     #[cold]
     fn allocate_slow(&self, _bytes: usize, _align: usize) -> Result<NonNull<u8>, ArenaExhausted> {
-        Err(ArenaExhausted) // no allocator → cannot grow; a clean error, never a panic
+        Err(ArenaExhausted)
     }
 
     #[cfg(feature = "alloc")]
@@ -392,14 +382,14 @@ impl<'buf> Arena<'buf> {
         let layout = Layout::array::<MaybeUninit<u8>>(raw).map_err(|_| ArenaExhausted)?;
         let reserved = self.reserved.get();
         if reserved >= g.cap || raw > g.cap - reserved {
-            return Err(ArenaExhausted); // capacity cap reached → treated as OOM
+            return Err(ArenaExhausted); // the capacity limit, reported like a failed allocation
         }
-        // Room in the chunk list first, so the insert below cannot fail after the block is allocated.
+        // Room in the chunk list first, so the insert below can't fail once the block is allocated.
         if g.head.is_some() {
             g.more.try_reserve(1).map_err(|_| ArenaExhausted)?;
         }
-        // The global allocator directly, not `Box::new_uninit_slice`, which aborts when the host is
-        // out of memory: a null here is an `Err`.
+        // The global allocator directly, because `Box::new_uninit_slice` aborts when the host is
+        // out of memory; a null here becomes an `Err`.
         // SAFETY: `layout` is non-zero-sized (`raw > MAX_ALIGN`).
         let base = NonNull::new(unsafe { alloc::alloc::alloc(layout) }).ok_or(ArenaExhausted)?;
         // `raw > MAX_ALIGN`, so the region is never empty.
@@ -430,7 +420,8 @@ impl<'buf> Arena<'buf> {
     }
 }
 
-/// Does `bytes` aligned to `align` fit in `c`'s usable region? Size comparison only (no OOB ptr).
+/// Whether `bytes` aligned to `align` fit in `c`'s usable region. Compares sizes, so it forms no
+/// out-of-bounds pointer.
 #[cfg(feature = "alloc")]
 fn chunk_fits(c: &Chunk, bytes: usize, align: usize) -> bool {
     let data = c.data.as_ptr();
@@ -486,8 +477,8 @@ impl Drop for Arena<'_> {
         for chunk in g.head.take().into_iter().chain(g.more.drain(..)) {
             if let Some(storage) = chunk.storage {
                 // SAFETY: `storage` is a block the global allocator returned for the layout of a
-                // `[MaybeUninit<u8>]` of its length (`grow_chunk`), so it may be freed as that `Box`;
-                // this chunk owns it alone and is taken exactly once.
+                // `[MaybeUninit<u8>]` of its length (`grow_chunk`), so it may be freed as that
+                // `Box`; this chunk owns it alone and is taken once.
                 drop(unsafe { Box::from_raw(storage.as_ptr()) });
             }
         }
@@ -508,8 +499,9 @@ mod tests {
         assert_eq!(p.as_ptr().addr() % align, 0, "mis-aligned allocation");
     }
 
-    // 8-aligned backing so an exact-fit count is deterministic (a bare `[u8; N]` is only
-    // 1-aligned, which Miri enforces). Only the no-allocator exhaustion test uses it.
+    // Aligned to `MAX_ALIGN`, so the arena's region starts at the buffer's start and all eight
+    // 8-byte cells fit; a bare `[u8; N]` is only 1-aligned. Only the no-allocator exhaustion test
+    // uses it.
     #[cfg(not(feature = "alloc"))]
     #[repr(align(16))]
     struct Aligned64([u8; 64]);
@@ -537,8 +529,8 @@ mod tests {
         assert_eq!(format!("{a:?}"), expected);
     }
 
-    // The embedded-tier guarantee: a seed-only arena refuses with a clean error (no panic, no UB)
-    // once full, and never hands out a pointer beyond its seed buffer. Growth is compiled out here.
+    // Without an allocator, a full arena returns `Err` (no panic, no UB) and never hands out a
+    // pointer beyond its seed buffer.
     #[cfg(not(feature = "alloc"))]
     #[test]
     fn no_alloc_exhaustion_is_an_error_not_a_panic() {
@@ -627,7 +619,7 @@ mod tests {
         let a = Arena::with_buffer(&mut buf);
         let p = a.alloc_bytes(32, 1).unwrap();
         // SAFETY: `p` is a 32-byte allocation of `a`; growing reclaims nothing.
-        unsafe { a.shrink_last(p, 32, 48) }; // new > old → no-op
+        unsafe { a.shrink_last(p, 32, 48) }; // new > old: a no-op
         let q = a.alloc_bytes(8, 1).unwrap();
         assert_eq!(q.as_ptr().addr(), p.as_ptr().addr() + 32, "no-op on growth");
         // SAFETY: `q` is an 8-byte allocation of `a`, not used again.
@@ -731,7 +723,7 @@ mod tests {
         a.alloc_bytes(30000, 1).unwrap(); // fits no held successor: a chunk is inserted
         let grown = a.bytes_reserved();
         assert!(grown > before);
-        a.alloc_bytes(grown - before - 30000, 1).unwrap(); // fill the new chunk exactly
+        a.alloc_bytes(grown - before - 30000, 1).unwrap(); // fill the new chunk to its end
         a.alloc_bytes(8000, 1).unwrap();
         a.alloc_bytes(16000, 1).unwrap();
         assert_eq!(
@@ -778,9 +770,9 @@ mod tests {
     #[test]
     fn capacity_limit_makes_growth_fail_cleanly() {
         let a = Arena::new();
-        a.set_capacity_limit(8 * 1024); // small cap
+        a.set_capacity_limit(8 * 1024);
         let mut total = 0usize;
-        // Keep allocating until the cap is hit; must get a clean Err, never a panic/abort.
+        // Allocate until the limit is reached, which must give an `Err`, never a panic or abort.
         let mut hit_cap = false;
         for _ in 0..100_000 {
             match a.alloc_bytes(64, 8) {
@@ -808,7 +800,7 @@ mod tests {
         }
         let reserved_before = a.bytes_reserved();
         assert!(reserved_before > 0);
-        // reset() needs &mut; move out of the shared borrows by reborrowing a local binding.
+        // `reset` needs `&mut`, so move `a` into a mutable binding.
         let mut a = a;
         a.reset();
         assert_eq!(a.bytes_used(), 0);
@@ -830,7 +822,7 @@ mod tests {
 
     #[test]
     fn emplace_initializes_in_place_on_ok_and_abandons_on_err() {
-        // `with_buffer` so this also runs on the no-allocator (`--no-default-features`) Miri tier.
+        // `with_buffer` so this also runs in the no-allocator (`--no-default-features`) Miri job.
         let mut buf = [0u8; 64];
         let a = Arena::with_buffer(&mut buf);
         // Ok: the slot is written in place; `emplace` hands back a `&mut` to the initialized value.
@@ -838,8 +830,8 @@ mod tests {
             .emplace::<u64, ArenaExhausted, _>(|slot| Ok(slot.write(0xABCD)))
             .unwrap();
         assert_eq!(*r, 0xABCD);
-        // Err after a write: the `Init` proof is discarded and `emplace` returns `Err` without forming
-        // a published `&mut T` for the caller. Running clean (incl. under Miri) is the assertion.
+        // Err after a write: the `Init` proof is discarded, and `emplace` returns `Err` without
+        // handing the caller a `&mut T`. Running clean, under Miri too, is the assertion.
         let e = a.emplace::<u64, ArenaExhausted, _>(|slot| {
             slot.write(1);
             Err(ArenaExhausted)
@@ -847,30 +839,30 @@ mod tests {
         assert!(e.is_err());
     }
 
-    // A closure that tries to return `Ok` WITHOUT writing the slot cannot be written: there is no way
-    // to obtain the `Init<'id>` proof except `Slot::write`, so the forge that broke the earlier
-    // `-> &mut T` witness (returning a leaked/foreign reference) is a compile error now. That guarantee
-    // is pinned by a `compile_fail` doctest on `decode_slot::Init`.
+    // A closure can't return `Ok` without writing the slot, because only `Slot::write` makes the
+    // `Init<'id>` it must return. The `compile_fail` doctest on `decode_slot::Init` pins this.
 
     #[test]
     fn emplace_handles_a_zero_sized_type() {
-        // A ZST message (empty / marker-only) goes through `alloc_bytes(0, _)`; emplacing it must be
-        // sound (exercises the 0-byte-alloc + uninit-slot write path under Miri).
-        let mut buf = [0u8; 8];
+        // A ZST message (an empty one) goes through `alloc_bytes(0, _)`, here from a cursor inside
+        // the buffer. Miri checks the 0-byte allocation and the write through the uninit slot.
+        let mut buf = [0u8; 64];
+        let storage = buf.as_ptr_range();
         let a = Arena::with_buffer(&mut buf);
         let r = a
             .emplace::<(), ArenaExhausted, _>(|slot| Ok(slot.write(())))
             .unwrap();
         assert_eq!(*r, ());
+        assert!(storage.contains(&core::ptr::from_ref(r).cast::<u8>()));
     }
 
     #[cfg(feature = "alloc")]
     #[test]
     fn emplace_handles_a_zero_sized_type_from_a_dangling_cursor() {
-        // A fresh heap arena serves a 0-byte (ZST) alloc straight off the dangling bump cursor
-        // (`try_bump` returns `cur` with nothing allocated yet). Minting a `Slot` over that aligned,
-        // non-null-but-dangling pointer and writing a ZST through it must be sound -- the `with_buffer`
-        // case above can't reach this path (its cursor points into real storage). Miri is the check.
+        // A fresh heap arena serves a 0-byte allocation straight from its dangling cursor
+        // (`try_bump` returns `cur` before any chunk exists). Writing a ZST through a `Slot` over
+        // that aligned, non-null, dangling pointer must be sound; the `with_buffer` test above
+        // starts from a cursor in real storage. Miri is the check.
         let a = Arena::new();
         let r = a
             .emplace::<(), ArenaExhausted, _>(|slot| Ok(slot.write(())))
@@ -889,7 +881,7 @@ mod tests {
         assert!(e.is_err());
     }
 
-    // A heap arena that grew, moved to another thread, then reset and reused there and dropped there.
+    // A heap arena that grew, moved to another thread, then reset, reused and dropped there.
     #[cfg(feature = "alloc")]
     #[test]
     fn a_grown_arena_moves_to_another_thread() {

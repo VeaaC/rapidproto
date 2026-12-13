@@ -1,17 +1,18 @@
 //! The osmstat fixture test, over the committed `testdata/mini.osm.pbf`:
 //!
-//! 1. the file decodes, and every combination of model (arena or stream) and execution (parallel or
-//!    sequential) prints byte-identical stdout, so all four agree on what the file contains;
+//! 1. the file decodes, and every combination of decoder (arena or streaming) and execution
+//!    (parallel or sequential) prints byte-identical stdout, so all four agree on what the file
+//!    contains;
 //! 2. that output equals the golden below;
-//! 3. a truncated file makes osmstat exit nonzero in both models (a framing error must not pass as
-//!    success), with one `osmstat:` line on stderr;
+//! 3. a truncated file makes osmstat exit nonzero with both decoders (a framing error must not pass
+//!    as success), with one `osmstat:` line on stderr;
 //! 4. bad arguments print the usage line and exit 2;
 //! 5. a malformed data block gives one line naming where its Blob starts, in every combination.
 
 use std::path::PathBuf;
 use std::process::Command;
 
-// Hand-derived from what testdata/make_fixture.py encodes (the generator for the committed fixture).
+// Hand-derived from what testdata/make_fixture.py, the committed fixture's generator, encodes.
 const GOLDEN: &str = "\
 blocks           2
 nodes            4 (dense 3, plain 1)
@@ -43,9 +44,9 @@ fn golden_and_modes_agree() {
     let fix = fixture();
     let fix = fix.to_str().unwrap();
 
-    // Every model x execution combination must succeed and print the same bytes as the golden -- so
-    // the arena and streaming decoders are cross-checked against each other and against a fixed
-    // expectation, under both the parallel and the single-thread path.
+    // Every decoder x execution combination must succeed and print the same bytes as the golden, so
+    // the arena and streaming decoders are checked against each other and against a fixed
+    // expectation, on both the parallel and the single-thread path.
     for args in [
         vec![fix],
         vec!["--sequential", fix],
@@ -107,8 +108,8 @@ fn bad_arguments_print_the_usage_line() {
 #[test]
 fn bad_block_names_its_blob() {
     let mut bytes = std::fs::read(fixture()).expect("read fixture");
-    // Byte 311 is the first tag (field 1, length-delimited) of the raw block's PrimitiveBlock, whose
-    // Blob starts at 309. Wire type 7 makes it invalid.
+    // Byte 311 is the first tag (field 1, length-delimited) of the raw block's PrimitiveBlock,
+    // whose Blob starts at 309. Wire type 7 makes it invalid.
     bytes[311] = 0x0f;
     let mut tmp = std::env::temp_dir();
     tmp.push("osmstat_bad_block.osm.pbf");

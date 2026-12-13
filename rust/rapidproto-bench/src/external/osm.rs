@@ -1,19 +1,19 @@
-//! `osm_blocks` / `osm_file`: the C++ arena bench's OSM PBF scenarios (`tests/bench_arm_osm.cpp`; the
-//! scenario design and the checksum convention are `tests/bench_arm_osm.hpp`'s), over the pinned
-//! extract its dump writes.
+//! `osm_blocks` / `osm_file`: the C++ arena bench's OSM PBF scenarios (`tests/bench_arm_osm.cpp`;
+//! the scenario design and the checksum convention are `tests/bench_arm_osm.hpp`'s), over the
+//! pinned extract its dump writes.
 //!
-//! - `osm_blocks`: every PrimitiveBlock, pre-inflated by the dump, decoded and walked per call -- the
-//!   protobuf layer alone. Arms: cold (the baseline), warm and stream, as in C++. The blocks sit back
-//!   to back in one batch buffer, where C++ holds each in its own; no decoder assumes input alignment
-//!   (its wide loads are unaligned), and the layout difference is unmeasured.
-//! - `osm_file`: the raw file per call -- framing, the BlobHeader/Blob envelopes (through the arena
-//!   model, as in C++), zlib inflate, decode, walk. Arms: warm (the baseline) and stream, as in C++.
-//!   Inflate is zlib's `uncompress`, the call the C++ arms make -- through libz-sys, from the same
-//!   system zlib where one is installed.
+//! - `osm_blocks`: every PrimitiveBlock, pre-inflated by the dump, decoded and walked per call: the
+//!   protobuf layer alone. Arms: cold (the baseline), warm and stream, as in C++. The blocks sit
+//!   back to back in one batch buffer, where C++ holds each in its own; no decoder assumes input
+//!   alignment (its wide loads are unaligned), and the layout difference is unmeasured.
+//! - `osm_file`: the raw file per call: framing, the BlobHeader/Blob envelopes (through the arena
+//!   decoder, as in C++), zlib inflate, decode, walk. Arms: warm (the baseline) and stream, as in
+//!   C++. Inflate is zlib's `uncompress`, the call the C++ arms make, through libz-sys and from the
+//!   same system zlib where one is installed.
 //!
 //! Like the C++ arms, the streaming walk reads each block twice (stringtable first: wire order
-//! guarantees nothing) and consumes every column the arena walk reads, and both streaming arms reuse
-//! one string-table vector across blocks.
+//! guarantees nothing) and consumes every column the arena walk reads, and both streaming arms
+//! reuse one string-table vector across blocks.
 
 mod generated {
     include!(concat!(env!("OUT_DIR"), "/fileformat.rs"));
@@ -77,28 +77,28 @@ fn decode_block<'a>(payload: &'a [u8], arena: &'a Arena<'a>) -> &'a PrimitiveBlo
     PrimitiveBlock::decode(payload, arena).expect("the arena decoder accepts the block")
 }
 
-// --- the checksum, one spec for every arm (bench_arm_osm.hpp) -------------------------------------
+// The checksum, one spec for every arm (bench_arm_osm.hpp)
 
 const NODE: u64 = 3;
 const WAY: u64 = 5;
 const RELATION: u64 = 7;
 
-// The C++ `u()`: a signed value widened to int64, then reinterpreted -- negative ids/uids fold the
-// same bit pattern everywhere.
+// The C++ `u()`: a signed value widened to int64, then reinterpreted, so negative ids and uids
+// fold the same bit pattern everywhere.
 fn u(v: i64) -> u64 {
     v as u64
 }
 
-// osmium's coordinate conversion, replicated exactly: (raw*granularity + offset)/100 as int32.
+// osmium's coordinate conversion, bit for bit: (raw*granularity + offset)/100 as int32.
 fn loc(raw: i64, granularity: i64, offset: i64) -> u64 {
     u(i64::from(
         (raw.wrapping_mul(granularity).wrapping_add(offset) / 100) as i32,
     ))
 }
 
-// The first byte of string-table entry `i` (0 for an empty entry or an index past the table): forces
-// the stringtable resolution without measuring strlen. The arena table holds 12-byte cells, the
-// stream walk collects plain slices.
+// The first byte of string-table entry `i` (0 for an empty entry or an index past the table):
+// forces the stringtable resolution without measuring strlen. The arena table holds 12-byte cells,
+// the stream walk collects plain slices.
 fn first_byte<S: AsRef<[u8]>>(strings: &[S], i: u64) -> u64 {
     usize::try_from(i)
         .ok()
@@ -111,7 +111,7 @@ fn wadd(h: &mut u64, v: u64) {
     *h = h.wrapping_add(v);
 }
 
-// --- arena walk -----------------------------------------------------------------------------------
+// Arena walk
 
 fn arena_block_sum(b: &PrimitiveBlock) -> u64 {
     let gran = i64::from(b.granularity().unwrap_or(100));
@@ -236,10 +236,11 @@ fn arena_block_sum(b: &PrimitiveBlock) -> u64 {
     h
 }
 
-// --- streaming walk -------------------------------------------------------------------------------
+// Streaming walk
 
 /// The second pass's state, lent to every handler: the block's scaling and string table, the sum,
-/// and the delta accumulators -- a group's reset at each group, a way's / relation's at each entity.
+/// and the delta accumulators (a group's reset at each group, a way's or relation's at each
+/// entity).
 struct Walk<'s, 'a> {
     strings: &'s [&'a [u8]],
     gran: i64,
@@ -254,7 +255,8 @@ struct Walk<'s, 'a> {
     di_c: i64,
     di_ui: i64,
     di_us: i64,
-    // A key awaiting its value in `keys_vals` (explicit: a NEGATIVE key is valid and must still pair).
+    // A key awaiting its value in `keys_vals`, held explicitly since a negative key is valid and
+    // must still pair.
     pending: Option<i32>,
     way_ref: i64,
     rel_mem: i64,
@@ -410,10 +412,10 @@ fn stream_info(
     }))
 }
 
-/// `v`, emptied and re-typed to another lifetime with its allocation kept, so one string-table vector
-/// can serve blocks that each borrow a buffer the next one overwrites. The reuse is std's in-place
-/// `collect` (the element layout is unchanged), an optimization rather than a guarantee, so debug
-/// builds check it.
+/// `v`, emptied and re-typed to another lifetime with its allocation kept, so one string-table
+/// vector can serve blocks that each borrow a buffer the next one overwrites. The reuse is std's
+/// in-place `collect` (the element layout is unchanged), an optimization rather than a guarantee,
+/// so debug builds check it.
 fn recycle<'b>(mut v: Vec<&[u8]>) -> Vec<&'b [u8]> {
     v.clear();
     let (addr, cap) = (v.as_ptr().addr(), v.capacity());
@@ -425,11 +427,11 @@ fn recycle<'b>(mut v: Vec<&[u8]>) -> Vec<&'b [u8]> {
     out
 }
 
-// --- the whole-file driver (osm_file) -------------------------------------------------------------
+// The whole-file driver (osm_file)
 
 /// Frame, envelope-decode and inflate every blob of the raw `file`, feeding each OSMData payload to
-/// `block` and summing what it returns (`inflated` is the reused inflate buffer). An OSMHeader block is
-/// decoded and discarded, the work libosmium's reader does too. 0 on any malformed input.
+/// `block` and summing what it returns (`inflated` is the reused inflate buffer). An OSMHeader
+/// block is decoded and discarded, the work libosmium's reader does too. 0 on any malformed input.
 pub fn file_sum(file: &[u8], inflated: &mut Vec<u8>, mut block: impl FnMut(&[u8]) -> u64) -> u64 {
     let mut h = 0u64;
     let mut offset = 0usize;
@@ -470,8 +472,8 @@ pub fn file_sum(file: &[u8], inflated: &mut Vec<u8>, mut block: impl FnMut(&[u8]
     h
 }
 
-// The PBF spec's bounds (examples/osm-pbf/pbf_input.hpp): a BlobHeader under 64 KiB, a Blob under
-// 32 MiB, and an inflated payload under twice that.
+// What this reader accepts, as examples/osm-pbf/pbf_input.hpp does: a BlobHeader under 64 KiB, a
+// Blob of at most 32 MiB, and an inflated payload of at most twice that.
 const MAX_BLOB_HEADER: usize = 64 * 1024;
 const MAX_BLOB: usize = 32 * 1024 * 1024;
 const MAX_RAW_SIZE: i64 = 2 * MAX_BLOB as i64;
@@ -495,8 +497,9 @@ fn take_blob<'a>(file: &'a [u8], offset: &mut usize, datasize: i32) -> Option<&'
     Some(blob)
 }
 
-/// Inflate `deflated` into `out`, resized to `raw_size`, with zlib's one-shot `uncompress` -- what the
-/// C++ arms call (examples/osm-pbf/pbf_input.hpp). False unless it yields exactly `raw_size` bytes.
+/// Inflate `deflated` into `out`, resized to `raw_size`, with zlib's one-shot `uncompress` (the
+/// call the C++ arms make, examples/osm-pbf/pbf_input.hpp). False unless the result is `raw_size`
+/// bytes.
 fn inflate(deflated: &[u8], raw_size: usize, out: &mut Vec<u8>) -> bool {
     let (Ok(mut len), Ok(src_len)) = (
         libz_sys::uLongf::try_from(raw_size),
@@ -505,8 +508,9 @@ fn inflate(deflated: &[u8], raw_size: usize, out: &mut Vec<u8>) -> bool {
         return false;
     };
     out.resize(raw_size, 0);
-    // SAFETY: `out` holds `raw_size` initialized bytes and `len` says so (zlib writes at most `len` and
-    // reports how many it wrote); `deflated` is a live slice of the length passed.
+    // SAFETY: `out` holds `raw_size` initialized bytes and `len` is `raw_size`, so the `len` bytes
+    // `uncompress` may write (it stores the count it wrote in `len`) are valid; `deflated` is a
+    // live slice of `src_len` bytes; and `out`, borrowed mutably, can't overlap it.
     let rc =
         unsafe { libz_sys::uncompress(out.as_mut_ptr(), &mut len, deflated.as_ptr(), src_len) };
     rc == libz_sys::Z_OK && usize::try_from(len) == Ok(raw_size)

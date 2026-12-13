@@ -239,7 +239,7 @@ jobs:
   fuzz:
     # Never-crash / no-UB gate for the arena decoder: a libFuzzer + AddressSanitizer harness
     # (rust/rustgen-golden/fuzz) that drives arbitrary bytes through six generated decoders whose
-    # arms differ most, mirroring the C++ tests/fuzz/fuzz_arena.cpp. cargo-fuzz needs nightly.
+    # arms differ most. cargo-fuzz needs nightly.
     # `fuzz build` is the always-on compile gate (catches harness / generated-code bitrot); the short
     # seeded run then actually exercises the decoders -- a crash saves the input and fails the job.
     # It runs 30s, like each C++ target in the deep job (raise -max_total_time for a longer local

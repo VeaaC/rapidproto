@@ -1,15 +1,16 @@
 //! The runners' cross-arm agreement gate, without the shared payload directory (so it runs in CI):
 //! every supported arm of a scenario must produce the same checksum on the same bytes. Arena arms
-//! decode messages prost encodes (prost being the reference encoder); the OSM arms decode the in-repo
-//! OSM fixture; streaming arms decode small hand-built inputs of each scenario's wire shape. Generic
-//! over each scenario's arm list, so a newly registered arm is covered with no extra test.
+//! decode messages prost encodes (prost being the reference encoder); the OSM arms decode the
+//! in-repo OSM fixture; streaming arms decode small hand-built inputs of each scenario's wire
+//! shape. The tests are generic over each scenario's arm list, so a newly registered arm is covered
+//! without a new test.
 
 use prost::Message;
 use rapidproto_bench::competitors::prost::pb;
 use rapidproto_bench::payloads::{self, Source};
 use rapidproto_bench::Arm;
 
-// Every supported arm's checksum on `bytes`, all equal (and returned), the unsupported ones skipped.
+// Every supported arm's checksum on `bytes`, all equal (and returned); unsupported arms skipped.
 fn all_agree(mut arms: Vec<Arm>, bytes: &[u8]) -> u64 {
     let sums: Vec<(&str, u64)> = arms
         .iter_mut()
@@ -25,9 +26,9 @@ fn all_agree(mut arms: Vec<Arm>, bytes: &[u8]) -> u64 {
     sums[0].1
 }
 
-// The three message types below exercise every field kind the schema has (scalars/strings/nested/
-// repeated scalar+string+message/map in Dataset; dispatch + nested in RecordSet; packed varint/fixed/
-// zigzag + enum + double in Big).
+// The three message types below exercise every field kind the schema has: scalars, strings, nested
+// and repeated scalar, string and message fields, and a map in Dataset; dispatch and nesting in
+// RecordSet; packed varint, fixed, zigzag, enum and double fields in Big.
 
 #[test]
 fn dataset_arms_agree() {
@@ -112,9 +113,9 @@ fn recordset_arms_agree() {
     );
 }
 
-// Only DEFINED Kind values: pb-rs (quick-protobuf) generates closed enums whose `From<i32>` maps any
-// unknown value to the default, so it cannot round-trip an out-of-range open-enum value the way the
-// other arms do (the `rv-enum` sweep marks it unsupported for exactly that, see below).
+// Only defined Kind values: pb-rs (quick-protobuf) generates closed enums whose `From<i32>` maps
+// any unknown value to the default, so it can't keep an unknown enum value as the other arms do
+// (the `rv-enum` sweep marks it unsupported for that; see below).
 #[cfg(not(debug_assertions))]
 fn big() -> pb::Big {
     pb::Big {
@@ -125,11 +126,10 @@ fn big() -> pb::Big {
     }
 }
 
-// Release-only. This message's `reals` is `repeated double`, and quick-protobuf decodes it by
-// borrowing the input as an unaligned `&[f64]` -- UB that aborts under the debug `assert_unsafe_
-// precondition` alignment check (see `has_unaligned_fixed_slice_ub` and the quick_protobuf module).
-// A release build compiles that check out; the per-field checksums still agree on x86. CI runs it
-// via a dedicated `cargo test -p rapidproto-bench --release` step.
+// Release-only: quick-protobuf decodes this message's `reals` as an unaligned `&[f64]`, which a
+// debug build's `assert_unsafe_precondition` alignment check aborts on (see the quick_protobuf
+// module). A release build compiles that check out, and the per-field checksums still agree on
+// x86. CI runs this test in its own `cargo test -p rapidproto-bench --release` step.
 #[cfg(not(debug_assertions))]
 #[test]
 fn bigset_arms_agree() {
@@ -176,8 +176,8 @@ fn big_enum_arms_agree_with_quick_protobuf_unsupported() {
 }
 
 // The OSM arms over the in-repo fixture (a zlib and a raw blob; dense nodes with DenseInfo, a plain
-// node, a way, a relation): the raw-file arms agree, the block arms agree over its blocks, and the two
-// scenarios sum the same -- the C++ arm's block-vs-file cross-check.
+// node, a way, a relation): the raw-file arms agree, the block arms agree over its blocks, and the
+// two scenarios sum the same, the block-versus-file cross-check the C++ arms make.
 #[test]
 fn osm_arms_agree() {
     use rapidproto_bench::external::osm;
@@ -198,12 +198,11 @@ fn osm_arms_agree() {
     assert_ne!(file_sum, 0);
 }
 
-// --- streaming -----------------------------------------------------------------------------------
-// A small input in each streaming scenario's wire shape (the fields of its C++ builder in
-// tests/bench_streamgen.cpp, with values chosen so every signed field goes negative and every uint32
-// one passes 2^31), together with the sum the C++ bench's `generated` lambda computes over it, derived
-// from the ENCODED VALUES (never by parsing), so a cast both Rust arms get wrong the same way still
-// fails against the C++ rule.
+// Streaming: a small input in each streaming scenario's wire shape (the fields of its C++ builder
+// in tests/bench_streamgen.cpp, with values chosen so every signed field goes negative and every
+// uint32 one passes 2^31), with the sum the C++ bench's `generated` lambda computes over it. The
+// sum is derived from the encoded values, never by parsing, so a cast both Rust arms get wrong the
+// same way still fails against the C++ rule.
 
 fn put_varint(b: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
@@ -240,8 +239,8 @@ fn u64_of(v: i64) -> u64 {
     v as u64
 }
 
-// A Sample whose int32 `a`/`b` and sint32 `d` go negative for some bases and whose uint32 `f` is past
-// 2^31 (sign-extending it would change the sum); returns its bytes and the C++ dense sum over it.
+// A Sample whose int32 `a`/`b` and sint32 `d` go negative for some bases and whose uint32 `f` is
+// past 2^31 (sign-extending it would change the sum); returns its bytes and the C++ dense sum.
 fn sample(base: i64) -> (Vec<u8>, u64) {
     let (a, b) = ((base & 63) - 32, ((base + 1) & 63) - 40);
     let (c, d) = ((base + 2) & 63, (base & 7) - 4);
@@ -266,8 +265,8 @@ fn sample(base: i64) -> (Vec<u8>, u64) {
     (s, sum)
 }
 
-// A RecordSet with negative int32 / sint32 fields and a uint32 `f5` past 2^31; returns its bytes and
-// the C++ dense and sparse sums.
+// A RecordSet with negative int32 / sint32 fields and a uint32 `f5` past 2^31; returns its bytes
+// and the C++ dense and sparse sums.
 fn record_set() -> (Vec<u8>, u64, u64) {
     let (mut out, mut dense, mut sparse) = (Vec::new(), 0u64, 0u64);
     for i in 0..N {
@@ -313,7 +312,8 @@ fn record_set() -> (Vec<u8>, u64, u64) {
     (out, dense, sparse)
 }
 
-// One packed int64 field 1 carrying a value of every varint width, 1..10 bytes (10: a negative int64).
+// One packed int64 field 1 carrying a value of every varint width, 1..10 bytes (10 bytes: a
+// negative int64).
 fn pool_input() -> (Vec<u8>, u64) {
     let values: Vec<i64> = (1..=9u32)
         .map(|w| 1i64 << (7 * (w - 1)))

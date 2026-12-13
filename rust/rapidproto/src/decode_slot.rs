@@ -1,44 +1,44 @@
-//! A branded write-once slot for in-place decode, and its initialization proof.
+//! A branded write-once slot for in-place decode, and the proof that it was written.
 //!
 //! The in-place helpers ([`Arena::emplace`](crate::Arena::emplace),
-//! [`DecodeVec::emplace`](crate::DecodeVec::emplace), [`decode_value`](crate::decode_value)) hand a
-//! decode closure a [`Slot`] over uninitialized storage and must then treat that storage as a live
-//! `T` (publish it into a slice, return a `&mut T`, or move it out). For that to be sound **for any
-//! safe closure**, the helper needs an *unforgeable* proof that the closure actually wrote the slot.
+//! [`DecodeVec::emplace`](crate::DecodeVec::emplace), [`decode_value`](crate::decode_value)) hand
+//! a decode closure a [`Slot`] over uninitialized storage, then treat that storage as a live `T`:
+//! they publish it into a slice, return a `&mut T`, or move it out. That is sound for any safe
+//! closure only if the closure can't return `Ok` without writing the slot.
 //!
-//! The proof is [`Init`]: a zero-sized token carrying a brand lifetime `'id`. [`Slot::write`] is the
-//! only way to obtain an `Init<'id>`, and it writes the slot. The helpers bind the closure as
-//! `for<'id> FnOnce(Slot<'id, T>) -> Result<Init<'id>, E>`, so `'id` is a *fresh, invariant* brand
-//! per call: the closure cannot possess an `Init<'id>` of that brand from anywhere else (a token of a
-//! different brand does not coerce, and nothing but `write` constructs one). Hence an `Ok(Init)`
-//! return is a compile-time proof the slot was initialized -- a leaked/foreign reference cannot stand
-//! in for the token. This is the GhostToken/`generativity` branding technique.
+//! [`Init`] is the proof: a zero-sized token with a brand lifetime `'id`, which only
+//! [`Slot::write`] creates, by writing the slot. The helpers take the closure as
+//! `for<'id> FnOnce(Slot<'id, T>) -> Result<Init<'id>, E>`, so each call gets a fresh, invariant
+//! brand. A token of another brand doesn't coerce to it, so the closure has no other way to get
+//! an `Init` of that brand, and an `Ok(Init)` proves at compile time that the slot was written.
+//! This is the branding technique of GhostToken and the `generativity` crate.
 
 use core::marker::PhantomData;
 use core::mem::MaybeUninit;
 use core::ptr::NonNull;
 
-/// `PhantomData` that is **invariant** in `'id` (so no other lifetime, including `'static`, unifies
-/// with a fresh brand).
+/// `PhantomData` invariant in `'id`, so no other lifetime, `'static` included, unifies with a
+/// fresh brand.
 type Brand<'id> = PhantomData<fn(&'id ()) -> &'id ()>;
 
-/// A write-once handle to one uninitialized `T` slot, branded with `'id`. Obtained only from an
-/// in-place helper; its sole consuming operation is [`write`](Self::write), which initializes the
-/// slot and yields the matching [`Init`] proof.
+/// A write-once handle to one uninitialized `T`, branded with `'id`. Only an in-place helper makes
+/// one, and only [`write`](Self::write) consumes it, initializing the storage and returning the
+/// matching [`Init`].
 pub struct Slot<'id, T> {
     ptr: NonNull<T>,
-    // Invariant in `'id` (unforgeable brand) and in `T` (`*mut T`); also makes `Slot` neither `Send`
-    // nor `Sync`, matching an exclusive borrow of uninitialized storage.
+    // Invariant in `'id` (the brand) and in `T` (`*mut T`). The raw pointer also makes `Slot`
+    // neither `Send` nor `Sync`.
     _marker: PhantomData<(Brand<'id>, *mut T)>,
 }
 
 impl<'id, T> Slot<'id, T> {
-    /// Mint a slot over `ptr`.
+    /// Makes a slot over `ptr`. The helpers make slots over a fresh arena allocation, a reserved
+    /// `DecodeVec` tail and a stack `MaybeUninit`, and pass each straight to a `for<'id>` closure;
+    /// reading the storage after an `Init` relies on that fresh brand.
     ///
     /// # Safety
-    /// `ptr` must point at properly aligned storage for one `T` that is valid to write for the
-    /// duration of this `Slot`, and that the caller alone accesses. (Crate-internal: the helpers mint
-    /// slots over a fresh arena allocation / a reserved `DecodeVec` tail / a stack `MaybeUninit`.)
+    /// `ptr` must point at aligned storage for one `T` that is valid to write for the life of this
+    /// `Slot` and that only the caller accesses.
     #[inline]
     pub(crate) unsafe fn new(ptr: NonNull<T>) -> Self {
         Slot {
@@ -47,7 +47,7 @@ impl<'id, T> Slot<'id, T> {
         }
     }
 
-    /// Initialize the slot with `value`, consuming the slot and returning the [`Init`] proof.
+    /// Writes `value` into the slot and returns the [`Init`] proof.
     #[inline]
     pub fn write(self, value: T) -> Init<'id> {
         // SAFETY: `new`'s contract guarantees `ptr` is aligned storage for one `T` this `Slot`
@@ -60,14 +60,11 @@ impl<'id, T> Slot<'id, T> {
     }
 }
 
-/// Proof that the [`Slot`] of the same brand `'id` was written. A zero-sized token constructible only
-/// by [`Slot::write`]; it cannot be forged, so a helper that receives `Init<'id>` from its closure
-/// knows the branded slot is initialized.
+/// Proof that the [`Slot`] with brand `'id` was written. Only [`Slot::write`] creates one, so a
+/// helper that gets an `Init<'id>` back from its closure knows the slot is initialized.
 ///
-/// The forge that broke the earlier `-> &mut T` witness -- a safe closure returning `Ok` without ever
-/// writing the slot -- is a compile error now: there is no way to produce an `Init<'id>` of the
-/// freshly-branded slot except by writing it. A closure that tries to return some *other* `Init`
-/// cannot type-check, because the brand is invariant and fresh per call:
+/// A closure that returns some other `Init` doesn't type-check, because the brand is invariant and
+/// fresh per call:
 ///
 /// ```compile_fail
 /// use rapidproto::{decode_value, Init, Slot};
@@ -82,15 +79,11 @@ pub struct Init<'id> {
     _marker: Brand<'id>,
 }
 
-/// Decode a `T` **by value** in place: run `f` against a stack slot and, on its [`Init`] proof,
-/// return the now-initialized value by move. Lets generated map-value / by-value sites use the
-/// branded-slot decode form while keeping all `unsafe` in the runtime. Sound for any safe `f` (the
-/// `Init` proof is unforgeable); does not allocate.
-///
-/// `#[inline(always)]`: like the other in-place helpers ([`Arena::emplace`](crate::Arena::emplace),
-/// [`DecodeVec::emplace`](crate::DecodeVec::emplace)), this must inline into the caller so the decoded
-/// payload slice stays in registers rather than being pinned to memory through the closure environment
-/// (an out-of-line call takes the environment's address), and so the optimizer can fold the decode in.
+/// Decodes a `T` by value: runs `f` on a stack slot and, given the [`Init`] proof, moves the
+/// initialized value out. Generated code uses it for map values and sub-messages stored by value,
+/// which get the branded-slot form while every `unsafe` stays in the runtime. Sound for any safe
+/// `f`; doesn't allocate.
+// `#[inline(always)]` for the reason given at `Arena::emplace`.
 #[inline(always)]
 pub fn decode_value<T, E, F>(f: F) -> Result<T, E>
 where
@@ -100,7 +93,7 @@ where
     // SAFETY: `uninit` is aligned storage for one `T`, owned here, valid for the slot's use below.
     let slot = unsafe { Slot::new(NonNull::from(&mut uninit).cast()) };
     let _init: Init<'_> = f(slot)?;
-    // SAFETY: `f` returned `Init<'id>` of the slot's brand, obtainable only via `Slot::write` on that
-    // slot (the brand is fresh per call and cannot be forged), so `uninit` is initialized.
+    // SAFETY: `f` returned an `Init<'id>` with the slot's fresh brand, which only `Slot::write` on
+    // that slot can make, so `uninit` is initialized.
     Ok(unsafe { uninit.assume_init() })
 }

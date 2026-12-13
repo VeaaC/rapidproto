@@ -1,20 +1,21 @@
 //! The C++ arena bench's real-world datasets, decoded from the bytes its dump writes under
-//! `<dir>/external/`. Each scenario mirrors its C++ one: RapidProto's arms the C++ bench runs for it
-//! (no competitors -- those C++ arms are protoc, upb and libosmium), the same bytes per call, and the
-//! same checksum walk, ported field for field so the sums agree ACROSS languages -- the runner holds
-//! them to the C++ checksum the dump records beside each input:
+//! `<dir>/external/`. Each scenario has the RapidProto arms the C++ bench runs for it (no
+//! competitors; the C++ ones are protoc, upb and libosmium), the same bytes per call, and the same
+//! checksum walk, ported field for field so the sums agree across languages. The runner holds them
+//! to the C++ checksum the dump records beside each input:
 //!
 //! - `google_message1` / `google_message2` (`messages`): protobuf's published benchmark payloads
-//!   (`tests/bench_arm_messages.hpp`). Their schemas come from the fetched corpus, so they are built
-//!   only when build.rs finds it (cfg `rp_bench_gm`).
-//! - `osm_blocks` / `osm_file` ([`osm`]): a pinned OpenStreetMap extract (`tests/bench_arm_osm.hpp`) --
-//!   its inflated blocks decoded per call, and the raw file (framing, zlib inflate, decode) per call.
+//!   (`tests/bench_arm_messages.hpp`). Their schemas come from the fetched corpus, so they are
+//!   built only when build.rs finds it (cfg `rp_bench_gm`).
+//! - `osm_blocks` / `osm_file` ([`osm`]): a pinned OpenStreetMap extract
+//!   (`tests/bench_arm_osm.hpp`), its inflated blocks decoded per call, and the raw file (framing,
+//!   zlib inflate, decode) per call.
 //! - `compute Instance` (`compute`): one googleapis compute.proto `Instance`, the large-schema arm
 //!   (`tests/bench_arm_compute.hpp`). Behind the `compute` feature.
 //!
-//! A scenario this build has no decoder for is still listed, its one arm unsupported with the reason,
-//! so a run says why it is missing; one whose input the payload directory lacks is skipped at run
-//! time.
+//! A scenario this build has no decoder for is still listed, its one arm unsupported with the
+//! reason, so a run says why it is missing; one whose input the payload directory lacks is skipped
+//! at run time.
 
 #[cfg(feature = "compute")]
 pub mod compute;

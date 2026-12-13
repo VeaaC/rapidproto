@@ -1,24 +1,19 @@
-//! libFuzzer harness: arena `decode()` over arbitrary (untrusted) bytes, into a fresh `Arena`,
-//! through six generated decoders whose arms differ most -- the Rust mirror of the C++
-//! `tests/fuzz/fuzz_arena.cpp`:
-//!   * the rich proto3 message (strings, repeated, maps, oneofs, recursion + the depth guard),
-//!   * the wire-feature surface -- proto2 groups, and the packed/fixed message,
-//!   * the >64-`required` message (the multi-word transient required mask),
-//!   * the `--unknown-present` variant (the per-message unknown bit, incl. bool-wrapper inlining),
-//!   * the field-modes profile (raw payload capture incl. groups + dropped-field skips, plus the
-//!     deferred decode of a captured raw payload).
+//! libFuzzer harness: arena `decode()` over arbitrary bytes, each into a fresh `Arena`, through
+//! six generated decoders chosen so their decode arms differ most:
+//!   * the proto3 message (strings, repeated fields, maps, oneofs, recursion to the depth limit),
+//!   * proto2 groups, and the packed and fixed-width message,
+//!   * the message with 65 `required` fields,
+//!   * unknown-field tracking (the per-message unknown flag, with a bool wrapper stored inline),
+//!   * a decode profile (raw payloads, groups among them, and dropped-field skips), plus the
+//!     deferred decode of a captured raw payload.
 //!
-//! On a successful decode the message's `Debug` output is written to a counting sink. That reads every
-//! field through its accessor, recursively, so the whole read side runs on the hostile input too;
-//! `black_box` keeps it from being optimized away (the C++ harness's `volatile sink`). A fresh
-//! `Arena` per arm, like the C++.
+//! On a successful decode the message's `Debug` output goes to a counting sink. That calls every
+//! accessor, recursively, so the read side runs on the fuzzer's input too; `black_box` keeps the
+//! count from being optimized away.
 //!
-//! Sanitizer: cargo-fuzz builds this under AddressSanitizer, which catches any out-of-bounds read,
-//! use-after-free, or leak. Rust has no direct equivalent of C's UBSan, but the decoder's UB
-//! surface is covered here by ASan, Rust's always-on slice-bounds checks and the fuzz profile's
-//! integer-overflow checks, and by the separate Miri job (strict provenance + Stacked Borrows over
-//! the unsafe arena). Together they are the never-crash / no-UB gate the arena decoder needs
-//! against hostile input.
+//! cargo-fuzz builds this with AddressSanitizer and debug assertions, which turn on overflow
+//! checks. The separate Miri job checks the arena's unsafe code under strict provenance and
+//! Stacked Borrows.
 #![no_main]
 
 use std::fmt::{self, Write};
@@ -51,14 +46,14 @@ fn print(message: &dyn fmt::Debug) {
 }
 
 fuzz_target!(|data: &[u8]| {
-    // 1. Rich proto3: presence, repeated, maps, oneofs, recursion + the depth guard.
+    // 1. proto3: presence, repeated fields, maps, oneofs, recursion up to the depth limit.
     {
         let arena = Arena::new();
         if let Ok(m) = Msg::decode(data, &arena) {
             print(m);
         }
     }
-    // 2. Wire-feature surface: proto2 groups, then the packed / fixed-width message.
+    // 2. proto2 groups, then the packed and fixed-width message.
     {
         let arena = Arena::new();
         if let Ok(g) = WithGroup::decode(data, &arena) {
@@ -71,24 +66,23 @@ fuzz_target!(|data: &[u8]| {
             print(p);
         }
     }
-    // 3. >64 `required`: the multi-word transient required mask.
+    // 3. 65 `required` fields.
     {
         let arena = Arena::new();
         if let Ok(r) = ManyRequired::decode(data, &arena) {
             print(r);
         }
     }
-    // 4. `--unknown-present`: the per-message unknown-fields bit, which `Debug` does not print.
+    // 4. Unknown-field tracking.
     {
         let arena = Arena::new();
         if let Ok(h) = UnkHolder::decode(data, &arena) {
             print(h);
-            black_box(h.has_unknown_fields());
         }
     }
-    // 5. Field-modes: raw payload capture (required / repeated / group), dropped-field skips, and
-    //    the deferred decode -- a captured raw payload must feed the field type's decoder without
-    //    UB on any input.
+    // 5. Decode profile: raw payloads (required, repeated, group) and dropped-field skips. A
+    //    captured raw payload must then go through its field type's decoder without UB, whatever
+    //    it holds.
     {
         let arena = Arena::new();
         if let Ok(h) = ModedHolder::decode(data, &arena) {

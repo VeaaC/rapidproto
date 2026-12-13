@@ -1,16 +1,17 @@
 //! The streaming decoder's scenarios: those of the C++ streaming bench (`rapidproto_bench`,
-//! `tests/bench_streamgen.cpp`), under the same names, over the same bytes (`<dir>/stream/<stem>.bin`
-//! and the varint sweep's pools, see [`payloads`]). Each has the C++ bench's two RapidProto arms:
+//! `tests/bench_streamgen.cpp`), under the same names, over the same bytes
+//! (`<dir>/stream/<stem>.bin` and the varint sweep's pools, see [`payloads`]). Each has the C++
+//! bench's two RapidProto arms:
 //!
 //! - `generated` (arm 0, the baseline): the generated streaming decoder driven by its `*_stream!`
-//!   macros, each handler summing exactly what its C++ lambda does -- so on the same bytes the checksum
-//!   is the C++ one too;
-//! - `wire`: a hand-written loop over `rapidproto::wire`, feature-equivalent (dispatch on field number
-//!   and wire type, validate, skip the rest; stop at the end or an error).
+//!   macros, each handler summing what its C++ lambda sums (tests/agreement.rs checks that rule on
+//!   hand-built inputs; the dump records no streaming checksum);
+//! - `wire`: a hand-written loop over `rapidproto::wire`, feature-equivalent (dispatch on field
+//!   number and wire type, validate, skip the rest; stop at the end or an error).
 //!
-//! Not mirrored, having no Rust counterpart: the C++ third arm, protozero, and the two `two-tier`
-//! scenarios, which time one decode compiled in a tiny translation unit against the same decode in the
-//! bench's large one (a C++ inlining effect).
+//! Not ported, having no Rust counterpart: the C++ third arm, protozero, and the two `two-tier`
+//! scenarios, which time one decode compiled in a tiny translation unit against the same decode in
+//! the bench's large one (a C++ inlining effect).
 
 use rapidproto::wire::{self, Tag, WireType};
 use rapidproto::ErrorKind;
@@ -74,15 +75,16 @@ pub fn scenarios() -> Vec<Scenario> {
     out
 }
 
-// A scenario's two arms: the generated decoder (the baseline) and the hand-written loop. Function
-// pointers, as the C++ streaming bench's arms are: a pass makes one indirect call per buffer in both.
+// A scenario's two arms: the generated decoder (the baseline) and the hand-written loop. Both are
+// function pointers, as the C++ streaming bench's arms are, so a pass makes one indirect call per
+// buffer in both languages.
 fn arms(generated: fn(&[u8]) -> u64, wire: fn(&[u8]) -> u64) -> Vec<Arm> {
     vec![Arm::new("generated", generated), Arm::new("wire", wire)]
 }
 
-// --- generated: the streaming decoder ------------------------------------------------------------
-// A decode error is ignored, as the C++ arms `(void)` theirs: the payloads are well-formed, and the
-// agreement gate would catch a decode that stopped early.
+// The `generated` arms: the streaming decoder. A decode error is ignored, as the C++ arms `(void)`
+// theirs: the payloads are well-formed, and the agreement gate would catch a decode that stopped
+// early.
 
 fn gen_i32(b: &[u8]) -> u64 {
     use rustgen_golden::proto2::stream::p2::*;
@@ -200,8 +202,9 @@ fn gen_groups(b: &[u8]) -> u64 {
     s
 }
 
-// Every Record field and both nested Samples (dense-materialize). An int32 / sint32 is sign-extended
-// into the sum and a uint32 zero-extended, as the C++ lambdas' `static_cast<std::uint64_t>` do.
+// Every Record field and both nested Samples (`records dense (stream)`). An int32 or sint32 is
+// sign-extended into the sum and a uint32 zero-extended, as the C++ lambdas'
+// `static_cast<std::uint64_t>` do.
 fn gen_records_dense(b: &[u8]) -> u64 {
     use rustgen_golden::bench::stream::bench::*;
     let mut s = 0u64;
@@ -248,8 +251,8 @@ fn sample_dense(s: &mut u64, sub: rustgen_golden::bench::stream::bench::Sample<'
     }));
 }
 
-// Only f1, f10 and f20 (sparse-extract): the decoder skips the other ~17 fields and never descends
-// into s1/s2.
+// Only f1, f10 and f20 (`records sparse (stream)`): the decoder skips the other 17 fields and never
+// descends into s1/s2.
 fn gen_records_sparse(b: &[u8]) -> u64 {
     use rustgen_golden::bench::stream::bench::*;
     let mut s = 0u64;
@@ -267,7 +270,7 @@ fn gen_records_sparse(b: &[u8]) -> u64 {
     s
 }
 
-// --- wire: the hand-written loops ----------------------------------------------------------------
+// The `wire` arms: the hand-written loops
 
 // The hand loop every wire arm runs: read a tag; `handle` consumes the field's value and returns
 // `true` when it is one the arm reads, `false` to skip it; stop at the end or on an error.

@@ -25,37 +25,63 @@
 //! borrowed.bytes_used();
 //! ```
 //!
-//! An `Owned` is `Send` only when its message is:
+//! An `Owned` is `Send` only when its message is `Send`:
 //!
 //! ```compile_fail,E0277
 //! use rapidproto::{Arena, ArenaDecode, DecodeError, Owned};
 //!
-//! struct RcMessage(std::rc::Rc<u8>);
-//! struct RcDecoder;
-//! // SAFETY: a test type, never decoded.
-//! unsafe impl ArenaDecode for RcDecoder {
-//!     type Message<'a> = RcMessage;
-//!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a RcMessage, DecodeError> {
+//! // `Sync` but not `Send`.
+//! struct GuardMessage(std::sync::MutexGuard<'static, u8>);
+//! struct GuardDecoder;
+//! impl ArenaDecode for GuardDecoder {
+//!     type Message<'a> = GuardMessage;
+//!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a GuardMessage, DecodeError> {
 //!         unimplemented!()
+//!     }
+//!     fn shorten<'l: 's, 's>(message: &'s GuardMessage) -> &'s GuardMessage {
+//!         message
 //!     }
 //! }
 //!
 //! fn assert_send<T: Send>() {}
-//! assert_send::<Owned<RcDecoder>>();
+//! assert_send::<Owned<GuardDecoder>>();
 //! ```
 //!
-//! And `Sync` only when its message is:
+//! It also needs the message to be `Sync`, since other code may share a `'static` message:
 //!
 //! ```compile_fail,E0277
 //! use rapidproto::{Arena, ArenaDecode, DecodeError, Owned};
 //!
 //! struct CellMessage(std::cell::Cell<u8>);
 //! struct CellDecoder;
-//! // SAFETY: a test type, never decoded.
-//! unsafe impl ArenaDecode for CellDecoder {
+//! impl ArenaDecode for CellDecoder {
 //!     type Message<'a> = CellMessage;
 //!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a CellMessage, DecodeError> {
 //!         unimplemented!()
+//!     }
+//!     fn shorten<'l: 's, 's>(message: &'s CellMessage) -> &'s CellMessage {
+//!         message
+//!     }
+//! }
+//!
+//! fn assert_send<T: Send>() {}
+//! assert_send::<Owned<CellDecoder>>();
+//! ```
+//!
+//! An `Owned` is `Sync` only when its message is:
+//!
+//! ```compile_fail,E0277
+//! use rapidproto::{Arena, ArenaDecode, DecodeError, Owned};
+//!
+//! struct CellMessage(std::cell::Cell<u8>);
+//! struct CellDecoder;
+//! impl ArenaDecode for CellDecoder {
+//!     type Message<'a> = CellMessage;
+//!     fn decode_borrowed<'a>(_: &'a [u8], _: &'a Arena<'a>) -> Result<&'a CellMessage, DecodeError> {
+//!         unimplemented!()
+//!     }
+//!     fn shorten<'l: 's, 's>(message: &'s CellMessage) -> &'s CellMessage {
+//!         message
 //!     }
 //! }
 //!

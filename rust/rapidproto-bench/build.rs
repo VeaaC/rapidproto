@@ -1,7 +1,8 @@
-// Generate each competitor's decoders for the shared benchmark schema (tests/bench/bench.proto) at
-// build time, both from pure-Rust parsers so this crate stays `protoc`-free:
-//   * prost: protox compiles the .proto to a FileDescriptorSet, prost-build renders it to
-//     `$OUT_DIR/bench.rs` (package `bench` -> items at top level; `competitors/prost.rs` includes it).
+// Generates each competitor's decoders for the shared benchmark schema (tests/bench/bench.proto) at
+// build time, all from pure-Rust parsers, so this crate needs no `protoc`:
+//   * prost: protox compiles the .proto to a FileDescriptorSet, and prost-build renders it to
+//     `$OUT_DIR/bench.rs` (package `bench`, so its items sit at the top level;
+//     `competitors/prost.rs` includes it).
 //   * rust-protobuf: protobuf-codegen's pure parser renders `$OUT_DIR/rust_protobuf_gen/bench.rs`
 //     (included by `competitors/rust_protobuf.rs`).
 //   * quick-protobuf: pb-rs renders `$OUT_DIR/quick_protobuf_gen/bench.rs`
@@ -33,9 +34,9 @@ fn main() {
     let qpb_out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("quick_protobuf_gen");
     let _ = std::fs::remove_dir_all(&qpb_out); // pb-rs refuses to overwrite an existing file
     std::fs::create_dir_all(&qpb_out).expect("OUT_DIR/quick_protobuf_gen can be created");
-    // `ConfigBuilder::new` ties all four path args to one type parameter (`P = PathBuf` here), so they
-    // must be the same type -- `slice::from_ref` makes the 1-element input/include slices without a
-    // clone (output file: none, we render into `output_dir`).
+    // `ConfigBuilder::new` ties all four path arguments to one type parameter (`P = PathBuf` here);
+    // `slice::from_ref` makes the one-element input and include slices without a clone. There is no
+    // output file: pb-rs renders into `output_dir`.
     let cfg = pb_rs::ConfigBuilder::new(
         std::slice::from_ref(&proto),
         None,
@@ -46,10 +47,8 @@ fn main() {
     .build();
     pb_rs::types::FileDescriptor::run(&cfg).expect("pb-rs renders bench.proto");
 
-    // femtopb does not support proto3 `map` fields -- its codegen emits a `compile_error!` for them.
-    // Strip the one map field (`Person.counters`) before handing the schema to femtopb-build, so the
-    // rest of the schema compiles. Consequence: femtopb's `Person`/`Dataset` lack `counters`, so the
-    // femtopb arm cannot faithfully decode the `dataset` scenario and is omitted from it (see lib.rs).
+    // femtopb doesn't support `map` fields (see competitors/femtopb.rs), so its copy of the schema
+    // drops the one map field, `Person.counters`, and the rest compiles.
     let femto_src = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("femtopb_src");
     std::fs::create_dir_all(&femto_src).expect("OUT_DIR/femtopb_src can be created");
     let femto_proto = femto_src.join("bench.proto");
@@ -71,13 +70,13 @@ fn main() {
         .expect("femtopb-build renders bench.proto");
 }
 
-// RapidProto's decoders for the real-world datasets (`src/external/`), through rapidproto-build like
-// any consumer's build script: OSM PBF always (its schema is in-repo); the google_message pair when the
-// fetched corpus has it (cfg `rp_bench_gm`); compute.proto under the off-by-default `compute` feature
-// (its decoder is slow to compile). The corpus is `RAPIDPROTO_FETCHED_CORPUS` (a relative path is
-// taken from the repo root), else the C++ build's `build/corpus` (`python3 tests/fetch_corpus.py`);
-// a corpus fetched after this crate was built is picked up once the build script re-runs
-// (`cargo clean -p rapidproto-bench`).
+// RapidProto's decoders for the real-world datasets (`src/external/`), through rapidproto-build as
+// a user's build script would: OSM PBF always (its schema is in the repo); the google_message pair
+// when the fetched corpus has it (cfg `rp_bench_gm`); compute.proto under the off-by-default
+// `compute` feature (its decoder is slow to compile). The corpus is `RAPIDPROTO_FETCHED_CORPUS` (a
+// relative path is taken from the repo root), else the C++ build's `build/corpus`
+// (`python3 tests/fetch_corpus.py`); a corpus fetched after this crate was built is picked up once
+// the build script re-runs (`cargo clean -p rapidproto-bench`).
 fn external() {
     println!("cargo::rustc-check-cfg=cfg(rp_bench_gm)");
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");

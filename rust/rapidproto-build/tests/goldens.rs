@@ -1,19 +1,18 @@
-//! Dogfooding gate: regenerate every committed `rustgen-golden` golden through each generator backend
-//! this build has (the native library and the embedded wasm blob, see the crate docs) and assert it is
-//! byte-identical to the checked-in file.
+//! Generates every committed `rustgen-golden` golden through each generator backend this build has
+//! (the native library and the embedded wasm blob, see the crate docs) and checks that the output
+//! matches the committed file byte for byte.
 //!
-//! The committed goldens are rustgen output pinned against the C++ generator by the `[rustgen-golden]`
-//! case in `tests/test_rustgen.cpp`. So that case (C++ CI) and this test together prove every backend
-//! the crate ships produces exactly what native rustgen does, continuously, through the code a
-//! consumer's build script actually runs.
+//! The `[rustgen-golden]` case in `tests/test_rustgen.cpp` checks the same goldens against the Rust
+//! generator built from the repository's sources. Together the two tests keep every backend the
+//! crate ships producing what that build produces, through the code a user's build script runs.
 //!
-//! The golden set mirrors that C++ case: one plain golden per `tests/corpus/**.proto` (stem =
-//! basename) plus the `tests/bench/bench.proto` and `tests/wire_fixtures/wire_all.proto` goldens;
-//! the stream-only golden; four field-modes goldens, whose profiles are mirrored from
-//! `test_rustgen.cpp` (the `*_spec()` helpers); and the bench schema under
-//! `tests/bench/records_sparse.modes`, a profile file both sides read. Each is generated for its
-//! module in the golden crate, named after its stem. If either side changes, this test fails loudly
-//! with a diff, which is the point.
+//! The golden set is that C++ case's, and the two lists change together: one plain golden per
+//! `tests/corpus/**.proto` (the stem is the file's base name), the `tests/bench/bench.proto` and
+//! `tests/wire_fixtures/wire_all.proto` goldens, the two stream-only goldens, four decode-profile
+//! goldens whose profiles are copied from the `*_spec()` helpers in `test_rustgen.cpp`, and the
+//! bench schema under `tests/bench/records_sparse.modes`, a profile file both sides read. Each is
+//! generated for its module in the golden crate, named after its stem. A mismatch fails the test
+//! with the golden's path.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -31,7 +30,7 @@ fn golden_dir() -> PathBuf {
     repo_root().join("rust/rustgen-golden/goldens")
 }
 
-/// Regenerate one golden and compare to the committed file; record the stem as verified.
+/// Compares one generated golden with the committed file and records the stem as verified.
 fn check(stem: &str, generated: &str, backend: Backend, verified: &mut BTreeSet<String>) {
     let path = golden_dir().join(format!("{stem}.rs"));
     let committed = std::fs::read_to_string(&path)
@@ -39,7 +38,7 @@ fn check(stem: &str, generated: &str, backend: Backend, verified: &mut BTreeSet<
     assert!(
         generated == committed,
         "{backend:?} output for golden '{stem}' differs from the committed golden {}.\n\
-         The build's generator drifted from native rustgen, or a golden was not regenerated.",
+         The build's generator drifted from the repository's, or a golden was not regenerated.",
         path.display()
     );
     verified.insert(stem.to_owned());
@@ -63,19 +62,20 @@ fn gen(config: Config, proto: &Path) -> String {
         .code
 }
 
-/// A plain golden (no field modes), emitted with BOTH models (arena + stream), matching the committed
-/// plain goldens (test_rustgen's `both`).
+/// A plain golden (no decode profile) with both decoders, arena and streaming, as test_rustgen's
+/// `both` generates the committed plain goldens.
 fn gen_plain(proto: &Path, stem: &str, backend: Backend) -> String {
     gen(config_for(proto, stem, backend).stream(true), proto)
 }
 
-/// A field-modes golden: `modes` is a `.modes` profile. Emitted arena-only (field modes are
-/// arena-storage options, N/A to a streaming visitor), matching test_rustgen's modes goldens.
+/// A decode-profile golden: `modes` is a `.modes` profile. Arena decoders only, since a profile
+/// applies only to them, as in test_rustgen's profile goldens.
 fn gen_modes(proto: &Path, stem: &str, modes: &str, backend: Backend) -> String {
     gen(config_for(proto, stem, backend).field_modes(modes), proto)
 }
 
-/// A stream-only golden (stream model, no arena): the `Config::arena(false).stream(true)` path.
+/// A stream-only golden (streaming decoders, no arena): the `Config::arena(false).stream(true)`
+/// path.
 fn gen_stream_only(proto: &Path, stem: &str, backend: Backend) -> String {
     gen(
         config_for(proto, stem, backend).arena(false).stream(true),
@@ -83,7 +83,7 @@ fn gen_stream_only(proto: &Path, stem: &str, backend: Backend) -> String {
     )
 }
 
-/// Every `*.proto` under `dir`, recursively, sorted (deterministic) — the plain-golden corpus.
+/// Every `*.proto` under `dir`, recursively and sorted: the schemas of the plain goldens.
 fn corpus_protos(dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir)
         .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()))
@@ -146,7 +146,7 @@ fn goldens_match(backend: Backend) {
     let generated = gen_plain(&wire_all, "wire_all", backend);
     check("wire_all", &generated, backend, &mut verified);
 
-    // The stream-only golden (no arena), mirroring test_rustgen.cpp's `streamonly` case.
+    // The two stream-only goldens (no arena), generated as test_rustgen.cpp generates them.
     let nestenum = root.join("tests/corpus/nsedge/nestenum.proto");
     let generated = gen_stream_only(&nestenum, "streamonly", backend);
     check("streamonly", &generated, backend, &mut verified);
@@ -154,8 +154,8 @@ fn goldens_match(backend: Backend) {
     let generated = gen_stream_only(&sibpkg, "streamonly_flat", backend);
     check("streamonly_flat", &generated, backend, &mut verified);
 
-    // Field-modes goldens — profiles mirrored from test_rustgen.cpp's *_spec() helpers (no `name`
-    // directive, matching their empty profile_name).
+    // Decode-profile goldens, with the profiles of test_rustgen.cpp's `*_spec()` helpers (no
+    // `name` directive, since their `profile_name` is empty).
     let corpus = |rel: &str| root.join("tests/corpus").join(rel);
     for (stem, proto, modes) in [
         (
@@ -185,8 +185,8 @@ fn goldens_match(backend: Backend) {
         check(stem, &generated, backend, &mut verified);
     }
 
-    // Every committed golden must have been regenerated and checked -- so a new golden cannot slip
-    // in unverified by this gate.
+    // Every committed golden must have been generated and checked, so a new golden can't go
+    // unchecked.
     let mut committed = BTreeSet::new();
     for entry in std::fs::read_dir(golden_dir()).expect("read golden dir") {
         let path = entry.expect("dir entry").path();
@@ -197,6 +197,6 @@ fn goldens_match(backend: Backend) {
     let unverified: Vec<_> = committed.difference(&verified).collect();
     assert!(
         unverified.is_empty(),
-        "committed goldens not covered by this gate ({backend:?}): {unverified:?}"
+        "committed goldens not covered by this test ({backend:?}): {unverified:?}"
     );
 }

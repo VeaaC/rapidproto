@@ -185,8 +185,8 @@ fn parse_args(argv: impl Iterator<Item = OsString>) -> Result<Parsed, Usage> {
             entries.push(PathBuf::from(arg));
             continue;
         }
-        // `--flag=value`, `-o=<file>`, `-I<dir>` and `-I=<dir>` carry their value; protoc reads
-        // `-I=` so too.
+        // `--flag=value`, `-o=<file>`, `-I<dir>` and `-I=<dir>` carry their value; protoc accepts
+        // `-I=` too.
         let (name, inline) = match arg.split_once('=') {
             Some((name, value)) if name.starts_with("--") || name == "-o" => {
                 (name.to_owned(), Some(value.to_owned()))

@@ -22,9 +22,8 @@
 
 namespace osmpbf_input {
 
-// The spec keeps a BlobHeader under 64 KiB and a Blob's uncompressed payload under 32 MiB
-// ("should" for writers, so the inflate cap allows 2x headroom). These bounds cap every
-// allocation made from untrusted input.
+// What this reader accepts: a BlobHeader under 64 KiB, a Blob of at most 32 MiB, and an inflated
+// payload of at most 64 MiB. These bounds cap every allocation made from untrusted input.
 inline constexpr std::uint32_t kMaxBlobHeader = 64u * 1024;
 inline constexpr std::int64_t kMaxBlob = 32 * 1024 * 1024;
 inline constexpr std::int64_t kMaxRawSize = 2 * kMaxBlob;

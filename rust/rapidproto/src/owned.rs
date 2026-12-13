@@ -1,13 +1,12 @@
-//! A self-contained decode: [`decode_owned`] returns an [`Owned`] that owns its input bytes and its
-//! [`Arena`], so the decoded tree stays valid with no external lifetime to manage — the Rust pendant
-//! of the C++ `decode_owned`. Requires `alloc` (it heap-owns the input and a growing arena).
+//! The owned message: [`decode_owned`] returns an [`Owned`], which holds the decoded message with
+//! its input bytes and its [`Arena`], so it needs no outside lifetime. Needs `alloc`, since it owns
+//! the input on the heap and the arena grows.
 //!
-//! The low-level [`decode`](crate::Arena) path (`T::decode(bytes, &arena)`) stays for callers who
-//! bring their own arena / keep the input alive themselves; this is the owns-everything convenience.
-//!
-//! It is a self-referential value — the decoded root borrows from both the owned input and the owned
-//! arena — which safe Rust cannot express, so the `unsafe` is concentrated HERE (no `yoke`/`self_cell`
-//! dependency) and audited once. Generated code only provides a safe [`ArenaDecode`] impl.
+//! The message borrows from the input and the arena it sits beside, a self-referential value that
+//! safe Rust can't express. All the `unsafe` for it is in this file, which avoids a `yoke` or
+//! `self_cell` dependency. It is sound for any safe [`ArenaDecode`] impl: `Owned` keeps the input,
+//! the arena and its chunks in place, and [`get`](Owned::get) hands the message out only through
+//! the impl's [`shorten`](ArenaDecode::shorten), which can't return a dangling reference.
 
 use core::fmt;
 use core::ptr::NonNull;
@@ -19,21 +18,9 @@ use crate::{Arena, DecodeError};
 /// A message type that [`Owned`] can hold.
 ///
 /// Generated arena messages implement it, so you do not need to.
-///
-/// # Safety
-/// [`Owned`] stores the message with its lifetime changed to `'static`, and [`get`](Owned::get)
-/// shortens it again. That is sound only if `Self::Message`:
-/// - is covariant in `'a`, so `Message<'static>` can be read as a `Message` with a shorter lifetime,
-/// - has the same layout at every lifetime,
-/// - has no interior mutability over the `'a` borrow, such as a `Cell<&'a _>` or a reachable
-///   `&'a mut _`, so a short-lived `&self` cannot store a short reference where a `'static` one is
-///   expected, and
-/// - never points at the `Arena` value itself. The reference `decode_borrowed` returns, and everything
-///   reachable from it, point only into `input`, memory `arena` allocated, or `'static` data. `Owned`
-///   moves the arena after the decode, and its memory stays in place, but the `Arena` value does not.
-///
-/// Every generated message meets these conditions.
-pub unsafe trait ArenaDecode {
+pub trait ArenaDecode {
+    // No links in the item docs below: every implementor's page repeats them, and in the docs of
+    // another crate built with `cargo doc --no-deps` a link would point nowhere.
     /// The message type, borrowing the input and the arena for `'a`.
     type Message<'a>: 'a;
 
@@ -42,54 +29,63 @@ pub unsafe trait ArenaDecode {
         input: &'a [u8],
         arena: &'a Arena<'a>,
     ) -> Result<&'a Self::Message<'a>, DecodeError>;
+
+    /// Returns `message` with its lifetime shortened. Implement it as `message`, which compiles
+    /// only if `Message` is covariant in `'a`. `Owned::get` returns its result.
+    fn shorten<'long: 'short, 'short>(
+        message: &'short Self::Message<'long>,
+    ) -> &'short Self::Message<'short>;
 }
 
 /// A decoded message together with its input and its [`Arena`].
 ///
-/// The generated `Msg::decode_owned` returns an `Owned<Msg<'static>>`. The `'static` only names the
-/// message type. [`get`](Owned::get) returns the message borrowed from the `Owned`. An `Owned` has no
-/// lifetime, so you can store it or return it from a function.
+/// The generated `Msg::decode_owned` returns an `Owned<Msg<'static>>`. The `'static` only names
+/// the message type. [`get`](Owned::get) returns the message borrowed from the `Owned`. An `Owned`
+/// has no lifetime, so you can store it or return it from a function.
 ///
-/// It is `Send` when the message is `Send`, and `Sync` when it is `Sync`. Every generated message is
-/// both, so an `Owned` can move to another thread or be shared through an `Arc`.
+/// It is `Send` when the message is `Send` and `Sync`, and `Sync` when the message is `Sync`.
+/// Every generated message is both, so an `Owned` can move to another thread or be shared through
+/// an `Arc`.
 pub struct Owned<D: ArenaDecode> {
-    // The decoded root, with its borrow erased to `'static`. It points INTO `arena`'s chunks and
-    // `input`'s bytes, both owned below and never moved/mutated/freed until this `Owned` drops, so
-    // the pointee outlives every borrow `get` hands out. `get` re-borrows it for the shorter `&self`
-    // lifetime (`Message` is covariant in its lifetime, so the widening is sound). `D` is a
-    // never-instantiated tag, used only through this projection -- which still constrains the type
-    // parameter, so no `PhantomData` is needed. First in declaration order, but it owns nothing --
-    // drop order among the fields is irrelevant (the root is never read at drop, and `arena`/`input`
-    // do not reference each other).
+    // The decoded message, its borrow erased to `'static` (see `decode_owned`); `get` passes it
+    // through `D::shorten`. `D` is used only through this projection, which still constrains it,
+    // so no `PhantomData` is needed.
     root: NonNull<D::Message<'static>>,
-    // `Arena<'static>` heap-owns its chunks (address-stable across the move into this struct); the
-    // tree's pointers point into those chunks, not into the arena struct itself. Read only through
-    // `root` and dropped at the end -- it exists to OWN the tree's backing, so `dead_code` (which
-    // ignores Drop) would flag it.
-    #[allow(dead_code)]
-    arena: Arena<'static>,
-    // The input bytes, owned as a RAW pointer (from `Box::leak`), not a `Box`: a `Box` asserts
-    // unique access, so moving this struct would retag the heap block and invalidate the root's
-    // borrow into it (Miri/Stacked Borrows). A raw pointer makes the ownership move-safe -- the same
-    // trick the arena uses for its chunks. Freed once in `Drop`.
+    // The arena, owned through a raw pointer from `Box::leak` like `input`, so the `Arena` value
+    // stays in place too and the message may point at it as well as into its chunks. Freed once,
+    // in `Drop`.
+    arena: NonNull<Arena<'static>>,
+    // The input bytes, owned through a raw pointer from `Box::leak`. A `Box` asserts unique access,
+    // so moving this struct would retag the block and, under Stacked Borrows, invalidate the
+    // message's borrows into it. The arena owns its chunks the same way. Freed once, in `Drop`.
     input: NonNull<[u8]>,
 }
 
-// SAFETY: an `Owned` is its input bytes, its arena and the message in them, all owned and reached
-// only through `get`. Moving it to another thread moves all three, as a `Box` of them would, so it is
-// `Send` when the message is. The bytes are plain data and the arena is `Send`.
-unsafe impl<D: ArenaDecode> Send for Owned<D> where D::Message<'static>: Send {}
+// Both impls below key on `Message<'static>`. Given an input and an arena leaked for `'static`,
+// `decode_borrowed` would build this same message, so whatever holds for that type, `unsafe impl`s
+// included, holds here.
 
-// SAFETY: a shared `Owned` reaches only the message (`get` and `Debug`), never the arena, so sharing
-// it shares only the message, and it is `Sync` when the message is. The arena is not `Sync`, but
-// nothing can allocate through a shared `Owned`.
+// SAFETY: an `Owned` owns its input bytes and its arena, and reaches the message only through
+// `get`. The message lives in the input or the arena, or is `'static` data that other code may
+// also reach (see the erasure in `decode_owned`), so moving an `Owned` to another thread moves
+// either the message or only a shared reference to it. That is sound when the message is `Send`
+// and `Sync`. The bytes are plain data and the arena is `Send`.
+unsafe impl<D: ArenaDecode> Send for Owned<D> where D::Message<'static>: Send + Sync {}
+
+// SAFETY: a shared `Owned` reaches only the message (`get` and `Debug`) and what the message
+// reaches, so it is `Sync` when the message is. A message that points at the arena isn't `Sync`,
+// since the arena isn't.
 unsafe impl<D: ArenaDecode> Sync for Owned<D> where D::Message<'static>: Sync {}
 
 impl<D: ArenaDecode> Drop for Owned<D> {
     fn drop(&mut self) {
-        // SAFETY: `input` came from `Box::leak` in `decode_owned` and is reclaimed exactly once,
-        // here; `root` (which points into it) is never used after drop begins.
-        drop(unsafe { Box::from_raw(self.input.as_ptr()) });
+        // SAFETY: `arena` and `input` came from `Box::leak` in `decode_owned` and are reclaimed
+        // once, here; `root` is never used after drop begins. Their order doesn't matter, since
+        // neither points at the other.
+        unsafe {
+            drop(Box::from_raw(self.arena.as_ptr()));
+            drop(Box::from_raw(self.input.as_ptr()));
+        }
     }
 }
 
@@ -97,13 +93,11 @@ impl<D: ArenaDecode> Owned<D> {
     /// Returns the message, borrowed from the `Owned`.
     #[must_use]
     pub fn get(&self) -> &D::Message<'_> {
-        // SAFETY: `root` points into `self.arena`/`self.input`, both owned by `self` and unmoved and
-        // unmutated since construction, so the pointee is live and valid for all of `&self`. The
-        // returned reference is tied to `&self` (elision), so it cannot outlive the owner. The stored
-        // pointee is `Message` at `'static`; reading it as `Message` at the shorter `&self` lifetime
-        // is sound because `ArenaDecode`'s safety contract makes `Message` covariant, layout-stable,
-        // and free of interior mutability over the borrow.
-        unsafe { self.root.cast::<D::Message<'_>>().as_ref() }
+        // SAFETY: the message `root` points to stays valid while `self` lives (see the erasure in
+        // `decode_owned`), so it is live for all of `&self`. Its `'static` is not real, but only
+        // `shorten` sees it, and `shorten` is generic over the long lifetime, so it can't rely on
+        // it; what it returns borrows `self`.
+        D::shorten(unsafe { self.root.as_ref() })
     }
 }
 
@@ -117,41 +111,51 @@ where
     }
 }
 
-/// Decode `input` into an [`Owned`] handle that owns the bytes and the arena.
+/// Decodes `input` into an [`Owned`] that holds the bytes and the arena.
 ///
-/// `input` is taken by value (a `Vec<u8>`, `Box<[u8]>`, or a `&[u8]` it will copy). Prefer the
-/// generated `T::decode_owned` for a named message; this is the type-parameter form.
+/// `input` is taken by value: a `Vec<u8>`, a `Box<[u8]>`, or a `&[u8]` that is copied. The
+/// generated `Msg::decode_owned` calls this; it is the form with a type parameter.
 ///
 /// Converting `input` allocates unless it is already a `Box<[u8]>` or a `Vec` with no spare
-/// capacity, and that allocation aborts if the host is out of memory, as `Box` does.
+/// capacity, and `decode_owned` allocates a small block for the arena. Both abort if the host is
+/// out of memory, as `Box` does.
 ///
 /// # Errors
-/// Returns the decoder's [`DecodeError`] (and drops the bytes/arena) for malformed or over-nested
-/// input. (A generated decoder never panics; were one to unwind, the input bytes would leak — a
-/// leak, never UB.)
+/// Returns the decoder's [`DecodeError`] for malformed or too deeply nested input, and
+/// `ErrorKind::ArenaExhausted` if the host allocator fails during the decode; the bytes and the
+/// arena are dropped. A generated decoder doesn't panic. If one unwound, the input bytes and the
+/// arena would leak, which is not UB.
 pub fn decode_owned<D>(input: impl Into<Box<[u8]>>) -> Result<Owned<D>, DecodeError>
 where
     D: ArenaDecode,
 {
-    // Own the input as a raw pointer BEFORE decoding, so the decode borrow derives from the raw
-    // pointer (not from a `Box` whose later move would invalidate it).
+    // Leak the input into a raw pointer before decoding, so the decode's borrow derives from the
+    // raw pointer and not from a `Box` whose later move would invalidate it.
     let input: NonNull<[u8]> = NonNull::from(Box::leak(input.into()));
-    let arena = Arena::new();
-    // SAFETY: `input` points to the live heap slice just created; the borrow is read-only and does
-    // not escape this function (only the address, erased below, is kept).
-    let decoded = D::decode_borrowed(unsafe { input.as_ref() }, &arena);
+    let arena: NonNull<Arena<'static>> = NonNull::from(Box::leak(Box::new(Arena::new())));
+    // SAFETY: `input` and `arena` are the heap values just leaked, and the borrows are shared. The
+    // message may keep references into them past this call; both stay alive and in place until
+    // `Owned`'s `Drop` or the error path below frees them, and nothing reads the message after
+    // that.
+    let (input_ref, arena_ref) = unsafe { (input.as_ref(), arena.as_ref()) };
+    let decoded = D::decode_borrowed(input_ref, arena_ref);
     let message = match decoded {
         Ok(message) => message,
         Err(e) => {
-            // Decode failed: reclaim the input (the arena drops itself) and surface the error.
-            // SAFETY: `input` came from `Box::leak` above and nothing borrows it any more.
-            drop(unsafe { Box::from_raw(input.as_ptr()) });
+            // Decode failed: reclaim the arena and the input and surface the error.
+            // SAFETY: both came from `Box::leak` above and nothing borrows them any more.
+            unsafe {
+                drop(Box::from_raw(arena.as_ptr()));
+                drop(Box::from_raw(input.as_ptr()));
+            }
             return Err(e);
         }
     };
-    // Erase the decode borrow to `'static` (an address reinterpret; a message's layout does not
-    // depend on its lifetime). Sound to STORE because the pointee is kept alive, unmoved, by the
-    // owner below; `get` only ever reborrows it for a shorter lifetime.
+    // Erase the borrow to `'static`, which only reinterprets the address: a message's layout
+    // doesn't depend on its lifetime. `decode_borrowed` is generic over `'a` and receives only `'a`
+    // borrows of `input` and the arena, so the message borrows only from them, the arena's chunks
+    // or `'static` data. It stays valid while the `Owned` below keeps them alive and in place and
+    // never borrows them mutably. `get` shows the `'static` type only to `shorten`.
     let root: NonNull<D::Message<'static>> = NonNull::from(message).cast();
     Ok(Owned { root, arena, input })
 }
@@ -160,8 +164,8 @@ where
 mod tests {
     use super::*;
 
-    // A mock message borrowing from BOTH the input (`bytes`) and the arena (`len`), so the test
-    // exercises Owned's ownership of each (not a real generated decoder).
+    // A mock message that borrows from both the input (`bytes`) and the arena (`len`), so the tests
+    // exercise `Owned`'s ownership of each.
     #[derive(Debug)]
     struct Mock<'a> {
         bytes: &'a [u8],
@@ -169,9 +173,7 @@ mod tests {
     }
     struct MockDecoder;
 
-    // SAFETY: `Mock<'a>` holds only `&'a` shared references, into the input and into arena-allocated
-    // memory -- covariant, layout-stable, no interior mutability over `'a`, no `&Arena`.
-    unsafe impl ArenaDecode for MockDecoder {
+    impl ArenaDecode for MockDecoder {
         type Message<'a> = Mock<'a>;
         fn decode_borrowed<'a>(
             input: &'a [u8],
@@ -182,6 +184,9 @@ mod tests {
             let node = arena
                 .emplace(|slot| Ok::<_, DecodeError>(slot.write(Mock { bytes: input, len })))?;
             Ok(node)
+        }
+        fn shorten<'long: 'short, 'short>(message: &'short Mock<'long>) -> &'short Mock<'short> {
+            message
         }
     }
 
@@ -194,6 +199,95 @@ mod tests {
         let owned = v.pop().unwrap();
         assert_eq!(owned.get().bytes, b"hello world"); // borrows the owned input
         assert_eq!(*owned.get().len, 11); // borrows the owned arena
+    }
+
+    // A message that points at the `Arena` value itself, which `Owned` keeps in place.
+    struct HoldsArena<'a> {
+        arena: &'a Arena<'a>,
+    }
+    struct HoldsArenaDecoder;
+
+    impl ArenaDecode for HoldsArenaDecoder {
+        type Message<'a> = HoldsArena<'a>;
+        fn decode_borrowed<'a>(
+            _: &'a [u8],
+            arena: &'a Arena<'a>,
+        ) -> Result<&'a HoldsArena<'a>, DecodeError> {
+            Ok(arena.emplace(|slot| Ok::<_, DecodeError>(slot.write(HoldsArena { arena })))?)
+        }
+        fn shorten<'long: 'short, 'short>(
+            message: &'short HoldsArena<'long>,
+        ) -> &'short HoldsArena<'short> {
+            message
+        }
+    }
+
+    #[test]
+    fn a_message_may_point_at_the_arena() {
+        let owned: Owned<HoldsArenaDecoder> = decode_owned(&b"x"[..]).unwrap();
+        let mut v = alloc::vec::Vec::new();
+        v.push(owned);
+        let owned = v.pop().unwrap();
+        // Allocate through the message's arena reference after the moves; Miri is the check.
+        let n: &mut u64 = owned
+            .get()
+            .arena
+            .emplace(|slot| Ok::<_, DecodeError>(slot.write(7)))
+            .unwrap();
+        assert_eq!(*n, 7);
+    }
+
+    // A `Cell` over the borrow makes a message invariant, so its `shorten` can't return `message`;
+    // a safe impl can return something else or panic instead. `get` returns only what `shorten`
+    // returns, which is what makes `Owned` sound for such an impl.
+    struct Invariant<'a>(core::marker::PhantomData<core::cell::Cell<&'a [u8]>>);
+    struct InvariantDecoder;
+
+    impl ArenaDecode for InvariantDecoder {
+        type Message<'a> = Invariant<'a>;
+        fn decode_borrowed<'a>(
+            _: &'a [u8],
+            arena: &'a Arena<'a>,
+        ) -> Result<&'a Invariant<'a>, DecodeError> {
+            let message = Invariant(core::marker::PhantomData);
+            Ok(arena.emplace(|slot| Ok::<_, DecodeError>(slot.write(message)))?)
+        }
+        fn shorten<'long: 'short, 'short>(
+            _: &'short Invariant<'long>,
+        ) -> &'short Invariant<'short> {
+            panic!("not covariant")
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "not covariant")]
+    fn get_returns_only_what_shorten_returns() {
+        let owned: Owned<InvariantDecoder> = decode_owned(&b"x"[..]).unwrap();
+        let _ = owned.get();
+    }
+
+    // A decoder that allocates in the arena and then fails, for the error path.
+    struct FailingDecoder;
+
+    impl ArenaDecode for FailingDecoder {
+        type Message<'a> = Mock<'a>;
+        fn decode_borrowed<'a>(
+            input: &'a [u8],
+            arena: &'a Arena<'a>,
+        ) -> Result<&'a Mock<'a>, DecodeError> {
+            MockDecoder::decode_borrowed(input, arena)?;
+            Err(DecodeError::new(crate::ErrorKind::InvalidTag, 0))
+        }
+        fn shorten<'long: 'short, 'short>(message: &'short Mock<'long>) -> &'short Mock<'short> {
+            message
+        }
+    }
+
+    #[test]
+    fn a_failed_decode_frees_the_input_and_the_arena() {
+        // Miri's leak check is the check for the two frees.
+        let err = decode_owned::<FailingDecoder>(&b"x"[..]).unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidTag);
     }
 
     #[test]

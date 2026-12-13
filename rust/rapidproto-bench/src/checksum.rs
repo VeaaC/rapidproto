@@ -1,8 +1,8 @@
-//! The one canonical per-scenario checksum walk over RapidProto's generated `bench` decoders, shared
-//! by every "ours" measurement: the ecosystem arm (`ours`), the criterion A/B bench (`benches/
-//! decode.rs`), and the perf-stat harnesses. A full field read (wrapping `u64` sum) that defeats
-//! dead-code elimination and, in the ecosystem bench, is mirrored field-for-field by each competitor
-//! arm so all arms must agree. See the crate docs for the per-type contribution convention.
+//! The per-scenario checksum walk over RapidProto's generated `bench` decoders, shared by every
+//! "ours" measurement: the ecosystem arm (`ours`), the criterion A/B bench
+//! (`benches/decode.rs`), and the perf-stat harnesses. It reads every field into a wrapping `u64`
+//! sum, which defeats dead-code elimination; in the ecosystem bench each competitor arm walks the
+//! same fields, so all arms must agree. The crate docs give the per-type convention.
 
 use rustgen_golden::bench::arena::bench::{Big, BigSet, Dataset, ParticleSet, RecordSet, WideSet};
 use rustgen_golden::bench_records_sparse::arena::bench::RecordSet as SparseRecordSet;
@@ -49,7 +49,7 @@ pub fn checksum_bigset(bs: &BigSet) -> u64 {
         .fold(0u64, |sum, it| sum.wrapping_add(checksum_big(it)))
 }
 
-/// One `Big` -- a `BigSet` item, or a varint-sweep payload on its own.
+/// One `Big`: a `BigSet` item, or a varint-sweep payload on its own.
 pub fn checksum_big(it: &Big) -> u64 {
     let mut sum = 0u64;
     for &n in it.numbers() {

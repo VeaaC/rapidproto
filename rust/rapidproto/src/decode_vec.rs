@@ -1,10 +1,9 @@
-//! A decode-time growable array backed by the arena, finished into a borrowed slice.
+//! A growable array in the arena that a decode fills, finished into a borrowed slice.
 //!
-//! Generated decoders use it to gather a repeated field in a single pass: elements are pushed as they
-//! are read off the wire, then [`into_slice`](DecodeVec::into_slice) hands back the finished
-//! `&'a [T]`. A grow allocates a larger arena array and copies the elements over; the old array is
-//! abandoned (the arena never frees, matching the C++ decoder's growable repeated storage). This is
-//! the only place the growth bookkeeping lives, so the generated code stays simple.
+//! Generated decoders use it to gather a repeated field in one pass: elements are pushed as they
+//! are read, then [`into_slice`](DecodeVec::into_slice) returns the finished `&'a [T]`. A grow
+//! allocates a larger arena array and copies the elements over. The old array is abandoned, since
+//! the arena never frees.
 
 use core::ptr::{self, NonNull};
 
@@ -14,13 +13,13 @@ mod sealed {
     pub trait Sealed {}
 }
 
-/// A fixed-width scalar whose in-memory **little-endian** byte image is exactly its protobuf
-/// `fixed32`/`fixed64` wire encoding: `u32`/`i32`/`f32` (4 bytes) and `u64`/`i64`/`f64` (8 bytes).
+/// A fixed-width scalar whose little-endian in-memory bytes are its protobuf `fixed32` or `fixed64`
+/// encoding: `u32`, `i32`, `f32` (4 bytes) and `u64`, `i64`, `f64` (8 bytes).
 ///
-/// Sealed and implemented only for those six types. The bound lets
-/// [`DecodeVec::extend_from_le_bytes`] bulk-copy a packed fixed span with one `memcpy`: every bit
-/// pattern is a valid value for each of them, so copying raw bytes into the slots soundly
-/// initialises them (no invalid-value UB, unlike `bool`/`char`/niche enums).
+/// Sealed to those six types. The bound lets [`DecodeVec::extend_from_le_bytes`] copy a packed
+/// fixed span with one `memcpy`: every bit pattern is a valid value of each, so copying raw bytes
+/// into the slots initializes them soundly, which wouldn't hold for `bool`, `char` or an enum with
+/// a niche.
 pub trait FixedLeScalar: Copy + sealed::Sealed {}
 
 macro_rules! impl_fixed_le_scalar {
@@ -33,14 +32,15 @@ macro_rules! impl_fixed_le_scalar {
 }
 impl_fixed_le_scalar!(u32, i32, f32, u64, i64, f64);
 
-/// The initial capacity on the first push, then geometric doubling (matching the C++ decoder's
-/// start-4-double growth).
+/// The capacity a `push` or `emplace` gives an empty array; each later grow by `push` or `emplace`
+/// doubles it.
 const FIRST_CAP: usize = 4;
 
-/// A growable array of decoded `T` backed by `arena`, built during one field loop and finished with
-/// [`into_slice`](DecodeVec::into_slice). `T` must be a plain decoded value with no `Drop` (every
-/// generated message, scalar, enum, `ProtoStr`, `ProtoBytes` and `PackedSlice` qualifies): a grow
-/// relocates the elements with a bitwise copy and never runs their destructors, as the arena requires.
+/// A growable array of decoded `T` in `arena`, built during one field loop and finished with
+/// [`into_slice`](DecodeVec::into_slice). Elements are never dropped: a grow moves them with a
+/// bitwise copy and abandons the old array, and the arena runs no destructors. A `T` with `Drop`
+/// would leak; no decoded type has one (messages, scalars, enums, `ProtoStr`, `ProtoBytes`,
+/// `PackedSlice`).
 pub struct DecodeVec<'a, T> {
     arena: &'a Arena<'a>,
     ptr: NonNull<T>, // dangling while `cap == 0`
@@ -49,7 +49,7 @@ pub struct DecodeVec<'a, T> {
 }
 
 impl<'a, T> DecodeVec<'a, T> {
-    /// An empty accumulator; allocates nothing until the first [`push`](DecodeVec::push).
+    /// An empty array, which allocates nothing until it needs room.
     #[inline]
     #[must_use]
     pub fn new(arena: &'a Arena<'a>) -> Self {
@@ -61,8 +61,8 @@ impl<'a, T> DecodeVec<'a, T> {
         }
     }
 
-    /// Append one element, growing the backing array if it is full. `Err(ArenaExhausted)` (never a
-    /// panic) if the arena cannot grow.
+    /// Appends one element, growing the array if it is full. Returns `Err(ArenaExhausted)` if the
+    /// arena can't grow.
     #[inline]
     pub fn push(&mut self, value: T) -> Result<(), ArenaExhausted> {
         if self.len == self.cap {
@@ -75,15 +75,10 @@ impl<'a, T> DecodeVec<'a, T> {
         Ok(())
     }
 
-    /// Decode one element **in place** into the next slot -- no by-value construct-then-copy. Grow if
-    /// full, hand the uninitialized tail slot to `f`, and publish it (`len += 1`) only if `f`
-    /// succeeds. On `Err`, `len` is unchanged, so the half-written slot is abandoned and never read by
-    /// [`into_slice`](Self::into_slice). The Rust equivalent of the C++ decoder's `rp_slot` +
-    /// `rp_decode_into(*slot, ...)` for a repeated message element.
-    ///
-    /// `#[inline(always)]` for the same reason as [`Arena::emplace`](crate::Arena::emplace): the
-    /// closure captures the element payload slice by reference, so an out-of-line call pins the 16-byte
-    /// `&[u8]` to memory; inlining keeps it in registers and folds the element decode into the caller.
+    /// Decodes one element in place into the next slot. Grows if full, hands the uninitialized slot
+    /// to `f`, and publishes it (`len += 1`) only if `f` succeeds. On `Err`, `len` is unchanged, so
+    /// [`into_slice`](Self::into_slice) never reads the abandoned slot.
+    // `#[inline(always)]` for the reason given at `Arena::emplace`.
     #[inline(always)]
     pub fn emplace<E, F>(&mut self, f: F) -> Result<(), E>
     where
@@ -95,23 +90,18 @@ impl<'a, T> DecodeVec<'a, T> {
         if self.len == self.cap {
             self.grow()?;
         }
-        // SAFETY: after `grow` (or when already non-full) `len < cap`, so `ptr + len` is the in-bounds
-        // next slot -- aligned storage for one `T`, valid to write, owned by this `DecodeVec`.
+        // SAFETY: after `grow`, or if there was room, `len < cap`, so `ptr + len` is the next slot
+        // in bounds: aligned storage for one `T`, valid to write, owned by this `DecodeVec`.
         let slot = unsafe { crate::decode_slot::Slot::new(self.ptr.add(self.len)) };
-        // `f` returns `Init<'id>` of this slot's fresh brand, obtainable only by `Slot::write`-ing
-        // this slot (unforgeable), so an `Ok` is a compile-time proof the tail slot is initialized --
-        // then publish it. On `Err`, `len` is unchanged, so the unwritten slot never reaches
-        // `into_slice`. Sound for ANY safe `f`, not a documented contract.
+        // An `Ok` carries this slot's `Init`, so the slot is written before `len` publishes it.
         let _init = f(slot)?;
         self.len += 1;
         Ok(())
     }
 
-    /// Pre-size the backing array so it can hold at least `additional` more elements beyond the
-    /// current length, in a SINGLE arena allocation (not the geometric doubling `push` uses).
-    /// A no-op when there is already room. Packed decode calls this once from the span's element
-    /// count before the fill loop, so the per-element `push`es never trigger a geometric regrow
-    /// (mirrors the C++ decoder's `allocate_array` up-front reserve in `emit_packed_fill`).
+    /// Grows the array, if needed, to hold at least `additional` more elements, in one arena
+    /// allocation instead of the doublings `push` would make. Packed decodes call it once before
+    /// the fill loop with the element count or an upper bound on it, so the pushes never regrow.
     #[inline]
     pub fn reserve(&mut self, additional: usize) -> Result<(), ArenaExhausted> {
         let needed = self.len.checked_add(additional).ok_or(ArenaExhausted)?;
@@ -121,21 +111,20 @@ impl<'a, T> DecodeVec<'a, T> {
         Ok(())
     }
 
-    /// Trim the backing array to its exact length, returning the unused tail to the arena.
+    /// Trims the array to its length and returns the unused tail to the arena.
     ///
-    /// Packed decode pre-sizes to an upper bound (`reserve`), fills, then calls this to reclaim the
-    /// over-estimate (matching the C++ decoder's `Arena::shrink_last` after a packed-varint fill).
-    /// The arena can only reclaim while this array is still its most-recent allocation -- true right
-    /// after a fill, which allocates nothing; otherwise this just resets the capacity. Afterwards
-    /// `cap == len`, so a later `push` regrows (as the C++ decoder resets `rp_cap` to `rp_n`).
+    /// Packed decodes reserve an upper bound, fill, then call this. The arena reclaims the tail
+    /// only while this array is its most recent allocation, which holds right after a fill because
+    /// a fill allocates nothing; otherwise only the capacity is reset. Afterwards `cap == len`, so
+    /// a later `push` regrows.
     #[inline]
     pub fn shrink_to_fit(&mut self) {
         if self.cap > self.len {
             let size = core::mem::size_of::<T>();
             if size != 0 {
-                // SAFETY: `ptr` starts this array, one arena allocation of exactly `cap * size`
-                // bytes (`grow_to`). The slots past `len` hold no published element, and with
-                // `cap = len` below this `DecodeVec` never touches them again.
+                // SAFETY: `ptr` starts this array, one arena allocation of `cap * size` bytes
+                // (`grow_to`). The slots past `len` hold no published element, and with
+                // `cap = len` below, this `DecodeVec` never touches them again.
                 unsafe {
                     self.arena
                         .shrink_last(self.ptr.cast::<u8>(), self.cap * size, self.len * size);
@@ -145,8 +134,8 @@ impl<'a, T> DecodeVec<'a, T> {
         }
     }
 
-    /// Pointer to the start of the reserved-but-uninitialized spare capacity (`ptr + len`). A decode
-    /// kernel writes elements directly here after a [`reserve`](Self::reserve), then calls
+    /// Returns a pointer to the uninitialized spare capacity at `ptr + len`. A decode kernel writes
+    /// elements straight there after a [`reserve`](Self::reserve), then calls
     /// [`advance_len`](Self::advance_len) to publish them.
     #[inline]
     pub(crate) fn spare_capacity_ptr(&mut self) -> *mut T {
@@ -156,10 +145,10 @@ impl<'a, T> DecodeVec<'a, T> {
         unsafe { self.ptr.as_ptr().add(self.len) }
     }
 
-    /// Publish `additional` elements that were written into the spare capacity.
+    /// Publishes `additional` elements that were written into the spare capacity.
     ///
     /// # Safety
-    /// The caller must have initialized exactly `additional` contiguous elements starting at
+    /// The caller must have initialized `additional` contiguous elements starting at
     /// [`spare_capacity_ptr`](Self::spare_capacity_ptr), with `len + additional <= cap`.
     #[inline]
     pub(crate) unsafe fn advance_len(&mut self, additional: usize) {
@@ -177,16 +166,15 @@ impl<'a, T> DecodeVec<'a, T> {
         self.grow_to(new_cap)
     }
 
-    /// Relocate into a fresh arena array of exactly `new_cap` elements (`new_cap > cap`). The old
-    /// array is abandoned (the arena never frees); elements move with a bitwise copy.
+    /// Moves the elements, with a bitwise copy, into a fresh arena array of `new_cap` elements
+    /// (`new_cap > cap`). The old array is abandoned, since the arena never frees.
     fn grow_to(&mut self, new_cap: usize) -> Result<(), ArenaExhausted> {
         debug_assert!(new_cap > self.cap);
         let new = self.arena.alloc_array::<T>(new_cap)?;
         if self.len > 0 {
-            // SAFETY: the old array holds `len` initialized `T`s and the new array has room for at
-            // least `len`; the two arena allocations are distinct (non-overlapping). A bitwise copy
-            // relocates the elements -- sound for a non-`Drop`, non-self-referential `T` (which the
-            // arena already requires); the old copies are abandoned, never dropped.
+            // SAFETY: the old array holds `len` initialized `T`s, the new one has room for at least
+            // `len`, and they are distinct arena allocations, so they don't overlap. The copy moves
+            // the elements; the old copies are never read or dropped again.
             unsafe { ptr::copy_nonoverlapping(self.ptr.as_ptr(), new.as_ptr(), self.len) };
         }
         self.ptr = new;
@@ -194,8 +182,8 @@ impl<'a, T> DecodeVec<'a, T> {
         Ok(())
     }
 
-    /// Finish: the pushed elements as a borrowed slice tied to the arena. Empty when nothing was
-    /// pushed (no allocation).
+    /// Returns the elements as a slice borrowed from the arena, or an empty slice, with nothing
+    /// allocated, if there are none.
     #[inline]
     #[must_use]
     pub fn into_slice(self) -> &'a [T] {
@@ -209,15 +197,16 @@ impl<'a, T> DecodeVec<'a, T> {
 }
 
 impl<'a, T: FixedLeScalar> DecodeVec<'a, T> {
-    /// Append the packed fixed-width elements whose little-endian wire image is `bytes`, as a single
-    /// bulk copy. The generated decoder calls this only for a packed `fixed32`/`fixed64` field on a
-    /// little-endian host, after checking `bytes.len()` is a whole multiple of `size_of::<T>()`; any
-    /// trailing partial element is ignored (copied as whole elements only, so never out of bounds).
+    /// Appends the packed fixed-width elements whose little-endian encoding is `bytes`, with one
+    /// bulk copy. The generated decoder calls it only for a packed `fixed32`/`fixed64` field on a
+    /// little-endian host, after checking that `bytes.len()` is a multiple of `size_of::<T>()`.
+    /// Only whole elements are copied, so a trailing partial element would be ignored, never read
+    /// out of bounds.
     ///
-    /// This reserves the exact element count, copies the span into the array tail with one `memcpy`
-    /// (on a little-endian host the span IS the array's native byte image -- protoc fills packed
-    /// fixed arrays the same way), and never regrows. The exact reserve means no trim is needed.
-    /// `Err(ArenaExhausted)` (never a panic) if the arena cannot grow.
+    /// It reserves the element count and copies the span into the array's tail with one `memcpy`:
+    /// on a little-endian host the encoding is the array's native byte image. It never regrows, and
+    /// the reserve is exact, so no trim is needed. Returns `Err(ArenaExhausted)` if the arena can't
+    /// grow.
     #[inline]
     pub fn extend_from_le_bytes(&mut self, bytes: &[u8]) -> Result<(), ArenaExhausted> {
         let size = core::mem::size_of::<T>();
@@ -227,12 +216,10 @@ impl<'a, T: FixedLeScalar> DecodeVec<'a, T> {
             return Ok(());
         }
         self.reserve(count)?;
-        // SAFETY: `reserve(count)` guaranteed room for `count` more `T` starting at `ptr + len`, and
-        // the arena array is aligned for `T`. `T: FixedLeScalar` is a fixed-width scalar for which
-        // every bit pattern is a valid value, so copying `count * size` input bytes into those slots
-        // soundly initialises them (the caller guarantees a little-endian host, where the wire image
-        // equals the native image). Source (the input span) and destination (a fresh arena array)
-        // are distinct allocations, so they never overlap.
+        // SAFETY: `reserve(count)` made room for `count` more `T`s at `ptr + len`, and the arena
+        // array is aligned for `T`. Every bit pattern is a valid `T: FixedLeScalar`, so the copied
+        // bytes initialize those slots; the little-endian host only makes the values right. The
+        // input span and the arena array are distinct allocations, so they don't overlap.
         unsafe {
             ptr::copy_nonoverlapping(
                 bytes.as_ptr(),
@@ -245,8 +232,7 @@ impl<'a, T: FixedLeScalar> DecodeVec<'a, T> {
     }
 }
 
-// The tests build a heap `Arena`, so they need an allocator; gate them on `alloc` (the no-allocator
-// tier has no `Arena::new`, matching the arena module's own tests).
+// The tests use `Arena::new`, which needs `alloc`.
 #[cfg(all(test, feature = "alloc"))]
 mod tests {
     use super::*;
@@ -256,7 +242,7 @@ mod tests {
         let arena = Arena::new();
         let mut v = DecodeVec::<u32>::new(&arena);
         assert_eq!(v.len, 0);
-        // Push well past the initial capacity to force several geometric grows (4 -> 8 -> 16 -> ...).
+        // Push well past the initial capacity to force several grows (4, 8, 16 and so on).
         for i in 0..100u32 {
             v.push(i * 3).unwrap();
         }
@@ -298,7 +284,7 @@ mod tests {
         let arena = Arena::new();
         let mut v = DecodeVec::<u64>::new(&arena);
         v.reserve(100).unwrap();
-        // A single arena allocation of exactly 100 elements -- nothing abandoned yet.
+        // One arena allocation of 100 elements; nothing abandoned yet.
         assert_eq!(arena.bytes_used(), 100 * 8);
         for i in 0..100u64 {
             v.push(i).unwrap();
@@ -343,7 +329,7 @@ mod tests {
         for i in 0..10u64 {
             v.push(i).unwrap();
         }
-        // Something else becomes the arena's last allocation, so the tail can no longer be reclaimed.
+        // Something else becomes the arena's last allocation, so the tail can't be reclaimed.
         let _other = arena.alloc_array::<u64>(4).unwrap();
         let before = arena.bytes_used();
         v.shrink_to_fit();
@@ -358,8 +344,7 @@ mod tests {
 
     #[test]
     fn push_reports_arena_exhaustion_without_panicking() {
-        // A tiny seed-only (no-grow would still be alloc tier here, but cap the heap) arena: cap the
-        // capacity so a grow eventually fails cleanly.
+        // A heap arena with a small capacity limit, so a grow eventually fails.
         let arena = Arena::new();
         arena.set_capacity_limit(256);
         let mut v = DecodeVec::<u64>::new(&arena);
@@ -388,7 +373,7 @@ mod tests {
             bytes.extend_from_slice(&x.to_le_bytes());
         }
         v.extend_from_le_bytes(&bytes).unwrap();
-        // Exactly one arena allocation of the exact element count (no over-estimate, no regrow).
+        // One arena allocation of the element count: no over-estimate, no regrow.
         assert_eq!(arena.bytes_used(), 50 * 8);
         let s = v.into_slice();
         assert_eq!(s, &vals[..]);
@@ -429,13 +414,13 @@ mod tests {
     fn emplace_publishes_on_ok_and_abandons_the_slot_on_err() {
         let arena = Arena::new();
         let mut v = DecodeVec::<u64>::new(&arena);
-        // Ok: the slot is initialized in place (the returned `&mut` is the write witness) and published.
+        // Ok: the slot is written in place and published.
         v.emplace::<ArenaExhausted, _>(|slot| Ok(slot.write(42)))
             .unwrap();
         assert_eq!(v.len, 1);
-        // Err AFTER writing the slot: `len` must NOT advance, so the abandoned (initialized-but-
-        // unpublished) slot never reaches `into_slice`. This is the never-crash-on-mid-decode-error
-        // invariant at the helper boundary (and is checked under Miri via the gate).
+        // Err after writing the slot: `len` must not advance, so the written but unpublished slot
+        // never reaches `into_slice`, and a decode that fails midway publishes no element. CI runs
+        // this under Miri.
         let r = v.emplace::<ArenaExhausted, _>(|slot| {
             slot.write(999);
             Err(ArenaExhausted)

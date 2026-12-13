@@ -12,7 +12,7 @@ The decoded messages cover:
 
 - proto3 strings, repeated fields, maps and oneofs, with recursion up to the depth limit
 - proto2 groups, packed fields and fixed-width fields
-- more than 64 `required` fields, enough for a required mask wider than one word
+- more than 64 `required` fields
 - unknown-field tracking
 - a [decode profile](../../../docs/profiles.md) with dropped fields and raw sub-messages, groups
   among them, followed by a decode of one raw payload in a second arena

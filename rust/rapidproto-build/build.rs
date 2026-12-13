@@ -1,9 +1,9 @@
 // Picks the generator backend. With the `native` feature, compile the generator's C++ (the copy in
-// cpp/, written by wasm/build-wasm.sh) into a static library the crate calls in-process, always
-// optimized, whatever the consumer's profile. If that fails and the `wasm` feature is on, use the
-// embedded wasm generator instead, handing the reason to the crate (`RAPIDPROTO_BUILD_FALLBACK`) so
-// it can warn from the consumer's build script, where cargo shows warnings; with `native` alone,
-// fail the build. The chosen backend is the `rp_native` cfg.
+// cpp/, written by wasm/build-wasm.sh) into a static library the crate calls in-process, optimized
+// whatever the user's profile. If that fails and the `wasm` feature is on, use the embedded wasm
+// generator instead, and hand the reason and its fix to the crate (`RAPIDPROTO_BUILD_FALLBACK` and
+// `RAPIDPROTO_BUILD_FALLBACK_FIX`), so it can warn from the user's build script, where cargo shows
+// warnings. With `native` alone, fail the build. The `rp_native` cfg marks the native backend.
 
 #[cfg(not(any(feature = "native", feature = "wasm")))]
 compile_error!(
@@ -43,8 +43,8 @@ mod native {
     use std::env;
     use std::path::{Path, PathBuf};
 
-    /// Why the native generator did not build: `summary` and `fix` for the consumer's warning, the
-    /// reason and what to do in their build; `detail` for this crate's own build output.
+    /// Why the native generator did not build: `summary` and `fix` for the warning in the user's
+    /// build, the reason and what to do; `detail` for this crate's own build output.
     pub struct Failure {
         pub summary: String,
         pub fix: String,
@@ -71,7 +71,7 @@ mod native {
             .define("NDEBUG", None)
             .include(cpp.join("include"))
             .files(&files)
-            // No warnings for the consumer to read; a failing compile still shows its errors.
+            // No warnings for the user to read; a failing compile still shows its errors.
             .warnings(false);
         let compiler = build.try_get_compiler().map_err(|e| Failure {
             summary: "the C++ compiler could not be set up".into(),

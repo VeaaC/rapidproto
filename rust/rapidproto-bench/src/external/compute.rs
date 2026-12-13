@@ -1,6 +1,6 @@
-//! `compute Instance`: the C++ arena bench's large-schema scenario (`tests/bench_arm_compute.cpp`) --
-//! one googleapis compute.proto `Instance`, the payload its dump writes. Arms: cold (the baseline) and
-//! warm, as in C++ (which has no streaming decoder for compute.proto).
+//! `compute Instance`: the C++ arena bench's large-schema scenario (`tests/bench_arm_compute.cpp`),
+//! one googleapis compute.proto `Instance`, the payload its dump writes. Arms: cold (the baseline)
+//! and warm, as in C++ (which has no streaming decoder for compute.proto).
 
 mod generated {
     include!(concat!(env!("OUT_DIR"), "/compute.rs"));
@@ -19,8 +19,8 @@ fn len(v: Option<ProtoStr>) -> u64 {
     v.map_or(0, |v| v.len() as u64)
 }
 
-// The C++ `checksum_compute`: every repeated/map field the payload populates is touched, so the sum is
-// a function of the whole decoded tree.
+// The C++ `checksum_compute`: it touches every repeated or map field the payload populates, so the
+// sum is a function of the whole decoded message.
 fn checksum(inst: &Instance) -> u64 {
     let mut s = len(inst.name()).wrapping_add(len(inst.description()));
     let mut add = |v: u64| s = s.wrapping_add(v);

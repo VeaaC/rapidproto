@@ -16,8 +16,8 @@ pub struct MapView<'a, K, V> {
     entries: PackedSlice<'a, (K, V)>,
 }
 
-// Manual `Copy`/`Clone` so the impls don't spuriously require `K: Copy` / `V: Copy` (the view only
-// holds a shared slice reference).
+// Manual `Copy` and `Clone`, so the impls don't require `K: Copy` or `V: Copy`; the view only
+// holds a shared slice reference.
 impl<K, V> Clone for MapView<'_, K, V> {
     #[inline]
     fn clone(&self) -> Self {
@@ -34,7 +34,7 @@ impl<K: fmt::Debug, V: fmt::Debug> fmt::Debug for MapView<'_, K, V> {
 }
 
 impl<'a, K, V> MapView<'a, K, V> {
-    /// Wrap a slice of decoded entries. The count truncates to 32 bits, as in [`PackedSlice`].
+    /// Wraps a slice of decoded entries. The count truncates to 32 bits, as in [`PackedSlice`].
     #[doc(hidden)]
     #[inline]
     pub fn new(entries: &'a [(K, V)]) -> Self {

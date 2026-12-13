@@ -1,15 +1,14 @@
-//! prost arm. prost materializes the message into owned `Vec`/`String`/`HashMap` (a different model
-//! from our borrowed arena views) and validates UTF-8 on strings; the checksum walk reads every field
-//! so that owned allocation is paid for, not elided. `decode` is prost's only (and fastest) entry --
-//! there is no borrowed/zero-copy mode. The walks are field-for-field identical to `ours`, so the
-//! arms agree.
+//! prost arm. prost decodes into owned `Vec`s, `String`s and `HashMap`s and validates UTF-8 on
+//! strings; the checksum walk (see the crate docs) reads every field of the owned message. `decode`
+//! is prost's only entry point, with no borrowing mode. The walks match `ours` field for field, so
+//! the arms agree.
 
 use ::prost::Message;
 
 use crate::Arm;
 
-/// prost's generated decoders for `bench.proto` (rendered by `build.rs`; package `bench` -> top-level
-/// items here).
+/// prost's generated decoders for `bench.proto` (rendered by `build.rs`; package `bench`, so the
+/// items sit at the top level here).
 pub mod pb {
     include!(concat!(env!("OUT_DIR"), "/bench.rs"));
 }

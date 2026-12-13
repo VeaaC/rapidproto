@@ -1,22 +1,23 @@
 //! The measurement loop shared by the `bench` and `stream` runners. For each selected scenario:
 //!
-//! - skip it, with a note, when this build has no decoder for it or its real-world input is missing;
+//! - skip it, with a note, when this build has no decoder for it or lacks its real-world input;
 //! - load the input and require every supported arm to return the same non-zero checksum (with
 //!   [`Scenario::cpp_sum`], also the C++ checksum stored beside it);
 //! - time the arms; print one row per arm (and NDJSON with `RAPIDPROTO_BENCH_JSON`) and the memory
 //!   report if there is one;
 //! - drop the input before the next scenario (a sweep pool is up to ~80 MB).
 //!
-//! Timing: `ROUNDS` samples per arm. Within a round every supported arm runs once, in an order rotated
-//! per round to cancel slot bias, and an arm's cost is its median sample. A sample is whole passes over
-//! the scenario's buffers ([`Decode::pass`]), as many as make the baseline's sample take ~10 ms: a
-//! median is only meaningful when every sample is the same workload. Throughput is [`Inputs::bytes`]
-//! over the median time per call, in decimal GB/s as the C++ benches print. There are no in-process
-//! counters: read instructions/byte with `perf stat -e instructions:u` over the `perf_*` examples.
+//! Timing: `ROUNDS` samples per arm. Within a round every supported arm runs once, in an order
+//! rotated per round to cancel slot bias, and an arm's cost is its median sample. A sample is whole
+//! passes over the scenario's buffers ([`Decode::pass`]), as many as make the baseline's sample
+//! take ~10 ms: a median is only meaningful when every sample is the same workload. Throughput is
+//! [`Inputs::bytes`] over the median time per call, in decimal GB/s as the C++ benches print. There
+//! are no in-process counters: read instructions/byte with `perf stat -e instructions:u` over the
+//! `perf_*` examples.
 //!
-//! Comparing with C++: the C++ harness times the same ~10 ms batches (a pool's call being one pass over
-//! all its buffers), but adds rounds until its ratios are significant, where this runner times a
-//! fixed number of rounds.
+//! Comparing with C++: the C++ harness times the same ~10 ms batches (a pool's call being one pass
+//! over all its buffers), but adds rounds until its ratios are significant, where this runner times
+//! a fixed number of rounds.
 //!
 //! rust/README.md shows how to run both runners and lists the environment variables they read.
 //! With `RAPIDPROTO_BENCH_JSON`, each arm of a scenario is one `rec:"arm"` NDJSON line
@@ -31,8 +32,8 @@ use std::time::Instant;
 use crate::payloads::{self, Inputs, Source};
 use crate::{Arm, ArmsFn, Decode};
 
-/// One measured scenario: its name, the name of the C++ bench row it mirrors (`None` when C++ has no
-/// such row), where its input lives, the arms that decode it (arm 0 = the baseline), and the memory
+/// One measured scenario: its name, the name of its C++ bench row (`None` when C++ has no such
+/// row), where its input lives, the arms that decode it (arm 0 = the baseline), and the memory
 /// report it makes, if any.
 pub struct Scenario {
     pub name: String,
@@ -45,15 +46,15 @@ pub struct Scenario {
     pub cpp_sum: bool,
 }
 
-/// One cold decode of the input into a fresh arena, returning the arena's `(bytes_used,
-/// bytes_reserved)` -- the C++ arena bench's `mem` record (`arena_used`, `arena_held`).
+/// One cold decode of the input into a fresh arena, returning the arena's
+/// `(bytes_used, bytes_reserved)`: the C++ arena bench's `mem` record (`arena_used`, `arena_held`).
 pub type MemFn = fn(&[u8]) -> (usize, usize);
 
 /// What a runner reports itself as, and its scenario-specific flags.
 pub struct Report {
     /// The NDJSON `decoder` field (`rust-ecosystem`, `rust-stream`).
     pub decoder: &'static str,
-    /// Whether the arm's decoder for the scenario's message has undefined behaviour (flagged `‡` and
+    /// Whether the arm's decoder for the scenario's message has undefined behavior (flagged `‡` and
     /// in the NDJSON).
     pub ub: fn(&str, &str) -> bool,
     /// Printed once before the table (a legend for the flags above, say).
@@ -97,8 +98,8 @@ impl Options {
     }
 }
 
-// Keep the arms named in `filter` (plus arm 0, the baseline, always -- ratios need a reference); with
-// no filter, keep every arm. Lets a run pick arms at runtime without recompiling.
+// Keep the arms named in `filter`, and always arm 0, the baseline, since ratios need a reference;
+// with no filter, keep every arm. Lets a run pick arms at runtime without recompiling.
 fn select_arms(arms: Vec<Arm>, filter: Option<&[String]>) -> Vec<Arm> {
     match filter {
         None => arms,
@@ -125,8 +126,8 @@ fn median(xs: &[f64]) -> f64 {
 // The baseline sample's target duration when `ITERS` is unset.
 const TARGET_SAMPLE_NS: f64 = 10e6;
 
-/// Passes over the buffers per sample: enough for `ITERS` decode calls, else for the baseline's sample
-/// to take ~10 ms. Whole passes, so every sample of a pool is the same workload.
+/// Passes over the buffers per sample: enough for `ITERS` decode calls, else for the baseline's
+/// sample to take ~10 ms. Whole passes, so every sample of a pool is the same workload.
 fn calibrate(base: &mut dyn Decode, inputs: &Inputs, fixed: Option<usize>) -> usize {
     let n = inputs.buffers.len();
     let calls = fixed.unwrap_or_else(|| {
@@ -178,7 +179,7 @@ fn json_str(s: Option<&str>) -> String {
 }
 
 /// The scenario's memory report, if it makes one (deterministic, so check-only runs make it too).
-/// `cpp` is the C++ row name as a JSON value -- the C++ record's `shape`.
+/// `cpp` is the C++ row name as a JSON value: the C++ record's `shape`.
 fn report_mem(sc: &Scenario, inputs: &Inputs, cpp: &str, json: bool, decoder: &str) {
     let Some(mem) = sc.mem else {
         return;
@@ -198,11 +199,11 @@ fn report_mem(sc: &Scenario, inputs: &Inputs, cpp: &str, json: bool, decoder: &s
     }
 }
 
-/// The loop the `perf_*` examples run under `perf stat -e instructions:u`: decode the scenario named
-/// `SCENARIO` with arm `ARM` (default `default_arm`) `ITERS` times, rounded up to whole passes over a
-/// pool, then report the bytes decoded -- instructions over those bytes is the instructions/byte to set
-/// beside the C++ bench's `ins/B`. `ITERS` defaults to ~2 GB of input, so loading the payload stays a
-/// small share of the count.
+/// The loop the `perf_*` examples run under `perf stat -e instructions:u`: decode the scenario
+/// named `SCENARIO` with arm `ARM` (default `default_arm`) `ITERS` times, rounded up to whole
+/// passes over a pool, then report the bytes decoded; instructions over those bytes is the
+/// instructions/byte to set beside the C++ bench's `ins/B`. `ITERS` defaults to ~2 GB of input, so
+/// loading the payload stays a small share of the count.
 pub fn perf(scenarios: Vec<Scenario>, default_arm: &str) {
     let name = std::env::var("SCENARIO").unwrap_or_else(|_| {
         panic!("SCENARIO isn't set; give it a name from the runner's scenario column")
@@ -266,8 +267,8 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
         }
         let name = sc.name.as_str();
         let arms = (sc.arms)();
-        // A scenario this build cannot decode at all (its decoders were not generated) is listed with
-        // the reason, not dropped.
+        // A scenario this build cannot decode at all (its decoders were not generated) is listed
+        // with the reason, not dropped.
         if let [first, ..] = arms.as_slice() {
             if !arms.iter().any(Arm::is_supported) {
                 let reason = first.unsupported_reason().unwrap_or("");
@@ -288,13 +289,13 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
         let inputs = payloads::load(&opts.dir, &sc.source);
         let mut arms = select_arms(arms, opts.arm_filter.as_deref());
         // An arm whose decoder for this scenario's message is unsound (quick-protobuf's unaligned
-        // packed-double slice) is dropped in a debug build, where the alignment UB-check aborts the
-        // process on payloads that carry the field. It is measured in release only, and flagged there.
+        // packed-double slice) is dropped in a debug build, where the alignment UB check aborts the
+        // process on payloads that carry the field. Release builds measure and flag it.
         if cfg!(debug_assertions) {
             arms.retain(|a| !(report.ub)(name, a.name));
         }
-        // Supported arms must agree on the checksum; unsupported arms carry no decoder and are listed
-        // but excluded from the gate.
+        // Supported arms must agree on the checksum; unsupported arms carry no decoder and are
+        // listed but excluded from the gate.
         let sums: Vec<Option<u64>> = arms
             .iter_mut()
             .map(|a| a.decoder().map(|d| d.pass(&inputs.buffers)))
@@ -314,8 +315,8 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
             }
             return 1;
         }
-        // Every arm agreeing on 0 means the input decodes to nothing: an empty or mislabelled payload
-        // (a sweep pool of the wrong field), which would otherwise be timed as a skip.
+        // Every arm agreeing on 0 means the input decodes to nothing: an empty or mislabeled
+        // payload (a sweep pool of the wrong field), which would otherwise be timed as a skip.
         if agreed[0] == 0 {
             eprintln!(
                 "error: the input of '{name}' decodes to nothing (every arm's checksum is 0)"
@@ -386,7 +387,7 @@ pub fn run(scenarios: Vec<Scenario>, report: &Report) -> i32 {
                     }
                 }
                 None => {
-                    // Unsupported for this scenario (a feature gap): listed + flagged, not timed.
+                    // Unsupported for this scenario (a feature gap): listed and flagged, not timed.
                     let reason = a.unsupported_reason().unwrap_or("unsupported");
                     println!("{name:<26} {:<18} {:>9}  ({reason})", a.name, "unsupported");
                     if opts.json {

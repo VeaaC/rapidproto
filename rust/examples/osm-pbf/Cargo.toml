@@ -1,8 +1,7 @@
-# OSM PBF showcase (Rust): `osmstat` decodes an OpenStreetMap .osm.pbf planet/extract and prints
+# OSM PBF example (Rust): `osmstat` decodes an OpenStreetMap .osm.pbf planet or extract and prints
 # statistics, running the same workload through RapidProto's generated arena decoders and (with
-# `--stream`) its streaming visitor decoders -- a worked example of decoding bulky protobuf efficiently
-# in both models. Blocks are independent, so it decodes them in parallel by default (rayon). zlib is
-# the pure-Rust miniz_oxide via flate2, no system library.
+# `--stream`) its streaming decoders. Blocks are independent, so it decodes them in parallel by
+# default (rayon). zlib is the pure-Rust miniz_oxide via flate2, with no system library.
 [package]
 name = "osm-pbf-example"
 version = "0.0.0"
@@ -11,15 +10,15 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
-# RapidProto runtime + the generated OSM decoders (via build.rs).
+# The RapidProto runtime for the generated OSM decoders (see build.rs).
 rapidproto = { path = "../../rapidproto" }
-# zlib inflate, pure-Rust backend (miniz_oxide) -- a dependency of this example, not of RapidProto.
+# zlib inflate with the pure-Rust backend (miniz_oxide), a dependency of this example only.
 flate2 = "1"
 # Parallel per-block decode: each PrimitiveBlock is independent, so blocks fan out across cores.
 rayon = "1"
 
 [build-dependencies]
-# Codegen in the build script, no protoc, like every other example.
+# Generates the decoders in the build script, without protoc, like every other example.
 rapidproto-build = { path = "../../rapidproto-build" }
 
 [[bin]]

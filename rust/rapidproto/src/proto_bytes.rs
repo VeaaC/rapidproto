@@ -34,7 +34,7 @@ impl<'a> ProtoBytes<'a> {
         Self::new_truncating(bytes)
     }
 
-    // The arena `decode` and the stream handle's `new` reject an input over `u32::MAX` bytes, so
+    // The arena `decode` and the stream struct's `new` reject an input over `u32::MAX` bytes, so
     // generated code skips the check of `new`.
     #[doc(hidden)]
     #[inline]
@@ -226,7 +226,8 @@ mod tests {
         assert_eq!(format!("{b:?}"), r#"b"a\xff\"\\\n""#);
     }
 
-    // Covariant like `&'a [u8]`: `Owned`'s safety contract relies on decoded messages being covariant.
+    // Covariant like `&'a [u8]`, because `Owned`'s safety contract needs decoded messages to be
+    // covariant.
     fn _covariant<'a: 'b, 'b>(b: ProtoBytes<'a>) -> ProtoBytes<'b> {
         b
     }

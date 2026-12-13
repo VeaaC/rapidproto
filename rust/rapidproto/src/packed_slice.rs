@@ -3,10 +3,10 @@
 use core::marker::PhantomData;
 use core::ptr::NonNull;
 
-/// A `&'a [T]` stored as its pointer and a `u32` length: on a 64-bit target 12 bytes with alignment
-/// 4, where a slice reference takes 16 with alignment 8. Decoded messages store their repeated fields
-/// this way, and [`ProtoStr`](crate::ProtoStr), [`ProtoBytes`](crate::ProtoBytes) and
-/// [`MapView`](crate::MapView) wrap one.
+/// A `&'a [T]` stored as its pointer and a `u32` length: on a 64-bit target 12 bytes with
+/// alignment 4, where a slice reference takes 16 with alignment 8. Decoded messages store their
+/// repeated fields this way, and [`ProtoStr`](crate::ProtoStr), [`ProtoBytes`](crate::ProtoBytes)
+/// and [`MapView`](crate::MapView) wrap one.
 #[repr(C, packed(4))]
 pub struct PackedSlice<'a, T> {
     ptr: NonNull<T>,
@@ -23,17 +23,16 @@ impl<T> Clone for PackedSlice<'_, T> {
 }
 impl<T> Copy for PackedSlice<'_, T> {}
 
-// SAFETY: a `PackedSlice<'a, T>` is a `&'a [T]` in another layout, so it may cross threads exactly
-// when the slice reference may: when `T: Sync`.
+// SAFETY: a `PackedSlice<'a, T>` is a `&'a [T]` in another layout, so it may cross threads when
+// the slice reference may: when `T: Sync`.
 unsafe impl<T: Sync> Send for PackedSlice<'_, T> {}
-// SAFETY: as for `Send`, it may be shared between threads exactly when `&'a [T]` may.
+// SAFETY: as for `Send`, it may be shared between threads when `&'a [T]` may.
 unsafe impl<T: Sync> Sync for PackedSlice<'_, T> {}
 
 impl<'a, T> PackedSlice<'a, T> {
-    /// Store `slice`. The length truncates to 32 bits rather than being checked: a check costs a
-    /// branch on every view a decode stores (up to 9% more instructions on string-heavy messages),
-    /// and both decoders reject an input over `u32::MAX` bytes, so nothing they store is longer. A
-    /// debug build asserts that.
+    /// Stores `slice`. The length truncates to 32 bits instead of being checked, because a check
+    /// costs a branch on every view a decode stores, and both decoders reject an input over
+    /// `u32::MAX` bytes, so nothing they store is longer. A debug build asserts it.
     #[inline]
     pub fn new(slice: &'a [T]) -> Self {
         debug_assert!(u32::try_from(slice.len()).is_ok());
@@ -78,7 +77,8 @@ mod tests {
         )
     };
 
-    // Covariant like `&'a [T]`: `Owned`'s safety contract relies on decoded messages being covariant.
+    // Covariant like `&'a [T]`, because `Owned`'s safety contract needs decoded messages to be
+    // covariant.
     fn _covariant<'a: 'b, 'b>(s: PackedSlice<'a, &'a u8>) -> PackedSlice<'b, &'b u8> {
         s
     }

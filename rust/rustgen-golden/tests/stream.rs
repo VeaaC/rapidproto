@@ -1,29 +1,30 @@
-//! Decode round-trips for the streaming decoder over the goldens -- the streaming counterpart of
-//! tests/decode.rs, over the schemas the C++ tests use (the global corpus, plus the wire-fixture schema
-//! tests/wire_fixtures/wire_all.proto); there are no Rust-local fixture protos.
-//! Every corpus golden carries both an `arena` and a `stream` tree, so this separate test crate drives
-//! the `*_stream!` macros the way a consumer's `tests/` does: `use rustgen_golden::<schema>::stream::..::*`.
+//! Decode tests for the streaming decoders the Rust generator writes, the streaming counterpart of
+//! tests/decode.rs over the same schemas. Every test-schema golden carries both an `arena` and a
+//! `stream` module tree, so this separate test crate drives the `*_stream!` macros the way a
+//! user's `tests/` does: `use rustgen_golden::<schema>::stream::..::*`.
 //!
-//! Covered through the per-message macros: subset selection with the rest skipped, a packed repeated
-//! field fired per element, an enum delivered as its typed newtype, a oneof member selected
-//! individually, a recursive sub-message handed its typed reader handle (`sub.decode(..)`), error
-//! propagation from a malformed sub-message, the `unknown`-field handler, `Flow::Stop`, map entries
-//! (scalar, bytes and message values), the field-order probes agreeing with the decode loop, and a
-//! hand-implemented visitor; the shared-state form `msg_stream!(&mut state; { field => |state,
-//! value| .. })` aggregating many fields into one accumulator re-threaded across nested decodes. An
-//! expansion names everything by an absolute path, so what the caller has in scope cannot change what
-//! it means (the `*_globbed_*` tests), and names shaped like the generated ones cannot collide with them
-//! (the gluenames test).
+//! Covered through the per-message macros: subset selection with the rest skipped, a packed
+//! repeated field fired per element, an enum delivered as its typed newtype, a oneof member
+//! selected individually, a recursive sub-message handed its typed reader handle
+//! (`sub.decode(..)`), error propagation from a malformed sub-message, the `unknown`-field handler,
+//! `Flow::Stop`, map entries (scalar, bytes and message values), the field-order probes agreeing
+//! with the decode loop, and a hand-implemented visitor; the shared-state form
+//! `msg_stream!(&mut state; { field => |state, value| .. })` aggregating many fields into one
+//! accumulator passed on through nested decodes. An expansion names everything by an absolute path,
+//! so what the caller has in scope can't change what it means (the `*_globbed_*` tests), and names
+//! shaped like the generated ones can't collide with them (the gluenames test).
 //!
-//! Parity with the C++ streaming decoder's tests (tests/test_streamgen.cpp): every behavioral case
-//! there has a pendant here (marked `Mirrors C++ "<case>"`) decoding the same schemas -- and, where the
-//! C++ case decodes a checked-in protoc-encoded fixture (tests/wire_fixtures/*.bin), the very same
-//! bytes. The C++ cases with no Rust pendant test what Rust has no counterpart of: the generated
-//! headers matching their goldens, colliding identifiers, cross-file includes and the WKT closure (for
-//! Rust, pinned by the goldens, which this crate compiles and tests/test_rustgen.cpp byte-compares),
-//! emission order (Rust items need none); the namespace-prefix option (C++ only); the field catch-all
-//! handler and the exact-match dispatch-gate traits (Rust has no catch-all -- the per-field visitor is
-//! the selection mechanism -- and the type checker enforces each handler's value type).
+//! Every behavioral case in tests/test_streamgen.cpp has a test here, marked `C++: "<case>"` with
+//! the case name minus its `streamgen: ` prefix, that decodes the same schemas, and the same bytes
+//! where the C++ case decodes a protoc-encoded fixture (tests/wire_fixtures/*.bin). The C++ cases
+//! without one test what Rust has no counterpart of:
+//! - the generated headers matching their goldens, colliding identifiers, cross-file includes and
+//!   the well-known-type closure (for Rust the goldens pin these: this crate compiles them, and
+//!   tests/test_rustgen.cpp compares them byte for byte);
+//! - emission order (Rust items need none);
+//! - the namespace-prefix option (C++ only);
+//! - the field catch-all handler and the exact-match dispatch-gate traits (in Rust the per-field
+//!   visitor selects the fields, and the type checker enforces each handler's value type).
 
 use rapidproto::stream::Flow;
 use rapidproto::stream::WireType;
@@ -37,7 +38,7 @@ const MSG_BIN: &[u8] = include_bytes!("../../../tests/wire_fixtures/msg.bin");
 const CONTAINER_BIN: &[u8] = include_bytes!("../../../tests/wire_fixtures/container.bin");
 const ALL_WIRE_BIN: &[u8] = include_bytes!("../../../tests/wire_fixtures/all_wire.bin");
 
-// Wire encoders for hand-built inputs (scaffolding, not the system under test).
+// Wire encoders for hand-built inputs
 fn put_varint(b: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
         b.push(0x80 | (v & 0x7f) as u8);
@@ -57,8 +58,8 @@ fn put_len(b: &mut Vec<u8>, field: u32, payload: &[u8]) {
     put_varint(b, payload.len() as u64);
     b.extend_from_slice(payload);
 }
-/// A field-1..15 tag as a two-byte, non-minimal varint (valid protobuf; the reference parsers accept
-/// it) instead of its canonical single byte.
+/// A field-1..15 tag as a two-byte, non-minimal varint (valid protobuf; the reference parsers
+/// accept it) instead of its canonical single byte.
 fn put_overlong_tag(b: &mut Vec<u8>, field: u32, wire: u32) {
     let tag = (field << 3) | wire; // < 128 for field <= 15
     b.push(0x80 | tag as u8);
@@ -86,7 +87,7 @@ fn selects_a_subset_and_skips_the_rest() {
         .decode(msg_stream! {
             implicit_i => |v| implicit_i = v,
             name => |n| name = n.to_str().unwrap().to_owned(),
-            state => |s| state = s.0, // the enum newtype (State), aligned with the arena model
+            state => |s| state = s.0, // the enum newtype (State), as in the arena decoder
         })
         .unwrap();
     assert_eq!(implicit_i, 42);
@@ -108,7 +109,7 @@ fn packed_repeated_fires_once_per_element() {
 fn a_malformed_packed_element_errors_at_its_own_offset() {
     // nums (field 6), packed after another field so the payload starts mid-body: 1 and 300 arrive,
     // then a varint the payload cuts off is Truncated at its own offset, not the payload's or the
-    // field's. After implicit_i (1) the run meets its field-order probe; after a (10), the loop's arm.
+    // field's. After implicit_i (1) the run meets its field-order probe; after a (10), a loop arm.
     for prefix in [[0x08, 0x2a], [0x50, 0x01]] {
         let mut input = prefix.to_vec();
         put_len(&mut input, 6, &[0x01, 0xac, 0x02, 0x80]);
@@ -142,7 +143,7 @@ fn a_malformed_packed_element_errors_at_its_own_offset() {
 #[test]
 fn recursive_submessage_is_a_typed_handle() {
     // `self` is a keyword, so its slot (and macro key) escapes to `self_`; it delivers a `Msg<'a>`
-    // reader handle the consumer recurses into with its own visitor.
+    // reader handle the handler recurses into with its own visitor.
     let mut inner_i = 0i32;
     Msg::new(MSG)
         .unwrap()
@@ -179,15 +180,16 @@ fn oneof_member_is_individually_selectable() {
 
 #[test]
 fn an_unknown_handler_receives_only_non_schema_fields() {
-    // Mirrors C++ "an unknown-field handler receives only non-schema fields". The known, unselected
-    // fields follow an undeclared one, so the loop's catch-all, not a field-order probe, meets them.
+    // C++: "an unknown-field handler receives only non-schema fields"
+    // The known, unselected fields follow an undeclared one, so the loop's catch-all, not a
+    // field-order probe, meets them.
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 7); // implicit_i: known, selected
     put_var(&mut buf, 99, 42); // undeclared
-    put_var(&mut buf, 2, 20); // explicit_i: known, NOT selected
+    put_var(&mut buf, 2, 20); // explicit_i: known, unselected
     put_len(&mut buf, 100, b"hi"); // undeclared, length-delimited
-    put_len(&mut buf, 9, &[0x0a, 0x01, b'k', 0x10, 0x01]); // counts (map): known, NOT selected
-    put_var(&mut buf, 10, 5); // a (oneof member): known, NOT selected
+    put_len(&mut buf, 9, &[0x0a, 0x01, b'k', 0x10, 0x01]); // counts (map): known, unselected
+    put_var(&mut buf, 10, 5); // a (oneof member): known, unselected
     #[derive(Default)]
     struct Seen {
         known: i32,
@@ -216,7 +218,8 @@ fn an_unknown_handler_receives_only_non_schema_fields() {
     assert_eq!(seen.known, 7);
     // Not fields 2, 9 or 10: known, merely unselected.
     assert_eq!(seen.numbers, vec![99, 100]);
-    // The raw value bytes after the tag: the varint itself, or a LEN field with its length prefix.
+    // The value bytes after the tag: the varint itself, or a length-delimited field's payload with
+    // its length prefix.
     assert_eq!(seen.varint_bytes, [0x2a]);
     assert_eq!(seen.len_bytes, b"\x02hi");
 
@@ -265,9 +268,9 @@ const TWO_CHILDREN: &[u8] = &[
 
 #[test]
 fn a_handler_returning_a_childs_decode_passes_a_stop_on() {
-    // The first `self` arrives through the parent's field-order probe and the child's `nums` through
-    // its own, so this stop never reaches a dispatch loop. A stop in the second `self`, which goes
-    // through the parent's loop, is pinned by the tests below.
+    // The first `self` arrives through the parent's field-order probe and the child's `nums`
+    // through its own, so this stop never reaches a dispatch loop. A stop in the second `self`,
+    // which goes through the parent's loop, is pinned by the tests below.
     let mut seen = Vec::new();
     let flow = Msg::new(TWO_CHILDREN)
         .unwrap()
@@ -427,8 +430,8 @@ fn a_stop_passes_up_through_a_group_and_a_map_value() {
 
 #[test]
 fn map_delivers_key_value_per_entry() {
-    // `counts` is field 9, map<string, int32>. Three LEN entries: ("a", 1), ("bb", 2), and ("z", _)
-    // which omits field 2 -> the value defaults to 0 (the absent-value rule).
+    // `counts` is field 9, map<string, int32>. Three entries: ("a", 1), ("bb", 2), and ("z", _),
+    // which omits field 2, so the value defaults to 0 (the absent-value rule).
     const MAP_MSG: &[u8] = &[
         0x4a, 0x05, 0x0a, 0x01, b'a', 0x10, 0x01, // counts["a"] = 1
         0x4a, 0x06, 0x0a, 0x02, b'b', b'b', 0x10, 0x02, // counts["bb"] = 2
@@ -467,11 +470,12 @@ fn map_with_bytes_value_delivers_the_bytes() {
 
 #[test]
 fn map_with_message_value_delivers_a_child_handle() {
-    // `al.Layout.grid` is field 16, map<int32, Point> -- a message value delivered as the child's
-    // reader handle, which the consumer recurses into with `point_stream!`. One entry: 7 -> {x=3, y=4}.
+    // `al.Layout.grid` is field 16, map<int32, Point>: a message value arrives as the child's
+    // reader handle, which the handler recurses into with `point_stream!`. One entry:
+    // 7 -> {x=3, y=4}.
     use rustgen_golden::arena_layout::stream::al::*;
     const LAYOUT: &[u8] = &[
-        0x82, 0x01, // field 16, wire LEN (two-byte tag)
+        0x82, 0x01, // field 16, length-delimited (two-byte tag)
         0x08, // entry length = 8
         0x08, 0x07, // key (field 1) = 7
         0x12, 0x04, 0x08, 0x03, 0x10, 0x04, // value (field 2) = Point { x=3, y=4 }
@@ -493,8 +497,8 @@ fn map_with_message_value_delivers_a_child_handle() {
 
 #[test]
 fn shared_state_form_aggregates_many_fields() {
-    // The whole point of the state form: several handlers mutate ONE accumulator, which exclusive-&mut
-    // closure captures cannot express. No type annotations on the `|s, v|` parameters.
+    // The state form lets several handlers mutate one accumulator, which closures each capturing it
+    // by `&mut` can't. The `|s, v|` parameters need no type annotations.
     #[derive(Default)]
     struct Acc {
         i: i32,
@@ -508,7 +512,7 @@ fn shared_state_form_aggregates_many_fields() {
             implicit_i => |a, v| a.i = v,
             name => |a, n| a.name_len = n.to_str().unwrap().len(),
             nums => |a, v| a.nums_sum += v,
-            // the SAME accumulator re-threaded into the nested decode via `&mut *a`
+            // the same accumulator, passed on to the nested decode as `&mut *a`
             self_ => |a, sub| sub.decode(msg_stream!(&mut *a; { implicit_i => |a, v| a.inner_i = v })),
         }))
         .unwrap();
@@ -520,7 +524,7 @@ fn shared_state_form_aggregates_many_fields() {
 
 #[test]
 fn shared_state_form_handles_stop_and_maps() {
-    // Flow::Stop out of a state handler halts; a map entry arrives as `(key, value)` beside the state.
+    // A state handler's Flow::Stop halts; a map entry arrives as `(key, value)` beside the state.
     let mut sum = 0i32;
     let flow = Msg::new(MSG)
         .unwrap()
@@ -547,9 +551,9 @@ fn shared_state_form_handles_stop_and_maps() {
 
 #[test]
 fn shared_state_form_with_no_fields_is_valid() {
-    // A zero-field state selection decodes nothing (every field skipped) and must still compile
-    // warning-clean -- the generated struct's `rp_state` is read by no handler, so the state struct
-    // carries a `dead_code` allow for exactly this case.
+    // A state selection with no fields decodes nothing (every field skipped) and must still compile
+    // without warnings: no handler reads the generated struct's `rp_state`, so the struct carries a
+    // `dead_code` allow for this case.
     let mut touched = false;
     Msg::new(MSG)
         .unwrap()
@@ -560,7 +564,7 @@ fn shared_state_form_with_no_fields_is_valid() {
 
 #[test]
 fn a_visitor_type_can_be_hand_implemented() {
-    // The macro is sugar over the generated trait; a consumer may implement it directly.
+    // The macro is sugar over the generated trait; a user may implement the trait directly.
     struct Count(u32);
     impl<'a> MsgVisitor<'a> for &mut Count {
         const WANT_nums: bool = true;
@@ -667,9 +671,9 @@ fn the_same_message_from_two_generated_files_keeps_both_macros() {
     assert_eq!((from_dep, from_main), (9, 9));
 }
 
-// A golden `include!`d into THIS crate, at the path it was generated for: the expansion's recursion
-// runs through the friendly module path inside the defining crate too, where a `$crate::`-absolute call
-// to the hidden `#[macro_export]` name would be rejected
+// A golden `include!`d into this crate, at the path it was generated for: the expansion's recursion
+// runs through the friendly module path inside the defining crate too, where a `$crate::`-absolute
+// call to the hidden `#[macro_export]` name would be rejected
 // (`macro_expanded_macro_exports_accessed_by_absolute_paths`, since the code is `include!`d).
 mod proto3 {
     include!("../goldens/proto3.rs");
@@ -698,7 +702,7 @@ mod included_here {
 
 #[test]
 fn two_globbed_packages_keep_cross_package_types_working() {
-    // A row of `main_stream!` and of `dep_stream!` names types from both packages, by absolute paths.
+    // Rows of `main_stream!` and `dep_stream!` name types from both packages, by absolute paths.
     use rustgen_golden::main::stream::dep::*;
     use rustgen_golden::main::stream::main::*;
     // main.Main { d: dep.Dep { v: 9, de: DEP_ONE }, e: DEP_ONE }
@@ -716,9 +720,9 @@ fn two_globbed_packages_keep_cross_package_types_working() {
 
 #[test]
 fn the_same_message_name_in_two_modules_keeps_each_macro_usable() {
-    // `anv.Outer` and its nested `anv.Outer.Outer` both generate an `Outer`, an `OuterVisitor` and an
-    // `outer_stream!`. Each macro is callable through its path: the expansion's own recursion and trait
-    // impl go through absolute paths, not the bare names.
+    // `anv.Outer` and its nested `anv.Outer.Outer` both generate an `Outer`, an `OuterVisitor` and
+    // an `outer_stream!`. Each macro is callable through its path: the expansion's own recursion
+    // and trait impl go through absolute paths, not the bare names.
     use parent::outer as child;
     use rustgen_golden::arena_naming_valid::stream::anv as parent;
     // anv.Outer { inner: anv.Outer.Outer { v: 5 } }
@@ -755,11 +759,12 @@ fn one_package_globbed_from_two_generated_files_keeps_both_macros_usable() {
 
 #[test]
 fn schema_names_shaped_like_the_stream_glue_do_not_collide_with_it() {
-    // nsedge/gluenames.proto declares protoc-valid names that macro code could clash with: a message
-    // submodule and a sub-package named like the `rp_rt` re-export, a `Sized`, an enum named like the
-    // expansion's `rp_state` local, and a `Foo` whose macro shares `FooStream`'s submodule name. Most of
-    // the check is the golden compiling; this drives `Holder`'s macros with all of those names in scope,
-    // through the shared-state form (whose expansion bounds its state `?Sized`).
+    // nsedge/gluenames.proto declares protoc-valid names that macro code could clash with: a
+    // message submodule and a sub-package named like the `rp_rt` re-export, a `Sized`, an enum
+    // named like the expansion's `rp_state` local, and a `Foo` whose macro shares `FooStream`'s
+    // submodule name. Most of the check is the golden compiling; this drives `Holder`'s macros with
+    // all of those names in scope, through the shared-state form, whose expansion bounds its state
+    // by `?Sized`.
     use rustgen_golden::gluenames::common::gluenames::*;
     use rustgen_golden::gluenames::stream::gluenames as top;
     use rustgen_golden::gluenames::stream::gluenames::rp_rt::*; // the `rp_rt` sub-package
@@ -806,8 +811,9 @@ fn schema_names_shaped_like_the_stream_glue_do_not_collide_with_it() {
 fn collide_holder() -> Vec<u8> {
     // Holder { Some: 1, rp_out: 5, decode_into: 7,
     //          prims: Prims { a: u8 { v: 13 }, c: true, f: I32_ONE, h: "xyz", j: [4, 5] },
-    //          v: V { child: V { v: 12 }, v: 11 }, type: Type { x: X { v: 14 } }, under: type_ { v: 22 },
-    //          node: Node { v: 15 }, opt: collide.Option.Opt { v: 16 }, sub: collide.NodeVisitor.X { v: 17 } }
+    //          v: V { child: V { v: 12 }, v: 11 }, type: Type { x: X { v: 14 } },
+    //          under: type_ { v: 22 }, node: Node { v: 15 }, opt: collide.Option.Opt { v: 16 },
+    //          sub: collide.NodeVisitor.X { v: 17 } }
     let field = |f: u32, v: u64| {
         let mut b = Vec::new();
         put_var(&mut b, f, v);
@@ -842,18 +848,16 @@ fn collide_holder() -> Vec<u8> {
 
 #[test]
 fn schema_names_shaped_like_generated_references_do_not_collide_with_them() {
-    // nsedge/collide.proto names types after what generated code refers to or derives -- primitive
-    // `u8`/`bool`, the decode driver's type parameter `V`, `Node` beside a `NodeVisitor` sub-package,
-    // `Type` beside `type` -- and fields after decode-body names (`Some`, `rp_out`, `decode_into`).
-    // Most of the check is the golden compiling; this drives the macros from a scope that globs the
-    // package and its `collide.Option` sub-package. Both hold submodules named `u8`, `u32` and `bool`,
-    // so those bare names are ambiguous here, and the rows delivering `u32` and `bool` values
-    // (`prims.j`, `prims.c`) must not name them so.
+    // nsedge/collide.proto names types and fields after what generated code refers to. Most of the
+    // check is the golden compiling; this drives the macros from a scope that globs the package and
+    // its `collide.Option` sub-package. Both hold submodules named `u8`, `u32` and `bool`, so those
+    // bare names are ambiguous here, and the rows delivering `u32` and `bool` values (`prims.j`,
+    // `prims.c`) must not name them so.
     use rustgen_golden::collide::stream::collide::Option::*; // the sub-package
     use rustgen_golden::collide::stream::collide::*;
     let buf = collide_holder();
-    // No field typed `u8`/`u32`/`bool` (nor `Option`, the sub-package here): this scope sees those names
-    // as the globbed modules.
+    // No field typed `u8`/`u32`/`bool` (nor `Option`, the sub-package here): this scope sees those
+    // names as the globbed modules.
     #[derive(Default)]
     struct Seen {
         some: i32,
@@ -909,8 +913,9 @@ fn schema_names_shaped_like_generated_references_do_not_collide_with_them() {
 
 #[test]
 fn packed_fixed_width_repeated_fields_decode_per_element() {
-    // Mirrors C++ "packed fixed-width repeated fields decode per element": the packed I64/I32 element
-    // paths (double, sfixed32, float), which varint-only packed fields never reach.
+    // C++: "packed fixed-width repeated fields decode per element"
+    // The packed 64- and 32-bit element paths (double, sfixed32, float), which varint-only packed
+    // fields never reach.
     use rustgen_golden::packed::stream::pk::*;
     let mut buf = Vec::new();
     put_len(
@@ -946,9 +951,9 @@ fn packed_fixed_width_repeated_fields_decode_per_element() {
 
 #[test]
 fn an_editions_delimited_field_decodes_via_group_wire_format() {
-    // Mirrors C++ "editions DELIMITED field decodes via group wire format". `delim` is
-    // message_encoding = DELIMITED: SGROUP..EGROUP framing, not a length prefix. Decoded as
-    // length-prefixed it would be skipped and its inner value stay 0.
+    // C++: "editions DELIMITED field decodes via group wire format"
+    // `delim` is message_encoding = DELIMITED: SGROUP..EGROUP framing, not a length prefix. Decoded
+    // as length-prefixed it would be skipped and its inner value stay 0.
     use rustgen_golden::editions2023::stream::ed23::*;
     let mut buf = Vec::new();
     put_len(&mut buf, 3, &[0x08, 0x2a]); // child: { implicit_scalar: 42 }
@@ -968,8 +973,8 @@ fn an_editions_delimited_field_decodes_via_group_wire_format() {
 
 #[test]
 fn oneof_members_fire_per_occurrence_in_wire_order() {
-    // Mirrors C++ "oneof members fire per occurrence in wire order". Last-wins is the consumer's
-    // call: two members of one oneof both fire, in wire order.
+    // C++: "oneof members fire per occurrence in wire order"
+    // Last-wins is up to the handlers: two members of one oneof both fire, in wire order.
     let mut buf = Vec::new();
     put_var(&mut buf, 10, 1); // pick.a = 1
     put_len(&mut buf, 11, b"hi"); // pick.b = "hi"
@@ -987,9 +992,9 @@ fn oneof_members_fire_per_occurrence_in_wire_order() {
 
 #[test]
 fn a_field_past_a_straddling_oneof_is_reached() {
-    // Mirrors C++ "a probe past a straddling oneof reaches the member". `mid` (4) precedes the oneof's
-    // int member `tail` (5), whose oneof also holds a group member: the field-order probes take `mid`
-    // and `tail` and leave the group to the loop.
+    // C++: "a probe past a straddling oneof reaches the member"
+    // `mid` (4) precedes the oneof's int member `tail` (5), whose oneof also holds a group member:
+    // the field-order probes take `mid` and `tail` and leave the group to the loop.
     use rustgen_golden::proto2::stream::p2::*;
     let mut buf = Vec::new();
     put_var(&mut buf, 4, 7);
@@ -1004,7 +1009,7 @@ fn a_field_past_a_straddling_oneof_is_reached() {
 
 #[test]
 fn a_repeated_message_field_fires_per_element() {
-    // Mirrors C++ "a repeated message field fires per element".
+    // C++: "a repeated message field fires per element"
     use rustgen_golden::proto2::stream::p2::container::*;
     use rustgen_golden::proto2::stream::p2::*;
     let mut buf = Vec::new();
@@ -1022,10 +1027,10 @@ fn a_repeated_message_field_fires_per_element() {
 
 #[test]
 fn a_duplicated_singular_field_fires_per_occurrence() {
-    // Mirrors C++ "a singular sub-message occurring twice fires per occurrence".
-    // Streaming stores nothing, so it applies no last-wins: every occurrence of a singular field --
-    // sub-message, scalar or string -- reaches the handler (the arena model instead rejects a duplicated
-    // singular sub-message; docs/semantics.md documents the asymmetry).
+    // C++: "a singular sub-message occurring twice fires per occurrence"
+    // The streaming decoder stores nothing, so it applies no last-wins: every occurrence of a
+    // singular field (sub-message, scalar or string) reaches the handler. The arena decoder rejects
+    // a duplicated singular sub-message instead; docs/semantics.md documents the difference.
     let mut subs = Vec::new();
     put_len(&mut subs, 5, &[0x08, 0x01]); // self: { implicit_i: 1 }
     put_len(&mut subs, 5, &[0x08, 0x02]); // self again: { implicit_i: 2 }
@@ -1054,8 +1059,8 @@ fn a_duplicated_singular_field_fires_per_occurrence() {
     assert_eq!(ints, vec![1, 2]);
     assert_eq!(names, ["AAA", "BBB"]); // handed over separately, not joined
 
-    // The one exception: a map ENTRY hands over one (key, value) pair, so a duplicate INSIDE an entry
-    // never reaches the handler -- only the entry's last key and last value do.
+    // The one exception: a map entry hands over one (key, value) pair, so a duplicate inside an
+    // entry never reaches the handler; only the entry's last key and last value do.
     let mut entry = Vec::new();
     put_len(&mut entry, 1, b"a");
     put_len(&mut entry, 1, b"b");
@@ -1075,11 +1080,12 @@ fn a_duplicated_singular_field_fires_per_occurrence() {
 
 #[test]
 fn map_and_group_decoders_report_malformed_input() {
-    // Mirrors C++ "map and group decoders report malformed input". Rust's `ErrorKind::Truncated`
-    // covers both C++ wire errors (`TruncatedVarint`, `UnterminatedGroup`).
+    // C++: "map and group decoders report malformed input"
+    // Rust's `ErrorKind::Truncated` covers both C++ wire errors (`TruncatedVarint`,
+    // `UnterminatedGroup`).
     use rustgen_golden::proto2::stream::p2::*;
     // by_id (field 2, map<int32, Color>): a valid two-byte entry envelope whose value varint is
-    // truncated inside it -- the entry reader's error, not the outer field's.
+    // truncated inside it, so the error is the entry reader's, not the outer field's.
     let truncated_entry = [0x12, 0x02, 0x10, 0x80];
     let err = Container::new(&truncated_entry)
         .unwrap()
@@ -1103,9 +1109,9 @@ fn map_and_group_decoders_report_malformed_input() {
 
 #[test]
 fn an_extension_field_surfaces_as_an_unknown_field() {
-    // Mirrors C++ "an extension field surfaces as an unknown field". `extend WithGroup { optional
-    // int32 ext_a = 100; }` adds no generated field: field 100 is unknown to the message, so it
-    // reaches the unknown handler.
+    // C++: "an extension field surfaces as an unknown field"
+    // `extend WithGroup { optional int32 ext_a = 100; }` adds no generated field: field 100 is
+    // unknown to the message, so it reaches the unknown handler.
     use rustgen_golden::proto2::stream::p2::*;
     let mut buf = Vec::new();
     put_var(&mut buf, 100, 9);
@@ -1119,7 +1125,7 @@ fn an_extension_field_surfaces_as_an_unknown_field() {
 
 #[test]
 fn well_known_type_and_cross_file_decoders_run() {
-    // Mirrors C++ "well-known-type and cross-file decoders run".
+    // C++: "well-known-type and cross-file decoders run"
     {
         use rustgen_golden::usewkt::stream::google::protobuf::*;
         let (mut seconds, mut nanos) = (0i64, 0i32);
@@ -1167,9 +1173,9 @@ fn well_known_type_and_cross_file_decoders_run() {
 
 #[test]
 fn a_failed_read_never_fires_and_a_handler_error_ends_the_decode() {
-    // Mirrors C++ "a generated decoder reports malformed input and callback aborts". Field 1, then a
-    // varint whose only byte has the continuation bit set: the value read fails, and the handler never
-    // sees a value.
+    // C++: "a generated decoder reports malformed input and callback aborts"
+    // Field 1, then a varint whose only byte has the continuation bit set: the value read fails,
+    // and the handler never sees a value.
     let mut fired = false;
     let err = Msg::new(&[0x08, 0x80])
         .unwrap()
@@ -1178,8 +1184,8 @@ fn a_failed_read_never_fires_and_a_handler_error_ends_the_decode() {
     assert_eq!(err.kind(), ErrorKind::Truncated);
     assert!(!fired);
 
-    // A handler that returns an error ends the decode with that error, unchanged. (`Flow::Stop` is the
-    // way to end early WITHOUT an error.)
+    // A handler that returns an error ends the decode with that error, unchanged; `Flow::Stop` ends
+    // it early without one.
     let err = Msg::new(&[0x08, 0x0a])
         .unwrap()
         .decode(msg_stream! {
@@ -1191,8 +1197,9 @@ fn a_failed_read_never_fires_and_a_handler_error_ends_the_decode() {
 
 #[test]
 fn every_scalar_kind_from_the_protoc_fixture() {
-    // Mirrors C++ "a generated decoder decodes a wire fixture". scalars.bin also carries an enum and
-    // two repeated fields, which -- unselected -- are skipped.
+    // C++: "a generated decoder decodes a wire fixture"
+    // scalars.bin also carries an enum and two repeated fields, which nothing selects, so they are
+    // skipped.
     use rustgen_golden::proto2::stream::p2::*;
     #[derive(Default)]
     struct Seen {
@@ -1248,7 +1255,7 @@ fn every_scalar_kind_from_the_protoc_fixture() {
 
 #[test]
 fn the_one_byte_tag_fast_path_matches_the_general_path() {
-    // Mirrors C++ "raw-byte fast path matches the general path across the 15/16 boundary".
+    // C++: "raw-byte fast path matches the general path across the 15/16 boundary"
     // Scalars spans the 15/16 boundary: `i32` (field 1) has a one-byte tag, `color` (field 16) a
     // two-byte one.
     use rustgen_golden::proto2::stream::p2::*;
@@ -1284,8 +1291,8 @@ fn the_one_byte_tag_fast_path_matches_the_general_path() {
     let seen = decode(&buf).unwrap();
     assert_eq!((seen.i32, seen.color), (Some(123), Some(2)));
 
-    // A KNOWN field with the wrong wire type is skipped on both sides -- and is never reported to the
-    // unknown handler, which is for field numbers the schema does not declare.
+    // A known field with the wrong wire type is skipped on both sides, and never reported to the
+    // unknown handler, which is for field numbers the schema doesn't declare.
     let mut buf = Vec::new();
     put_len(&mut buf, 1, b"x");
     put_len(&mut buf, 16, b"y");
@@ -1309,10 +1316,10 @@ fn the_one_byte_tag_fast_path_matches_the_general_path() {
 
 #[test]
 fn the_field_order_probes_and_the_loop_deliver_the_same_events() {
-    // In field order, fields go through the field-order probes ahead of the decode loop; reversed (an
-    // undeclared field first), every probe misses and the loop's arms take them. Both deliver the same
-    // events in wire order, with every field selected and with a subset, whose other fields a probe's
-    // constant-key skip or the loop's catch-all skips.
+    // In field order, fields go through the field-order probes ahead of the decode loop; reversed
+    // (an undeclared field first), every probe misses and the loop's arms take them. Both deliver
+    // the same events in wire order, with every field selected and with a subset, whose other
+    // fields a probe's constant-key skip or the loop's catch-all skips.
     let mut nested = Vec::new();
     put_var(&mut nested, 1, 9);
     let mut packed = Vec::new();
@@ -1435,7 +1442,7 @@ fn the_field_order_probes_and_the_loop_deliver_the_same_events() {
 
 #[test]
 fn non_minimal_tags_decode_like_canonical_ones_across_field_kinds() {
-    // Mirrors C++ "non-minimal tags decode identically across fast field kinds".
+    // C++: "non-minimal tags decode identically across fast field kinds"
     use rustgen_golden::proto2::stream::p2::container::*;
     use rustgen_golden::proto2::stream::p2::*;
     // A string (Scalars.s, field 12).
@@ -1480,7 +1487,7 @@ fn non_minimal_tags_decode_like_canonical_ones_across_field_kinds() {
 
 #[test]
 fn the_protoc_msg_fixture_decodes_enums_sub_messages_oneofs_and_maps() {
-    // Mirrors C++ "a generated decoder decodes enum, sub-message, and oneof fields".
+    // C++: "a generated decoder decodes enum, sub-message, and oneof fields"
     use rustgen_golden::proto3::common::p3::State;
     #[derive(Default)]
     struct Seen {
@@ -1521,7 +1528,7 @@ fn the_protoc_msg_fixture_decodes_enums_sub_messages_oneofs_and_maps() {
 
 #[test]
 fn the_protoc_container_fixture_decodes_message_and_enum_valued_maps() {
-    // Mirrors C++ "a generated decoder decodes message-value and enum-value maps".
+    // C++: "a generated decoder decodes message-value and enum-value maps"
     use rustgen_golden::proto2::common::p2::Color;
     use rustgen_golden::proto2::stream::p2::container::*;
     use rustgen_golden::proto2::stream::p2::*;
@@ -1602,8 +1609,8 @@ fn a_truncated_value_errors_at_its_start_relative_to_its_message() {
 
 #[test]
 fn the_protoc_all_wire_fixture_decodes_every_wire_type() {
-    // Mirrors C++ "a generated decoder decodes packed-repeated and group fields". wire.AllWire covers
-    // each wire type, a nested message, packed varints, a group and a oneof.
+    // C++: "a generated decoder decodes packed-repeated and group fields"
+    // wire.AllWire covers each wire type, a nested message, packed varints, a group and a oneof.
     use rustgen_golden::wire_all::stream::wire::all_wire::*;
     use rustgen_golden::wire_all::stream::wire::*;
     #[derive(Default)]
@@ -1648,13 +1655,14 @@ fn the_protoc_all_wire_fixture_decodes_every_wire_type() {
 
 #[test]
 fn bytes_is_the_exact_undecoded_span() {
-    // Mirrors C++ "rp_bytes() exposes the exact undecoded span". The stream -> arena hybrid hands a child's `bytes()` to the arena model's `decode`, which reads a
-    // plain field sequence: so a LEN child's span excludes its length prefix and a group/DELIMITED
-    // child's span excludes its SGROUP/EGROUP framing -- and either aliases the input (zero-copy).
+    // C++: "rp_bytes() exposes the exact undecoded span"
+    // A child's `bytes()` can go to an arena decoder's `decode`, which reads a plain field
+    // sequence, so a length-delimited child's span excludes its length prefix, a group or DELIMITED
+    // child's span excludes its SGROUP/EGROUP framing, and either points into the input.
     use rustgen_golden::editions2023::stream::ed23::*;
     let body = [0x08, 0x2a]; // { implicit_scalar: 42 }
     let mut len_buf = Vec::new();
-    put_len(&mut len_buf, 3, &body); // child: LEN framing
+    put_len(&mut len_buf, 3, &body); // child: length-delimited
     let mut group_buf = Vec::new();
     put_tag(&mut group_buf, 6, 3); // delim: SGROUP
     group_buf.extend_from_slice(&body);
@@ -1672,7 +1680,7 @@ fn bytes_is_the_exact_undecoded_span() {
         .unwrap();
     assert_eq!(len_span, body);
     assert_eq!(group_span, body);
-    // Zero-copy: each span starts right after its framing (tag + length byte; SGROUP tag).
+    // Each span points into the input right after its framing (tag and length byte; SGROUP tag).
     assert_eq!(len_span.as_ptr(), len_buf[2..].as_ptr());
     assert_eq!(group_span.as_ptr(), group_buf[1..].as_ptr());
 

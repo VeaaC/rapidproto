@@ -1,15 +1,17 @@
-//! Micro-benchmarks for the wire-decode primitives. These MIRROR the C++ bench's `wire` arm
-//! (tests/bench_streamgen.cpp) scenario-for-scenario -- same encodings, same fused field-loop driver,
-//! same names -- so the Rust `wire` layer can be compared directly against the mature C++ one.
+//! Micro-benchmarks for the wire readers, paired with the `wire` arm of the C++ bench
+//! (tests/bench_streamgen.cpp) so the two compare directly: each scenario has the same encoding and
+//! the same field-loop driver there, and a change to one side needs the same change on the other.
+//! Three scenarios have other names in C++: `fixed64` is `fixed64-double`, `string` is
+//! `len-string`, and `tag-2byte` is `multibyte-tag`.
 //!
 //! rust/README.md shows how to run it.
 
 use criterion::{black_box, criterion_group, criterion_main, Criterion, Throughput};
 use rapidproto::wire::{self, Tag, WireType};
 
-const N: usize = 2_000_000; // matches the C++ bench's kN
+const N: usize = 2_000_000; // the C++ bench's kN
 
-// Encoder-side buffer builders, mirroring the C++ put_* helpers. The decoder is the SUT, not these.
+// Builders for the encoded input; only the decoding is measured.
 fn put_varint(b: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
         b.push(0x80 | (v & 0x7f) as u8);
@@ -24,14 +26,12 @@ fn zigzag_enc(v: i64) -> u64 {
     ((v << 1) ^ (v >> 63)) as u64
 }
 
-// The Rust `wire` arm: a field loop that threads the remaining-bytes slice BY VALUE through the
-// value-threaded `wire::` readers -- exactly how a generated `decode` body consumes the input, and
-// the shape the C++ `wire` arm uses (it threads a bare pointer). The loop is driven by the fused
-// `read_tag_or_end` (one bounds check yields end / tag / error), matching the C++ arm's driver.
-// `read_field` handles the scenario's field(s), advancing `*rest` and returning a checksum
-// contribution, or None for any other field, which the loop skips -- the handle-or-skip structure of
-// the C++ arms. The checksum is black_box'd so the decode can't be elided. Generic (not a fn pointer)
-// so the handler INLINES into the loop like the C++ arm's -- an indirect call per field is an artifact.
+// The Rust `wire` arm, shaped like the C++ one: a loop on `read_tag_or_end` that passes the unread
+// slice by value through the `wire::` readers. (Generated decoders peek the tag byte instead.)
+// `read_field` reads the scenario's fields, advancing `*rest` and returning a checksum
+// contribution, or returns `None` for a field the loop then skips. `black_box` on the checksum
+// keeps the decode from being elided, and `F` is generic, not a fn pointer, so the handler inlines
+// like the C++ arm's; an indirect call per field would distort the result.
 fn drive<F: FnMut(u32, WireType, &mut &[u8]) -> Option<u64>>(buf: &[u8], mut read_field: F) -> u64 {
     let mut rest = buf;
     let mut sum = 0u64;
@@ -40,7 +40,7 @@ fn drive<F: FnMut(u32, WireType, &mut &[u8]) -> Option<u64>>(buf: &[u8], mut rea
             field: 0,
             wire: WireType::Varint,
         };
-        // Fused driver: one bounds check yields end / tag / error, mirroring the C++ `wire` arm.
+        // One bounds check tells the end, a tag and an error apart.
         rest = match wire::read_tag_or_end(rest, &mut tag) {
             Ok(Some(r)) => r,
             Ok(None) => break, // clean end of input
@@ -106,8 +106,8 @@ fn bench_wire(c: &mut Criterion) {
         }
     });
 
-    // tag-2byte: field 18 varint (a 2-byte tag, 0x90 0x01), one-byte values -- exercises the fused
-    // 2-byte tag path (fields 16..2047). Mirrors the C++ bench's >15-field (field 18) scenario.
+    // tag-2byte: field 18 varint (a 2-byte tag, 0x90 0x01), one-byte values, which takes the fused
+    // 2-byte tag path (fields 16..=2047).
     let mut buf = Vec::new();
     for i in 0..N {
         put_tag(&mut buf, 18, 0);

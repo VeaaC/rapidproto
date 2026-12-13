@@ -1,8 +1,8 @@
-//! Exercises the generated `serde::Serialize` impls through the differential dump serializer
-//! (`rapidproto-diff`), asserting the exact one-line JSON contract the Python differential compares.
+//! Checks the generated `serde::Serialize` impls through the differential test's dump serializer
+//! (`rapidproto-diff`): the one-line JSON that `tests/differential.py` compares.
 //!
-//! This is the fast in-tree check that the emitter + the dump serializer agree on the contract;
-//! `tests/differential.py`'s Rust arm is the schema-sweeping enforcement against protobuf.
+//! A fast in-tree check that the generator and the dump serializer agree on that JSON;
+//! `tests/differential.py`'s Rust arm checks it against protobuf across the test schemas.
 
 use rapidproto::Arena;
 use rapidproto_diff::to_line;
@@ -31,8 +31,8 @@ fn put_len(b: &mut Vec<u8>, field: u32, payload: &[u8]) {
 
 #[test]
 fn proto3_present_fields_only_in_declaration_order() {
-    // implicit_i=300 (implicit int, non-zero -> emitted), explicit_i absent (-> skipped), name="hi",
-    // state=ON(1) (implicit enum as its i32), self absent, nums=[1,2] (packed repeated).
+    // implicit_i=300 (implicit and non-zero, so written), explicit_i absent (skipped), name="hi",
+    // state=ON (1, an implicit enum), self absent, nums=[1,2] (packed).
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 300);
     put_len(&mut buf, 3, b"hi");
@@ -46,7 +46,8 @@ fn proto3_present_fields_only_in_declaration_order() {
     let msg = Msg::decode(&buf, &arena).unwrap();
     let json = to_line(msg).unwrap();
 
-    // Only present fields, keyed by PROTO names, in field order; enum as its number; repeated array.
+    // Present fields only, under their proto names, in declaration order (maps and the oneof member
+    // come last); an enum as its number, a repeated field as an array.
     assert_eq!(
         json,
         r#"{"implicit_i":300,"name":"hi","state":1,"nums":[1,2]}"#
@@ -62,8 +63,8 @@ fn proto3_empty_message_is_empty_object() {
 
 #[test]
 fn proto3_default_valued_implicit_fields_are_omitted() {
-    // implicit_i=0 and state=UNKNOWN(0) on the wire: implicit defaults are omitted, as protobuf JSON
-    // does, so the object stays empty.
+    // implicit_i=0 and state=UNKNOWN (0) on the wire: like protobuf JSON, the dump omits implicit
+    // fields at their default, so the object stays empty.
     let mut buf = Vec::new();
     put_var(&mut buf, 1, 0);
     put_var(&mut buf, 4, 0);
@@ -74,8 +75,8 @@ fn proto3_default_valued_implicit_fields_are_omitted() {
 
 #[test]
 fn proto3_bytes_valued_map_renders_as_opaque_hex() {
-    // A `map<string, bytes>` value must serialize as an opaque lowercase-hex string, NOT serde's
-    // default sequence of u8 -- the one map-value type the generic serializer gets wrong.
+    // A `map<string, bytes>` value serializes as a lowercase hex string, where serde's default
+    // would give a sequence of u8.
     let mut entry = Vec::new();
     put_len(&mut entry, 1, b"k"); // map key (string)
     put_len(&mut entry, 2, &[0x68, 0x69]); // map value (bytes "hi")

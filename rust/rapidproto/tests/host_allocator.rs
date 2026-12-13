@@ -1,6 +1,6 @@
 //! The arena under a controlled host allocator: a refused allocation surfaces as `Err`, and chunks
-//! the allocator places back to back stay separate. A global allocator is per binary, so these tests
-//! have their own.
+//! the allocator places back to back stay separate. A global allocator is per binary, so these
+//! tests have their own.
 #![cfg(feature = "alloc")]
 
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -58,7 +58,7 @@ fn bump(layout: Layout) -> *mut u8 {
 struct Host;
 
 // SAFETY: every mode returns null or a block fitting `layout` that no other live block overlaps;
-// `dealloc` frees through `System` exactly the blocks `System` allocated.
+// `dealloc` passes to `System` only the blocks `System` allocated.
 unsafe impl GlobalAlloc for Host {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         match MODE.with(Cell::get) {
@@ -136,8 +136,8 @@ fn a_seeded_arena_allocates_nothing_until_it_grows() {
     assert!(with_host(Mode::Fail, || a.alloc_bytes(64, 8)).is_ok());
 }
 
-// A `DecodeVec` that ends exactly where the next chunk begins: shrinking it must not move the cursor
-// back into its chunk, or the next allocation would run across both chunks.
+// A `DecodeVec` that ends where the next chunk begins: shrinking it must not move the cursor back
+// into its chunk, or the next allocation would run across both chunks.
 #[test]
 fn shrink_to_fit_never_moves_the_cursor_into_an_earlier_chunk() {
     with_host(Mode::Bump, || {

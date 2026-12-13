@@ -1,11 +1,11 @@
 //! `google_message1` / `google_message2`: the C++ arena bench's scenarios of the same names
-//! (`tests/bench_arm_messages.cpp`), over the payload its dump unwraps from each dataset file. Arms:
-//! cold (the baseline), warm and stream, as in C++.
+//! (`tests/bench_arm_messages.cpp`), over the payload its dump unwraps from each dataset file.
+//! Arms: cold (the baseline), warm and stream, as in C++.
 //!
-//! The checksum is the C++ one: present fields only, every field of the schema walked (proto2 defaults
-//! are non-zero, and a wire-driven streaming walk cannot see an absent field's default), with the C++
-//! widenings -- int32 zero-extends through `uint32_t`, int64 sign-extends, a float contributes the bits
-//! of its value widened to double, a string its length.
+//! The checksum is the C++ one: present fields only, every field of the schema walked (proto2
+//! defaults are non-zero, and a wire-driven streaming walk can't see an absent field's default),
+//! with the C++ widenings: int32 zero-extends through `uint32_t`, int64 sign-extends, a float
+//! contributes the bits of its value widened to double, a string its length.
 
 mod gm1 {
     include!(concat!(env!("OUT_DIR"), "/benchmark_message1_proto2.rs"));
@@ -40,7 +40,7 @@ fn fbits(v: f32) -> u64 {
     f64::from(v).to_bits()
 }
 
-// --- google_message1 ------------------------------------------------------------------------------
+// google_message1
 
 pub fn gm1_arms() -> Vec<Arm> {
     let mut arms = arena_arms!(gm1::arena::benchmarks::proto2::GoogleMessage1, gm1_walk);
@@ -191,7 +191,7 @@ fn gm1_stream(b: &[u8]) -> u64 {
     s
 }
 
-// --- google_message2 ------------------------------------------------------------------------------
+// google_message2
 
 pub fn gm2_arms() -> Vec<Arm> {
     let mut arms = arena_arms!(gm2::arena::benchmarks::proto2::GoogleMessage2, gm2_walk);

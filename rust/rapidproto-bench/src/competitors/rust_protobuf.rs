@@ -1,17 +1,16 @@
-//! rust-protobuf arm (the `protobuf` crate). Like prost it materializes an owned message -- singular
-//! messages behind `MessageField<T>`, repeated into `Vec`, maps into `HashMap`, and it validates
-//! UTF-8 on strings -- a different model from our borrowed arena views; the checksum walk reads every
-//! field so that owned allocation is paid for, not elided. `parse_from_bytes` is its decode entry.
-//! The walks are field-for-field identical to `ours` and `prost`, so the arms agree.
+//! rust-protobuf arm (the `protobuf` crate). Like prost it decodes into an owned message: singular
+//! messages behind `MessageField<T>`, repeated fields into `Vec`s, maps into `HashMap`s, with UTF-8
+//! validated on strings. `parse_from_bytes` is its decode entry point. The walks match `ours` and
+//! `prost` field for field, so the arms agree.
 
 use ::protobuf::Message;
 
 use crate::Arm;
 
-/// rust-protobuf's generated decoders for `bench.proto` (rendered by `build.rs` via its pure parser).
-/// Its codegen emits a `mod.rs` that declares `pub mod bench;` -- including the per-proto file
-/// directly would inject the generated file's inner attributes through `include!` (not allowed), so we
-/// include the `mod.rs` and flatten `bench` back up to `pb::` to match the other arms' paths.
+/// rust-protobuf's generated decoders for `bench.proto` (rendered by `build.rs` with its pure
+/// parser). Its codegen emits a `mod.rs` that declares `pub mod bench;`. Including the per-proto
+/// file directly would pass its inner attributes through `include!`, which isn't allowed, so this
+/// includes the `mod.rs` and flattens `bench` up to `pb::` to match the other arms' paths.
 pub mod pb {
     include!(concat!(env!("OUT_DIR"), "/rust_protobuf_gen/mod.rs"));
     pub use self::bench::*;
