@@ -9,8 +9,7 @@
 // escaped strings, bytes as lowercase hex) and Writer, which lays the text out to the line width.
 //
 // Each value is formatted here and written to the stream as characters, never with `operator<<` on
-// the value, so the caller's locale and format flags don't change the text. dump(os, ...) clears a
-// pending std::setw and leaves the stream's flags and locale as they were.
+// the value, so the caller's locale and format flags don't change the text.
 
 #include <array>
 #include <climits>
@@ -264,8 +263,8 @@ inline void write_hex(std::ostream& os, std::string_view s) {
 // collection caps. After that, a nested group writes nothing, begin_field() skips its field,
 // string() and bytes() write only enough to fail the attempt, and generated loops over repeated
 // and map fields stop. So a dump costs about the size of its output, plus the line width for each
-// group that breaks into lines, plus, for an array whose grid fails, up to its one-line length
-// (at most kMaxGridBytes).
+// group that breaks into lines, plus up to the one-line length of an array whose grid fails, which
+// kMaxGridBytes caps.
 class Writer {
 public:
     static constexpr std::size_t kDefaultWidth = 120;  // the default line width
@@ -298,7 +297,8 @@ public:
     std::ostream& os() noexcept { return *m_sink; }
 
     // True once the current attempt can't succeed. Generated loops over repeated and map fields
-    // check it and stop. While try_grid collects cells, that is when grid_capped() rules the grid out.
+    // check it and stop. While try_grid collects cells, that is when grid_capped() rules the grid
+    // out.
     bool overflowed() noexcept {
         if (m_collecting) {
             return grid_capped();

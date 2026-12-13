@@ -936,8 +936,8 @@ std::string scalar_convert_expr(const NameTable& table, const FieldNode& field) 
     return "rp_v";  // defensive
 }
 
-// The doc comment of a field's accessor, which says what it returns for an absent field. `ret` is the
-// accessor's return type.
+// The doc comment of a field's accessor, which says what it returns for an absent field. `ret` is
+// the accessor's return type.
 std::string field_accessor_doc(const FieldNode& field, bool raw, const std::string& ret) {
     const std::string name = "`" + field.name + "`";
     const bool required = field.presence == FieldPresence::Required;

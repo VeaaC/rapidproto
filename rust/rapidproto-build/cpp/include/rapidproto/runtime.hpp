@@ -6,8 +6,9 @@
 // decoder, and the handler dispatch of the streaming decoders. A streaming header includes it
 // directly, an arena header through arena_runtime.hpp. It needs only the standard library and
 // includes nothing else from RapidProto, so rapidprotoc can copy it beside its output as
-// <out-dir>/rapidproto/runtime.hpp. The schema library includes this same file, so a translation
-// unit with both a generated header and the library sees one definition of each type here.
+// <out-dir>/rapidproto/runtime.hpp. The code generators include this same file, so a translation
+// unit with both a generated header and RapidProto's library headers sees one definition of each
+// type here.
 
 #include <cassert>
 #include <cstddef>
@@ -1048,8 +1049,8 @@ using as_generic_probe = generic_probe;  // map each value slot to a probe (pres
 
 // Stands in for a field tag type in the tag slot of a probe. It has a tag's kNumber and kName, so a
 // two-parameter catch-all with a deduced return type that reads `tag.kName` or `tag.kNumber` still
-// compiles when probed; with generic_probe there, it would not.
-// It converts to nothing, so a handler that pins the tag type doesn't accept it.
+// compiles when probed; with generic_probe there, it would not. It converts to nothing, so a
+// handler that pins the tag type doesn't accept it.
 struct tag_probe {
     static constexpr std::uint32_t kNumber = 0;
     static constexpr std::string_view kName = {};
