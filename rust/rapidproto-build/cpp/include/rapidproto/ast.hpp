@@ -237,8 +237,8 @@ struct FileNode {
     std::size_t edition_offset = 0;
     std::string package;
     std::string filename;
-    SourceId
-        source;  // set by the resolver; combined with a node's `offset` to render file:line:col
+    // Set by the resolver; combined with a node's `offset` to render file:line:col.
+    SourceId source;
     std::vector<ImportNode> imports;
     std::vector<MessageNode> messages;
     std::vector<EnumNode> enums;

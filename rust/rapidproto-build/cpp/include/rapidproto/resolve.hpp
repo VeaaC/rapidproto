@@ -1,6 +1,7 @@
 #pragma once
 
-// The analysis passes over the parsed AST. analyze() runs them all in order.
+// Two of the analysis passes over the parsed AST, and analyze(), which runs all four in order.
+// The other two are resolve_features (features.hpp) and interpret_options (interpret.hpp).
 //
 // compute_fqns sets the fully qualified name (FQN) of every message, enum, enum value and
 // extension field in place. FQNs are absolute, such as ".pkg.Outer.Inner". As in protobuf, an

@@ -271,7 +271,7 @@ Error string_stop(Range<char> rest, std::size_t at) {
 }
 
 // double_quoted_string_literal = `"` { body } `"`, and single_quoted_string_literal the same with
-// `'`. Committed after the opening quote: whatever stops the body short of the closing quote is a
+// `'`. Once the opening quote matches, whatever stops the body short of the closing quote is a
 // fatal error.
 Result<Parsed<Range<char>, char>> quoted_string(Range<char> in, char quote) {
     using Ok = Parsed<Range<char>, char>;
@@ -306,8 +306,8 @@ Result<Parsed<Range<char>, char>> string_literal(Range<char> in) {
 auto line_comment() {
     return recognize(seq(tag("//"), take_till(is_eol_or_nul)));
 }
-// block_comment = "/*" ... "*/", not nesting. Committed after "/*": a missing "*/" is reported at
-// the "/*" instead of lexing it as a stray '/'.
+// block_comment = "/*" ... "*/", not nesting. A missing "*/" is reported at the "/*" instead of
+// lexing it as a stray '/'.
 Result<Parsed<Range<char>, char>> block_comment(Range<char> in) {
     auto comment = recognize(seq(tag("/*"), take_until("*/"), tag("*/")))(in);
     if (!comment && tag("/*")(in)) {

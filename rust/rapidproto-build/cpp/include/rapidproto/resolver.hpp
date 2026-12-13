@@ -26,10 +26,10 @@ struct ResolverConfig {
     bool use_wellknown = true;               // fall back to embedded WKTs after include paths
     // In-memory sources, for a host that sends them (the Rust generator's request frame, native or
     // wasm). When set, every source is read through it instead of the disk, and `include_paths` is
-    // ignored: an entry by the name it was given, an import by its canonical path. The embedded
-    // well-known types are still the fallback, so a provider needn't carry them. Returns the
-    // file's text, or nullopt if it has no such file; resolution then goes on as it would from the
-    // disk, to the well-known types or a not-found error.
+    // ignored. An entry is read by the name it was given, an import by its canonical path. The
+    // embedded well-known types are still the fallback, so a provider needn't carry them. Returns
+    // the file's text, or nullopt if it has no such file; resolution then goes on as it would from
+    // the disk, to the well-known types or a not-found error.
     //
     // An entry name isn't canonicalized, so the host must pass an entry under the name an importer
     // would use for it. Otherwise the file resolves twice, as entry and as import, and its types

@@ -26,23 +26,23 @@
 // Each grammar production is an expression built from the combinators in combinators.hpp, with
 // map() carrying the semantic action. Plain functions appear where a combinator would have to
 // refer to itself (option values and literals, message bodies and the declarations nested in
-// them), at the public entry points, and at choices that would otherwise carry a large combinator
-// type (see message_element).
+// them), at the public entry points, and at productions whose combinator type would otherwise
+// grow large (see message_element).
 //
 // Reading a numeric literal never fails. An integer past 64 bits can only be a double-typed option
 // written as an integer, so it becomes a double; float overflow saturates to +/-inf, underflow to
-// 0. The lexer has already rejected malformed literals, so an out-of-range value means input
-// protoc rejects, which may read wrong but never unsafely.
+// 0. Values are trusted to fit their option's type (architecture.md, Rules). One that doesn't comes
+// only from input protoc rejects, and may read wrong but never unsafely.
 
 namespace rapidproto {
 namespace {
 
-// --- recursion-depth guard --------------------------------------------------
-// The parser recurses for nested messages, groups and extends and for nested option literals, and
-// the input can nest them without bound. Past kMaxParseDepth levels the parse fails with an error
-// instead of overflowing the stack, even on input protoc would reject. Every later recursive walk
-// of the AST, in the analysis passes and the generators, relies on this cap. The combinator frames
-// are large, so the cap stays low.
+// --- recursion-depth guard -------------------------------------------------- The parser recurses
+// for nested messages, groups and extends and for nested option literals, and the input can nest
+// them without bound. Past kMaxParseDepth levels the parse fails with an error instead of
+// overflowing the stack, even on input protoc would reject. Every later walk that recurses into
+// nested messages or literals, in the analysis passes and the generators, relies on this cap. The
+// combinator frames are large, so the cap stays low.
 constexpr int kMaxParseDepth = 50;
 
 // The nesting depth of the active parse. thread_local, so parses on different threads don't
@@ -107,8 +107,8 @@ std::string unexpected_token(Range<Token> in) {
 // than the token the error is finally raised at: `int32 = 1;` stops at '=', but the message body
 // then fails at 'int32', a token that is fine. parse_file reports the farthest position instead.
 // Only parse_file resets and reads it. Another parse_* entry point leaves it pointing into its
-// input, which is harmless: token() only compares it, with std::less, and the next parse_file
-// resets it.
+// input, which is harmless: token() never dereferences it, only compares it with std::less and
+// overwrites it, and the next parse_file resets it.
 const Token*& farthest_failure() {
     thread_local const Token* at = nullptr;
     return at;
@@ -195,8 +195,8 @@ OptionValue make_int(std::string_view text, bool negative) {
 
 // Reads a float token, or an integer literal past 64 bits; a hex or octal one comes out wrong, but
 // only input protoc rejects has those. An istringstream in the classic locale ignores the host's
-// setlocale, and floating-point from_chars is missing from Apple's libc++. failbit counts only on
-// overflow, where libstdc++ stores max() and libc++ inf, because libc++ also sets it for a
+// setlocale, and floating-point from_chars isn't available on every macOS target. failbit counts
+// only on overflow, where libstdc++ stores max() and libc++ inf, because libc++ also sets it for a
 // subnormal it read correctly. tests/test_parser_options.cpp pins the edges, 5e-324 included.
 OptionValue make_float(std::string_view text, bool negative) {
     std::istringstream stream{std::string(text)};
@@ -1066,7 +1066,7 @@ Result<Parsed<EnumNode, Token>> parse_enum(Range<Token> in, const ParseContext& 
 }
 
 // FieldDecl = [Cardinality] TypeName ident "=" intLit [CompactOptions] ";". The "= number" is
-// folded into one tuple slot with preceded(), so every slot holds a value the action uses.
+// folded into one tuple slot with preceded(), so the "=" takes no slot of its own.
 //
 // Ordering: parse_field reads a leading keyword as a type name and commits at "=", so in any alt
 // it has to come after every keyword-led declaration (option, map, oneof, reserved, extensions,
@@ -1087,8 +1087,8 @@ Result<Parsed<FieldNode, Token>> parse_field(Range<Token> in, const ParseContext
 }
 
 // MapFieldDecl = "map" "<" KeyType "," TypeName ">" ident "=" intLit [CompactOptions] ";". Each
-// punctuation token is folded with preceded() into the element after it. KeyType is read as any
-// type name; resolve_map checks it.
+// punctuation token but the final ";" is folded with preceded() into the element after it. KeyType
+// is read as any type name; resolve_map checks it.
 Result<Parsed<MapFieldNode, Token>> parse_map_field(Range<Token> in) {
     return map(seq(preceded(seq(kind(TokenKind::KwMap), cut(kind(TokenKind::LAngle))),
                             cut(type_name())),                                   // key

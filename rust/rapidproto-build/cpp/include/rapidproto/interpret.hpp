@@ -1,8 +1,8 @@
 #pragma once
 
-// Option interpretation: copies the few built-in options that affect decoding into typed AST
-// fields, in place. Every option also stays raw, as the parsed text-format value; option names
-// aren't resolved and descriptor.proto isn't read.
+// Option interpretation: copies [packed] and [default] into typed AST fields, in place. Every
+// option also stays raw, as the parsed text-format value; option names aren't resolved and
+// descriptor.proto isn't read.
 //
 //   [packed = true|false]                   -> FieldNode::repeated_encoding, repeated fields only
 //   [default = X], in any syntax            -> FieldNode::default_value

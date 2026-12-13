@@ -801,11 +801,10 @@ job_fixtures() {
   fi
   echo "test sources: ${#TEST_SRC[@]} files, each listed in add_executable(rapidproto_tests)"
 
-  # Every public header must be in src/header_self_contained.cpp's include list: that TU is what
-  # puts the headers under clang-tidy, while the format stage's glob covers formatting only -- so
-  # a new header used to be format-checked and then silently escape the lint. (CMake compiles each
-  # header alone from its own glob.) The comparison is glob-vs-includes, so the obligation is a gate, not a
-  # memory. (HEADERS is the same globstar-derived list the format stage uses.)
+  # Every public header must be in src/header_self_contained.cpp's include list, the TU that puts
+  # the headers under clang-tidy. The format stage's glob covers formatting only, so without this
+  # a new header would be formatted but never linted. CMake compiles each header alone from its
+  # own glob. HEADERS is the same globstar-derived list the format stage uses.
   local hdr listed_hdrs missing_hdrs=()
   listed_hdrs=$(sed -n 's|^#include "\(rapidproto/.*\.hpp\)".*|include/\1|p' \
                   src/header_self_contained.cpp)

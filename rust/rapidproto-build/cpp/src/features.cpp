@@ -16,8 +16,8 @@
 namespace rapidproto {
 namespace {
 
-// The resolved features at a scope that affect decoding. utf8_validation and json_format don't,
-// so they are ignored.
+// The resolved features at a scope that affect decoding. utf8_validation is ignored because the
+// decoders never check UTF-8, and json_format only affects JSON.
 struct ResolvedFeatures {
     FieldPresence field_presence = FieldPresence::Explicit;
     EnumOpenness enum_type = EnumOpenness::Open;

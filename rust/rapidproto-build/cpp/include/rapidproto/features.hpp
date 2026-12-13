@@ -1,10 +1,10 @@
 #pragma once
 
-// Editions feature resolution. After parsing, this walks the AST top-down and resolves each
-// feature that affects decoding. A scope starts from its parent's features and applies its own
-// `features.*` options: the edition's defaults, then the file, each enclosing message, a oneof,
-// and last a field's `[features.*]` or an enum's `option features.*`. An extend block passes its
-// scope through.
+// Editions feature resolution. After parsing, this walks the AST top-down and resolves each feature
+// that affects decoding. A scope starts from its parent's features and applies its own `features.*`
+// options. The chain starts at the edition's defaults and runs through the file, each enclosing
+// message and a oneof, to a field's `[features.*]` or an enum's `option features.*`. An extend
+// block passes its scope through.
 //
 // The results go into FieldNode::presence, repeated_encoding and message_encoding and into
 // EnumNode::openness. Proto2 and proto3 files keep what the parser set. Type resolution and
