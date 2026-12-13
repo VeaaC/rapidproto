@@ -83,7 +83,8 @@ message CousinB {
 
 // A nested enum orders nothing, since the headers name enums through the common header. Left uses
 // enums nested in Right, in every kind, and Right uses a message nested in Left, so Left has to come
-// first. Counting the enums as well would make the two a cycle, and no order would compile.
+// first. Counting the enums as well would make the two a cycle, and rapidprotoc would refuse the
+// schema.
 message Left {
   Right.Side side = 1;
   repeated Right.Side sides = 2;

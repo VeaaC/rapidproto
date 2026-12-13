@@ -15,6 +15,7 @@ namespace rp_dump_detail {
 
 inline void rp_dump_write(const ::rp::arena::au::Flag& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::rp::arena::au::Holder& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::rp::arena::au::Clash& m, ::rapidproto::dump_detail::Writer& w);
 
 inline void rp_dump_write(const ::rp::arena::au::Flag& m, ::rapidproto::dump_detail::Writer& w) {
   (void)m;
@@ -51,6 +52,20 @@ inline void rp_dump_write(const ::rp::arena::au::Holder& m, ::rapidproto::dump_d
   });
 }
 
+inline void rp_dump_write(const ::rp::arena::au::Clash& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (m.has_unknown_fields_()) { w.entry_sep(rp_first); w.os() << "\"has_unknown_fields_\": true"; }
+    if (const auto rp_v = m.has_unknown_fields(); rp_v != decltype(rp_v){}) {
+      if (w.begin_field(rp_first, "has_unknown_fields")) {
+        ::rapidproto::dump_detail::write_bool(w.os(), rp_v);
+      }
+    }
+    (void)rp_first;
+  });
+}
+
 }  // namespace rp_dump_detail
 
 }  // namespace rp::arena::au
@@ -65,6 +80,11 @@ struct dumper<::rp::arena::au::Flag> {
 template <>
 struct dumper<::rp::arena::au::Holder> {
   static void write(const ::rp::arena::au::Holder& m, Writer& w) { ::rp::arena::au::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::rp::arena::au::Clash> {
+  static void write(const ::rp::arena::au::Clash& m, Writer& w) { ::rp::arena::au::rp_dump_detail::rp_dump_write(m, w); }
 };
 
 }  // namespace rapidproto::dump_detail

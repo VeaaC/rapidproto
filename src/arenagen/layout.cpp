@@ -598,12 +598,12 @@ const MessageLayout* LayoutSet::find(const std::string& fqn) const {
 
 // ── flatten budget ────────────────────────────────────────────────────────────────────────────
 //
-// Every rp_decode_into is RP_FLATTEN, and GCC's flatten inlines a decoder's whole sub-message
-// closure, so on a large schema one decoder can absorb most of the others and compile time grows
-// with it. This pass bounds that. It visits each message after everything the message would
-// inline, adds up the closure's cost, and marks the message RP_NOINLINE when the cost is over the
-// budget. A parent's flatten stops at a marked decoder, and a marked message adds nothing to its
-// ancestors' cost, so they are bounded too.
+// Every rp_decode_into is RP_FLATTEN, which decode speed depends on (docs/optimizations.md), and
+// GCC's flatten inlines a decoder's whole sub-message closure, so on a large schema one decoder can
+// absorb most of the others and compile time grows with it. This pass bounds that. It visits each
+// message after everything the message would inline, adds up the closure's cost, and marks the
+// message RP_NOINLINE when the cost is over the budget. A parent's flatten stops at a marked
+// decoder, and a marked message adds nothing to its ancestors' cost, so they are bounded too.
 //
 // Cost is counted in decode arms: fields, including map fields, plus oneof members. That is a
 // proxy for the code a decoder emits. The budget is tuned on compile time, so the proxy only has

@@ -1736,8 +1736,8 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
         threaded_plan.emplace(f.number, m);
     }
     // Oneof members thread too, each with a label, and a hub case when its tag is one byte. The
-    // probes skip a member's own siblings, which can't follow it. Members that don't thread
-    // (groups, numbers past the 2-byte range) keep a general arm.
+    // probes skip a member's own siblings, which a conformant encoder never writes next. Members
+    // that don't thread (groups, numbers past the 2-byte range) keep a general arm.
     struct OneofThreadInfo {
         const OneofPlan* plan;
         const OneofMemberPlan* member;
@@ -1910,10 +1910,10 @@ void emit_decode_def(const Emit& emit, const MessageNode& message) {
     p.print(
         "// NOLINTNEXTLINE(readability-function-cognitive-complexity): generated field dispatch\n");
     // out/arena are [[maybe_unused]]: an empty message writes nothing to `out`, and a scalar-only
-    // message allocates nothing from `arena`.
-    // RP_FLATTEN on every decoder (runtime.hpp says what it does), plus RP_NOINLINE when the
-    // flatten budget marked the message (layout.cpp): a parent's flatten then stops here, and this
-    // decoder still inlines its own callees, with GCC down to the next marked message.
+    // message allocates nothing from `arena`. RP_FLATTEN on every decoder, which decode speed
+    // depends on (docs/optimizations.md), plus RP_NOINLINE when the flatten budget marked the
+    // message (layout.cpp): a parent's flatten then stops here, and this decoder still inlines its
+    // own callees, with GCC down to the next marked message.
     p.print(
         "RP_FLATTEN $NI$inline bool $Q$::rp_decode_into([[maybe_unused]] $Q$& out,"
         " ::rapidproto::ByteView body, [[maybe_unused]] ::rapidproto::Arena& arena,"
@@ -1992,9 +1992,7 @@ std::string generate_header(const FileNode& file, const CppNameTable& names,
     printer.print(profiled ? "namespace $ns$ {\n" : "namespace $ns$ {\n\n", {{"ns", ns}});
     if (profiled) {
         // The profile id as an inline namespace: users still write pkg::Msg, but the mangled
-        // names carry the profile, so code built under different profiles holds distinct types.
-        // Passing one between such code usually fails to link, but some mix-ups get past the
-        // linker (docs/profiles.md).
+        // names carry the profile (modes.hpp says what that buys).
         printer.print("inline namespace rp_modes_$id$ {\n\n", {{"id", modes->profile_id}});
     }
     // Top-level enums live in the common header under their own root, one C++ type shared with the

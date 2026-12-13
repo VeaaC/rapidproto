@@ -136,6 +136,51 @@ pub mod arena {
 
     ::rapidproto::impl_decode_owned!(Holder);
 
+    /// A `au.Clash` message, decoded into an arena by [`decode`](Self::decode).
+    pub struct Clash<'a> {
+      rp_presence: u8,
+      _marker: ::core::marker::PhantomData<&'a ()>,
+    }
+
+    impl<'a> Clash<'a> {
+      /// Returns the `has_unknown_fields` field, which is `false` when it is absent.
+      pub fn has_unknown_fields_(&self) -> bool {
+        (self.rp_presence & (1 << 0)) != 0
+      }
+    }
+
+    impl<'a> ::core::fmt::Debug for Clash<'a> {
+      fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        let mut rp_s = rp_f.debug_struct("Clash");
+        {
+          let rp_v = self.has_unknown_fields_();
+          if rp_v {
+            rp_s.field("has_unknown_fields", &rp_v);
+          }
+        }
+        rp_s.finish()
+      }
+    }
+
+    impl<'a> ::rapidproto::serde::Serialize for Clash<'a> {
+      fn serialize<RpS>(&self, rp_ser: RpS) -> ::core::result::Result<RpS::Ok, RpS::Error>
+      where
+        RpS: ::rapidproto::serde::Serializer,
+      {
+        use ::rapidproto::serde::ser::SerializeMap as _;
+        let mut rp_map = rp_ser.serialize_map(::core::option::Option::None)?;
+        {
+          let rp_v = self.has_unknown_fields_();
+          if rp_v {
+            rp_map.serialize_entry("has_unknown_fields", &rp_v)?;
+          }
+        }
+        rp_map.end()
+      }
+    }
+
+    ::rapidproto::impl_decode_owned!(Clash);
+
     impl<'a> Flag<'a> {
       /// Decodes `input` into `arena` and returns the message.
       ///
@@ -339,6 +384,93 @@ pub mod arena {
           n: 0,
           rp_presence: 0,
           rp_unknown: false,
+        }
+      }
+    }
+
+    impl<'a> Clash<'a> {
+      /// Decodes `input` into `arena` and returns the message.
+      ///
+      /// Fails if the input is malformed, breaks a decoding rule such as a missing
+      /// `required` field, or needs more memory than `arena` can give. Fails with
+      /// `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.
+      pub fn decode(input: &'a [u8], arena: &'a ::rapidproto::Arena<'a>) -> ::core::result::Result<&'a Clash<'a>, ::rapidproto::DecodeError> {
+        if input.len() > u32::MAX as usize {
+          return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::InputTooLarge, 0));
+        }
+        let rp_root = arena.emplace(|rp_out| Self::rp_decode_into(rp_out, input, arena, 0))?;
+        ::core::result::Result::Ok(&*rp_root)
+      }
+
+      #[inline(always)]
+      #[doc(hidden)]
+      pub(in crate::arena_unknown_tracked::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, Clash<'a>>, rp_body: &'a [u8], _rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> ::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {
+        if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
+          return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded, 0));
+        }
+        let mut rp_presence: u8 = 0;
+        let mut rp_rest: &'a [u8] = rp_body;
+        if rp_rest.first() == ::core::option::Option::Some(&8u8) {
+          rp_rest = &rp_rest[1..];
+          let mut rp_v = 0u64;
+          rp_rest = match ::rapidproto::wire::read_varint(rp_rest, &mut rp_v) {
+            ::core::result::Result::Ok(r) => r,
+            ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+          };
+          if rp_v != 0 {
+            rp_presence |= 1 << 0;
+          } else {
+            rp_presence &= !(1 << 0);
+          }
+        }
+        loop {
+          let rp_b = match rp_rest.first() {
+            ::core::option::Option::Some(&rp_b) => rp_b,
+            ::core::option::Option::None => break,
+          };
+          let rp_tagkey: u32 = if rp_b < 0x80 {
+            rp_rest = &rp_rest[1..];
+            rp_b as u32
+          } else {
+            let mut rp_tag = ::rapidproto::wire::Tag { field: 0, wire: ::rapidproto::wire::WireType::Varint };
+            rp_rest = match ::rapidproto::wire::read_tag(rp_rest, &mut rp_tag) {
+              ::core::result::Result::Ok(r) => r,
+              ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+            };
+            (rp_tag.field << 3) | rp_tag.wire as u32
+          };
+          match rp_tagkey {
+            8u32 => {
+              let mut rp_v = 0u64;
+              rp_rest = match ::rapidproto::wire::read_varint(rp_rest, &mut rp_v) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+              if rp_v != 0 {
+                rp_presence |= 1 << 0;
+              } else {
+                rp_presence &= !(1 << 0);
+              }
+            }
+            _ => {
+              rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
+                ::core::result::Result::Ok(r) => r,
+                ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len())),
+              };
+            }
+          }
+        }
+        ::core::result::Result::Ok(rp_out.write(Clash {
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }))
+      }
+
+      #[inline(always)]
+      pub(in crate::arena_unknown_tracked::arena) fn rp_default() -> Self {
+        Clash {
+          rp_presence: 0,
+          _marker: ::core::marker::PhantomData,
         }
       }
     }

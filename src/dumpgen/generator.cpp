@@ -31,14 +31,14 @@ using codegen::Printer;
 // emit as declared" (nullptr) in the member lookup below. Never dereferenced.
 const arenagen::MemberPlan kDropped;
 
-// The sub-namespace that holds a file's generated internals. Nothing public goes in the message's
-// own namespace: `rapidproto::dump` reaches a message through its dumper<T> specialization in
-// `rapidproto::dump_detail`.
+// The sub-namespace of the file's package namespace that holds the generated internals. Nothing
+// public goes in the package namespace itself: `rapidproto::dump` reaches a message through its
+// dumper<T> specialization in `rapidproto::dump_detail`.
 constexpr std::string_view kDetailNs = "rp_dump_detail";
 
 // The namespace of a message type's core dumper (rp_dump_write, which takes the Writer): the
-// namespace its defining file opens, plus kDetailNs. Every recursive call is qualified with it,
-// because argument-dependent lookup doesn't search a sub-namespace.
+// package namespace of its defining file, plus kDetailNs. Every recursive call is qualified with
+// it, because argument-dependent lookup doesn't search a sub-namespace.
 //
 // The namespace comes from the name table's `type_ns`, recorded when the type was indexed, not
 // from the FQN, which doesn't say where the package ends and nesting begins (naming.hpp). So it
@@ -416,8 +416,8 @@ void emit_oneof(Printer& p, const CppNameTable& names, const OneofNode& o,
 }
 
 // Forward-declares the core rp_dump_write(const T&, Writer&) for `m` and every nested message, so
-// a dumper can call one defined later in the file: A and B dumping each other, or a parent that
-// names a nested type defined after it. The calls are qualified, and a qualified call needs a prior
+// a dumper can call one defined later in the file: A and B dumping each other, or a message that
+// uses a type nested in a later one. The calls are qualified, and a qualified call needs a prior
 // declaration ("no member named rp_dump_write" otherwise).
 void emit_message_fwd_decls(Printer& p, const CppNameTable& names, const MessageNode& m) {
     for (const MessageNode& n : m.nested_messages) {
@@ -492,8 +492,8 @@ void emit_message_core(Printer& p, const CppNameTable& names, const SynthNames& 
     // some but not what they were.
     const arenagen::MessageLayout* layout = layouts.find(m.fqn);
     if (layout != nullptr && layout->unknown_bit >= 0) {
-        // The key is the accessor's name: has_unknown_fields, or has_unknown_fields_ when a field
-        // took that name.
+        // The key is the accessor's name: has_unknown_fields, with `_` appended when a field took
+        // that name.
         p.print(
             "if (m.$h$()) { w.entry_sep(rp_first);"
             " w.os() << \"\\\"$h$\\\": true\"; }\n",
@@ -581,7 +581,7 @@ std::string generate_header(const FileNode& file, const CppNameTable& names,
         p.print("}  // namespace rapidproto::dump_detail\n\n");
     }
 
-    // The core dumpers, in the package namespace's rp_dump_detail (kDetailNs, dump_detail_ns).
+    // The core dumpers, in the package namespace's kDetailNs (dump_detail_ns).
     const std::string ns = codegen::message_namespace(names, file);
     p.print("namespace $ns$ {\n\n", {{"ns", ns}});
     if (!file.messages.empty()) {

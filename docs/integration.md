@@ -89,6 +89,11 @@ error or a missing import. A usage error, such as an unknown flag or a refused `
 exits with 2. Warnings, such as the one for a message in the MessageSet wire format, go to stderr
 and don't change the exit code.
 
+One kind of schema that protoc accepts can't be written as C++: sibling messages that use types
+nested in each other, such as `A` using `B.Inner` while `B` uses `A.Inner`. `rapidprotoc` refuses
+it with an error that names the two messages. Moving one of the nested types out of its message,
+to file scope, fixes it. The Rust generator accepts such a schema.
+
 ### File names
 
 Each file generated for a schema is named by its stem plus a suffix such as `.rp.hpp`. For an entry,

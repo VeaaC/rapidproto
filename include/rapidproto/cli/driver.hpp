@@ -295,10 +295,9 @@ inline std::string errno_reason(int err) {
 
 // Like write_file, with the same result, but skips the write when `path` already holds `content`.
 // For outputs that usually come out the same every run, the runtime copies and the common headers:
-// skipping leaves the file alone under a concurrent reader and keeps its mtime, which would
-// otherwise force user recompiles. Don't use it for the depfile anchor (plan[0], a rule's first
-// declared output), whose mtime must advance each run; later declared outputs may skip (see
-// plan_outputs).
+// skipping leaves the file alone under a concurrent reader and keeps its mtime; a new mtime would
+// force user recompiles. Don't use it for the depfile anchor (plan[0], a rule's first declared
+// output), whose mtime must advance each run; later declared outputs may skip (see plan_outputs).
 [[nodiscard]] inline std::optional<std::filesystem::path> write_shared_file(
     const std::filesystem::path& path, std::string_view content, bool log_write = false) {
     std::error_code error;
@@ -518,9 +517,9 @@ inline void dedup_sorted(std::vector<std::filesystem::path>& paths) {
 // every input. add_custom_command(DEPFILE ...) reads it, so codegen re-runs when any input .proto
 // changes, transitive imports included, which a DEPENDS list can't track.
 //
-// Callers pass the entry decoder headers as `outputs`, in the rule's declared order, and the first
-// must be the rule's first output (see detail::dedup_keep_order). A run regenerates the whole
-// closure, so the entry targets cover the imports' headers. A target is named relative to the
+// Callers pass the entry decoder and dumper headers as `outputs`, in the rule's declared order, and
+// the first must be the rule's first output (see detail::dedup_keep_order). A run regenerates the
+// whole closure, so the entry targets cover the imports' headers. A target is named relative to the
 // working directory, which the build wrapper sets to the directory the build tool resolves depfile
 // paths against (CMAKE_CURRENT_BINARY_DIR when CMake transforms the depfile under CMP0116 NEW, else
 // the top build dir). An output outside it (an out-of-tree OUT_DIR) is named absolutely, as the
@@ -531,7 +530,8 @@ inline void dedup_sorted(std::vector<std::filesystem::path>& paths) {
 // NOLINTBEGIN(bugprone-easily-swappable-parameters): swapped outputs and prereqs would write an
 // inverted rule, which Ninja rebuilds every time without an error; the declared-outputs fixture in
 // tests/check_generate_names.sh catches that. Bracketed because the diagnostic lands on the second
-// parameter's line.
+// parameter's line. clang-tidy reads its marker words anywhere in a comment, so prose here
+// mustn't spell them.
 [[nodiscard]] inline bool write_depfile(const std::filesystem::path& depfile_path,
                                         std::vector<std::filesystem::path> outputs,
                                         std::vector<std::filesystem::path> prereqs) {

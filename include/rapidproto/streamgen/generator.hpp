@@ -40,8 +40,9 @@ std::string generate_header(const FileNode& file, const std::vector<FileNode>& a
 // indexed).
 std::string generate_header(const FileNode& file);
 
-// Two sibling messages in `file`, at any depth, that each need the other defined first in the
-// streaming header, or nullopt. No order of them compiles, so rapidprotoc refuses the schema.
+// Two sibling messages in `file`, at any depth, on a dependency cycle in the streaming header, such
+// as two that each use a type nested in the other, or nullopt. No order of them compiles, so
+// rapidprotoc refuses the schema.
 std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_cycle(
     const FileNode& file);
 

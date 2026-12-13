@@ -150,8 +150,8 @@ inline bool holds_enum(const MessageNode& message) {
 }
 
 // Mirror `message`'s nesting as namespaces holding its nested enums, the one home both decoders
-// alias. Namespaces because a namespace can't be named as a type, so nothing here can be taken for
-// the message. The ids are the model's, escapes included (`message Outer { message Outer {} }`
+// alias. Namespaces because a namespace can't be named as a type, so nothing here can be mistaken
+// for the message. The ids are the model's, escapes included (`message Outer { message Outer {} }`
 // mirrors to `Outer::Outer_`), so a mirror path is the model path under the common root and needs
 // no second dedup.
 inline void emit_enum_mirror(Printer& printer, const CppNameTable& names,
@@ -259,10 +259,10 @@ inline void emit_dispatch_guards(Printer& printer, const std::string& pack, cons
 }
 
 // Order sibling messages so every type that must be visible before a sibling's definition is
-// emitted first: post-order DFS over the "B must precede A" edges `depends_on(a, b)` answers.
-// A cycle means two siblings each need the other defined first, as when each uses a type nested in
-// the other. No order compiles then; the active-set guard breaks the cycle so this still returns,
-// and rapidprotoc refuses the schema (find_order_violation finds the pair).
+// emitted first: post-order DFS over the "B must precede A" edges `depends_on(a, b)` answers. A
+// cycle means no order compiles, as when two siblings each use a type nested in the other; the
+// active-set guard breaks the cycle so this still returns, and rapidprotoc refuses the schema
+// (find_order_violation finds the pair).
 //
 // Iterative (a frame is {node, next candidate to scan}): a protoc-valid schema can make the
 // dependency chain arbitrarily long, and recursing per edge could overflow the stack.
@@ -344,14 +344,14 @@ std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_viol
 // hub case for its Len tag and a second label, `rp_do_<n>_p`, for the packed run. Each label ends
 // with up to two successor probes: they compare the next tag with those of the following threaded
 // fields in field-number order, the order protoc writes, and jump on a match. On a miss,
-// `continue` goes back to the hub. A tag the hub doesn't take (2 bytes long, not minimally
-// encoded, unknown, or of the wrong wire type) goes to the caller's general
+// `continue` goes back to the hub. A tag the hub doesn't take (longer than one byte, not minimally
+// encoded, unknown, not threaded, or of the wrong wire type) goes to the caller's general
 // `switch (field_number)`, where emit_threaded_general_case routes a threaded field to its label.
 //
 // The caller emits the label bodies (ThreadedLoopHooks) and the general switch; nothing here
 // depends on the decoder. Not threaded: groups, repeated fields numbered above 15, fields numbered
-// above 2047, maps, and the arena decoder's raw fields. rustgen reuses is_threadable_singular and
-// the tag constants, not the loop.
+// above 2047, maps, and the arena decoder's raw and dropped fields. rustgen reuses
+// is_threadable_singular and the tag constants, not the loop.
 
 // The largest field number with a 1-byte tag: (15 << 3) | 7 = 127. Only these get hub cases.
 inline constexpr std::int32_t kMaxOneByteTagField = 15;

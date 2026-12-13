@@ -118,9 +118,9 @@ const std::unordered_set<std::string_view>& cpp_reserved() {
         // without a leading `::`, so a proto name that becomes a C++ type or namespace would shadow
         // it: a message or enum at any depth, a streaming field or map tag struct, an arena
         // oneof-member tag struct, or a package component (unescaped, `package std` would open
-        // `rp::arena::std` and capture every `std::` below it). An arena accessor named `std`
-        // would be harmless, since a nested-name-specifier looks only at namespaces, types and
-        // class templates, but one reserved set serves every role.
+        // `rp::arena::std` and capture every unrooted `std::` under the root). An arena accessor
+        // named `std` would be harmless, since a nested-name-specifier looks only at namespaces,
+        // types and class templates, but one reserved set serves every role.
         "std",
     };
     return kSet;
@@ -151,8 +151,10 @@ const std::unordered_set<std::string_view>& member_reserved() {
 
 std::string sanitize(std::string_view name) {
     std::string out(name);
-    // A proto name starting with `rp_` gets a `_`, which keeps it apart from every `rp_` local and
-    // member the generators emit (decode()'s locals included), since none of those ends in `_`.
+    // A proto name starting with `rp_` gets a `_`, which keeps it apart from the generators' fixed
+    // `rp_` names (decode()'s locals, `rp_span`, `rp_bytes()`), none of which ends in `_`. The
+    // arena decoder's per-field locals (`rp_acc_<id>`) can match one, which is harmless because it
+    // names types `::`-rooted.
     if (name.rfind("rp_", 0) == 0 || cpp_reserved().count(name) != 0 ||
         member_reserved().count(name) != 0 || expands_as_macro(name)) {
         out += '_';
@@ -179,7 +181,8 @@ bool expands_as_macro(std::string_view name) {
     //    is given. They're lowercase, so a package or field of that name hits them:
     //    `namespace linux` and `int linux;` become `namespace 1` and `int 1;`.
     // The runtime's own includes define a few more that aren't listed: `assert` (<cassert>),
-    // `offsetof` (<cstddef>) and, on libstdc++, <cerrno>'s `E*` codes through <string>.
+    // `offsetof` (<cstddef>), on libstdc++ <cerrno>'s `E*` codes through <string>, and in the
+    // dumper's header <climits>'s limits (`INT_MAX`, `LONG_MAX`, ...) through dump_runtime.hpp.
     //
     // enum_prefix_strippable keeps the prefix on an enum whose stripped name would land here, so
     // one `*_ERROR` value keeps its whole enum's full names.
@@ -314,8 +317,9 @@ void index_message(CppNameTable& names, const MessageNode& message, const std::s
     // deduped.
     taken.insert(names.local.at(&message));
     std::vector<std::pair<const MessageNode*, std::string>> children;
-    // A nested enum is defined in the common header's mirror (emit_enum_mirror), with the id this
-    // scope gives it, so its absolute name is under the common root.
+    // A nested enum is defined in the common header's mirror (emit_enum_mirror), so its absolute
+    // name is under the common root. It still takes its id from this scope, because each decoder
+    // aliases it inside the class (`using E = ...;`), where it must not clash with a member.
     for (const auto& nested_enum : message.enums) {
         names.absolute.emplace(
             nested_enum.fqn,

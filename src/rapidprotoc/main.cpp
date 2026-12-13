@@ -3,12 +3,12 @@
 //   --arena   the arena decoder       `<stem>.rp.hpp` (the default if neither decoder is given)
 //   --stream  the streaming decoder   `<stem>.rp.stream.hpp`
 //   --dump    the debug dumper        `<stem>.rp.dump.hpp` (implies --arena)
-// plus each schema's common header `<stem>.rp.common.hpp` (its enums, one C++ type both decoders
-// include) and a copy of each runtime the outputs need. The two decoders can share a translation
-// unit because each model has its own root (`rp::arena::pkg::Msg`, `rp::stream::pkg::Msg`, enums
-// at `rp::common::pkg::State`) and the ids don't depend on the model. Flag parsing,
-// resolve-and-analyze and file writing live in rapidproto/cli/driver.hpp. A thin driver over the
-// library; check.sh doesn't run clang-tidy on it.
+// plus each schema's common header `<stem>.rp.common.hpp` (its enums, each one C++ type both
+// decoders use) and a copy of each runtime the outputs need. The two decoders can share a
+// translation unit because each model has its own root (`rp::arena::pkg::Msg`,
+// `rp::stream::pkg::Msg`, enums at `rp::common::pkg::State`) and the ids don't depend on the model.
+// Flag parsing, resolve-and-analyze and file writing live in rapidproto/cli/driver.hpp. A thin
+// driver over the library; check.sh doesn't run clang-tidy on it.
 
 #include <algorithm>
 #include <cerrno>
@@ -171,7 +171,8 @@ int main(int argc, char** argv) {
     const rapidproto::ResolvedFileSet& set = analyzed->first;
     const rapidproto::SymbolTable& symbols = analyzed->second;
 
-    // Three inputs are refused before any file is written, so a refused run leaves nothing behind.
+    // These three inputs are refused before any file is written, so a refused run leaves nothing
+    // behind.
     // Each would otherwise drop, overwrite or misplace a header without an error.
     //
     // Two distinct schemas must not resolve to one canonical name. Files are deduplicated by that
@@ -381,11 +382,11 @@ int main(int argc, char** argv) {
     std::vector<std::filesystem::path> targets;  // entry decoder headers: the depfile's targets
     std::vector<std::filesystem::path> prereqs;  // every input .proto (+ profiles): prerequisites
     if (!opts->depfile.empty() && !set.files.empty()) {
-        // The depfile's targets are the entries' selected decoder headers, one rule producing them
-        // all. The imports' headers regenerate in the same run, so the entry targets cover them.
-        // They come from the plan, so the first target is the plan's first path, the anchor
-        // plan_outputs describes. In query mode the CMake helper declares every listed path as an
-        // OUTPUT; only the first has to match.
+        // The depfile's targets are the entries' selected decoder and dumper headers, one rule
+        // producing them all. The imports' headers regenerate in the same run, so the entry targets
+        // cover them. They come from the plan, so the first target is the plan's first path, the
+        // anchor plan_outputs describes. In query mode the CMake helper declares every listed path
+        // as an OUTPUT; only the first has to match.
         for (const rapidproto::cli::PlannedOutput& out : plan) {
             // Only the decoder kinds can be targets, so a per-file kind added to plan_outputs
             // stays out until it's added here.

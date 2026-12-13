@@ -18,7 +18,8 @@
 namespace rapidproto::codegen {
 
 // Make `name` unique within `taken` by appending `_` until it is, then record and return it. A
-// trailing `_` never makes a C++ identifier invalid. Only the C++ generators use it; rustgen has
+// trailing `_` keeps it a lexically valid identifier, though a second one makes a name with `__`,
+// which [lex.name] reserves. Only the C++ generators use it; rustgen has
 // dedup_ident, which compares identifiers rather than spellings, so `r#type` meets `type`.
 inline std::string dedup_suffix(std::unordered_set<std::string>& taken, std::string name) {
     while (!taken.insert(name).second) {
@@ -70,10 +71,10 @@ CppNameTable build_cpp_names(const FileNode& file, const std::vector<FileNode>& 
                              std::string ns_prefix, std::string model_namespace);
 
 // The absolute C++ name for a resolved type FQN, as the AST spells it (`.pkg.Name`). analyze()
-// resolves every type reference and the table indexes every type in the set, so a miss is a bug in
-// this library. There's no correct name to guess, since messages and enums sit under different
-// roots and an FQN doesn't say which it names. So a miss returns an undeclared identifier carrying
-// the FQN, and the bug shows up as a compile error where the type is used.
+// resolves every type reference and the table indexes every type in the set, so after analyze() a
+// miss is a bug in this library. There's no correct name to guess, since messages and enums sit
+// under different roots and an FQN doesn't say which it names. So a miss returns an undeclared
+// identifier carrying the FQN, and the bug shows up as a compile error where the type is used.
 std::string cpp_type_name(const CppNameTable& names, std::string_view fqn);
 
 // A message's C++ name relative to the namespace it is emitted in ("Outer::Inner"), or the absolute
@@ -93,9 +94,9 @@ std::string namespace_of(std::string_view package);
 // A prefix is an instruction and a package is data. A package goes through sanitize(), because a
 // schema's author can't be asked to avoid C++ keywords. A prefix the user typed is emitted as typed
 // (effective_ns_prefix) or refused here, never renamed, since a namespace the user didn't ask for
-// is as wrong as refusing one that compiles. So this refuses less than sanitize() escapes: the
-// member-reserved words (`decode`, `Value`, ...) clash only with generated class members, work as
-// namespace names, and pass.
+// is as wrong as refusing one that compiles. So it accepts the member-reserved words sanitize()
+// escapes (`decode`, `Value`, ...): they clash only with generated class members and work as
+// namespace names.
 std::string ns_prefix_component_problem(std::string_view component, bool first);
 
 // Join two C++ namespace fragments with "::", dropping empties ("" + "a::b" -> "a::b").

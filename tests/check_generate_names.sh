@@ -162,8 +162,10 @@ printf 'syntax = "proto3";\nmessage U { int32 x = 1; }\n' >"$WORK/iup/u.proto"
 printf 'syntax = "proto3";\nimport "../iup/u.proto";\nmessage R { U u = 1; }\n' >"$WORK/isub/root.proto"
 printf '# lean\ndrop C1.nope\n' >"$WORK/c1/bad.modes"
 printf 'syntax = "proto3";\nmessage A { B.Inner x = 1; message Inner {} }\nmessage B { A.Inner y = 1; message Inner {} }\n' >"$WORK/c1/nest.proto"
+printf 'syntax = "proto3";\nmessage O {\n message A { B.BI x = 1; message AI {} }\n message B { C.CI y = 1; message BI {} }\n message C { A.AI z = 1; message CI {} }\n}\n' >"$WORK/c1/chain.proto"
+printf 'syntax = "proto3";\nmessage A { B b = 1; message AI { int32 v = 1; } }\nmessage B { A.AI ai = 1; }\n' >"$WORK/c1/byval.proto"
 
-# The last four are refusals of another kind that only a run of the CLI reaches.
+# The last seven are refusals of another kind that only a run of the CLI reaches.
 # <label>|<expected error fragment>|<expected note fragment, or empty>|<args...>
 refusals=(
   "two schemas, one header|both generate|note: add an -I directory|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
@@ -173,6 +175,9 @@ refusals=(
   "directory as a decode profile|is a directory||--field-modes $WORK/c1 --out-dir $WORK/cwd/o5 $WORK/c1/dup.proto"
   "decode profile entry naming nothing|bad.modes:2:6: error: no field or type named 'C1.nope'||--field-modes $WORK/c1/bad.modes --out-dir $WORK/cwd/o6 $WORK/c1/dup.proto"
   "siblings using each other's nested types|'A' and 'B' each need the other defined first|note: move a type|--stream --out-dir $WORK/cwd/o7 $WORK/c1/nest.proto"
+  "the same, for the arena decoder|'A' and 'B' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o8 $WORK/c1/nest.proto"
+  "a chain of three nested siblings|'O.A' and 'O.C' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o9 $WORK/c1/chain.proto"
+  "a sibling stored by value in the arena decoder|'A' and 'B' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o10 $WORK/c1/byval.proto"
 )
 for spec in "${refusals[@]}"; do
   IFS='|' read -r label want note args <<<"$spec"
@@ -188,6 +193,12 @@ done
 stray=$(find "$WORK/cwd" -name '*.rp*.hpp' 2>/dev/null)
 if [[ -n "$stray" ]]; then
   echo ">> a refused run still wrote:"; sed 's/^/   /' <<<"$stray"; fail=1
+fi
+# The by-value case is the arena decoder's alone: the streaming decoder names a sibling through its
+# forward declaration, so --stream alone accepts the schema.
+if ! "$BIN" --stream --out-dir "$WORK/stream_only" "$WORK/c1/byval.proto" >"$WORK/refuse.log" 2>&1; then
+  echo ">> --stream refused byval.proto, which only the arena decoder can't express:"
+  tail -3 "$WORK/refuse.log"; fail=1
 fi
 
 # Write a fixture project into <dir>: the generator target in one of its two real shapes --

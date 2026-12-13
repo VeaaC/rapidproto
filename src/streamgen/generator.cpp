@@ -270,7 +270,7 @@ void collect_referenced_types(const MessageNode& message, std::unordered_set<std
 
 // Sibling messages in emission order: a sibling enclosing a type another one names comes first
 // (topo_order_siblings). References to a sibling itself, cycles included, need only its forward
-// declaration. When `cycle` is non-null it receives the pair no order can satisfy, two siblings
+// declaration. When `cycle` is non-null it receives two siblings on a dependency cycle, such as two
 // that each use a type nested in the other, or nullopt (find_order_violation).
 std::vector<const MessageNode*> ordered_siblings(
     const std::vector<MessageNode>& siblings,
@@ -294,7 +294,7 @@ std::vector<const MessageNode*> ordered_siblings(
     return order;
 }
 
-// The first pair of sibling messages, at any depth, that each need the other defined first.
+// The first pair of sibling messages, at any depth, on a dependency cycle.
 std::optional<std::pair<const MessageNode*, const MessageNode*>> sibling_order_cycle(
     const std::vector<MessageNode>& siblings) {
     std::optional<std::pair<const MessageNode*, const MessageNode*>> cycle;
@@ -317,12 +317,12 @@ void emit_message(Printer& printer, const CppNameTable& symbols, const MessageNo
     printer.indent();
     printer.print("explicit $T$(::rapidproto::ByteView bytes) noexcept : rp_span(bytes) {}\n",
                   {{"T", type}});
-    // The undecoded span this decoder walks. For a sub-message's decoder handed to a callback that
-    // is the sub-message's fields (a Len payload, or a group or DELIMITED body without its
+    // The undecoded span this decoder walks. For the decoder a callback receives for a sub-message,
+    // the span is the sub-message's fields (a Len payload, or a group or DELIMITED body without its
     // framing), which the arena decoder's decode() takes as is: stream the outer message, decode
-    // chosen sub-messages into an arena, and this header still doesn't depend on the arena
-    // runtime. rp_bytes() and rp_span start with `rp_`, which sanitize() escapes in proto names,
-    // so no field tag can take their names.
+    // chosen sub-messages into an arena, and this header still doesn't depend on the arena runtime.
+    // rp_bytes() and rp_span start with `rp_`, which sanitize() escapes in proto names, so no field
+    // tag can take their names.
     printer.print("::rapidproto::ByteView rp_bytes() const noexcept { return rp_span; }\n\n");
 
     // Defined once in the common header's mirror; alias it so both models name one type.

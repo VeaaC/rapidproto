@@ -53,9 +53,7 @@ SynthNames build_synth_names(const codegen::CppNameTable& names, const LayoutSet
 // for the whole resolved set and share them across its files; every referenced type resolves
 // through them, so no symbol table is needed. `modes` is the resolved decode profile the layouts
 // were planned under, or null. An active profile is named in the banner, and the classes go into
-// `inline namespace rp_modes_<id>`, so code built under different profiles holds distinct types.
-// Passing one between such code usually fails to link, but some mix-ups get past the linker
-// (docs/profiles.md).
+// `inline namespace rp_modes_<id>` (modes.hpp).
 std::string generate_header(const FileNode& file, const codegen::CppNameTable& names,
                             const LayoutSet& layouts, const FieldModes* modes = nullptr);
 
