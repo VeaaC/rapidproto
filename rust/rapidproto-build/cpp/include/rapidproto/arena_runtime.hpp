@@ -2,22 +2,19 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// rapidproto arena runtime: the std-library-only support that generated arena decoders depend on. An
-// arena decoder materializes a protobuf message into a fully-allocated, READ-ONLY object tree whose
-// every node lives in a bump Arena. The tree BORROWS the input: strings and bytes are {ptr,len} views
-// into the input wire buffer (no copy), so the tree is valid only while BOTH the Arena and the input
-// outlive it. Callers who want a self-contained result use decode_owned, which bundles the input and a
-// default Arena into one owning handle. This header amalgamates:
-//   - Arena       : a growable bump allocator (chunked); the only allocator the tree uses.
-//   - ArenaString : a read-only string that borrows a {ptr,len} view into the input (no copy, no SSO).
-//   - ArrayView / MapView : read-only views the generated accessors return for repeated and maps.
-//   - ArenaDecodeError : the failure detail a decode() reports.
-//   - decode_owned : a self-contained decode returning a shared_ptr that owns the input + Arena.
-// It builds on the wire reader (runtime.hpp: the rapidproto::wire readers, WireError, ByteView, the
-// value helpers).
+// The runtime that generated arena decoders depend on, built on runtime.hpp's wire readers. An
+// arena decoder decodes the whole message into an Arena and returns a read-only message. Strings
+// and bytes point into the input without a copy, so the message is valid only while both the arena
+// and the input are alive; decode_owned keeps all three together. Besides the decode helpers, this
+// header holds:
+//   - Arena, the memory decoded messages live in.
+//   - ArenaString, the storage of a string or bytes field.
+//   - ArrayView, StringArrayView and MapView, which repeated and map accessors return.
+//   - ArenaDecodeError and its to_string, which say why a decode failed.
+//   - decode_owned, a decode that owns its input and arena.
 //
-// INVARIANT: only trivially-destructible objects are placed in the Arena, so no destructor ever runs:
-// reset() is a pointer rewind, and dropping the Arena frees everything at once.
+// Only trivially destructible objects go into an Arena (create and allocate_array check it), so no
+// destructor ever runs: reset() rewinds, and destroying the Arena frees everything at once.
 
 #include <algorithm>
 #include <cassert>
@@ -36,21 +33,25 @@
 
 namespace rapidproto {
 
-// Max message-nesting depth honored by generated decoders on untrusted input. An independent
-// guard from the wire layer's kMaxGroupDepth (they answer different questions: message recursion
-// here, group-skip nesting there) that happens to share its value today.
+// How deep sub-messages may nest under the top-level message; each declared group adds a level too.
+// One level more fails with RecursionTooDeep. kMaxGroupDepth, in runtime.hpp, separately limits how
+// deep groups nest directly inside one another, and is checked first.
 inline constexpr int kMaxDecodeDepth = 100;
 
 // ── Arena ────────────────────────────────────────────────────────────────────────────────────────
-// A growable bump allocator. Hands out aligned, uninitialized memory from a sequence of chunks; on a
-// chunk overflow it appends a new (geometrically larger) chunk. reset() rewinds for reuse without
-// freeing; chunks are RAII-owned (freed when the Arena is destroyed). Single-threaded. allocate()
-// returns nullptr only on host OOM (the only failure), surfaced as ArenaDecodeError::OutOfMemory.
+// The memory decoded messages live in. It hands out aligned, uninitialized memory from a list of
+// chunks, each twice the size of the one before up to kMaxChunk, or the size of a larger request.
+// reset() rewinds and keeps every chunk for reuse; destroying the Arena frees them. Not
+// thread-safe. An allocation returns nullptr when the heap is out of memory, when it would pass the
+// capacity limit, or when its size can't be represented, and a decode reports that as
+// ArenaDecodeError::OutOfMemory.
 class Arena {
 public:
     Arena() noexcept = default;
-    // Seed with a caller-owned initial buffer (NOT freed by the Arena): zero-malloc until exceeded.
-    // The whole buffer is usable; the chunk descriptor lives inline in the Arena, not the buffer.
+    // Starts on a buffer the caller owns and keeps alive while the arena and its messages are in
+    // use. The arena never frees it and uses the heap only once it is full. A null buffer, or one
+    // no larger than alignof(std::max_align_t), is ignored. The arena may skip a few bytes at the
+    // start to align it; the chunk bookkeeping lives in the Arena, not in the buffer.
     Arena(void* buffer, std::size_t size) noexcept {
         if (buffer != nullptr && size > kMaxAlign) {
             adopt_buffer(buffer, size);
@@ -62,14 +63,15 @@ public:
     Arena& operator=(Arena&&) = delete;
     ~Arena() = default;  // chunks are RAII (unique_ptr storage); nothing to free by hand
 
-    // Aligned, uninitialized bytes. `align` must be a power of two. nullptr only on OOM.
+    // `bytes` of uninitialized memory aligned to `align`, which must be a power of two, or nullptr
+    // when the arena can't provide them (see above).
     void* allocate(std::size_t bytes, std::size_t align) noexcept {
         assert(align != 0 && (align & (align - 1)) == 0 && "align must be a power of two");
         char* const p = align_up(m_cur, align);
-        // Size comparison, never `p + bytes`: forming that pointer is UB on an empty arena (p is null)
-        // or when `bytes` is a huge untrusted value (it overflows past the end of the object).
+        // Compare sizes, never form `p + bytes`: that pointer is UB on an empty arena (p is null)
+        // or when `bytes` is a huge untrusted value (it points past the end of the object).
         if (m_cur != nullptr && p <= m_limit && bytes <= static_cast<std::size_t>(m_limit - p)) {
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): the bump allocation
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): the allocation
             m_cur = p + bytes;  // fits in the current chunk; p + bytes is now in-bounds
             m_used += bytes;
             return p;
@@ -77,7 +79,8 @@ public:
         return allocate_slow(bytes, align);
     }
 
-    // Uninitialized storage for `n` Ts (the generated tree is trivially destructible).
+    // Uninitialized memory for `n` objects of a trivially destructible T, or nullptr when `n` is 0,
+    // when `n * sizeof(T)` would overflow, or when allocate fails.
     template <class T>
     T* allocate_array(std::size_t n) noexcept {
         static_assert(std::is_trivially_destructible_v<T>,
@@ -89,9 +92,8 @@ public:
         return reinterpret_cast<T*>(allocate(n * sizeof(T), alignof(T)));
     }
 
-    // Construct one T in the arena (trivially destructible only). Returns nullptr on OOM. The
-    // arena owns every object it places; the returned pointer is a borrow into the chunk, never
-    // individually freed.
+    // Constructs a trivially destructible T in the arena and returns it, or nullptr when allocate
+    // fails. The object lasts until the arena is reset or destroyed; nothing frees it on its own.
     template <class T, class... Args>
     T* create(Args&&... args) noexcept {
         static_assert(std::is_trivially_destructible_v<T>,
@@ -104,30 +106,26 @@ public:
         return ::new (mem) T(std::forward<Args>(args)...);
     }
 
-    // Return the unused tail of the MOST-RECENT allocation, shrinking it from `old_bytes` to
-    // `new_bytes`. A no-op unless `ptr`'s end is exactly the current bump cursor -- i.e. it is only
-    // effective when nothing has been allocated since. The packed-array decode uses this: it
-    // pre-sizes a scalar array to an upper bound, fills it (allocating nothing in between), then
-    // trims the over-estimate back to the exact element count.
-    //
-    // Decoder-internal, like allocate_array/create: this is the Arena surface the GENERATED code
-    // targets, not a general-purpose API. It trusts the caller to pass the exact byte size of the
-    // most-recent allocation; a wrong `old_bytes` that happened to equal the cursor offset would
-    // rewind into live data (generated callers always pass the true size -- see the emit site).
+    // Shrinks the latest allocation, `ptr` of `old_bytes`, to `new_bytes` and takes back the rest.
+    // Does nothing unless that allocation still ends where the arena's next one would start, that
+    // is, nothing was allocated since. `old_bytes` must be its real size: a wrong one that happens
+    // to reach that point would hand live memory out again. A packed varint field uses this to trim
+    // an array sized for one element per byte back to the element count.
     void shrink_last(void* ptr, std::size_t old_bytes, std::size_t new_bytes) noexcept {
         if (ptr == nullptr || new_bytes > old_bytes) {
             return;
         }
         // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic): tail check/trim, last block
         char* const base = static_cast<char*>(ptr);
-        if (base + old_bytes == m_cur) {  // still the last allocation -> reclaim the unused tail
+        if (base + old_bytes == m_cur) {  // still the last allocation: take back the unused tail
             m_cur = base + new_bytes;
             m_used -= (old_bytes - new_bytes);
         }
         // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     }
 
-    // Rewind to the first chunk for reuse; keeps all chunks allocated (no malloc on the next decode).
+    // Rewinds to the first chunk and keeps every chunk for the decodes that follow. Every message
+    // decoded into the arena becomes invalid.
     void reset() noexcept {
         m_used = 0;
         m_cursor = 0;
@@ -140,29 +138,27 @@ public:
         }
     }
 
-    [[nodiscard]] std::size_t bytes_used() const noexcept {
-        return m_used;
-    }  // useful payload handed out
-    [[nodiscard]] std::size_t bytes_reserved() const noexcept {
-        return m_reserved;
-    }  // total host memory held
+    // The bytes handed out since the last reset.
+    [[nodiscard]] std::size_t bytes_used() const noexcept { return m_used; }
+    // The memory the arena holds, a seed buffer included.
+    [[nodiscard]] std::size_t bytes_reserved() const noexcept { return m_reserved; }
 
-    // Cap the total host memory the arena reserves; a grow past it fails as if on host OOM, so the
-    // decode returns ArenaDecodeError::OutOfMemory. Default: unbounded. Bounds arena memory for untrusted
-    // input, and makes the OOM path exercisable in tests. Set before parsing; should be >= any seed.
-    // Note: a packed *varint* scalar array is pre-sized to its byte length (an upper bound on the
-    // element count) and trimmed after (shrink_last), so its TRANSIENT peak can briefly reach a few
-    // times the field's payload for multi-byte-value fields; size the cap for that peak, not the tree.
+    // Limits the memory the arena may hold, as bytes_reserved() counts it. Growing past the limit
+    // fails like running out of memory, so the decode fails with ArenaDecodeError::OutOfMemory.
+    // There is no limit by default; set one before decoding untrusted input. A limit no larger than
+    // a seed buffer keeps the arena off the heap. A packed varint field reserves one element per
+    // byte of its payload while it decodes and trims the array afterwards, so with 64-bit elements
+    // it briefly needs 8 bytes of arena per byte of the field.
     void set_capacity_limit(std::size_t max_reserved_bytes) noexcept { m_cap = max_reserved_bytes; }
 
 private:
     // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic, cppcoreguidelines-avoid-c-arrays,
-    // modernize-avoid-c-arrays): a bump allocator IS bounds-checked pointer arithmetic over raw
-    // byte chunks, and unique_ptr<char[]> is the idiomatic owning form of an untyped heap buffer
-    // (std::array cannot size at runtime; vector<char> value-initializes, touching every page).
-    // One memory block. `storage` owns it (freed by the Arena's implicit destructor); for a
-    // caller-seeded buffer `storage` is null so the buffer is left alone. `data`/`limit` bound the
-    // usable region (data is kMaxAlign-aligned). Movable, never copied.
+    // modernize-avoid-c-arrays): the arena does checked pointer arithmetic over raw byte chunks and
+    // owns each as a unique_ptr<char[]>, since std::array can't be sized at run time and
+    // vector<char> would zero every page.
+
+    // One block of memory. `storage` owns it, or is null for the caller's seed buffer, which the
+    // arena leaves alone. `data` and `limit` bound the usable part; `data` is aligned to kMaxAlign.
     struct Chunk {
         std::unique_ptr<char[]> storage;  // null => caller-owned seed buffer (not freed)
         char* data = nullptr;             // first usable byte (kMaxAlign-aligned)
@@ -171,16 +167,14 @@ private:
 
     static constexpr std::size_t kMaxAlign = alignof(std::max_align_t);
     static constexpr std::size_t kDefaultChunk = 4096;
-    // Geometric chunk growth stops doubling here. Each chunk wastes at most its own unfilled tail, and
-    // an uncapped schedule makes the final chunk the largest one (it doubled the whole way up) and on
-    // average half empty -- so the held-vs-used gap grows with the arena. Capping the chunk size caps
-    // that tail at a constant; it is the dominant held-memory lever (roughly halved the gap on the
-    // benchmark). Kept under glibc's 128 KiB default mmap threshold so cold-arena chunks stay on the
-    // heap (a chunk that crosses the threshold becomes an mmap/munmap syscall pair).
+    // Chunk sizes double up to this and then stay. The last chunk is half empty on average, so if
+    // chunks kept doubling, the memory held but unused would grow with the arena; this keeps it
+    // constant. 96 KiB plus the alignment slack stays under glibc's default 128 KiB mmap threshold,
+    // so a chunk comes from the heap rather than from an mmap and munmap pair.
     static constexpr std::size_t kMaxChunk = std::size_t{96} * 1024;
 
-    // NOLINTNEXTLINE(readability-non-const-parameter): the result aliases p's WRITABLE buffer; a
-    // const char* parameter would just launder the const back off through the integer round-trip.
+    // NOLINTNEXTLINE(readability-non-const-parameter): the result points into p's writable buffer;
+    // a const char* parameter would only cast the const away through the integer.
     static char* align_up(char* p, std::size_t align) noexcept {
         const auto addr = reinterpret_cast<std::uintptr_t>(p);  // NOLINT(*-reinterpret-cast)
         const auto aligned = (addr + (align - 1)) & ~(static_cast<std::uintptr_t>(align) - 1);
@@ -188,8 +182,8 @@ private:
         return reinterpret_cast<char*>(aligned);
     }
 
-    // Chunks are addressed by index: 0 is the inline head (seed or first grown), 1..N live in m_more.
-    // Keeping the head inline means a seeded arena that never grows performs zero heap allocations.
+    // Chunks by index: 0 is the inline head (the seed buffer or the first grown chunk), and 1..N
+    // live in m_more. With the head inline, a seeded arena that never grows never uses the heap.
     Chunk& chunk(std::size_t i) noexcept { return i == 0 ? m_head : m_more[i - 1]; }
     [[nodiscard]] const Chunk& chunk(std::size_t i) const noexcept {
         return i == 0 ? m_head : m_more[i - 1];
@@ -240,13 +234,14 @@ private:
         // +kMaxAlign so align_up of the block base can never run past the end; PTRDIFF_MAX guards
         // against new[] throwing bad_array_new_length (which the nothrow form does not suppress).
         if (cap > static_cast<std::size_t>(PTRDIFF_MAX) - kMaxAlign) {
-            return false;  // request too large to represent -> treat as OOM
+            return false;  // too large to represent: fail as if out of memory
         }
         const std::size_t raw = cap + kMaxAlign;
         if (m_reserved >= m_cap || raw > m_cap - m_reserved) {
-            return false;  // capacity cap reached -> treat as OOM (the only injectable failure)
+            return false;  // past the capacity limit: fail as if out of memory
         }
-        std::unique_ptr<char[]> storage(new (std::nothrow) char[raw]);  // nothrow -> null on OOM
+        std::unique_ptr<char[]> storage(
+            new (std::nothrow) char[raw]);  // nothrow: null when out of memory
         if (!storage) {
             return false;
         }
@@ -261,14 +256,14 @@ private:
             m_live = true;
             m_cursor = 0;
         } else {
-            // Insert right after the current chunk (global index m_cursor+1 == m_more[m_cursor]), so a
-            // grow after reset() preserves the existing successors after the new chunk for reuse.
+            // Insert right after the current chunk (global index m_cursor+1 == m_more[m_cursor]),
+            // so after a reset() the chunks that followed stay behind the new one for reuse.
             m_more.insert(m_more.begin() + static_cast<std::ptrdiff_t>(m_cursor), std::move(c));
             m_cursor += 1;
         }
         advance_to(m_cursor);
         if (m_next_chunk < kMaxChunk) {
-            m_next_chunk <<= 1U;  // geometric until kMaxChunk, then constant
+            m_next_chunk <<= 1U;  // double up to kMaxChunk, then stay
             m_next_chunk = std::min(m_next_chunk, kMaxChunk);
         }
         return true;
@@ -283,43 +278,34 @@ private:
     std::size_t m_used = 0;
     std::size_t m_reserved = 0;
     std::size_t m_next_chunk = kDefaultChunk;
-    std::size_t m_cap = SIZE_MAX;  // capacity cap on m_reserved; SIZE_MAX = unbounded (the default)
+    std::size_t m_cap = SIZE_MAX;  // the capacity limit on m_reserved; SIZE_MAX means none
     // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic, cppcoreguidelines-avoid-c-arrays,
     // modernize-avoid-c-arrays)
 };
 
 // ── ArenaString ──────────────────────────────────────────────────────────────────────────────────
-// A pure 12-byte read-only string that BORROWS a {ptr,len} view into the input wire buffer -- strings
-// and bytes are zero-copy. The decoded tree therefore borrows the input (on top of the arena): a
-// string_view it yields is valid only while the input outlives the tree. This trades the
-// self-contained-tree guarantee for no per-string memcpy and no string bytes in the arena; callers who
-// want a self-contained result use decode_owned (which owns the input alongside the arena).
-// Trivially copyable/destructible.
+// A read-only string or bytes value that points into the input, without a copy, so its view() is
+// valid as long as the input is. Trivially copyable and destructible.
 //
-// Layout: a `char[8]` pointer (align 1) + a `uint32` length -> sizeof 12, alignof 4. Storing the
-// pointer as a byte array (read/written via memcpy) instead of a `const char*` avoids the 8-byte
-// alignment that would pad the cell back to 16; the 4-aligned 12-byte cell lets the layout planner
-// pack a string field next to other 4-byte fields with no gap. A borrow never inlines, so there is no
-// SSO. The length is 32-bit: a protobuf message never exceeds ~2 GiB (the top-level decode rejects an
-// input over UINT32_MAX bytes up front, see rp_fail_input_too_large), so no string span within it can
-// either. If the size changes, update arenagen's kStringSize to match (a static_assert there enforces
-// it).
+// The pointer is kept in a char[8], read and written with memcpy, next to a uint32 length, so the
+// cell is 12 bytes with alignment 4 and the layout planner can pack a string field next to 4-byte
+// fields; a `const char*` member would align it to 8 and pad it to 16. A uint32 length is enough
+// because the top-level decode rejects an input over UINT32_MAX bytes (rp_fail_input_too_large).
+// arenagen's kStringSize must match the size; a static_assert there checks it.
 // NOLINTBEGIN(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays,
-// bugprone-multi-level-implicit-pointer-conversion, bugprone-sizeof-expression): the pointer is a raw
-// char[8] cell, type-punned through memcpy (the sanctioned way, &ptr -> void*) to hold align 1;
-// sizeof(a pointer) is exactly what we mean.
+// bugprone-multi-level-implicit-pointer-conversion, bugprone-sizeof-expression): the pointer lives
+// in a char[8], goes in and out through memcpy of `&ptr`, and sizeof is meant for the pointer.
 class ArenaString {
 public:
     ArenaString() noexcept = default;  // empty view
 
-    // Store a {ptr,len} view into the input (no copy; `arena` is unused, kept for a uniform call
-    // shape). Yields an empty string only for a value exceeding the 32-bit length -- which the
-    // top-level >UINT32_MAX input guard already rules out, so under a real decode this never fails.
+    // Points at `s` without a copy; `arena` is unused. A value longer than UINT32_MAX bytes gives
+    // an empty string, which a decode never sees, since its whole input is shorter than that.
     static ArenaString make(ByteView s, Arena& arena) noexcept {
         (void)arena;
         ArenaString out;
         if (s.size() > UINT32_MAX) {
-            return out;  // exceeds the 32-bit length -> empty (unreachable under the input-size guard)
+            return out;  // too long for 32 bits: empty (no decode input is this long)
         }
         const char* const p = s.data();
         std::memcpy(out.m_ptr, &p, sizeof p);
@@ -327,9 +313,8 @@ public:
         return out;
     }
 
-    // The borrowed pointer (null only on a default/unset ArenaString). A raw message-payload field
-    // uses this for presence: a present payload borrows a non-null input pointer even when empty,
-    // while an unset field keeps the null default.
+    // The pointer into the input, null only for a default-constructed ArenaString. A raw message
+    // field uses that for presence: a present payload points into the input even when it is empty.
     [[nodiscard]] const char* data() const noexcept {
         const char* p = nullptr;
         std::memcpy(&p, m_ptr, sizeof p);
@@ -340,8 +325,8 @@ public:
     [[nodiscard]] bool empty() const noexcept { return m_len == 0; }
 
 private:
-    char m_ptr[8] = {};       // the borrowed pointer, byte-array (align 1) to keep the cell align 4
-    std::uint32_t m_len = 0;  // length; a protobuf span never exceeds ~2 GiB, so uint32 always fits
+    char m_ptr[8] = {};  // the pointer, as bytes, so the cell aligns to 4
+    std::uint32_t m_len = 0;
 };
 // NOLINTEND(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays,
 // bugprone-multi-level-implicit-pointer-conversion, bugprone-sizeof-expression)
@@ -350,23 +335,14 @@ static_assert(sizeof(ArenaString) == 12 && alignof(ArenaString) == 4 &&
               std::is_trivially_destructible_v<ArenaString>);
 
 // ── ArrayView / MapView ──────────────────────────────────────────────────────────────────────────
-// A read-only contiguous view into the arena, returned by repeated-field accessors. This is the
-// runtime's own {ptr,len} view (the std::span stand-in the parser calls Range -- the two are kept
-// separate only because this header ships self-contained and cannot include the parser's range.hpp;
-// unifying them would couple this header to range.hpp and is not obviously worth it).
-//
-// A genuinely 12-byte, 4-aligned cell: an 8-byte data pointer plus a uint32 element count. The
-// pointer lives in a char[8] (memcpy'd in/out) rather than a `const T*` member on purpose -- a real
-// pointer member would force 8-byte alignment and pad the struct back to 16. The unaligned 8-byte
-// load the memcpy compiles to is fine on x86-64/ARM64, and the memcpy keeps it strict-aliasing- and
-// alignment-UB-free. The view points at self-contained ARENA storage, so shrinking it changes no
-// ownership contract; the only cost is the count narrowing to uint32 -- the top-level decode rejects
-// any input over UINT32_MAX bytes up front (see rp_fail_input_too_large), which bounds every element
-// count to uint32 (each entry costs >=1 input byte). data() is called once where it matters
-// (begin/end) so the compiler hoists the memcpy out of loops.
+// A read-only view of an array in the arena, which repeated-field accessors return. Like
+// ArenaString, it keeps its pointer in a char[8] next to a uint32 count, so it is 12 bytes with
+// alignment 4. The constructor narrows `size` to uint32 without a check. Counts fit because the
+// top-level decode rejects an input over UINT32_MAX bytes and every element takes at least one
+// byte of it.
 // NOLINTBEGIN(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays,
-// cppcoreguidelines-pro-bounds-pointer-arithmetic): the class IS a hand-laid-out 12-byte cell whose
-// pointer is type-punned through memcpy (the sanctioned way), and the span abstraction itself.
+// cppcoreguidelines-pro-bounds-pointer-arithmetic): a 12-byte cell laid out by hand, its pointer
+// copied through memcpy, and a span, which is pointer arithmetic.
 template <class T>
 class ArrayView {
 public:
@@ -382,19 +358,13 @@ public:
     }
     [[nodiscard]] std::size_t size() const noexcept { return m_size; }
     [[nodiscard]] bool empty() const noexcept { return m_size == 0; }
-    // GCC's -Wdangling-reference (13+) fires on `msg.field()[i]` whenever the accessor returns an
-    // ArrayView BY VALUE: it sees a reference returned from a call whose implicit object argument is
-    // a temporary, and assumes the reference points into that temporary. It does not -- the element
-    // lives in the ARENA the view borrows, which outlives both the view and the full expression, so
-    // the warning is a false positive on every generated accessor. GCC exempts only a hardcoded set
-    // of types (reference_wrapper, span, ref_view, pair<const T&, const T&>, classes with a
-    // reference member -- reference_like_class_p in gcc/cp/call.cc), which ArrayView cannot join.
-    // GCC does honour the warning being disabled at the callee's DECLARATION, which suppresses it at
-    // every call site; that is what this pragma does, scoped to this one accessor.
-    //
-    // What it gives up: the same warning would be RIGHT for a view over storage owned by a
-    // temporary (`make_owner().values()[0]`), and that case is now silent too. data(), begin() and
-    // end() return pointers, are never diagnosed, and are unaffected.
+    // GCC 13 and later warn with -Wdangling-reference on `msg.field()[i]`: the accessor returns the
+    // view by value, and GCC assumes the returned reference points into that temporary. It points
+    // into the arena, which outlives both. Disabling the warning at this declaration silences it at
+    // every call site. GCC 14's [[gnu::no_dangling]] would do the same for the class, but GCC 13
+    // ignores that attribute. In exchange, indexing a view over storage that a temporary owns, as
+    // in `make_owner().values()[0]`, doesn't warn either. data(), begin() and end() return
+    // pointers, which the warning never covers.
 #if defined(__GNUC__) && !defined(__clang__) && !defined(__NVCOMPILER) && __GNUC__ >= 13
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdangling-reference"
@@ -407,7 +377,7 @@ public:
     [[nodiscard]] const T* end() const noexcept { return data() + m_size; }
 
 private:
-    char m_data[8] = {};  // the data pointer, memcpy'd (see class comment); char[8] keeps align 4
+    char m_data[8] = {};  // the data pointer, as bytes (see the class comment)
     std::uint32_t m_size = 0;
 };
 // NOLINTEND(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays,
@@ -416,10 +386,9 @@ private:
 static_assert(sizeof(ArrayView<int>) == 12 && alignof(ArrayView<int>) == 4 &&
               std::is_trivially_destructible_v<ArrayView<int>>);
 
-// ── StringArrayView ────────────────────────────────────────────────────────────────────────────────
-// A read-only view over an arena array of ArenaString that yields std::string_view per element. A
-// repeated string/bytes accessor returns this, so consumers see std::string_view and never the internal
-// ArenaString storage type; each element borrows a {ptr,len} view into the input (no copy).
+// ── StringArrayView ──────────────────────────────────────────────────────────────────────────────
+// What the accessor of a repeated string, bytes or raw message field returns: a read-only view of
+// an ArenaString array in the arena that yields each element as a std::string_view into the input.
 class StringArrayView {
 public:
     StringArrayView() noexcept = default;
@@ -429,8 +398,8 @@ public:
     [[nodiscard]] bool empty() const noexcept { return m_strings.empty(); }
     std::string_view operator[](std::size_t i) const noexcept { return m_strings[i].view(); }
 
-    // Dereferences to a std::string_view by value, so it is an input iterator (a value proxy, not a
-    // reference). That covers range-for and single-pass use; random access is via operator[].
+    // An input iterator: it dereferences to a std::string_view by value, which covers range-for and
+    // single-pass use. For random access, use operator[].
     class iterator {
     public:
         using iterator_category = std::input_iterator_tag;
@@ -467,20 +436,15 @@ private:
     ArrayView<ArenaString> m_strings;
 };
 
-// A read-only map view over insertion-order entries (a generated `Entry` exposing `.key()`).
-// find() is a last-wins linear scan (protobuf maps take the last value for a duplicate key) and
-// returns end() on a miss, like std::map.
+// A read-only view of a map field's entries in input order, each a generated Entry with key() and
+// value(). Duplicate keys all stay, in iteration and in size(). find() scans the entries and
+// returns the last one with the key, as protobuf keeps the last value, or end() if none has it.
 template <class Entry>
 class MapView {
 public:
-    // Deliberately NOT a raw pointer, and deliberately not convertible to one or to bool.
-    //
-    // find() used to return `nullptr` on a miss while end() is the one-past-the-end pointer, so the
-    // habitual `find(k) != end()` compiled clean, read as "found" for every miss on a non-empty map,
-    // and then dereferenced null -- while being accidentally correct on an empty map, so it survived
-    // a unit test. Returning end() fixes that spelling but would break `if (auto* e = find(k))` the
-    // same silent way, since end() is non-null. A distinct type makes both old spellings a compile
-    // error instead: there is no idiom left that reports the wrong answer quietly.
+    // A forward iterator over the entries. It converts to neither a pointer nor bool, so a
+    // pointer-style test of find()'s result, such as `if (auto* e = find(k))` or `== nullptr`,
+    // doesn't compile. Compare with end().
     class const_iterator {
     public:
         using iterator_category = std::forward_iterator_tag;
@@ -546,27 +510,29 @@ private:
 static_assert(sizeof(MapView<ArenaString>) == 12 && alignof(MapView<ArenaString>) == 4 &&
               std::is_trivially_destructible_v<MapView<ArenaString>>);
 
-// ── Decode failure ────────────────────────────────────────────────────────────────────────────────
+// ── Decode failure ───────────────────────────────────────────────────────────────────────────────
+// Why an arena decode failed. A decode fills it in on failure when the caller passes one, and
+// leaves it untouched on success, so test the returned pointer rather than ok().
 struct ArenaDecodeError {
     enum class Code : std::uint8_t {
         None,
-        Wire,                     // a WireError from the underlying reader (see `wire` / `offset`)
-        OutOfMemory,              // the Arena could not satisfy an allocation
-        RecursionTooDeep,         // message nesting exceeded kMaxDecodeDepth
-        MissingRequired,          // a proto2 `required` field was absent (see `field_number`)
-        RepeatedSingularMessage,  // a singular message field occurred more than once (see field_number)
-        StringTooLong,  // reserved (unreachable): strings borrow the input (never copied) and an input
-        // over 4 GiB is rejected as InputTooLarge, so no string store fails; kept for
-        // Code-value stability
-        InputTooLarge,  // input exceeds the 4 GiB (UINT32_MAX) size at which element counts / string
-                        // lengths stay representable
+        Wire,              // the input breaks the wire format (see `wire` and `offset`)
+        OutOfMemory,       // the arena couldn't allocate (no memory, or past its capacity limit)
+        RecursionTooDeep,  // sub-messages nested deeper than kMaxDecodeDepth
+        MissingRequired,   // a `required` field is absent (see `field_number`)
+        RepeatedSingularMessage,  // a non-repeated message field occurs twice (see `field_number`)
+        // Never reported: strings point into the input, so storing one can't fail. It stays so
+        // that the other codes keep their values.
+        StringTooLong,
+        InputTooLarge,  // the input is over UINT32_MAX bytes, too long for 32-bit counts
     };
 
     Code code = Code::None;
-    WireError wire = WireError::None;  // valid when code == Wire
-    std::size_t offset = 0;            // byte offset of a wire failure
-    std::uint32_t field_number = 0;    // the field, when code == MissingRequired
-                                       // or RepeatedSingularMessage
+    WireError wire = WireError::None;  // set when code == Wire
+    // Where a Wire failure is, counted from the start of the innermost message, packed field or
+    // map entry.
+    std::size_t offset = 0;
+    std::uint32_t field_number = 0;  // for MissingRequired and RepeatedSingularMessage
 
     [[nodiscard]] constexpr bool ok() const noexcept { return code == Code::None; }
 };
@@ -600,11 +566,11 @@ struct ArenaDecodeError {
     return "unknown decode error";
 }
 
-// ── decode-support helpers (used by generated decoders) ──────────────────────────────────────────────
-// Each records a failure into `err` (if non-null) and is meant to be followed by `return false`/
-// `nullptr` at the call site. A null `err` is the "I don't care why it failed" fast path.
-// Record a wire failure from an explicit (code, offset) -- the value-threaded decode loops read from a
-// raw cursor and compute the offset from the cursor they passed in.
+// ── Failure helpers for generated decoders ───────────────────────────────────────────────────────
+// Each records a failure in `*err` unless `err` is null, which means the caller doesn't need the
+// reason. The generated code returns false or nullptr right after.
+
+// Records a wire failure at `offset`, which the decoder computes from the cursor it passed in.
 inline void rp_fail_wire_at(ArenaDecodeError* err, WireError code, std::size_t offset) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::Wire;
@@ -617,10 +583,8 @@ inline void rp_fail_oom(ArenaDecodeError* err) noexcept {
         err->code = ArenaDecodeError::Code::OutOfMemory;
     }
 }
-// The input exceeds UINT32_MAX bytes. Every repeated/map entry costs >=1 input byte, so a
-// <=UINT32_MAX input bounds every element count to the uint32 ArrayView/MapView size (and every
-// string length); the top-level decode rejects a larger input up front rather than risk a narrowing
-// truncation. Not reachable by any practical test buffer (a >4 GiB input); a defensive guard.
+// The input is over UINT32_MAX bytes. The top-level decode checks this before anything else, which
+// keeps every element count and string length in the message within 32 bits.
 inline void rp_fail_input_too_large(ArenaDecodeError* err) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::InputTooLarge;
@@ -644,21 +608,18 @@ inline void rp_fail_repeated_singular(ArenaDecodeError* err, std::uint32_t field
     }
 }
 
-// ── decode_owned: a self-contained decode ────────────────────────────────────────────────────────
-// Decode `input` into a tree that OWNS its inputs: the returned handle keeps both the moved-in input
-// bytes and a default Arena alive, so every borrowed string_view stays valid for as long as any copy
-// of the handle lives -- no external lifetime to manage. Uses shared_ptr's aliasing constructor: the
-// control block owns {input, arena}, the shared_ptr points at the decoded root. Returns an empty
-// shared_ptr on decode failure (err, if non-null, carries the reason). For a caller-managed Arena, or
-// to decode a string_view you own without moving it, use the low-level T::decode(ByteView, Arena&)
-// directly and keep the input alive yourself.
+// ── decode_owned ─────────────────────────────────────────────────────────────────────────────────
+// Decodes `input` and returns the message in a shared_ptr that also owns the input and a default
+// Arena, so the message, and every string_view it hands out, stays valid while any copy of the
+// pointer lives. Returns an empty shared_ptr when the decode fails, with the reason in `*err`
+// unless `err` is null. The arena has no capacity limit, so for untrusted input call T::decode with
+// an arena you have limited. T::decode also decodes input you keep alive yourself, without a move.
 template <class T>
 [[nodiscard]] std::shared_ptr<const T> decode_owned(std::string input,
                                                     ArenaDecodeError* err = nullptr) {
     struct OwnedArena {
-        std::string
-            input;  // moved-in; .data() is stable (heap-pinned in the control block, never mutated)
-        Arena arena;  // default-constructed in place; address-stable, holds the tree structure
+        std::string input;  // the bundle never moves and nothing writes to it, so .data() is stable
+        Arena arena;        // never moves, so pointers into it stay valid
     };
     auto bundle = std::make_shared<OwnedArena>();
     bundle->input = std::move(input);
@@ -667,15 +628,16 @@ template <class T>
     if (root == nullptr) {
         return {};  // decode failed: drop the bundle, return empty
     }
-    return std::shared_ptr<const T>(std::move(bundle),
-                                    root);  // aliasing ctor: share bundle, expose root
+    // The aliasing constructor: the pointer owns the bundle and points at the message.
+    return std::shared_ptr<const T>(std::move(bundle), root);
 }
 
-// ── decoder reach-through (keeps the decoder off the generated public surface) ───────────────────────
-// Generated decoders live in a private `rp_decode_into` static; this one-line forwarder is the only
-// caller, and every message befriends the template. Defined ONCE here, not per generated file, so two
-// same-package headers in one TU don't redefine it, and every cross-file/cross-message call is the same
-// `::rapidproto::arena_detail::decode_into(sub, ...)` regardless of the target's namespace (deduced).
+// ── Sub-message decode ───────────────────────────────────────────────────────────────────────────
+// Each message keeps its decoder in a private static, rp_decode_into. A parent decodes a
+// sub-message through this forwarder, which every message befriends, so the decoder stays out of
+// the public API. It is defined here once, so two generated headers in one translation unit don't
+// both define it, and the call reads `::rapidproto::arena_detail::decode_into(sub, ...)` whatever
+// namespace the sub-message is in.
 namespace arena_detail {
 template <class T>
 [[nodiscard]] bool decode_into(T& out, ByteView body, Arena& arena, int depth,
@@ -683,26 +645,20 @@ template <class T>
     return T::rp_decode_into(out, body, arena, depth, err);
 }
 
-// True when this platform's byte order matches protobuf's fixed32/64 wire encoding (little-endian),
-// so a packed fixed-width array's wire bytes ARE its in-memory image and the decoder can bulk-copy
-// the span in one memcpy instead of reading each element. Otherwise the decoder falls back to the
-// byte-swapping per-element read. Derived from the wire layer's single byte-order probe
-// (wire::kIsLittleEndian, runtime.hpp) rather than probing again here.
+// True when the host stores fixed32 and fixed64 values the way the wire does (little-endian), so
+// the decoder can copy a packed fixed-width span into its array with one memcpy. Otherwise it reads
+// one element at a time. It is wire::kIsLittleEndian, the one byte-order test.
 inline constexpr bool kFixedIsNativeLE = wire::kIsLittleEndian;
 
-// The SWAR-kernel packed-varint decode for a LARGE span, pulled OUT of line -- shared across every
-// `repeated <varint-type>` field of this element type (and across messages/TUs, since the instantiation
-// is keyed only on <Elem, Conv>). RP_NOINLINE is the point: the generated decode() is flattened, so an
-// inline copy of this ~2k-instruction kernel would be duplicated at every packed field -- code that grows
-// linearly with the field count (a large schema's decode() balloons) and, on gcc, degrades register
-// allocation of the adjacent tail. One out-of-line copy, one call per large-span field, keeps decode()
-// small. Only the kernel is out-of-lined: the generated caller keeps the array grow, the SMALL-span tail
-// (the common repeated-field case), and the trim inline, so tiny arrays pay no call. The array is already
-// grown to fit; this decodes into `dst` (= acc + n) and returns the element count, or SIZE_MAX on a
-// malformed varint (`err` set). `dst` is passed by value (no caller address escapes -> no spill). Guarded
-// to spans >= wire::kPackedKernelMinSpan by the caller -- decode_packed_varints's own kernel-vs-byte-loop threshold --
-// so the kernels always engage here (a below-threshold span would only run the byte-loop tail,
-// done inline).
+// Decodes the packed-varint span [vp, ve), at least wire::kPackedKernelMinSpan bytes, into `dst`,
+// which has room for one element per byte, and returns the element count. On a malformed varint
+// returns SIZE_MAX with `*err` set and the offset counted from `vp`.
+//
+// RP_NOINLINE because the generated decoder (each message's rp_decode_into) is flattened, and
+// inlining this kernel at every packed field would grow it with the field count. One instantiation
+// per <Elem, Conv>, that is per protobuf scalar type and per enum, serves every field of that type.
+// The generated caller keeps growing the array, the loop for short spans
+// (decode_packed_varints_small) and the final trim inline.
 template <class Elem, class Conv>
 RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, const std::uint8_t* ve,
                                                     Elem* dst, ArenaDecodeError* err) noexcept {
@@ -716,13 +672,11 @@ RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, cons
     return dc;
 }
 
-// The validating byte-loop for a SMALL packed-varint span (under wire::kPackedKernelMinSpan, below decode_packed_varints's
-// kernel threshold -- a large-span kernel would never engage). RP_FLATTEN so it INLINES into the
-// generated decode(): a small array is the common repeated-field shape, and inlining keeps its decode a
-// handful of instructions with no call and no kernel-dispatch setup. This is byte-for-byte
-// decode_packed_varints's own tail (same array_sink read/convert/store, same span-relative fail offset),
-// just without the kernel scaffold a below-threshold span can't use. Decodes into `dst`; returns
-// the element count or SIZE_MAX on a malformed varint (`err` set).
+// decode_packed_varints_large for a span under wire::kPackedKernelMinSpan, with the same contract.
+// It is the validating byte loop alone, the same loop decode_packed_varints ends with, since the
+// kernels never run on a span this short. Short packed fields are the common case, and the
+// flattened rp_decode_into inlines this loop with no call and no kernel setup. RP_FLATTEN pulls
+// read_varint into the loop, which Clang's flatten on rp_decode_into alone wouldn't reach.
 template <class Elem, class Conv>
 RP_FLATTEN std::size_t decode_packed_varints_small(const std::uint8_t* vp, const std::uint8_t* ve,
                                                    Elem* dst, ArenaDecodeError* err) noexcept {

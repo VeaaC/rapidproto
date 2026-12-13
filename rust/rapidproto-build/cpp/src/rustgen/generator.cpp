@@ -517,6 +517,7 @@ void emit_oneof_enum(Printer& printer, const NameTable& table, const MessageNode
                   {{"n", table.oneofs.at(&oneof)}, {"lt", oneof_borrows(oneof) ? "<'a>" : ""}});
     printer.indent();
     for (std::size_t i = 0; i < oneof.fields.size(); ++i) {
+        printer.print("/// The `$f$` field.\n", {{"f", oneof.fields[i].name}});
         printer.print("$v$($t$),\n",
                       {{"v", variants[i]}, {"t", variant_payload_type(table, oneof.fields[i])}});
     }
@@ -935,6 +936,44 @@ std::string scalar_convert_expr(const NameTable& table, const FieldNode& field) 
     return "rp_v";  // defensive
 }
 
+// The doc comment of a field's accessor, which says what it returns for an absent field. `ret` is
+// the accessor's return type.
+std::string field_accessor_doc(const FieldNode& field, bool raw, const std::string& ret) {
+    const std::string name = "`" + field.name + "`";
+    const bool required = field.presence == FieldPresence::Required;
+    if (raw) {
+        if (field.is_repeated) {
+            return "/// Returns the encoded " + name + " messages, in input order.\n";
+        }
+        return required
+                   ? "/// Returns the encoded " + name +
+                         " message, which is required, so the result is always `Some`.\n"
+                   : "/// Returns the encoded " + name + " message, or `None` when it is absent.\n";
+    }
+    if (field.is_repeated) {
+        return "/// Returns the elements of " + name + ", in input order.\n";
+    }
+    if (field.is_message_type) {
+        return required ? "/// Returns the " + name +
+                              " message, which is required, so the result is always `Some`.\n"
+                        : "/// Returns the " + name + " message, or `None` when it is absent.\n";
+    }
+    if (ret.rfind("::core::option::Option<", 0) == 0) {
+        return "/// Returns the " + name + " field, or `None` when it is absent.\n";
+    }
+    if (required) {
+        return "/// Returns the " + name +
+               " field, which is required, so every decoded message has it.\n";
+    }
+    std::string absent = "0";
+    if (field.type_name == "bool") {
+        absent = "`false`";
+    } else if (field.type_name == "string" || field.type_name == "bytes") {
+        absent = "empty";
+    }
+    return "/// Returns the " + name + " field, which is " + absent + " when it is absent.\n";
+}
+
 // Emit a `pub fn <field>(&self) -> ...` accessor. The return type is the SEMANTIC presence-wrapped
 // type; the body reads the bare storage and -- for presence/bool-packed fields -- tests the
 // `rp_presence` mask (set-index == test-index, both from the shared planner's bit assignment).
@@ -943,6 +982,8 @@ void emit_field_accessor(Printer& printer, const NameTable& table, const FieldNo
                          const std::string& accessor, const FieldModes& modes,
                          const arenagen::MemberPlan* member, int mask_bits) {
     const std::string ret = field_getter_type(table, field, modes, member);
+    printer.print(
+        field_accessor_doc(field, field_mode(modes, field) == arenagen::FieldMode::Raw, ret));
     printer.print("pub fn $a$(&self) -> $t$ {\n", {{"a", accessor}, {"t", ret}});
     printer.indent();
     const RustStore store = rust_store(member, field);
@@ -1044,6 +1085,7 @@ std::string oneof_storage_type(const NameTable& table, const MessageNode& msg,
 // the pre-deduped name.
 void emit_map_accessor(Printer& printer, const NameTable& table, const MapFieldNode& map,
                        const std::string& accessor) {
+    printer.print("/// Returns the entries of the `$m$` map.\n", {{"m", map.name}});
     printer.print("pub fn $a$(&self) -> $t$ {\n",
                   {{"a", accessor}, {"t", map_view_type(table, map)}});
     printer.indent();
@@ -1059,6 +1101,10 @@ void emit_oneof_accessor(Printer& printer, const NameTable& table, const Message
                          const OneofNode& oneof, const std::string& accessor) {
     const std::string ret = "::core::option::Option<&" + oneof_path(table, msg, oneof) +
                             (oneof_borrows(oneof) ? "<'a>" : "") + ">";
+    printer.print(
+        "/// Returns the member of the `$o$` oneof that the input set last, or `None` if the\n"
+        "/// input set none of them.\n",
+        {{"o", oneof.name}});
     printer.print("pub fn $a$(&self) -> $t$ {\n", {{"a", accessor}, {"t", ret}});
     printer.indent();
     printer.print("self.$a$.as_ref()\n", {{"a", accessor}});
@@ -2143,7 +2189,12 @@ void emit_input_size_check(Printer& printer, const std::string& input) {
 void emit_decode(Printer& printer, const NameTable& table, const MessageNode& msg,
                  const AccessorNames& accessors, const FieldModes& modes,
                  const arenagen::MessageLayout* layout) {
-    printer.print("/// Decodes `input` into `arena` and returns the message.\n");
+    printer.print(
+        "/// Decodes `input` into `arena` and returns the message.\n"
+        "///\n"
+        "/// Fails if the input is malformed, breaks a decoding rule such as a missing\n"
+        "/// `required` field, or needs more memory than `arena` can give. Fails with\n"
+        "/// `ErrorKind::InputTooLarge` if `input` is longer than `u32::MAX` bytes.\n");
     printer.print(
         "pub fn decode(input: &'a [u8], arena: &'a ::rapidproto::Arena<'a>) "
         "-> ::core::result::Result<&'a $M$<'a>, ::rapidproto::DecodeError> {\n");
@@ -2229,6 +2280,8 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
 void emit_message_struct(Printer& printer, const NameTable& table, const MessageNode& msg,
                          const FieldModes& modes, const AccessorNames& accessors,
                          const arenagen::MessageLayout* layout) {
+    printer.print("/// A `$p$` message, decoded into an arena by [`decode`](Self::decode).\n",
+                  {{"p", proto_name(msg.fqn)}});
     printer.print("pub struct $M$<'a> {\n");
     printer.indent();
     for (std::size_t i = 0; i < msg.fields.size(); ++i) {
@@ -3347,7 +3400,7 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
         "///\n"
         "/// Returns `Flow::Stop` if a handler stopped the decode. Fails if a handler returns an\n"
         "/// error or the message is malformed. A sub-message is checked only when a handler\n"
-        "/// decodes it.\n");
+        "/// decodes it, and a packed field or map entry only when the field has a handler.\n");
     printer.print(
         "pub fn decode<V: $Vis$<'a>>(self, mut visitor: V) "
         "-> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> {\n");
@@ -3636,7 +3689,7 @@ std::string generate_stream(const std::vector<const FileNode*>& files,
     // crate with no direct `rapidproto` dependency. Beside the trees, so no schema name can meet it.
     printer.print(kModuleLints);
     printer.print("#[doc(hidden)]\npub use ::rapidproto::rp_rt;\n\n");
-    printer.print("/// Stream decoders, which pass the fields you select to your handlers.\n");
+    printer.print("/// Streaming decoders, which pass the fields you select to your handlers.\n");
     printer.print(kModuleLints);
     printer.print("pub mod stream {\n");
     printer.indent();
@@ -3652,9 +3705,9 @@ std::string generate_file(const std::vector<const FileNode*>& files, const Layou
     // lines) for traceability. Rust needs no ODR-style identity guard: a generated file is included
     // once as a self-contained module tree, so two differently-profiled generations cannot silently
     // merge (including both into one scope is a duplicate-module compile error).
-    std::string banner = "// @generated by rapidproto-build -- do not edit.\n";
+    std::string banner = "// @generated by rapidproto-build. DO NOT EDIT.\n";
     if (modes.active()) {
-        banner += "// field-modes profile " + modes.profile_id + ":\n";
+        banner += "// Decode profile " + modes.profile_id + ":\n";
         for (const std::string& line : modes.normalized) {
             banner += "//   " + line + "\n";
         }
