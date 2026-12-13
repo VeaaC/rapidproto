@@ -166,8 +166,10 @@ printf 'syntax = "proto3";\nmessage A { B.Inner x = 1; message Inner {} }\nmessa
 printf 'syntax = "proto3";\nmessage O {\n message A { B.BI x = 1; message AI {} }\n message B { C.CI y = 1; message BI {} }\n message C { A.AI z = 1; message CI {} }\n}\n' >"$WORK/c1/chain.proto"
 printf 'syntax = "proto3";\nmessage A { B b = 1; message AI { int32 v = 1; } }\nmessage B { A.AI ai = 1; }\n' >"$WORK/c1/byval.proto"
 printf 'syntax = "proto3";\nmessage A { A.B.C c = 1; message B { A a = 1; message C { int32 v = 1; } } }\n' >"$WORK/c1/inner.proto"
+printf 'syntax = "proto3";\nmessage A { int32 x = 1; message B { oneof o { C.D d = 1; } message C { message D { C c = 1; } } } }\n' >"$WORK/c1/union.proto"
+printf 'syntax = "proto3";\nmessage A { int32 x = 1;\n message X { A a = 1; message Y { X x = 1; C.D d = 2; message C { message D { C c = 1; } } } }\n message P { A a = 1; X.Y y = 2; } }\n' >"$WORK/c1/waits.proto"
 
-# The last nine are refusals of another kind that only a run of the CLI reaches.
+# The last eleven are refusals of another kind that only a run of the CLI reaches.
 # <label>|<expected error fragment>|<expected note fragment, or empty>|<args...>
 refusals=(
   "two schemas, one header|both generate|note: add an -I directory|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
@@ -181,6 +183,8 @@ refusals=(
   "a chain of three nested siblings|'O.A' and 'O.C' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o9 $WORK/c1/chain.proto"
   "a sibling stored by value in the arena decoder|'A' and 'B' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o10 $WORK/c1/byval.proto"
   "a message using a type nested in a class that stores it|'A' and 'A.B' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o12 $WORK/c1/inner.proto"
+  "a union member that needs its class first|'A.B' and 'A.B.C.D' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o13 $WORK/c1/union.proto"
+  "classes put off waiting on each other|'A.X.Y' and 'A.X.Y.C.D' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o14 $WORK/c1/waits.proto"
   "the same refusal in a dry run|'A' and 'B' each need the other defined first|note: move a type|--list-outputs --out-dir $WORK/cwd/o11 $WORK/c1/nest.proto"
 )
 for spec in "${refusals[@]}"; do

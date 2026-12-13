@@ -87,6 +87,7 @@ inline void rp_dump_write(const ::pfx::arena::xr::Tick::Span::Note& m, ::rapidpr
 inline void rp_dump_write(const ::pfx::arena::xr::Tick::Span& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::Tick::Track& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::Tick::Log& m, ::rapidproto::dump_detail::Writer& w);
+inline void rp_dump_write(const ::pfx::arena::xr::Tick::Mark& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::Tick& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::Grid::Row::Cell& m, ::rapidproto::dump_detail::Writer& w);
 inline void rp_dump_write(const ::pfx::arena::xr::Grid::Row& m, ::rapidproto::dump_detail::Writer& w);
@@ -619,6 +620,21 @@ inline void rp_dump_write(const ::pfx::arena::xr::Tick::Log& m, ::rapidproto::du
   });
 }
 
+inline void rp_dump_write(const ::pfx::arena::xr::Tick::Mark& m, ::rapidproto::dump_detail::Writer& w) {
+  (void)m;
+  w.group('{', '}', [&] {
+    bool rp_first = true;
+    if (const auto* rp_p = m.note()) {
+      if (w.begin_field(rp_first, "note")) {
+        w.push_path("note");
+        ::pfx::arena::xr::rp_dump_detail::rp_dump_write(*rp_p, w);
+        w.pop_path();
+      }
+    }
+    (void)rp_first;
+  });
+}
+
 inline void rp_dump_write(const ::pfx::arena::xr::Tick& m, ::rapidproto::dump_detail::Writer& w) {
   (void)m;
   w.group('{', '}', [&] {
@@ -871,6 +887,11 @@ struct dumper<::pfx::arena::xr::Tick::Track> {
 template <>
 struct dumper<::pfx::arena::xr::Tick::Log> {
   static void write(const ::pfx::arena::xr::Tick::Log& m, Writer& w) { ::pfx::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
+};
+
+template <>
+struct dumper<::pfx::arena::xr::Tick::Mark> {
+  static void write(const ::pfx::arena::xr::Tick::Mark& m, Writer& w) { ::pfx::arena::xr::rp_dump_detail::rp_dump_write(m, w); }
 };
 
 template <>

@@ -103,6 +103,7 @@ message Right {
 // enclosing class is still incomplete, so the arena header defines it afterwards, as
 // `class Tick::Span`. Track stores Span by value and moves out with it, Log names a type nested in
 // Span and moves out too, and Span::Note stores Span by value, so it is defined after Span in turn.
+// Mark stores Span::Note, so it waits for Note though it comes first among the classes left.
 message Tick {
   int32 at = 1;
   message Span {
@@ -115,6 +116,9 @@ message Tick {
   }
   message Log {
     repeated Span.Note notes = 1;
+  }
+  message Mark {
+    Span.Note note = 1;
   }
 }
 

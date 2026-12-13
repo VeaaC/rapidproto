@@ -267,13 +267,15 @@ int main(int argc, char** argv) {
         layouts = rapidproto::arenagen::plan_layouts(set, symbols, options);
     }
 
-    // Two sibling messages that each need the other defined first, as when each uses a type nested
-    // in the other, have no order that compiles in C++.
+    // Two messages that each need the other defined first, such as siblings that use types nested
+    // in each other, have no order that compiles in C++.
     for (const rapidproto::FileNode& file : set.files) {
         auto cycle =
             layouts ? rapidproto::arenagen::find_order_cycle(file, *layouts) : std::nullopt;
+        const char* header = "arena";
         if (!cycle && stream) {
             cycle = rapidproto::streamgen::find_order_cycle(file);
+            header = "streaming";
         }
         if (cycle) {
             const auto name = [](const rapidproto::MessageNode* m) {
@@ -283,7 +285,7 @@ int main(int argc, char** argv) {
                                              ? *cycle
                                              : std::make_pair(cycle->second, cycle->first);
             std::cerr << "error: '" << name(first) << "' and '" << name(second)
-                      << "' each need the other defined first, which the C++ decoders can't do\n"
+                      << "' each need the other defined first in the " << header << " header\n"
                       << "note: move a type that one of them uses out of the other, to file "
                          "scope\n";
             return 1;

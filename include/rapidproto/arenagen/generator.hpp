@@ -67,8 +67,9 @@ std::string generate_header(const FileNode& file, const codegen::CppNameTable& n
 std::string generate_header(const FileNode& file, const ResolvedFileSet& set,
                             const SymbolTable& symbols, const std::string& namespace_prefix = {});
 
-// Two sibling messages in `file`, at any depth, that each need the other defined first in the arena
-// header, or nullopt. No order of them compiles, so rapidprotoc refuses the schema.
+// Two messages in `file` that each need the other defined first in the arena header, such as
+// siblings that use types nested in each other, or nullopt. No order of them compiles, so
+// rapidprotoc refuses the schema.
 std::optional<std::pair<const MessageNode*, const MessageNode*>> find_order_cycle(
     const FileNode& file, const LayoutSet& layouts);
 

@@ -537,7 +537,8 @@ void emit_storage(const Emit& emit, const MessageLayout& layout) {
 
 // ── message ──────────────────────────────────────────────────────────────────────────────────────
 
-// Types that must be visible before `message`'s subtree is emitted, by how visible:
+// The types `message`'s own members need visible, by how visible (collect_must_precede adds those
+// of the classes nested in it):
 //  - `complete`: a sub-message stored by value, in the class, a oneof's union or a map entry. Its
 //    type must already be defined.
 //  - `enclosing`: a sub-message behind a pointer or in a repeated field, whose type only has to
@@ -663,9 +664,9 @@ bool at_or_under(const std::string& target, const std::string& root) {
 // returns what keeps it from being defined there, or null if nothing does. The classes nested in
 // it that it puts off are appended to `pending`, at any depth inside the ones that stay in it.
 //
-// A member of its own, or of a nested class that stays inside it, that stores an open class
-// (`message Point { message Segment { Point from = 1; } }`) waits for that class. One that stores
-// a pending class, or names a type nested in one, waits for that class. A pending class itself is
+// Its nested classes are planned first, inside it, and one that waits is put off whole. A member
+// of its own waits for an open class it stores (`message Point { message Segment { Point from =
+// 1; } }`), and for a pending class it stores or names a type nested in. A pending class itself is
 // declared, so a pointer to it needs nothing.
 const MessageNode* plan_class(const LayoutSet& layouts, const MessageNode& message,
                               std::vector<const MessageNode*>& open,
@@ -861,8 +862,8 @@ void emit_later_definitions(const Emit& emit,
     }
 }
 
-// The definitions of `message` and the classes nested in it, as emit_message_body places them,
-// without writing them: the nested classes it puts off go to `pending`.
+// Places `message` and its nested classes as emit_message_body does, without writing them; the
+// nested classes it puts off go to `pending`. The caller has checked `message` itself.
 void place(const LayoutSet& layouts, const MessageNode& message,
            std::vector<const MessageNode*>& open, std::vector<const MessageNode*>& pending) {
     open.push_back(&message);
@@ -876,9 +877,10 @@ void place(const LayoutSet& layouts, const MessageNode& message,
     open.pop_back();
 }
 
-// Two classes in `file` that no placement can define, each waiting for the other, or nullopt:
-// a top-level class that waits for a class nested in it (`message A { A.B.C c = 1; message B {
-// A a = 1; message C {} } }`), or put-off classes that wait for each other.
+// Two classes in `file` that no placement can define, each waiting for the other, or nullopt: a
+// top-level class that waits for a class nested in it, as in
+// `message A { A.B.C c = 1; message B { A a = 1; message C {} } }`, or classes put off that
+// wait for each other.
 std::optional<std::pair<const MessageNode*, const MessageNode*>> placement_problem(
     const LayoutSet& layouts, const FileNode& file) {
     for (const MessageNode* top : ordered_siblings(layouts, file.messages)) {
@@ -891,9 +893,21 @@ std::optional<std::pair<const MessageNode*, const MessageNode*>> placement_probl
         while (!pending.empty()) {
             const std::optional<std::size_t> ready = next_ready(layouts, pending);
             if (!ready) {
-                const std::vector<const MessageNode*> others(pending.begin() + 1, pending.end());
-                return std::make_pair(pending.front(),
-                                      blocker(layouts, *pending.front(), {}, others));
+                // Follow the waits until one is on a class inside the waiting one, or comes back
+                // to a class already seen: that pair each needs the other first.
+                std::vector<const MessageNode*> seen;
+                const MessageNode* at = pending.front();
+                for (;;) {
+                    seen.push_back(at);
+                    std::vector<const MessageNode*> others = pending;
+                    others.erase(std::find(others.begin(), others.end(), at));
+                    const MessageNode* waits_for = blocker(layouts, *at, {}, others);
+                    if (std::find(others.begin(), others.end(), waits_for) == others.end() ||
+                        std::find(seen.begin(), seen.end(), waits_for) != seen.end()) {
+                        return std::make_pair(at, waits_for);
+                    }
+                    at = waits_for;
+                }
             }
             const MessageNode* next = pending[*ready];
             pending.erase(pending.begin() + static_cast<std::ptrdiff_t>(*ready));

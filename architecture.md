@@ -388,10 +388,10 @@ Every message gets a private `rp_decode_into`, the wire loop that fills a messag
 allocated. The public `decode()` allocates the root message and calls its `rp_decode_into`
 directly. A parent's decoder reaches a sub-message's private `rp_decode_into` through the
 `arena_detail::decode_into` forwarder. All class shells come before the first `rp_decode_into`,
-which makes forward and cyclic references complete where they're used. A nested class whose own
-members store an enclosing class by value, or store or name into a class already put off, is
-defined after the top-level class, as `class Outer::Inner`, since the enclosing class is
-incomplete inside its own body (`plan_class`).
+which makes forward and cyclic references complete where they're used. A nested class is defined
+after the top-level class, as `class Outer::Inner`, when a member of its own stores an enclosing
+class by value (incomplete inside its own body), or stores, or names a type nested in, a class
+already moved there (`plan_class`).
 
 A field the loop threads gets its code from the threading hooks, `emit_fast_singular_value`,
 `emit_repeated_element` and their siblings. `emit_singular_arm`, `emit_repeated_arm` and
