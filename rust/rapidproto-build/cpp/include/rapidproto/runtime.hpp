@@ -6,7 +6,8 @@
 // decoder, and the handler dispatch of the streaming decoders. A streaming header includes it
 // directly, an arena header through arena_runtime.hpp. It needs only the standard library and
 // includes nothing else from RapidProto, so rapidprotoc can copy it beside its output as
-// <out-dir>/rapidproto/runtime.hpp.
+// <out-dir>/rapidproto/runtime.hpp. The schema library includes this same file, so a translation
+// unit with both a generated header and the library sees one definition of each type here.
 
 #include <cassert>
 #include <cstddef>
@@ -34,10 +35,10 @@
 
 // The `noinline` attribute on GCC and Clang, and nothing on other compilers. It keeps a function
 // out of the flattened decode functions. arena_detail::decode_packed_varints_large carries it, so
-// one copy of the packed-varint kernel per protobuf scalar type serves every packed field of that
-// type; with GCC, flatten would otherwise copy the kernel into each. So do the decoders of the messages that the generator's flatten budget
-// marks, which bounds how much of a large schema ends up in one decode function. Override it like
-// RP_FLATTEN.
+// one copy of the packed-varint kernel per protobuf scalar type and per enum serves every packed
+// field of that type; with GCC, flatten would otherwise copy the kernel into each. The decoders of
+// messages the arena generator's flatten budget marks carry it too, which bounds how much of a
+// large schema ends up in one decode function. Override it like RP_FLATTEN.
 #ifndef RP_NOINLINE
 #if defined(__GNUC__) || defined(__clang__)
 #define RP_NOINLINE __attribute__((noinline))
@@ -362,8 +363,9 @@ inline PackedKernel packed_strategy(const std::uint8_t* p, std::size_t span, int
 // ── Packed-varint output sinks ───────────────────────────────────────────────────────────────────
 // decode_packed_varints hands each element to a sink: put(i, raw) for one, and put2(i, r0, r1) for
 // two adjacent ones from a single load, so the two stores share one address computation. Both
-// return void, since a sink can't stop the decode, which leaves the stores free to vectorize. The arena decoder uses array_sink. The streaming decoder doesn't use the kernels:
-// it calls a handler per element, which can't vectorize.
+// return void, since a sink can't stop the decode, which leaves the stores free to vectorize. The
+// arena decoder uses array_sink. The streaming decoder doesn't use the kernels: it calls a handler
+// per element, which can't vectorize.
 
 // Stores conv(raw) into the arena array at `out`.
 template <class Elem, class Conv>
@@ -686,8 +688,9 @@ inline const std::uint8_t* read_tag(const std::uint8_t* p, const std::uint8_t* e
 // Outcome of read_tag_or_end: a decoded tag, a clean end-of-buffer, or a malformed tag.
 enum class TagState : std::uint8_t { Tag, End, Error };
 
-// read_tag that also reports a clean end of the input. Sets `*state` to End, Tag or Error. On Tag it writes `*out` and
-// returns the cursor past the tag; otherwise it returns `p` unchanged, with `*err` set on Error.
+// read_tag that also reports a clean end of the input. Sets `*state` to End, Tag or Error. On Tag
+// it writes `*out` and returns the cursor past the tag; otherwise it returns `p` unchanged, with
+// `*err` set on Error.
 inline const std::uint8_t* read_tag_or_end(const std::uint8_t* p, const std::uint8_t* end, Tag* out,
                                            WireError* err, TagState* state) noexcept {
     if (p >= end) {
@@ -934,9 +937,8 @@ namespace wire {
 
 // The conversion decode_packed_varints applies to each raw varint, one functor per protobuf scalar
 // type. A named type, where a lambda would be new for every field, makes the kernel instantiate
-// once per protobuf scalar type, shared by every field of that type and merged across translation
-// units.
-// The arena generator picks one through codegen::ScalarWire::packed_conv.
+// once per protobuf scalar type and per enum, shared by every field of that type and merged across
+// translation units. The arena generator picks one through codegen::ScalarWire::packed_conv.
 struct conv_int32 {
     std::int32_t operator()(std::uint64_t r) const noexcept { return varint_to_int32(r); }
 };
@@ -1120,9 +1122,9 @@ inline constexpr bool handles_one =
 // True when a generic handler accepts this field's (Tag, Vs...) but is no catch-all, because it
 // pins the tag or a value type, such as `(auto, int32_t)` or `(Foo::id, auto)`. A generated
 // static_assert rejects it for each handler, since the dispatch, which takes only exact types,
-// would otherwise never call it. The test
-// tries lvalue value arguments as well, so `(auto, auto&)`, which the catch-all probe rejects
-// because a decoded value is a prvalue, is reported here instead of being skipped silently.
+// would otherwise never call it. The test tries lvalue value arguments as well, so `(auto, auto&)`,
+// which the catch-all probe rejects because a decoded value is a prvalue, is reported here instead
+// of being skipped silently.
 template <class Cb, class Tag, class... Vs>
 inline constexpr bool is_partial_generic =
     is_generic_callback<Cb> &&

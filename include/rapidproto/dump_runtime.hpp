@@ -10,8 +10,7 @@
 //
 // Each value is formatted here and written to the stream as characters, never with `operator<<` on
 // the value, so the caller's locale and format flags don't change the text. dump(os, ...) clears a
-// pending std::setw and changes nothing else on the stream, since reconfiguring a stream that
-// another thread uses would be a data race.
+// pending std::setw and leaves the stream's flags and locale as they were.
 
 #include <array>
 #include <climits>
@@ -264,8 +263,9 @@ inline void write_hex(std::ostream& os, std::string_view s) {
 // left on the line, a grid attempt when a cell is wider than the line or the cells pass the
 // collection caps. After that, a nested group writes nothing, begin_field() skips its field,
 // string() and bytes() write only enough to fail the attempt, and generated loops over repeated
-// fields stop. So a dump costs about the size of its output plus the line width for each group
-// that breaks into lines.
+// and map fields stop. So a dump costs about the size of its output, plus the line width for each
+// group that breaks into lines, plus, for an array whose grid fails, up to its one-line length
+// (at most kMaxGridBytes).
 class Writer {
 public:
     static constexpr std::size_t kDefaultWidth = 120;  // the default line width
@@ -297,8 +297,8 @@ public:
     // stream otherwise.
     std::ostream& os() noexcept { return *m_sink; }
 
-    // True once the current attempt can't succeed. Generated loops over repeated fields check it
-    // and stop. While try_grid collects cells, that is when grid_capped() rules the grid out.
+    // True once the current attempt can't succeed. Generated loops over repeated and map fields
+    // check it and stop. While try_grid collects cells, that is when grid_capped() rules the grid out.
     bool overflowed() noexcept {
         if (m_collecting) {
             return grid_capped();
@@ -395,8 +395,9 @@ public:
         return hit;
     }
 
-    // Starts an object entry. Returns false and writes nothing if its path is listed to skip;
-    // otherwise writes the separator and the `"key": ` and returns true for the caller's value.
+    // Starts an object entry. Returns false and writes nothing if its path is listed to skip, or
+    // during an attempt that has already failed; otherwise writes the separator and the `"key": `
+    // and returns true for the caller's value.
     bool begin_field(bool& first, std::string_view name) {
         if (skipped(name)) {
             return false;

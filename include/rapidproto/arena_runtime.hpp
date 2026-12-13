@@ -363,8 +363,8 @@ public:
     // into the arena, which outlives both. Disabling the warning at this declaration silences it at
     // every call site. GCC 14's [[gnu::no_dangling]] would do the same for the class, but GCC 13
     // ignores that attribute. In exchange, indexing a view over storage that a temporary owns, as
-    // in `make_owner().values()[0]`, doesn't warn either. data(), begin() and end() return pointers,
-    // which the warning never covers.
+    // in `make_owner().values()[0]`, doesn't warn either. data(), begin() and end() return
+    // pointers, which the warning never covers.
 #if defined(__GNUC__) && !defined(__clang__) && !defined(__NVCOMPILER) && __GNUC__ >= 13
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdangling-reference"
@@ -656,8 +656,9 @@ inline constexpr bool kFixedIsNativeLE = wire::kIsLittleEndian;
 //
 // RP_NOINLINE because the generated decoder (each message's rp_decode_into) is flattened, and
 // inlining this kernel at every packed field would grow it with the field count. One instantiation
-// per <Elem, Conv>, that is per protobuf scalar type, serves every field of that type. The generated caller keeps growing the array, the loop for short
-// spans (decode_packed_varints_small) and the final trim inline.
+// per <Elem, Conv>, that is per protobuf scalar type and per enum, serves every field of that type.
+// The generated caller keeps growing the array, the loop for short spans
+// (decode_packed_varints_small) and the final trim inline.
 template <class Elem, class Conv>
 RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, const std::uint8_t* ve,
                                                     Elem* dst, ArenaDecodeError* err) noexcept {

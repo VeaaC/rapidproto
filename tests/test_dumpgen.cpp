@@ -789,6 +789,7 @@ TEST_CASE("dumpgen: a group too wide for one line stops its compact attempt at t
     check_chain_stays_linear(Chain{kDepth, leaf, false});
     check_chain_stays_linear(Chain{kDepth, leaf, true});
     check_chain_stays_linear(Chain{kDepth, std::string(60000, 'w'), false, true});
+    check_chain_stays_linear(Chain{kDepth, std::string(60000, 'w'), true, true});
 
     // An attempt that has failed skips the remaining fields of the groups it entered.
     Chain chain{100, "w", false, false, 10};
@@ -796,6 +797,20 @@ TEST_CASE("dumpgen: a group too wide for one line stops its compact attempt at t
     rapidproto::dump_detail::Writer w(os, 120);
     chain.level(w, 0);
     CHECK(chain.ints_written < 2 * 10 * (chain.depth + 1));
+}
+
+TEST_CASE("dumpgen: a group with no room left on the line still breaks into lines", "[dumpgen]") {
+    // At width 0 the one-line attempt fails at its opening bracket, before it writes an entry, yet
+    // the group has one, so it must not close on the same line as an empty group does.
+    std::ostringstream os;
+    rapidproto::dump_detail::Writer w(os, 0);
+    w.group('{', '}', [&] {
+        bool first = true;
+        if (w.begin_field(first, "a")) {
+            w.os() << 1;
+        }
+    });
+    CHECK(os.str() == "{\n  \"a\": 1\n}");
 }
 
 TEST_CASE("dumpgen: a message with no set fields dumps as an empty object", "[dumpgen]") {
