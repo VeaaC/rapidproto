@@ -1,23 +1,19 @@
 # The documentation site: https://veaac.github.io/rapidproto/
 #
-# Builds the staged documentation surface (tests/site_stage.sh) with GitHub's own Jekyll pages
-# container, validates the RENDERED output (tests/site_check.py: every internal link and page
-# asset resolves, every #fragment matches a generated id, every site-absolute URL carries the
-# /rapidproto base path, and every page appears in every page's sidebar), and deploys to GitHub
-# Pages on pushes to main -- or on a manual
-# workflow_dispatch of the main branch, the only other ref the deploy guard admits. Pull requests
-# run build + check only -- so a PR that renames a heading, moves a page, or adds a doc the
-# staging list misses goes red before merge, not 404 after. No path filter: the staged set spans
-# the README, docs/, examples/consumer and the license files, and a filter list that drifted
-# from tests/site_stage.sh would skip exactly the PRs it must catch. The build is ~a minute;
-# running it on every PR is cheaper than a gate that cannot fail.
+# Stages the site source (tests/site_stage.sh), builds it with GitHub's own Jekyll pages container
+# and checks the rendered output with tests/site_check.py: every internal link and page asset
+# resolves, every #fragment matches a generated id, every site-absolute URL carries the /rapidproto
+# base path, and every page appears in every page's sidebar. A push to main, or a manual run on
+# main, deploys to GitHub Pages; a pull request only builds and checks, so a renamed heading, a
+# moved page or a doc missing from the staging list fails before the merge. There is no path
+# filter: the staged files span the README, docs/, examples/consumer and the license files, and a
+# filter could drift from tests/site_stage.sh and skip the pull requests that break the site.
 #
-# ONE-TIME SETUP: the repo must have Pages enabled with source "GitHub Actions" (Settings ->
-# Pages) before the first deploy; deploy-pages fails and points at that settings page otherwise.
-# The workflow cannot flip that switch itself -- the create-Pages-site API needs
-# administration:write, which workflow permissions cannot grant to GITHUB_TOKEN.
+# One-time setup: Pages must be enabled with source "GitHub Actions" (Settings -> Pages) before the
+# first deploy; deploy-pages fails and points at that page otherwise. The workflow can't enable it
+# itself: the create-Pages-site API needs administration:write, which GITHUB_TOKEN can't be given.
 #
-# Local reproduction (the container @v1 resolves to as of writing):
+# Local reproduction (with the container @v1 resolved to when this was written):
 #   tests/site_stage.sh build/site-src
 #   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/build:/w" -e HOME=/tmp \
 #     -e GITHUB_REPOSITORY=VeaaC/rapidproto -e JEKYLL_ENV=production \
@@ -25,9 +21,9 @@
 #     --entrypoint /bin/bash ghcr.io/actions/jekyll-build-pages:v1.0.13 \
 #     -c 'cd $BUNDLE_APP_CONFIG && bin/github-pages build --source /w/site-src --destination /w/site'
 #   python3 tests/site_check.py build/site --baseurl /rapidproto
-# (The action's own entrypoint is not used locally: it exports the empty INPUT_TOKEN as
-# JEKYLL_GITHUB_TOKEN, and jekyll-github-metadata rejects blank credentials outright. In CI the
-# token is real and the standard entrypoint runs.)
+# The action's own entrypoint isn't used locally: it exports the empty INPUT_TOKEN as
+# JEKYLL_GITHUB_TOKEN, and jekyll-github-metadata rejects blank credentials. In CI the token is
+# real and the standard entrypoint runs.
 name: Pages
 
 on:
@@ -36,8 +32,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Superseded PR builds are cancelled like ci.yml's; an in-flight main deploy is not -- a cancelled
-# deploy-pages call can leave the site un-updated for the newer push that cancelled it.
+# Superseded pull request builds are cancelled as in ci.yml, but a running main deploy is not: a
+# cancelled deploy-pages call can leave the site without the newer push that cancelled it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -66,8 +62,8 @@ jobs:
           path: build/site
 
   deploy:
-    # push filters to main already; this also admits a workflow_dispatch of main (a manual
-    # redeploy) and nothing else -- pull_request refs are refs/pull/N/merge, never a branch.
+    # push filters to main already; this also admits a manual run (workflow_dispatch) on main and
+    # nothing else, since a pull request's ref is refs/pull/N/merge.
     if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04

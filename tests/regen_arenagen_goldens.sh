@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Christian Vetter
 #
-# Regenerate the checked-in arena-generator goldens (tests/arenagen_golden/*.rp.hpp) after an
-# INTENTIONAL change to the arena generator -- then `./check.sh` to confirm, and review the diff.
+# Regenerate the arena goldens (tests/arenagen_golden/*.rp.hpp) after an intentional change to
+# the arena generator, then review the diff and run ./check.sh. tests/regen_goldens.sh runs this
+# and says why the goldens come from rapidprotoc rather than the test binary.
 #
 #   tests/regen_arenagen_goldens.sh
-#
-# Driven by rapidprotoc (--arena) directly (not the test binary): test_arenagen.cpp `#include`s
-# these goldens, so a change that makes the OLD ones no longer compile would block the test build --
-# exactly when you need to regenerate. The CLI is build-independent of the goldens.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=tests/regen_lib.sh
@@ -20,70 +19,66 @@ BIN=build/gcc/rapidprotoc
 echo "[1/3] building rapidprotoc ..."
 ensure_rapidprotoc
 
-echo "[2/3] regenerating arenagen goldens via the CLI ..."
+echo "[2/3] regenerating the arena goldens with rapidprotoc ..."
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 
-# Each corpus entry is single-file (no imports) so the CLI writes exactly <stem>.rp.hpp.
+# None of these schemas imports another, so each writes only its own <stem>.rp.hpp and
+# <stem>.rp.common.hpp (and the runtime headers).
 for entry in arena_layout arena_manyreq arena_naming naming messageset proto2 proto3 editions2023 editions2024 xref; do
   "$BIN" --arena -Itests/corpus --out-dir="$T" "tests/corpus/$entry.proto" >/dev/null
 done
 "$BIN" --arena -Itests/wire_fixtures --out-dir="$T" tests/wire_fixtures/wire_all.proto >/dev/null
-# --unknown-present: a single-bool wrapper field is a normal inlined sub-message carrying its own
-# has_unknown_fields(). The only golden built WITH the flag, so it is its own line; decoded in
-# test_arena_decode.
+# Built with --unknown-present, so it gets its own line: a single-bool wrapper field is an
+# ordinary inlined sub-message with its own has_unknown_fields(). Decoded in test_arena_decode.
 "$BIN" --arena --unknown-present -Itests/corpus --out-dir="$T" tests/corpus/arena_unknown.proto >/dev/null
-# The same MessageSet fixture under --unknown-present, in its own subdir so it does not collide with
-# the plain one: a MessageSet decodes as unknown fields, so the bit is the only way to observe that
-# its contents arrived at all.
-# --namespace-prefix as well, so this variant's types do not collide with the plain messageset
-# golden when both are included in one TU (same package, and the modes inline namespace would make
-# `ms::Outer` ambiguous rather than distinct).
+# The MessageSet fixture again under --unknown-present, in its own subdirectory: a MessageSet
+# decodes as unknown fields, so has_unknown_fields() is the only sign its contents arrived. The
+# prefix keeps its types apart from the plain messageset golden when a test includes both (same
+# package, and the profile's inline namespace would make `ms::Outer` ambiguous).
 "$BIN" --arena --unknown-present --namespace-prefix=unk -Itests/corpus --out-dir="$T/unknown" tests/corpus/messageset.proto >/dev/null
-# Field modes: generated under THE decode profile (tests/corpus/arena_modes.modes, which mirrors
-# tests/arena_modes_profile.hpp); the golden test regenerates the same pair in-test, so the two
-# spellings of the profile cannot drift without a byte-diff.
+# Decode profile: generated through tests/corpus/arena_modes.modes, which mirrors
+# tests/arena_modes_profile.hpp. The golden test regenerates the same pair through the header, so
+# the two spellings of the profile can't drift apart without a byte diff.
 "$BIN" --arena --field-modes=tests/corpus/arena_modes.modes -Itests/corpus --out-dir="$T" tests/corpus/arena_modes.proto >/dev/null
-# Cross-file imports: main.proto pulls dep/pub/forward (distinct packages) into the closure -- guards
-# cross-file message-field decoding (decoding must reach an imported type's decoder).
+# Cross-file imports: main.proto pulls dep, pub and forward (distinct packages) into the closure,
+# so decoding a message field has to reach an imported type's decoder.
 "$BIN" --arena -Itests/corpus/imports --out-dir="$T" tests/corpus/imports/main.proto >/dev/null
-# Same package, two files: guards against the decoder being a single per-package entity (an ODR trap).
+# Same package, two files: the decoder must not be one entity per package (an ODR trap).
 "$BIN" --arena -Itests/corpus/imports --out-dir="$T" tests/corpus/imports/samepkg_a.proto >/dev/null
-# Same package, two files, where one file's reserved-name ESCAPE lands on a name the other really
-# uses (`enum decode` -> `decode_` beside `message decode_`). Deduping per file emitted both as
-# `escdedup::decode_`; the compile smoke that #includes this is what catches it.
+# Same package, two files, where one file's reserved-name escape lands on a name the other uses
+# (`enum decode` becomes `decode_` beside `message decode_`). The compile smoke test that
+# #includes this catches a clash.
 "$BIN" --arena -Itests/corpus/imports --out-dir="$T" tests/corpus/imports/escdedup_a.proto >/dev/null
-# Weak import: filtered like a standard import (the field type stays usable), as in streamgen.
+# Weak import: filtered like a standard import (the field type stays usable), as for streaming.
 "$BIN" --arena -Itests/corpus/imports --out-dir="$T" tests/corpus/imports/weakmain.proto >/dev/null
-# Package SHAPES the rest of the corpus never exercises (every other entry has a single-component
-# package): a dotted package -> namespace com::example::deep, and NO package at all -> types at global
-# scope. xpkg pulls deep, so it also pins a cross-file reference INTO a dotted package.
+# Package shapes: the dotted `com.example.deep` becomes `rp::arena::com::example::deep`, and a
+# schema with no package puts its types straight into `rp::arena`. xpkg pulls deep, pinning a
+# cross-file reference into a dotted package.
 "$BIN" --arena -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/nopkg.proto >/dev/null
 "$BIN" --arena -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/xpkg.proto >/dev/null
-# A package named `std` -> `namespace std_`. `namespace std` is UB that compiles QUIETLY, so no
-# compiler would catch a regression here -- the golden is the only thing that would.
+# A package named `std` becomes `std_` (see regen_goldens.sh).
 "$BIN" --arena -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/stdpkg.proto >/dev/null
-# A package named `rapidproto` keeps its spelling: under the roots it cannot merge the schema's
-# types into the runtime's own namespace.
+# A package named `rapidproto` keeps its spelling; under the root namespace its types can't merge
+# into the runtime's.
 "$BIN" --arena -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/rppkg.proto >/dev/null
 # Names shaped like the Rust stream glue (`rp_rt`, `Sized`, `Foo` beside `FooStream`);
 # pulls gluenames_sub (package `gluenames.rp_rt`).
 "$BIN" --arena -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/gluenames.proto >/dev/null
-# Names the Rust output refers to or derives from (`Option`, `u8`, `NodeVisitor`, `type`, ...); pulls
-# collide_option / collide_visitor (packages `collide.Option`, `collide.NodeVisitor`).
+# Names the Rust output refers to or derives from (`Option`, `u8`, `NodeVisitor`, `type`, ...);
+# pulls collide_option / collide_visitor (packages `collide.Option`, `collide.NodeVisitor`).
 "$BIN" --arena -Itests/corpus/nsedge --out-dir="$T" tests/corpus/nsedge/collide.proto >/dev/null
-# --namespace-prefix + imports: the prefixed closure into a subdir, so its relative #includes resolve
-# to the prefixed siblings (not the unprefixed ones, which share the same filenames).
+# --namespace-prefix with imports: the prefixed closure goes into a subdirectory, so its relative
+# #includes resolve to the prefixed siblings rather than the plain ones of the same name.
 "$BIN" --arena --namespace-prefix=pfx -Itests/corpus/imports --out-dir="$T/prefixed" tests/corpus/imports/main.proto >/dev/null
-# xref under a namespace prefix -> its own subdir golden. It must be a subdir (not a flat
-# xref_prefixed.rp.hpp) so its prefixed common header (holding rp::xr enums) stays isolated: the decoder
-# includes its common by stem ("xref.rp.common.hpp"), which on a flat layout would collide with the
-# un-prefixed xref's common of the same name.
+# xref under a namespace prefix, in a subdirectory rather than as a flat xref_prefixed.rp.hpp:
+# the decoder includes its common header by stem (`xref.rp.common.hpp`), and in a flat layout
+# the prefixed one (enums in pfx::common::xr) would collide with the plain xref's.
 "$BIN" --arena -Itests/corpus --namespace-prefix=pfx --out-dir="$T/xref_prefixed" tests/corpus/xref.proto >/dev/null
 
-# Sync (regen_lib.sh): fresh over checked-in .rp.hpp, orphans loud, zero-match loud; then
-# co-locate each decoder's shared common beside it, mirroring the CLI's real output.
+# See sync_goldens in regen_lib.sh. Each decoder's common header sits beside it, as rapidprotoc
+# writes them.
 sync_goldens "$GOLDEN" "$T" '*.rp.hpp' '*.rp.common.hpp'
 
-echo "[3/3] done -- $(find "$GOLDEN" -name '*.rp.hpp' | wc -l) arenagen goldens regenerated."
-echo "review the diff (git diff), then run ./check.sh to confirm."
+echo "[3/3] done, $(find "$GOLDEN" -name '*.rp.hpp' | wc -l) arena goldens regenerated"
+echo "review git diff, then run ./check.sh"

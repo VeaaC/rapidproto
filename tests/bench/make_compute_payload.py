@@ -1,33 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Emit a text-format `google.cloud.compute.v1beta.Instance` for the arena benchmark.
+"""Encode a synthetic google.cloud.compute.v1beta.Instance with protoc, as the payload for the
+arena benchmark's compute scenario."""
 
-Why this exists: the arena bench's other scenarios decode a schema we wrote (tests/bench/
-bench.proto), which cannot show what a LARGE real-world schema costs. compute.proto is the
-largest real schema in the fetched corpus -- 103k lines, 2223 generated decoders, and a single
-`Instance` decoder whose object is 646,334 bytes of `.text` against 163,864 when built with
-`-DRP_FLATTEN=` (3.9x), taking 99s to compile against 9s. It therefore exercises the question of
-whether that code growth costs THROUGHPUT and not only build time -- a question this benchmark
-narrows but does not settle.
-
-Unlike descriptor.proto, compute.proto has no naturally-occurring payload, so this synthesizes a
-plausible one: an instance with many attached disks, network interfaces, labels, service
-accounts, accelerators and a metadata block. The field values are invented; the shape is the
-schema's own. protoc turns this into wire bytes at build
-time (`protoc --encode`), so nothing derived is committed and a corpus pin bump cannot leave a
-stale payload behind.
-
-The payload is deliberately modest (~40 KB). The hypothesis under test is about the size of the
-DECODER, not of the input: a big payload through a small decoder would measure the opposite of
-what we want.
-
-It populates as much of `Instance`'s sub-message closure as it reasonably can, and that breadth
-is the point rather than decoration. An earlier version set only `disks`, `network_interfaces`
-and `labels`, which left **20 of the 23 sub-decoders in the closure never executed** -- and code
-that never runs costs no instruction cache, so the arm could not test whether the flattened
-decoder's SIZE costs throughput. If you trim this, you narrow what the benchmark can see.
-"""
+# The other arena scenarios decode tests/bench/bench.proto, which can't show what a large
+# real-world schema costs. compute.proto is the largest schema in the fetched corpus, and the
+# scenario asks whether its flattened decoder's size costs throughput as well as build time.
+# compute.proto has no natural payload, so this builds a plausible one: an instance with many
+# disks, network interfaces, labels, service accounts, accelerators and a metadata block, with
+# invented values in the schema's own shape. protoc encodes it at build time, so nothing derived
+# is committed and a corpus pin bump can't leave a stale payload behind.
+#
+# The payload stays small (about 40 KB) because the question is the decoder's size, not the
+# input's. It fills as much of `Instance`'s sub-message closure as it can, since code that never
+# runs costs no instruction cache; trimming it narrows what the benchmark can see.
 
 from __future__ import annotations
 
@@ -52,7 +39,7 @@ def textproto() -> str:
         'status: "RUNNING"',
     ]
     # Repeated sub-messages dominate: they exercise the arena's array growth and the
-    # sub-message decode path, which is exactly what flatten inlines.
+    # sub-message decode path, which is what flattening inlines.
     for i in range(DISKS):
         out.append(f'disks {{ device_name: "disk-{i}" disk_size_gb: {100 + i} '
                    f'boot: {"true" if i == 0 else "false"} type: "PERSISTENT" '
@@ -85,30 +72,33 @@ def textproto() -> str:
         'network_performance_config { total_egress_bandwidth_tier: "DEFAULT" }',
         'tags { items: "http-server" items: "https-server" fingerprint: "abc123" }',
     ]
-    # `metadata` is a SINGULAR Metadata message whose `items` is the repeated part -- one block,
-    # many items, not many blocks.
+    # `metadata` is a singular Metadata message whose `items` is the repeated part: one block,
+    # many items.
     items = " ".join(f'items {{ key: "meta-{i}" value: "mvalue-{i}" }}' for i in range(60))
     out.append(f'metadata {{ fingerprint: "md-fp" {items} }}')
     return "\n".join(out) + "\n"
 
 
-# protoc warns that compute.proto does not use one of its own imports. That is a property of the
-# fetched corpus, not of anything here -- but the quality gate greps build output for "warning:",
-# so an unfiltered pass-through turns a third-party schema's lint into a red build.
+# protoc warns that compute.proto doesn't use one of its own imports. The gate greps build output
+# for "warning:", so that one line is filtered, or a third-party schema's lint fails the build.
 BENIGN = re.compile(r"warning: Import .* is unused\.$")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--protoc", required=True)
-    parser.add_argument("--proto", required=True, help="compute.proto")
-    parser.add_argument("-I", dest="includes", action="append", default=[])
-    parser.add_argument("--message", default="google.cloud.compute.v1beta.Instance")
-    parser.add_argument("--out", required=True, help="wire-format payload to write")
+    parser.add_argument("--protoc", required=True, metavar="<path>", help="the protoc to run")
+    parser.add_argument("--proto", required=True, metavar="<file>",
+                        help="the compute.proto that defines the message")
+    parser.add_argument("-I", dest="includes", action="append", default=[], metavar="<dir>",
+                        help="import path for protoc (repeatable)")
+    parser.add_argument("--message", default="google.cloud.compute.v1beta.Instance",
+                        metavar="<name>", help="message to encode (default: %(default)s)")
+    parser.add_argument("--out", required=True, metavar="<file>",
+                        help="wire-format payload to write")
     args = parser.parse_args()
 
     if not shutil.which(args.protoc) and not os.path.isfile(args.protoc):
-        raise SystemExit(f"protoc not found: {args.protoc}")
+        raise SystemExit(f"error: protoc not found: {args.protoc}")
     argv = [args.protoc, *[f"-I{i}" for i in args.includes],
             f"--encode={args.message}", args.proto]
     # Binary on stdout: text mode would corrupt the wire bytes. stderr is decoded separately.
@@ -121,18 +111,18 @@ def main() -> int:
     for line in noise:  # anything protoc said that was not the known-benign import lint
         sys.stderr.write(line + "\n")
 
-    # Write via a temp file and rename: a shell `>` redirect leaves a ZERO-BYTE payload behind
+    # Written to a temp file and renamed: a shell `>` redirect leaves a zero-byte payload behind
     # when the encode fails, and the next build considers that up to date.
     out = os.path.abspath(args.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if not proc.stdout:
-        sys.stderr.write("protoc --encode produced no output\n")
+        sys.stderr.write("error: protoc --encode produced no output\n")
         return 1
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out), suffix=".part")
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(proc.stdout)
-        os.chmod(tmp, 0o644 & ~_umask())  # mkstemp forces 0600; honour the user's umask
+        os.chmod(tmp, 0o644 & ~_umask())  # mkstemp forces 0600; honor the user's umask
         os.replace(tmp, out)
     except BaseException:
         os.unlink(tmp)

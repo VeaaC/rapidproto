@@ -1,33 +1,34 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Christian Vetter
 #
-# Compile-fail harness for the generated arena decoder: each snippet below MUST fail to compile. The
-# generated tree is READ-ONLY -- accessors return by value / const, there are no setters, storage is
-# private, and a removed/renamed field simply does not exist. Run by check.sh.
+# Compile-fail tests for the generated arena decoder: each expect_fail snippet must be rejected
+# and each expect_pass control must compile. A decoded message is read-only (accessors return
+# values or const references, there are no setters, storage is private), and a removed field
+# doesn't exist. Run by check.sh and tests/system_build_test.sh.
 #
 #   tests/arenagen_compile_fail.sh [compiler]   # default compiler: c++
 #
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CXX="${1:-c++}"
-# Shared expect_fail / expect_pass (and the CXX convention): tests/compile_fail_lib.sh.
+# expect_fail and expect_pass: tests/compile_fail_lib.sh.
 source "$(dirname "$0")/compile_fail_lib.sh"
 FLAGS=(-std=c++17 -fsyntax-only -I"${ROOT}/include" -I"${ROOT}/tests/arenagen_golden")
 fail=0
 
-# expect_fail <name> <expected-substring> <source> -- MUST fail to compile, and the diagnostic MUST
-# contain <want> (so a snippet that fails for an unrelated reason is not mistaken for the rejection).
 expect_pass control-correct '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a); (void)m->implicit_i(); }'
 
-# A value accessor returns a prvalue -- it cannot be assigned to (the tree is read-only).
+# A value accessor returns a prvalue, which can't be assigned to.
 expect_fail assign-scalar "assign" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a); m->implicit_i() = 5; }'
 
-# A repeated element is a const reference into the arena -- it cannot be mutated.
+# A repeated element is a const reference into the arena.
 expect_fail mutate-repeated "assign" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
@@ -39,22 +40,21 @@ expect_fail no-setter "set_implicit_i" '
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   rp::arena::p3::Msg* m = const_cast<rp::arena::p3::Msg*>(rp::arena::p3::Msg::decode(b, a)); m->set_implicit_i(5); }'
 
-# A removed/renamed field does not exist.
+# A removed or renamed field doesn't exist.
 expect_fail removed-field "no_such_field" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a); (void)m->no_such_field(); }'
 
-# Storage is private -- it cannot be read directly (forces use of the accessor API).
+# Storage is private; only the accessors read it.
 expect_fail private-storage "m_implicit_i" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a); (void)m->m_implicit_i; }'
 
-# --- oneof reader misuse (mirrors the streaming decoder's dispatch guards) ---
+# Oneof reader misuse (mirrors the streaming decoder's dispatch guards)
 
-# A correct oneof reader compiles (positive control): a typed member handler + the unset handler,
-# with the other member simply omitted (ignored).
+# Positive control: a typed member handler and the unset handler, with the other member omitted.
 expect_pass oneof-correct '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
@@ -68,22 +68,22 @@ void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p3::Msg::Pick::a, float){}); }'
 
-# Two handlers for the same member is rejected.
+# Two handlers for the same member are rejected.
 expect_fail oneof-double "oneof member 'Msg::Pick::a' has more than one handler" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p3::Msg::Pick::a, std::int32_t){}, [](rp::arena::p3::Msg::Pick::a, std::int32_t){}); }'
 
-# A partially-generic handler (concrete tag, `auto` value) is rejected -- use a concrete (Tag, Value)
-# handler or a fully generic catch-all.
+# A partially generic handler (concrete tag, `auto` value) is rejected; a handler takes a concrete
+# (Tag, Value) or is a full catch-all.
 expect_fail oneof-partial-generic "is partially generic; take (Msg::Pick::a, Msg::Pick::a::Value), or write a catch-all (auto, auto) -> void" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p3::Msg::Pick::a, auto){}); }'
 
-# A handler for ANOTHER oneof's member can never fire here; rejected instead of silently ignored.
+# A handler for another oneof's member can never fire here, so it is rejected.
 expect_fail oneof-cross-handler "a handler matches no member of oneof 'Msg::pick'" '
 #include "proto2.rp.hpp"
 #include "proto3.rp.hpp"
@@ -91,8 +91,8 @@ void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p2::Container::Choice::ci, std::int32_t){}); }'
 
-# A handler NAMING std::monostate with extra parameters can never fire; same names-it-must-handle-it
-# rule as a value member.
+# A handler that names std::monostate but takes extra parameters can never fire; a handler that
+# names the unset case must handle it, as for a value member.
 expect_fail oneof-monostate-wrong-shape "a handler for the unset case of oneof 'Msg::pick' must take exactly (std::monostate)" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
@@ -106,19 +106,20 @@ void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](auto, auto){}); }'
 
-# The oneof storage union is an implementation detail: private, not constructible user API.
+# The oneof storage union is private.
 expect_fail oneof-union-private "private" '
 #include "proto3.rp.hpp"
 void f() { rp::arena::p3::Msg::rp_pick_union u; (void)u; }'
 
-# A oneof handler returning DecodeStatus (streaming-style) would have its status silently
-# discarded -- handlers must return void, per the reader's documented contract.
+# A oneof handler returns void. One returning DecodeStatus, as a streaming handler does, would
+# have its status discarded.
 expect_fail oneof-handler-returns-status "a oneof handler must return void" '
 #include "proto3.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::p3::Msg* m = rp::arena::p3::Msg::decode(b, a);
   m->pick([](rp::arena::p3::Msg::Pick::a, std::int32_t) { return rapidproto::DecodeStatus::success(); }); }'
 
+# The runtime's own static_asserts in arena_runtime.hpp, not generated code.
 expect_fail arena-create-non-trivial "Arena::create takes only trivially destructible types" '
 #include "proto3.rp.hpp"
 #include <string>
@@ -129,16 +130,15 @@ expect_fail arena-allocate-array-non-trivial "Arena::allocate_array takes only t
 #include <string>
 void f(rapidproto::Arena& a) { (void)a.allocate_array<std::string>(2); }'
 
-# A field DROPPED by the field-modes profile has no accessor at all: touching it is a loud
-# compile error, not a silent default value.
+# A field the decode profile drops has no accessor, so reading it is a compile error.
 expect_fail dropped-field-no-accessor "debug" '
 #include "arena_modes.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   const rp::arena::fm::Holder* h = rp::arena::fm::Holder::decode(b, a);
   (void)h->debug(); }'
 
-# Positive control: a RAW message field reads back as payload views the field type's own
-# decoder accepts directly.
+# Positive control: a raw message field reads back as payload views that the field type's own
+# decoder accepts.
 expect_pass raw-field-payload-views '
 #include "arena_modes.rp.hpp"
 void f(rapidproto::ByteView b, rapidproto::Arena& a) {
@@ -147,6 +147,6 @@ void f(rapidproto::ByteView b, rapidproto::Arena& a) {
   for (rapidproto::ByteView v : h->blobs()) { (void)rp::arena::fm::Blob::decode(v, a); } }'
 
 if [[ "$fail" == "0" ]]; then
-  echo "arenagen compile-fail: all snippets correctly rejected"
+  echo "arena compile-fail: every misuse rejected, every control compiles"
 fi
 exit "$fail"

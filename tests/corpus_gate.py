@@ -1,36 +1,29 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Run every schema in the fetched corpus through rapidprotoc, and diff the result against
-the checked-in expected-failure list.
+"""Run every schema in the fetched corpus through rapidprotoc and compare the failures with the
+checked-in expected-failure list.
 
-Why this is the load-bearing test: RapidProto parses `.proto` itself instead of consuming a
-protoc `FileDescriptorSet`, so nothing else checks the front-end against schemas protoc
-actually accepts. `tests/corpus/` pins semantics we chose; this checks thousands of schemas
-other people wrote, with option shapes and import graphs we never thought of.
+One rapidprotoc run per schema covers the schema reader and all three generators (arena,
+streaming, dump). The generated code isn't compiled; tests/corpus_compile.py compiles a sample.
 
-One `rapidprotoc` invocation per schema covers parse -> resolve -> analyze -> generate for all
-three emitters (arena, streaming, dump), so a failure anywhere in the pipeline surfaces here.
-**Compilation of the generated code is NOT
-covered** -- one googleapis schema generates 2223 message decoders and costs minutes to compile,
-so a compile leg would need a schema subset small enough to stay affordable. That is not this
-gate's job.
-
-A failure must match its recorded reason, not merely its path: a listed schema that starts
-failing for a DIFFERENT reason is a regression, and matching on the path alone would wave it
-through. The list is also bidirectional -- a listed schema that starts passing fails the gate
-too, so fixing a limitation forces its line out in the same change.
+A failure must match its recorded reason as well as its path, so a listed schema that starts
+failing with another message fails the sweep. So does a listed schema that now passes: delete
+its line in the same change.
 
 Usage:
     python3 tests/corpus_gate.py                    # sweep; skips only if nothing is fetched
     python3 tests/corpus_gate.py --jobs 8
-    python3 tests/corpus_gate.py --list-failures    # print every failure, do not diff
+    python3 tests/corpus_gate.py --list-failures    # print every failure, don't compare
 
-Self-skips (exit 77) when NO source has been fetched: downloading ~100 MB must never be a
-precondition for running the gate locally. A partially fetched corpus -- or one checked out at
-the wrong pin -- is an ERROR, not a skip: sweeping a fraction of the schemas while reporting the
-same green result is the failure mode worth being loudest about.
+Exits 77 when no source is fetched, so the gate runs without the download. A partly fetched
+corpus, or one checked out at the wrong pin, is an error.
 """
+
+# RapidProto reads `.proto` files itself rather than taking a protoc FileDescriptorSet, so this
+# is what checks the schema reader against schemas protoc accepts. tests/corpus/ pins semantics we
+# chose; the fetched corpus has thousands of schemas other people wrote, with option shapes and
+# import graphs we never thought of.
 
 from __future__ import annotations
 
@@ -52,10 +45,9 @@ SKIP_RC = 77
 
 DEFAULT_EXPECTED = Path(__file__).resolve().parent / "corpus_expected_failures.txt"
 
-# A single schema should take milliseconds. This is a deadlock/runaway guard, not a budget:
-# an unbounded wait on a cyclic import graph or a runaway recursion -- exactly the bug class
-# this corpus exists to find -- would burn the CI job's whole time limit instead of failing
-# in seconds with the guilty path named.
+# A schema takes milliseconds; this guards against a hang, not a budget. A cyclic import graph or
+# a runaway recursion, the bugs this corpus is for, would otherwise use up the CI job's whole time
+# limit instead of failing with the path named.
 PER_SCHEMA_TIMEOUT_S = 120
 
 
@@ -68,20 +60,20 @@ def load_expected(path: Path) -> dict[str, str]:
             continue
         if "\t" not in line:
             raise SystemExit(
-                f"{path.name}:{number}: expected `path<TAB>reason`, found no tab:\n  {line}"
+                f"{path.name}:{number}: error: expected 'path<TAB>reason', found no tab:\n  {line}"
             )
         schema, _, reason = line.partition("\t")
         schema, reason = schema.strip(), reason.strip()
         if not reason:
-            raise SystemExit(f"{path.name}:{number}: empty reason for {schema}")
+            raise SystemExit(f"{path.name}:{number}: error: '{schema}' has no reason")
         if schema in expected:
-            raise SystemExit(f"{path.name}:{number}: duplicate entry for {schema}")
+            raise SystemExit(f"{path.name}:{number}: error: '{schema}' is listed twice")
         expected[schema] = reason
     return expected
 
 
 def fetched_sources(corpus: Path) -> tuple[list, list[str], list[str]]:
-    """Delegates to fetch_corpus.fetched_sources -- the fetcher owns "what is usable"."""
+    """Delegates to fetch_corpus.fetched_sources; the fetcher owns what is usable."""
     return fetch_corpus.fetched_sources(corpus)
 
 
@@ -91,8 +83,8 @@ def schemas(corpus: Path, sources: list[fetch_corpus.Source]) -> list[tuple[str,
     for source in sources:
         base = corpus / source.name
         for path in sorted(base.rglob("*.proto")):
-            # The fetcher owns the -I rule (declared include_root, checkout-root fallback for
-            # files outside it) so this sweep and the compile sample cannot disagree on it.
+            # The fetcher owns the -I rule (the declared include_root, or the checkout root for
+            # files outside it), so this sweep and the compile sample can't disagree on it.
             found.append((str(path.relative_to(corpus)), fetch_corpus.include_root_for(corpus, path),
                           path))
     return found
@@ -107,8 +99,7 @@ def check(tool: Path, root: Path, path: Path, timeout: float) -> str | None:
     with tempfile.TemporaryDirectory(prefix="rpgate-") as out:
         try:
             proc = subprocess.run(
-                # All three emitters: --dump costs ~3% and is otherwise the only shipped
-                # emitter no real-world schema ever reaches.
+                # All three generators: otherwise no real-world schema would reach --dump.
                 [str(tool), "--arena", "--stream", "--dump",
                  f"-I{root}", "--out-dir", out, str(path)],
                 capture_output=True,
@@ -116,7 +107,7 @@ def check(tool: Path, root: Path, path: Path, timeout: float) -> str | None:
                 timeout=timeout,
             )
         except subprocess.TimeoutExpired:
-            return f"TIMEOUT after {timeout}s (hang or runaway recursion)"
+            return f"timed out after {timeout}s"
     if proc.returncode == 0:
         return None
     lines = (proc.stderr or proc.stdout).strip().splitlines()
@@ -124,7 +115,7 @@ def check(tool: Path, root: Path, path: Path, timeout: float) -> str | None:
     # and taking one as the failure reason would diff against corpus_expected_failures.txt as a
     # spurious reason change.
     message = [ln for ln in lines if not re.match(r"(?:.*: )?warning: ", ln.lstrip())]
-    return message[0] if message else f"exit {proc.returncode} with no diagnostic"
+    return message[0] if message else f"rapidprotoc exited {proc.returncode} without a diagnostic"
 
 
 def main() -> int:
@@ -135,78 +126,77 @@ def main() -> int:
         "--corpus",
         type=Path,
         default=None,
+        metavar="<dir>",
         help="corpus directory (default: the one tests/fetch_corpus.py writes)",
     )
     parser.add_argument(
         "--rapidprotoc",
         type=Path,
         default=REPO / "build" / "gcc" / "rapidprotoc",
+        metavar="<path>",
         help="the rapidprotoc to sweep with (default: build/gcc/rapidprotoc)",
     )
     parser.add_argument(
         "--expected",
         type=Path,
         default=DEFAULT_EXPECTED,
+        metavar="<file>",
         help=f"expected-failure list (default: {DEFAULT_EXPECTED.name})",
     )
-    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="parallel sweeps")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4, metavar="<n>",
+                        help="schemas to run in parallel (default: CPU count)")
     parser.add_argument(
         "--timeout",
         type=float,
         default=PER_SCHEMA_TIMEOUT_S,
-        help=f"per-schema runaway guard in seconds (default: {PER_SCHEMA_TIMEOUT_S})",
+        metavar="<seconds>",
+        help=f"time limit per schema (default: {PER_SCHEMA_TIMEOUT_S})",
     )
     parser.add_argument(
-        "--list-failures", action="store_true", help="print every failure; skip the diff"
+        "--list-failures", action="store_true", help="print every failure; don't compare"
     )
     args = parser.parse_args()
     if args.jobs < 1:
-        parser.error("--jobs must be >= 1")
+        parser.error("--jobs must be at least 1")
 
-    # An explicit --corpus that does not exist is a typo, not a reason to report success.
+    # An explicit --corpus that doesn't exist is a typo, not a reason to report success.
     explicit = args.corpus is not None
     corpus = args.corpus or fetch_corpus.DEFAULT_DEST
     if explicit and not corpus.is_dir():
-        raise SystemExit(f"--corpus {corpus} does not exist")
+        raise SystemExit(f"error: --corpus {corpus} doesn't exist")
 
     present, stale, absent = (fetched_sources(corpus) if corpus.is_dir() else ([], [], []))
-    # Nothing fetched at all -> skip (the corpus is optional). Anything checked out but not at its
-    # pin -> INCOMPLETE, tested FIRST: when every source is stale, `present` is empty as well, and
-    # testing the skip first reported the loudest state this gate has as a green self-skip.
+    # Nothing fetched skips, since the corpus is optional. A source checked out off its pin is an
+    # error, tested first: when every source is stale, `present` is empty too.
     if stale:
-        # Name the actual cause per source: "not at the pinned commit" misdiagnosed a correct
-        # checkout fetched before a sparse-pattern widening (the upb sources joining the
-        # protobuf entry, say), and the wrong diagnosis is the first thing every developer hits.
         by_name = {s.name: s for s in fetch_corpus.SOURCES}
         reasons = ", ".join(
             f"{name} ({fetch_corpus.stale_reason(corpus, by_name[name])})" for name in stale)
         raise SystemExit(
-            f"corpus is INCOMPLETE: {reasons}.\n"
-            f"Sweeping a fraction of the schemas would report the same green result as a full "
-            f"run. Re-run tests/fetch_corpus.py."
+            f"error: stale corpus sources: {reasons}\n"
+            f"note: run python3 tests/fetch_corpus.py"
         )
     if not present:
-        print(f"corpus not fetched ({corpus}); skipping -- run tests/fetch_corpus.py")
+        print(f"corpus gate: skipped, no corpus in {corpus} (python3 tests/fetch_corpus.py "
+              f"fetches it)")
         return SKIP_RC
-    # Proto-less sources (bench baselines) add nothing to the sweep: a corpus without them
-    # still swept every schema it claims to, so only missing SCHEMA sources are incomplete.
+    # Proto-less sources (benchmark baselines) hold no schema, so only a missing schema source
+    # makes the corpus partial.
     schema_absent = [n for n in absent
                      if not next(s for s in fetch_corpus.SOURCES if s.name == n).protoless]
     if schema_absent:
         raise SystemExit(
-            f"corpus is INCOMPLETE: {', '.join(schema_absent)} never fetched, while others are "
-            f"present.\n"
-            f"Sweeping a fraction of the schemas would report the same green result as a full "
-            f"run. Re-run tests/fetch_corpus.py."
+            f"error: the corpus is partly fetched; missing: {', '.join(schema_absent)}\n"
+            f"note: run python3 tests/fetch_corpus.py"
         )
 
     tool = args.rapidprotoc
     if not tool.is_file() or not os.access(tool, os.X_OK):
-        raise SystemExit(f"{tool} is not an executable rapidprotoc; build it first")
+        raise SystemExit(f"error: {tool} is not executable\nnote: build rapidprotoc first")
 
     work = schemas(corpus, present)
     if not work:
-        raise SystemExit(f"{corpus} passed its stamp checks but holds no .proto files")
+        raise SystemExit(f"error: {corpus} passed its stamp checks but holds no .proto files")
 
     failures: dict[str, str] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
@@ -229,16 +219,16 @@ def main() -> int:
     changed = sorted(k for k in set(failures) & set(expected) if expected[k] not in failures[k])
 
     for key in unexpected:
-        print(f">> UNEXPECTED FAILURE: {key}\n      {failures[key]}")
+        print(f"error: {key} fails unexpectedly:\n      {failures[key]}")
     for key in fixed:
         print(
-            f">> NO LONGER FAILING: {key}\n"
+            f"error: {key} passes now\n"
             f"      was: {expected[key]}\n"
-            f"      remove it from {args.expected.name} -- the list must not outlive the limitation"
+            f"note: delete its line in {args.expected.name}"
         )
     for key in changed:
         print(
-            f">> FAILS FOR A DIFFERENT REASON: {key}\n"
+            f"error: {key} fails with another message\n"
             f"      expected: {expected[key]}\n"
             f"      actual  : {failures[key]}"
         )

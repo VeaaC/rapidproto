@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Christian Vetter
-"""Validate the RENDERED GitHub Pages site: every internal URL in the built HTML -- links,
-stylesheets, scripts, and images -- must resolve to a file in the site tree, every #fragment must
-match an id in the target page, and every site-absolute URL must carry the project-site base path.
+"""Check the rendered GitHub Pages site: every internal URL in the built HTML (links,
+stylesheets, scripts and images) resolves to a file in the site tree, every #fragment matches an
+id in the target page, and every site-absolute URL carries the project-site base path.
 
-Complements tests/check_doc_links.py, which checks the same links in the markdown SOURCE against
-GitHub's anchor algorithm. The rendered site goes through a different pipeline -- kramdown
-generates the heading ids, jekyll-relative-links rewrites the .md hrefs, jekyll-readme-index moves
-READMEs to directory indexes, the layout emits its own asset URLs, and everything is served under
-the baseurl -- and each of those steps can silently disagree with how github.com renders the same
-markdown. This checks the output of that pipeline, so it must run AFTER the Jekyll build (see
-.github/workflows/pages.yml).
+tests/check_doc_links.py checks the same links in the markdown source against GitHub's anchor
+algorithm. The site goes through Jekyll instead (kramdown heading ids, jekyll-relative-links,
+jekyll-readme-index, the layout's own asset URLs, the baseurl), and any of those steps can
+disagree with github.com, so this runs on the built site (see .github/workflows/pages.yml).
 
-Failure modes this exists to catch:
-  - an internal href still ending in .md (jekyll-relative-links did not rewrite it -> 404)
+It catches:
+  - an internal href still ending in .md (jekyll-relative-links didn't rewrite it, so it 404s)
   - a kramdown heading id that differs from the GitHub slug the source links were written for
-  - a site-absolute URL missing the baseurl (the classic project-site breakage: layout assets or
-    rewritten links resolving on <user>.github.io/ instead of <user>.github.io/<repo>/)
-  - a layout-emitted asset the site does not ship (a favicon or stylesheet 404 on every page)
-  - a rendered page the sidebar does not list (_data/nav.yml drifted from the staged set)
+  - a site-absolute URL without the baseurl, which resolves on <user>.github.io/ instead of
+    <user>.github.io/<repo>/
+  - a layout asset the site doesn't ship (a favicon or stylesheet 404 on every page)
+  - a rendered page the sidebar doesn't list (_data/nav.yml drifted from the staged set)
 
 Usage: python3 tests/site_check.py <site-dir> --baseurl /rapidproto
 """
@@ -31,15 +28,15 @@ import urllib.parse
 from html.parser import HTMLParser
 
 # Anything with a URI scheme (https:, mailto:, tel:, data:, ...) or protocol-relative (//host/...)
-# is external: this is a structure check on the site's own tree, not a reachability probe --
-# same stance as check_doc_links.py.
+# is external and skipped, as in check_doc_links.py: this checks the site's own tree, not
+# reachability.
 EXTERNAL = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*:|//)")
 
 
 class PageScan(HTMLParser):
-    """Collect the ids a page defines, the URLs it references (links and page assets), and the
-    subset of links inside the sidebar's <ul class="nav-list"> -- the nav-list scope (not the
-    whole <nav>) so the site-title logo link cannot stand in for a missing nav.yml entry."""
+    """Collects the ids a page defines, the URLs it references (links and page assets), and the
+    links inside the sidebar's <ul class="nav-list">. The scope is the nav-list rather than the
+    whole <nav>, so the site-title logo link can't stand in for a missing nav.yml entry."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -75,9 +72,8 @@ def scan(path):
 
 
 # Rendered pages (site-relative) that may stay off the sidebar: the license notices, and the
-# manual's own index (docs/README.md -- github.com's view of the manual, reachable here via the
-# README's docs/ link; ON the site the sidebar is that index). Everything else must be navigable
-# -- a published-but-unreachable page is the drift this rule exists to catch.
+# manual's own index (docs/README.md, github.com's view of the manual, which the README's docs/
+# link reaches; on the site the sidebar is that index). Every other page must be in the sidebar.
 NAV_EXEMPT = {"THIRD_PARTY_NOTICES.html", "docs/index.html"}
 
 
@@ -106,8 +102,9 @@ def resolve(site, baseurl, page_rel, ref):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("site", help="built site directory (_site)")
-    ap.add_argument("--baseurl", default="", help="expected base path, e.g. /rapidproto")
+    ap.add_argument("site", metavar="<site-dir>", help="the built site directory (_site)")
+    ap.add_argument("--baseurl", default="", metavar="<path>",
+                    help="the expected base path, such as /rapidproto")
     args = ap.parse_args()
     site = args.site
     baseurl = args.baseurl.rstrip("/")
@@ -119,21 +116,22 @@ def main():
                 full = os.path.join(dirpath, name)
                 pages[os.path.relpath(full, site)] = scan(full)
     if "index.html" not in pages:
-        sys.exit(f"site_check: no index.html in {site} -- README.md was not served as the index")
+        sys.exit(f"site_check: error: no index.html in {site}; README.md wasn't rendered as the "
+                 f"index")
 
     errors, checked = [], 0
     nav_seen = {}  # page -> frozenset of resolved nav targets, for the consistency check below
     for page_rel, (_, refs, nav_refs) in sorted(pages.items()):
-        # Sidebar coverage: every page must be reachable from every page's nav-list (the layout
-        # stamps one sidebar everywhere, so a page whose nav lost entries means the layout broke,
-        # and a page absent from the shared nav means _data/nav.yml drifted from the staged set).
+        # Sidebar coverage: every page is reachable from every page's nav-list. The layout stamps
+        # one sidebar everywhere, so a page whose nav lost entries means the layout broke, and a
+        # page missing from the shared nav means _data/nav.yml drifted from the staged set.
         nav_targets = {resolve(site, baseurl, page_rel, r)[0] for r in nav_refs if not EXTERNAL.match(r)}
-        # Raw anchor count as well as the resolved set: an unclosed tag that folds body links
-        # into the nav scope can leak targets the nav already covers, leaving the SET unchanged.
+        # The raw anchor count as well as the resolved set: an unclosed tag that folds body links
+        # into the nav scope can add targets the nav already covers, leaving the set unchanged.
         nav_seen[page_rel] = (len(nav_refs), frozenset(nav_targets))
         for wanted in pages:
             if wanted not in nav_targets and wanted.replace(os.sep, "/") not in NAV_EXEMPT:
-                errors.append(f"{page_rel}: sidebar has no link to {wanted} (nav.yml drifted?)")
+                errors.append(f"{page_rel}: the sidebar doesn't link {wanted} (see _data/nav.yml)")
         for ref in refs:
             if EXTERNAL.match(ref):
                 continue
@@ -152,29 +150,30 @@ def main():
                     errors.append(f"{page_rel}: {ref!r}: no id {frag!r} in {path}")
             elif not os.path.isfile(full):
                 errors.append(f"{page_rel}: {ref!r}: no file {path} in the site")
-            # Static (non-HTML) targets exist but carry no ids; a fragment on one is inert, not
-            # broken, so only existence is checked.
+            # A static target has no ids; a fragment on one is inert, so only existence is
+            # checked.
 
-    # The sidebar must be IDENTICAL on every page: it is stamped by one layout, so any
-    # divergence means broken markup, not intent -- e.g. an unclosed tag making the parser fold
-    # body links into one page's nav scope (which coverage alone would happily accept).
+    # The sidebar is the same on every page, since one layout stamps it. A difference means
+    # broken markup, such as an unclosed tag folding body links into one page's nav scope, which
+    # the coverage check above would accept.
     if len(set(nav_seen.values())) > 1:
         smallest = min(nav_seen, key=lambda p: nav_seen[p][0])
-        errors.append(f"sidebars differ across pages ({smallest} has {nav_seen[smallest][0]} "
-                      "nav links) -- the layout or its markup broke")
+        errors.append(f"the sidebar differs across pages ({smallest} has {nav_seen[smallest][0]} "
+                      "nav links); check the layout markup")
 
-    # Anti-vacuity: an empty or wrongly-pathed site must not pass as a clean one. The floors sit
-    # well under today's real size (12 pages, ~250 internal URLs) but far above anything a broken
-    # stage/build could produce. Same rationale as check_doc_links.py's link floor.
+    # An empty or misplaced site must not pass. The floors sit well below the real site's size
+    # and far above anything a broken staging or build produces (as check_doc_links.py's link
+    # floor does).
     if not errors and (len(pages) < 10 or checked < 100):
-        errors.append(f"only {len(pages)} pages / {checked} internal URLs -- the site did not fully build")
+        errors.append(f"only {len(pages)} pages and {checked} internal URLs; the site build is "
+                      "incomplete")
 
     if errors:
-        print(f"site_check: {len(errors)} problem(s) in the rendered site:", file=sys.stderr)
+        print(f"site_check: error: {len(errors)} problem(s) in the rendered site:", file=sys.stderr)
         for e in errors:
             print(f"  {e}", file=sys.stderr)
         sys.exit(1)
-    print(f"site_check: OK ({len(pages)} pages, {checked} internal URLs checked)")
+    print(f"site_check: ok ({len(pages)} pages, {checked} internal URLs checked)")
 
 
 if __name__ == "__main__":

@@ -12,61 +12,39 @@
 describes the cases and what each number counts.
 """
 
-# Decode throughput is measured by tests/bench.py. This measures the other half of the bargain a
-# code generator strikes with its user: build time, code size, and the compiler's peak memory.
-# tests/bench.py embeds this sweep into its own snapshots (opt-in: `run`/`experiment` --compile)
-# through collect()/render()/compare() below -- one home for the machinery -- so its `table` and
-# `diff` show and gate these numbers beside the throughput; this tool stays usable standalone for
-# compile-only investigation.
-# All three were invisible, and all three scale with the sub-message closure -- `RP_FLATTEN` on
-# every message's `rp_decode_into` transitively inlines it, bounded by
-# `LayoutOptions::flatten_budget`. On gcc a 10-message nesting chain takes ~7.1s and 174 KB of
-# `.text` (unbounded: ~65s and 599 KB, measured at the flatten-budget work), where clang takes
-# ~1.7s and 48 KB.
+# tests/bench.py measures decode throughput; this measures build time, code size and the
+# compiler's peak memory. All three scale with the sub-message closure that `RP_FLATTEN` inlines
+# into every message's `rp_decode_into`, bounded by `LayoutOptions::flatten_budget`. bench.py
+# embeds this sweep in its snapshots (`run` and `experiment` with --compile) through collect(),
+# render() and compare() below, so its `table` and `diff` show and gate these numbers beside the
+# throughput. This tool stays usable on its own.
 #
-# Methodology
+# Method: each source file defines one external-linkage function per message that takes the input
+# as a parameter. External linkage makes the compiler emit each body, and the opaque parameter
+# stops it reasoning about the input. The streaming rows also pass each value's address to an
+# undefined `extern` sink, so they stand for a program that reads the values it gets; the sink's
+# effect on `.text` goes either way, depending on compiler and schema.
 #
-# Each translation unit defines one external-linkage function per message, taking the input as a
-# parameter. That is the load-bearing part, and the reason is narrow: external linkage obliges the
-# compiler to emit each body, and an opaque parameter stops it reasoning about the input.
-# Measured, an earlier design that merely `#include`d the header emitted ~0 bytes.
+# The message list comes from the arena header for both decoders, so both measure the same set:
+# the streaming header nests sub-messages inside their parent, and a top-level scan of it finds
+# fewer. Peak memory is reported because it is what stops a build on CI runners running parallel
+# jobs.
 #
-# The streaming rows additionally forward each value's address to an undefined `extern` sink. Its
-# effect on `.text` is NOT a simple increase: A/B'd, it ranges from -34% (gcc/proto3) to +38%
-# (clang/chain10), varying by both compiler and schema. It is kept because it makes the streaming
-# rows represent a consumer that actually reads the values it is handed -- not because it
-# reliably enlarges the measurement.
+# What the numbers don't capture: the streaming rows use a catch-all handler, which doesn't
+# descend into sub-messages, so they understate a nesting-heavy program and stay flat in the
+# dimension flattening stresses (streaming records carry `recurses: false`). And `.text` includes
+# shared runtime and libstdc++ COMDAT code whose size depends on the compiler, so subtract a
+# trivial one-message baseline before reading a gcc/clang gap as schema code.
 #
-# The message list comes from the ARENA header for BOTH models, so the two models always measure
-# the same set. Deriving each model's list from its own header silently diverged: the streaming
-# header nests sub-messages inside their parent, so a top-level scan found 23 of descriptor's 34
-# messages and the alphabetical cap then sampled a different set per model.
-#
-# Peak RSS is reported because it is the failure that actually stops a build: one arena TU peaks
-# near 1 GB on gcc, against 16 GB CI runners running parallel jobs.
-#
-# Caveats that the numbers do NOT capture:
-#   * The streaming rows use a catch-all callback, which does not recurse into sub-messages. A
-#     recursing consumer over one chain10 message costs ~4.0s/47 KB (measured at the
-#     flatten-budget work) against the ~1.9s/50.8 KB reported here for all ten, so the streaming
-#     column understates a nesting-heavy consumer and is flat in exactly the dimension flatten
-#     stresses. Every record carries `recurses: false`.
-#   * `.text` includes shared runtime and libstdc++ COMDAT code that is not attributable to the
-#     schema, and its size is COMPILER-dependent: a trivial one-message baseline measures ~10.0 KB
-#     on gcc against ~4.0 KB on clang. Since the table puts the two side by side, subtract the
-#     baseline before reading a gcc/clang `.text` gap as schema code.
-#
-# Message counts are CAPPED per case only because compiling every decoder of a large schema is
-# impractical: the flatten budget (`LayoutOptions::flatten_budget`) bounds closure growth, it does
-# not make a 2223-decoder schema cheap. Every record carries the cap and a digest of the exact
-# decoders instantiated; `diff` refuses to compare records whose set differs, because those are
-# not the same measurement.
+# Message counts are capped per case only because compiling every decoder of a large schema is
+# impractical; the flatten budget bounds closure growth but doesn't make such a schema cheap.
+# Every record carries the cap and a digest of the decoders instantiated, and `diff` refuses
+# records whose sets differ.
 #
 # Snapshots follow tests/bench.py's convention (NDJSON, a `{"rec": "snapshot", ...}` header,
-# under bench_snapshots/) but carry their own record type: compile seconds and GB/s are not
-# comparable quantities. Records are written as they are produced, so an interrupted or
-# OOM-killed run still leaves the measurements it completed -- which matters most on the runs
-# peak RSS exists to catch.
+# under bench_snapshots/) with their own record type, since compile seconds and GB/s don't
+# compare. Records are written as they are produced, so an interrupted or OOM-killed run keeps
+# the measurements it completed.
 
 from __future__ import annotations
 
@@ -88,25 +66,25 @@ REPO = Path(__file__).resolve().parent.parent
 SNAPDIR = REPO / "bench_snapshots"
 CORPUS = REPO / "build" / "corpus"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fetch_corpus  # noqa: E402  -- owns the corpus pins and each source's -I root
+import fetch_corpus  # noqa: E402  (owns the corpus pins and each source's -I root)
 
 # Arena decode entry points, e.g. `inline const Outer::Inner* Outer::Inner::decode(...)`. The
 # qualified name is what a call site needs, and it is the same inside the streaming namespace.
 DECODE_DEF = re.compile(r"^inline const ([A-Za-z0-9_:]+)\* \1::decode\(", re.MULTILINE)
 NAMESPACE = re.compile(r"^namespace ([A-Za-z0-9_:]+) \{", re.MULTILINE)
 
-# Compile with the flags the project's own performance targets use (CMakeLists' bench targets),
-# so these numbers describe the build a user actually ships rather than a debug-ish -O2.
+# The flags the project's benchmark targets use (CMakeLists.txt), so the numbers describe the
+# build a user ships.
 CXXFLAGS = ["-std=c++17", "-O3", "-DNDEBUG"]
 
-# A crude backstop ONLY: it catches a TU that measured nothing at all (a decoder-name regex gone
-# stale against the generator, or headers included but never referenced). It deliberately does
-# not pretend to catch subtler under-measurement -- with external linkage the code is emitted
-# even when a callback is empty, so those modes differ by ~1% and no threshold separates them.
+# A backstop for a file that measured nothing (a decoder-name regex gone stale against the
+# generator, or headers included but never referenced). It can't catch subtler under-measurement:
+# with external linkage the code is emitted even for an empty handler, so no threshold separates
+# the two.
 MIN_TEXT_PER_DECODER = 256
 
-# One compile should be seconds to a minute. Past this something is wrong (or a cap was lifted
-# without re-checking), and a hung compile must not silently consume the whole run.
+# One compile takes seconds to a minute. Past this something is wrong (or a cap was lifted
+# without re-checking), and a hung compile mustn't consume the whole run.
 COMPILE_TIMEOUT_S = 900
 
 
@@ -114,16 +92,16 @@ COMPILE_TIMEOUT_S = 900
 class Case:
     """One schema to measure.
 
-    `max_messages` caps how many decoders the TU instantiates. None means "all"; a number is
-    always a concession to compile cost, never a statement about the schema.
+    `max_messages` caps how many decoders the file instantiates. None means all; a number is
+    a concession to compile cost, never a statement about the schema.
     """
 
     name: str
     # schema/include are unused when chain_depth is set: that case is synthesized into a temp
     # directory instead of read from the tree.
     schema: str = ""  # relative to REPO, or to CORPUS when corpus_source is set
-    include: str = ""  # -I root, same convention; EMPTY for corpus cases (derived from the
-    # source's declared include_root, so this file cannot restate it wrongly)
+    include: str = ""  # -I root, same convention; empty for corpus cases, which take the
+    # source's declared include_root
     max_messages: int | None = None
     corpus_source: str | None = None  # fetch_corpus source name; None = in-repo schema
     chain_depth: int | None = None
@@ -141,10 +119,8 @@ CASES: list[Case] = [
     Case("chain5", chain_depth=5),
     Case("chain10", chain_depth=10),
     # Real schemas. descriptor.proto is densely mutually recursive, so its decoders share one
-    # closure and a small cap loses little -- N=5 measures 11.6s on g++-13 and N=1/3/5 were
-    # FLAT at the flatten-budget work (7.4/7.7/7.7s)
-    # (the first decoder already drags in the closure and the rest reuse it). compute.proto is wide
-    # and shallow (103k lines, 2223 decoders), where the cap is doing real work.
+    # closure and a small cap loses little: the first decoder pulls in the closure and the rest
+    # reuse it. compute.proto is wide and shallow, so there the cap does real work.
     Case("descriptor", "protobuf/src/google/protobuf/descriptor.proto",
          max_messages=5, corpus_source="protobuf"),
     Case("compute", "googleapis/google/cloud/compute/v1beta/compute.proto",
@@ -183,17 +159,16 @@ def write_chain(directory: Path, depth: int) -> Path:
 
 
 def namespace_of(header: Path) -> str:
-    """The header's top-level namespace (a package-less schema still yields the model root,
-    e.g. "rp::arena" -- generated types never land at global scope; the "" return survives
-    only for a header with no namespace at all, which no current generator emits).
+    """The header's top-level namespace. A package-less schema still yields the decoder's root,
+    such as "rp::arena"; the "" return is only for a header with no namespace at all, which no
+    current generator writes.
 
-    The generator emits exactly one top-level namespace per header (imports land in their own
-    included headers), and every call site here depends on that. Assert it rather than take the
-    first match: a future emitter that opened a helper namespace first would otherwise qualify
-    every name against the wrong one, silently.
+    The generator writes one top-level namespace per header (imports land in their own headers),
+    and every call site here depends on that, so it is checked rather than assumed: a helper
+    namespace opened first would otherwise qualify every name against the wrong one.
     """
     if not header.is_file():
-        raise SystemExit(f"expected generated header {header} is missing")
+        raise SystemExit(f"generated header {header} is missing")
     found = NAMESPACE.findall(header.read_text())
     if len(found) > 1:
         raise SystemExit(
@@ -210,9 +185,9 @@ def qualified(namespace: str, name: str) -> str:
 def text_bytes(obj: Path) -> int:
     """Sum the object's executable sections.
 
-    Match `.text` exactly or as a `.text.` prefix -- a substring test also counts
+    Matches `.text` or a `.text.` prefix. A substring test would also count
     `.rodata._ZN...SourceContext...` and `.gcc_except_table._ZN...` for any message whose
-    MANGLED NAME happens to contain "text", which is neither code nor bounded in principle.
+    mangled name contains "text", which isn't code.
     """
     dump = subprocess.run(["objdump", "-h", str(obj)], capture_output=True, text=True)
     if dump.returncode != 0:
@@ -226,16 +201,16 @@ def text_bytes(obj: Path) -> int:
 
 
 def measure(compiler: str, tu: Path, include: Path) -> tuple[float, int, int]:
-    """Compile one TU; return (wall seconds, .text bytes, peak RSS KB)."""
+    """Compile one file; return (wall seconds, .text bytes, peak RSS KB)."""
     obj = tu.with_suffix(".o")
-    # /usr/bin/time for peak RSS: the compiler's own memory is what OOMs a runner, and it is
-    # not observable from the parent process.
+    # /usr/bin/time for peak RSS: the compiler's own memory is what runs a runner out of memory,
+    # and the parent process can't observe it.
     argv = ["/usr/bin/time", "-f", "%M", compiler, *CXXFLAGS,
             f"-I{include}", "-c", str(tu), "-o", str(obj)]
-    # CCACHE_DISABLE: with the Debian masquerade PATH the compiler name resolves to a ccache
-    # shim, and a cache hit would report the LOOKUP's seconds/RSS as the compile's. Documented
-    # ccache behavior: with this set the shim execs the real compiler untouched. Other wrappers
-    # are refused up front in check_tools -- they have no such switch.
+    # CCACHE_DISABLE: with Debian's masquerade PATH the compiler name resolves to a ccache shim,
+    # and a cache hit would report the lookup's seconds and RSS as the compile's. With it set,
+    # ccache documents that the shim runs the real compiler untouched. check_tools refuses other
+    # wrappers, which have no such switch.
     env = dict(os.environ, CCACHE_DISABLE="1")
     start = time.monotonic()
     try:
@@ -250,12 +225,12 @@ def measure(compiler: str, tu: Path, include: Path) -> tuple[float, int, int]:
 
 
 def emit_tu(path: Path, header: str, namespace: str, names: list[str], model: str) -> None:
-    """One external-linkage function per message (see the Methodology comment at the top of the
-    file on why)."""
+    """One external-linkage function per message (the method comment at the top of the file
+    says why)."""
     body = [f'#include "{header}"', "#include <cstddef>", ""]
     if model == "stream":
-        # Declared, never defined: with -c there is nothing to link, so the call is opaque and
-        # &val makes each decoded value's address escape, forcing materialization.
+        # Declared, never defined: with -c there is nothing to link, so the call is opaque, and
+        # &val makes each decoded value's address escape, so the value has to be built.
         body += ["extern void rp_bench_sink(const void* value, std::size_t size);", ""]
     for index, name in enumerate(names):
         symbol = f"rp_bench_{index}_{name.replace('::', '_')}"
@@ -273,7 +248,7 @@ def emit_tu(path: Path, header: str, namespace: str, names: list[str], model: st
 
 
 def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
-    """Generate once, then measure both models over the SAME decoder set."""
+    """Generate once, then measure both decoders over the same decoder set."""
     root = CORPUS if case.corpus_source else REPO
     if case.chain_depth is not None:
         schema, include = write_chain(work, case.chain_depth), work
@@ -289,8 +264,8 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
             raise SystemExit(f"{case.name}: {schema} not found; upstream may have moved it")
 
     out = work / f"gen-{case.name}"
-    # Generated once PER CASE, not per compiler: collect() calls this for every compiler with the
-    # same work dir, and regenerating compute.proto's 103k lines twice bought nothing.
+    # Generated once per case rather than per compiler: collect() calls this for every compiler
+    # with the same work directory, and regenerating compute.proto twice gains nothing.
     done_marker = out / ".generated"
     if not done_marker.is_file():
         out.mkdir(parents=True, exist_ok=True)
@@ -311,10 +286,9 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
             f"{case.name}: no decoders found in {arena_header.name}; the generator is from an "
             f"older commit, or DECODE_DEF no longer matches its output"
         )
-    # The per-model roots (PR #50) made the out-of-line spellings ABSOLUTE (`::rp::arena::p3::M`).
-    # Strip the arena header's own namespace so `names` is model-agnostic again -- each model's TU
-    # below re-qualifies against ITS header's root, which is what lets one captured list drive
-    # both models (re-qualifying the absolute names doubled the root and broke every TU).
+    # The out-of-line spellings are absolute (`::rp::arena::p3::M`). Stripping the arena header's
+    # namespace makes `names` the same for both decoders: each decoder's file below re-qualifies
+    # them against its own header's root.
     arena_ns = namespace_of(arena_header)
     prefix = f"::{arena_ns}::" if arena_ns else "::"
     relative = []
@@ -350,17 +324,15 @@ def run_case(tool: Path, case: Case, compiler: str, work: Path) -> list[dict]:
 
 
 def check_tools(compilers: list[str]) -> None:
-    """Refuse early when a compiler or measuring tool is absent -- or WRAPPED.
+    """Refuse early when a compiler or measuring tool is absent, or the compiler is wrapped.
 
-    Compiler-launcher shims corrupt two of the three metrics: on a cache hit the "compile" is a
-    lookup, so seconds and peak RSS measure the shim, not the compiler (.text stays correct --
-    the cached object is byte-identical). ccache is neutralized instead of refused: measure()
-    sets CCACHE_DISABLE=1, which ccache documents as a straight pass-through, so the standard
-    Debian masquerade PATH (/usr/lib/ccache first) still measures the real compiler. Other
-    wrappers (sccache, distcc, icecc) have no off switch this tool relies on, so a compiler
-    RESOLVING to one is refused with the fix named. The limit of the defense: a wrapper SCRIPT
-    that merely looks like the compiler and execs a launcher is indistinguishable from the
-    compiler itself."""
+    A compiler launcher corrupts two of the three metrics: on a cache hit the compile is a
+    lookup, so seconds and peak RSS measure the launcher (.text stays right, since the cached
+    object is identical). ccache is switched off rather than refused: measure() sets
+    CCACHE_DISABLE=1, so Debian's masquerade PATH (/usr/lib/ccache first) still measures the
+    real compiler. sccache, distcc and icecc have no such switch, so a compiler that resolves to
+    one is refused. A wrapper script that looks like the compiler and runs a launcher can't be
+    told apart from the compiler."""
     for compiler in compilers:
         resolved = shutil.which(compiler)
         if not resolved:
@@ -377,12 +349,11 @@ def check_tools(compilers: list[str]) -> None:
 
 
 def prepare_cases(case_filter: list[str] | None) -> tuple[list[Case], list[str]]:
-    """The runnable (cases, skipped-case-names) for this checkout. Skips must be RECORDED in the
-    snapshot by the caller: a case that vanishes silently is how a shrinking benchmark comes to
-    look like a passing one. Availability is PER SOURCE via the fetcher's own pin check --
-    `CORPUS.is_dir()` used to pass with one source fetched and then die inside the other source's
-    case where a skip was intended -- and a present-but-stale checkout is an error, not a skip
-    (the numbers would claim a corpus they never saw)."""
+    """The runnable (cases, skipped-case-names) for this checkout. The caller records skips in
+    the snapshot, since a case that vanishes without a trace makes a shrinking benchmark look
+    like a passing one. Availability is decided per source by the fetcher's pin check, and a
+    checkout that is present but stale is an error, since the numbers would claim a corpus they
+    never saw."""
     cases = [c for c in CASES if not case_filter or c.name in case_filter]
     if case_filter:
         unknown = sorted(set(case_filter) - {c.name for c in CASES})
@@ -410,10 +381,10 @@ def prepare_cases(case_filter: list[str] | None) -> tuple[list[Case], list[str]]
 
 def collect(tool: Path, compilers: list[str], cases: list[Case],
             on_record: Callable[[dict], None] | None = None) -> list[dict]:
-    """Measure every (case, compiler, model), returning the records. THE one home for the
-    measurement -- tests/bench.py embeds these records into its own snapshots through this
-    function, so the two tools cannot drift on what a compile record means. `on_record` (if
-    given) sees each record as it lands, for streaming progress/persistence."""
+    """Measure every (case, compiler, decoder) and return the records. tests/bench.py embeds
+    these records in its own snapshots through this function, so the two tools can't disagree on
+    what a compile record means. `on_record`, if given, sees each record as it lands, for
+    progress output and writing as it goes."""
     records = []
     with tempfile.TemporaryDirectory(prefix="rpcompile-") as tmp:
         for case in cases:
@@ -451,8 +422,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         handle.write(json.dumps({
             "rec": "snapshot", "kind": "compile", "git_rev": git_rev(),
             "compilers": compilers, "cxxflags": CXXFLAGS, "skipped_cases": skipped,
-            # What was ASKED for, so a truncated run is detectable: `skipped_cases` alone cannot
-            # distinguish "ran everything" from "ran one case via --case".
+            # What was asked for, so a truncated run shows: `skipped_cases` alone can't tell "ran
+            # everything" from "ran one case with --case".
             "requested_cases": [c.name for c in cases],
         }) + "\n")
         handle.flush()
@@ -511,11 +482,9 @@ def cmd_table(args: argparse.Namespace) -> int:
     return 0
 
 
-# The per-metric regression thresholds both this tool's `diff` and tests/bench.py's embedded
-# compile gate use -- one home, so the two cannot drift on what counts as a regression. Sized to
-# each metric's own reproducibility, measured across independent sweeps of identical code:
-# .text reproduced byte-identically (any real growth clears 5%), peak RSS within ~1%, and
-# seconds is wall clock, so it alone gets slack for machine load.
+# The per-metric regression thresholds of this tool's `diff` and of tests/bench.py's embedded
+# compile check. Each fits how well its metric reproduces across sweeps of identical code: .text
+# to the byte and peak RSS nearly so, while seconds are wall clock and get slack for machine load.
 METRIC_THRESHOLDS = {"text_bytes": 5.0, "peak_rss_kb": 10.0, "seconds": 20.0}
 METRIC_NAMES = {"text_bytes": ".text", "peak_rss_kb": "peak memory", "seconds": "seconds"}
 METRIC_UNITS = {"text_bytes": " bytes", "peak_rss_kb": " KB", "seconds": ""}
@@ -527,19 +496,18 @@ def describe_thresholds(thresholds: dict[str, float]) -> str:
 
 def compare(old_records: list[dict], new_records: list[dict],
             thresholds: dict[str, float]) -> tuple[list[str], list[str], int, list[tuple]]:
-    """Pairwise metric comparison, returning (regressions, skipped, compared, vanished). THE one
-    home for what a compile regression means; tests/bench.py's diff gates embedded compile
-    records through this too. `thresholds` maps each METRICS entry to its percent gate
-    (METRIC_THRESHOLDS unless the caller overrides)."""
+    """Pairwise metric comparison, returning (regressions, skipped, compared, vanished). It
+    defines a compile regression for tests/bench.py's diff too. `thresholds` maps each METRICS
+    entry to its percent gate (METRIC_THRESHOLDS unless the caller overrides)."""
     old_index = {key(r): r for r in old_records}
     regressions, skipped, compared = [], [], 0
     for rec in new_records:
         old = old_index.get(key(rec))
         if old is None:
             continue
-        # Comparing across a changed decoder SET is not a regression check. `instantiated`
-        # alone is not enough: a corpus pin bump can add a message that sorts into the capped
-        # prefix, keeping the count identical while sampling different code.
+        # Records over different decoder sets don't compare. `instantiated` alone isn't enough:
+        # a corpus pin bump can add a message that sorts into the capped prefix, keeping the
+        # count while sampling different code.
         if (old.get("instantiated") != rec.get("instantiated")
                 or old.get("decoder_digest") != rec.get("decoder_digest")):
             skipped.append(f"{'/'.join(key(rec))}: decoder set changed "
@@ -570,10 +538,9 @@ def compare(old_records: list[dict], new_records: list[dict],
 def cmd_diff(args: argparse.Namespace) -> int:
     """Regression check on compile seconds, .text and peak RSS between two snapshots.
 
-    All three are gated, each at its own threshold (METRIC_THRESHOLDS): .text is deterministic
-    and peak RSS nearly so, with no code-placement floor to hide behind, so those gate far
-    tighter than the decode benchmark's placement-floored gate; seconds is wall clock and gets
-    the slack.
+    Each metric has its own threshold (METRIC_THRESHOLDS). .text is deterministic and peak RSS
+    nearly so, and neither has a code-placement floor, so they gate far tighter than the decode
+    benchmark; seconds are wall clock and get the slack.
     """
     if args.threshold is not None and args.threshold < 0:
         raise SystemExit("--threshold must be at least 0")
@@ -604,20 +571,20 @@ def cmd_diff(args: argparse.Namespace) -> int:
     for line in regressions:
         print(f"regression: {line}")
     if vanished:
-        print(f"FAIL: {len(vanished)} measurement(s) of {args.old} are missing from {args.new}\n"
+        print(f"failed: {len(vanished)} measurement(s) of {args.old} are missing from {args.new}\n"
               f"note: measure the missing cases again; an unfetched corpus, an interrupted run or "
               f"--case can leave them out")
         return 1
     if regressions:
-        print(f"FAIL: {len(regressions)} regression(s) beyond {gate_desc}")
+        print(f"failed: {len(regressions)} regression(s) beyond {gate_desc}")
         return 1
-    # A comparison that matched nothing must never read as success -- snapshots from different
-    # compilers share no keys at all, and skipped pairs are not compared pairs.
+    # A comparison that matched nothing isn't a success: snapshots from different compilers share
+    # no keys, and skipped pairs aren't compared pairs.
     if compared == 0:
         raise SystemExit(
             f"the snapshots share no comparable measurement ({len(skipped)} skipped)"
         )
-    print(f"OK: {compared} pairs compared ({len(skipped)} skipped), no regression beyond "
+    print(f"passed: {compared} pairs compared ({len(skipped)} skipped), no regression beyond "
           f"{gate_desc}")
     return 0
 

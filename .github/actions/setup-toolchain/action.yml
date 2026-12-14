@@ -1,8 +1,9 @@
 name: Set up toolchain
 description: >
-  Install the exact toolchain the gate pins: gcc-13, the clang/LLVM-20 suite (clang, clang-format,
-  clang-tidy, llvm-cov, llvm-profdata), CMake + Ninja, and the benchmark dependencies (libprotobuf,
-  protozero) so the full build -- benches included -- compiles as it does locally.
+  Install the toolchain the gate pins: gcc-13, the clang/LLVM-20 suite (clang, clang-format,
+  clang-tidy, llvm-cov, llvm-profdata), CMake and Ninja, protoc and the protobuf Python bindings for
+  the differential test, and the benchmark dependencies (libprotobuf, protozero), so the whole
+  build, benchmarks included, compiles as it does locally.
 runs:
   using: composite
   steps:
@@ -10,14 +11,14 @@ runs:
       run: |
         set -euxo pipefail
         sudo apt-get update
-        # `time` = /usr/bin/time, which the compile-cost sweep (bench.py --compile /
-        # compile_bench.py) needs for peak-RSS measurement.
+        # `time` is /usr/bin/time, which the compile-cost sweep (bench.py --compile,
+        # compile_bench.py) uses to measure peak memory.
         sudo apt-get install -y --no-install-recommends \
           gcc-13 g++-13 cmake ninja-build time \
           protobuf-compiler libprotobuf-dev libprotozero-dev python3-protobuf
-        # The clang/LLVM-20 suite from apt.llvm.org -- the versioned -20 binaries the gate + presets pin
-        # (clang/clang++ for builds, clang-format/clang-tidy for the gate, llvm-cov/profdata for the
-        # deep tier's coverage).
+        # The clang/LLVM-20 suite from apt.llvm.org, the -20 binaries the gate and presets name:
+        # clang and clang++ for builds, clang-format and clang-tidy for the gate, llvm-cov and
+        # llvm-profdata for the deep tier's coverage.
         wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
         chmod +x /tmp/llvm.sh
         sudo /tmp/llvm.sh 20

@@ -4,40 +4,28 @@
 """Randomized differential test: decode the same bytes with RapidProto and with protobuf, and
 compare every field.
 
-protobuf is the oracle. For each schema it builds random messages through reflection, serializes
-them, and hands the bytes to the generated arena decoder; the decoded tree comes back as text from
-the debug dumper, and both sides are canonicalized against the descriptor and compared. A schema
-needs no hand-written comparator -- `rapidproto_diffgen` emits the C++ harness -- so this scales to
-any schema protoc and rapidprotoc both accept, and whose generated header a program with an
-`int main()` can include (which rules out `package main`; C++ has one namespace for both).
+protobuf is the oracle. For each schema it builds random messages through reflection and
+serializes them, and the generated arena decoder decodes the same bytes; the debug dumper prints
+the decoded message as text, and both sides are canonicalized against the descriptor and
+compared. rapidproto_diffgen writes each schema's C++ harness, so any schema protoc and
+rapidprotoc both accept is covered without hand-written code. With rustc and cargo installed,
+the generated Rust arena decoder decodes the payloads too.
 
-Why the dumper is the comparison surface: RapidProto has no reflection, so something has to turn a
-decoded tree into data a script can walk, and the dumper is the only thing that does. It reads
-through the same public accessors a consumer would, so a wrong decoded VALUE still shows up here;
-only a dumper formatting bug could produce a false mismatch, and those the golden tests pin.
+Each payload the wire shuffler can change is also decoded in its shuffled form (records
+permuted, packed and expanded encodings swapped, a singular scalar duplicated), so out-of-order
+tags, both packings and last-one-wins get their values compared, not only fuzzed for crashes.
 
-Payloads are not only what protobuf's serializer emits: any payload the wire shuffler can change
-is also decoded in its shuffled form (records permuted, packed <-> expanded re-encoded, a
-singular scalar duplicated -- see the wire-shape mutation section), so out-of-order tags, both
-packings and last-one-wins get their VALUES compared here rather than only their crash-safety
-fuzzed.
-
-What this cannot cover, by construction:
-  - extensions, which RapidProto never materializes -- the generator below skips them
+What this can't cover:
+  - extensions, which RapidProto doesn't decode; the random message builder leaves them out
   - unknown fields, since payloads are built from the same schema that decodes them
-  - the wire shapes the mutation section leaves alone (map-entry body order, duplicated LEN
-    records, non-minimal varints ...) -- see there for which are fuzzer-covered and which are
-    excluded as documented divergences
+  - the wire shapes the shuffler leaves alone (map-entry body order, duplicated length-delimited
+    records, non-minimal varints, ...); the wire-shape mutation section in the source says which
+    the fuzzers cover and which are documented divergences
 
-Editions schemas skip unless the local protoc and protobuf bindings are new enough for them
-(editions went GA in protoc v27), and that is accepted rather than worked around. Editions do not
-add decode BEHAVIOUR -- they re-express the existing behaviours as features (field_presence,
-repeated_field_encoding, message_encoding, enum_type), and every one of those decode paths is
-already covered here through the proto2 and proto3 fixtures. What is editions-specific is which
-behaviour a field resolves to, which is a front-end question the goldens pin and the corpus gate
-sweeps against protobuf's own editions conformance schemas.
+Editions schemas are skipped unless the local protoc and protobuf bindings support editions
+(protoc v27 or later).
 
-Requires protoc and the protobuf Python bindings; skips cleanly when either is missing.
+Requires protoc and the protobuf Python bindings; skips when either is missing.
 
 Usage:
     python3 tests/differential.py                       # every corpus schema, default seed
@@ -47,6 +35,16 @@ Usage:
     python3 tests/differential.py --jobs 4                # schemas checked in parallel
     python3 tests/differential.py --write-seeds build/fuzz/payload-seeds   # seed the fuzzers
 """
+
+# The dumper is the comparison surface because RapidProto has no reflection, and the dumper is
+# what turns a decoded message into data a script can walk. It reads through the public
+# accessors, so a wrong decoded value still shows; only a dumper formatting bug could give a false
+# mismatch, and the golden tests pin the formatting.
+#
+# Skipping editions schemas loses no decode path: editions features (field_presence,
+# repeated_field_encoding, message_encoding, enum_type) select behaviors the proto2 and proto3
+# fixtures already cover. Which behavior a field resolves to is a schema-reader question that the
+# goldens pin and the corpus sweep checks against protobuf's editions conformance schemas.
 
 from __future__ import annotations
 
@@ -66,14 +64,13 @@ from itertools import repeat
 from pathlib import Path
 from typing import NamedTuple
 
-# Reserved exit code for "I could not run, and that is expected" -- check.sh reports it as a
-# self-skip rather than a pass, so a green gate cannot quietly have checked nothing.
+# Exit code for "couldn't run, as expected": check.sh reports it as a skip rather than a pass, so
+# a green gate can't have checked nothing without saying so.
 SKIP_RC = 77
 
 
 class MessageResult(NamedTuple):
-    """One message type's round-trip outcome (named, so the wide aggregation reads clearly and can't
-    be unpacked positionally wrong)."""
+    """One message type's round-trip outcome."""
     failures: list  # (category, text) pairs
     shuffled: int  # payloads whose wire-shuffled variant differed (anti-vacuity for the mutator)
     rust_compared: int  # payloads compared through the Rust arm (anti-vacuity for that arm)
@@ -101,7 +98,7 @@ DEFAULT_MESSAGES = 40
 MAX_DEPTH = 4
 
 # Scalar edge cases worth hitting far more often than a uniform draw would. Decoders break at the
-# boundaries -- varint width changes, sign handling, the zigzag mapping -- not in the middle.
+# boundaries (varint width changes, sign handling, the zigzag mapping), not in the middle.
 EDGE_INTS = [0, 1, -1, 2, 127, 128, 255, 256, 16383, 16384, 65535, 2**31 - 1, -(2**31), 2**31,
              2**32 - 1, 2**63 - 1, -(2**63), 2**64 - 1]
 EDGE_FLOATS = [0.0, -0.0, 1.0, -1.0, 0.5, 0.1, 3.141592653589793, 1e-300, 1e300,
@@ -112,8 +109,8 @@ EDGE_BYTES = [b"", b"\x00", b"\x00\x01\xff", b"\xff" * 100, bytes(range(256))]
 
 
 def is_message(field) -> bool:
-    """Whether a field holds a sub-message. A proto2 GROUP is one -- same nesting, different wire
-    encoding -- and protobuf's descriptor gives it its own type, so every recursion checks both."""
+    """Whether a field holds a sub-message. A proto2 group is one (same nesting, different wire
+    encoding), and protobuf's descriptor gives it its own type, so every recursion checks both."""
     from google.protobuf.descriptor import FieldDescriptor as FD
     return field.type in (FD.TYPE_MESSAGE, FD.TYPE_GROUP)
 
@@ -121,11 +118,11 @@ def is_message(field) -> bool:
 def is_open_enum(enum_type) -> bool:
     """Whether an unknown number stays in the field rather than moving to unknown fields.
 
-    Proto3 only. Editions files report `syntax == "editions"`, so an editions enum declaring OPEN
-    is treated as closed; this gates only GENERATION of an out-of-range enum number, so the cost is
-    lost coverage, not a false mismatch. It is not editions support. The `getattr` default is the
-    same trade in the other direction: if a future binding drops the attribute, every enum reads as
-    closed and this coverage disappears silently."""
+    Proto3 only. Editions files report `syntax == "editions"`, so an editions enum declared open
+    is treated as closed. This gates only the generation of an out-of-range enum number, so the
+    cost is lost coverage, not a false mismatch; it isn't editions support. The `getattr` default
+    trades the same way: if a binding drops the attribute, every enum reads as closed and this
+    coverage disappears without notice."""
     return getattr(enum_type.file, "syntax", "proto2") == "proto3"
 
 
@@ -139,17 +136,16 @@ class Skip(Exception):
 
 
 class HarnessError(Exception):
-    """The generated harness did not compile. Reported as a failure, never swallowed: a schema whose
-    decoder stops building is exactly what this test exists to notice."""
+    """The generated harness didn't compile. Reported as a failure, never swallowed: a schema whose
+    decoder stops building is what this test is for."""
 
 
 def first_error(stderr: str) -> str:
     """The first line of `stderr` that is a diagnostic rather than a warning.
 
-    protoc prefixes its warnings with `[libprotobuf WARNING ...]` and prints them BEFORE the error,
-    so taking line one verbatim would report a stale-syntax warning as the reason a schema was
-    skipped -- naming something that is not why it failed. rapidprotoc's (`file:line:col: warning:
-    ...`) come first too."""
+    protoc prefixes its warnings with `[libprotobuf WARNING ...]` and prints them before the error,
+    so line one would report a syntax warning as the reason a schema was skipped. rapidprotoc's
+    warnings (`file:line:col: warning: ...`) come first too."""
     for line in stderr.strip().splitlines():
         line = line.strip()
         protoc_warning = line.startswith("[libprotobuf WARNING")
@@ -158,7 +154,7 @@ def first_error(stderr: str) -> str:
     return stderr.strip().splitlines()[0].strip() if stderr.strip() else "(no diagnostic)"
 
 
-# ── random message construction ──────────────────────────────────────────────────────────────────
+# Random message construction
 
 
 def _random_scalar(field, rng: random.Random):
@@ -176,18 +172,18 @@ def _random_scalar(field, rng: random.Random):
     if kind in (FD.TYPE_FLOAT, FD.TYPE_DOUBLE):
         value = rng.choice(EDGE_FLOATS) if rng.random() < 0.6 else rng.uniform(-1e6, 1e6)
         if kind == FD.TYPE_FLOAT:
-            # Round-trip through float32 so the oracle holds exactly what the wire will carry. The
-            # edge-case pool spans double's range, so a value past float's overflows to an infinity
-            # -- which protobuf stores as such, and is worth generating anyway.
+            # Round-trip through float32 so the oracle holds what the wire will carry. The edge
+            # cases span double's range, so a value past float's overflows to an infinity, which
+            # protobuf stores as such and is worth generating anyway.
             try:
                 value = struct.unpack("<f", struct.pack("<f", value))[0]
             except OverflowError:
                 value = math.copysign(float("inf"), value)
         return value
     if kind == FD.TYPE_ENUM:
-        # proto3 enums are OPEN: a number no enumerator carries stays in the field rather than
-        # becoming an unknown field, and both sides must agree on it -- the dumper renders it
-        # UNKNOWN(<n>). Generated only for open enums; a proto2 (closed) enum rejects the value.
+        # proto3 enums are open: a number no enumerator carries stays in the field rather than
+        # becoming an unknown field, and both sides must agree on it (the dumper prints
+        # UNKNOWN(<n>)). Generated only for open enums; a proto2 (closed) enum rejects the value.
         if rng.random() < 0.15 and is_open_enum(field.enum_type):
             return rng.choice([7, 99, -3, 2**31 - 1, -(2**31)])
         return rng.choice([v.number for v in field.enum_type.values])
@@ -248,10 +244,10 @@ def fill_random(message, rng: random.Random, depth: int = 0) -> None:
 
         if is_message(field):
             sub = getattr(message, field.name)
-            # Mark it present explicitly. Filling may set no subfield at all, and protobuf treats a
-            # sub-message as absent until something inside it is touched -- which would leave a
-            # REQUIRED one unset (unserializable). It also means empty-but-present sub-messages get
-            # generated, which is a case worth covering.
+            # Mark it present explicitly. Filling may set no subfield, and protobuf treats a
+            # sub-message as absent until something inside it is touched, which would leave a
+            # required one unset (unserializable). It also generates empty but present
+            # sub-messages, a case worth covering.
             sub.SetInParent()
             if depth < MAX_DEPTH:
                 fill_random(sub, rng, depth + 1)
@@ -260,34 +256,33 @@ def fill_random(message, rng: random.Random, depth: int = 0) -> None:
         setattr(message, field.name, _random_scalar(field, rng))
 
 
-# ── wire-shape mutation ──────────────────────────────────────────────────────────────────────────
+# Wire-shape mutation
 #
-# protobuf's serializer emits ONE canonical shape: fields in tag order, each repeated field in its
-# declared packing, no tag repeated for a singular slot. Feeding only that would leave the arena
-# decoder's in-order fast path as the only path this test value-compares. So every payload is also
-# checked in a shuffled variant that any protobuf parser must accept with identical semantics:
-#   - one singular scalar record duplicated, the perturbed copy inserted BEFORE the original --
-#     so last-one-wins is load-bearing, not vacuously satisfied by equal values
-#   - repeated scalar fields re-encoded packed <-> expanded (parsers must accept either form
-#     regardless of the declared packing)
-#   - the top-level records permuted, preserving relative order WITHIN each field number -- that
-#     order is semantics: repeated element order, and which duplicate wins
-# The oracle needs no changes; it re-parses whatever bytes it is handed. Mutating the top level
-# covers nested messages too -- a nested message shares its decode loop with the top-level entry
-# point check_message drives for its type -- with two exceptions: map-ENTRY bodies are dispatch
+# protobuf's serializer writes one canonical shape: fields in tag order, each repeated field in
+# its declared packing, no tag repeated for a singular field. With only that, the arena decoder's
+# in-order fast path would be the only path compared here, so every payload is also checked in a
+# shuffled variant that any protobuf parser must accept with the same meaning:
+#   - one singular scalar record duplicated, with a perturbed copy inserted before the original,
+#     so last-one-wins is tested with differing values
+#   - repeated scalar fields re-encoded packed <-> expanded (parsers accept either form whatever
+#     the declared packing)
+#   - the top-level records permuted, keeping the relative order within each field number, since
+#     that order carries meaning: repeated element order, and which duplicate wins
+# The oracle re-parses whatever bytes it gets, so it needs no change. Mutating the top level
+# covers nested messages too, because a nested message shares its decode loop with the top-level
+# entry point check_message drives for its type. Two exceptions: map-entry bodies are dispatch
 # loops of their own, inlined into the parent's decoder, so value-before-key, duplicated keys and
-# absent halves stay with the fuzzers; and imported types that are no corpus schema of their own
-# (usewkt.proto's well-known types) are never driven as a top level, so their loops see only
-# canonical bytes. Also left to the fuzzers: duplicated string/bytes records, cross-member oneof
-# duplicates, and non-minimal varints.
+# absent halves are left to the fuzzers; and imported types that aren't test schemas themselves
+# (usewkt.proto's well-known types) never run as a top level, so their loops see only canonical
+# bytes. Also left to the fuzzers: duplicated string and bytes records, duplicates across oneof
+# members, and non-minimal varints.
 #
-# Two duplications are excluded because they would MANUFACTURE a documented decode divergence
-# (docs/semantics.md), not add coverage -- the mutation must not produce records whose meaning
-# the two sides define differently, even where the duplicate loses. Enum records: an unknown
-# number in a closed enum becomes an unknown field in protobuf, while RapidProto treats every
-# enum as open. Singular sub-message records: protobuf merges the duplicates, RapidProto rejects
-# them. (Packed<->expanded re-encoding preserves every element byte-for-byte, so enums do take
-# part in that.)
+# Two duplications are excluded because they would produce a documented divergence
+# (docs/semantics.md) rather than coverage, even where the duplicate loses: enum records, since an
+# unknown number in a closed enum becomes an unknown field in protobuf while RapidProto treats
+# every enum as open; and singular sub-message records, which protobuf merges and RapidProto
+# rejects. Packed <-> expanded re-encoding keeps every element byte for byte, so enums do take
+# part in that.
 
 
 def _read_varint(buf: bytes, pos: int) -> tuple[int, int]:
@@ -440,12 +435,12 @@ def shuffle_wire(encoded: bytes, descriptor, rng: random.Random) -> bytes:
     return b"".join(raw for _, _, raw in _permute_records(records, rng))
 
 
-# ── canonical forms ──────────────────────────────────────────────────────────────────────────────
+# Canonical forms
 
 
 def canon_float(value: float, is32: bool):
-    """A float as something comparable. Non-finite values become the same strings the dumper emits;
-    finite ones become their BIT PATTERN, so -0.0 and 0.0 stay distinct."""
+    """A float as something comparable. Non-finite values become the strings the dumper prints;
+    finite ones become their bit pattern, so -0.0 and 0.0 stay distinct."""
     if math.isnan(value):
         return "NaN"
     if math.isinf(value):
@@ -465,9 +460,9 @@ def map_key_text(key) -> str:
 def canon_protobuf(message):
     """Canonical form of a protobuf message, keyed by field name.
 
-    Built from ListFields(), which yields exactly the fields protobuf considers PRESENT -- the same
-    rule the dumper prints by (implicit-presence defaults and empty repeated/maps omitted, an
-    explicitly-set default kept)."""
+    Built from ListFields(), which yields the fields protobuf considers present: the same rule the
+    dumper prints by (implicit-presence defaults and empty repeated fields and maps left out, an
+    explicitly set default kept)."""
     from google.protobuf.descriptor import FieldDescriptor as FD
 
     out = {}
@@ -505,12 +500,12 @@ def canon_protobuf(message):
 
 
 def canon_dump_scalar(value, field, enum_texts, enum_as_number=False):
-    """One dumped scalar in canonical form. Numbers arrive as their raw JSON TEXT (see parse_dump),
-    which is what keeps `-0` a negative zero and a 64-bit value exact.
+    """One dumped scalar in canonical form. Numbers arrive as their raw JSON text (see parse_dump),
+    which keeps `-0` a negative zero and a 64-bit value exact.
 
-    `enum_as_number`: the Rust dumper emits an enum as its bare `i32` (serde serialize_i32), matching
-    how the oracle (`canon_protobuf`) reduces enums, so no rendered-name sidecar is needed. The C++
-    dumper prints the enumerator text, mapped back through `enum_texts`."""
+    `enum_as_number`: the Rust dumper emits an enum as its bare `i32` (serde serialize_i32),
+    matching how the oracle (`canon_protobuf`) reduces enums, so no rendered-name sidecar is needed.
+    The C++ dumper prints the enumerator text, mapped back through `enum_texts`."""
     from google.protobuf.descriptor import FieldDescriptor as FD
 
     if is_message(field):
@@ -558,9 +553,9 @@ def canon_dump(node, descriptor, enum_texts, enum_as_number=False):
 def parse_dump(line: str):
     """Parse one dumped message, keeping every number as its raw text.
 
-    Python's JSON reader would turn `-0` into the integer 0 -- dropping a sign the decoder is being
-    tested on -- and would render a large uint64 as a float. Holding the lexeme defers both
-    decisions to canon_dump_scalar, which knows the field's type."""
+    Python's JSON reader would turn `-0` into the integer 0, dropping a sign the decoder is being
+    tested on, and would read a large uint64 as a float. Keeping the text leaves both decisions to
+    canon_dump_scalar, which knows the field's type."""
     return json.loads(line, parse_float=str, parse_int=str)
 
 
@@ -579,13 +574,13 @@ def enum_number(text: str, enum_type, enum_texts) -> int:
     raise AssertionError("enum %s has no value rendering as %r" % (enum_type.full_name, text))
 
 
-# ── per-schema driver ────────────────────────────────────────────────────────────────────────────
+# Per-schema driver
 
 
 def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
-    # surrogateescape, not strict: a decoder bug can produce a dump that is not valid UTF-8 (a
-    # truncated string, say). That must surface as a field difference, not as a codec traceback that
-    # aborts the sweep before the remaining schemas run.
+    # surrogateescape, not strict: a decoder bug can produce a dump that isn't valid UTF-8 (a
+    # truncated string, say), which must show as a field difference rather than as a codec
+    # traceback that stops the run before the remaining schemas.
     return subprocess.run(command, capture_output=True, text=True, errors="surrogateescape",
                           **kwargs)
 
@@ -665,7 +660,8 @@ def rust_link_args(cargo_json: str) -> list[str]:
                 f for f in message["filenames"] if f.endswith((".rlib", ".rmeta"))]
     missing = [name for name, files in externs.items() if not files]
     if missing:
-        raise SystemExit("differential: cargo reported no library for %s" % ", ".join(missing))
+        raise SystemExit("differential: error: cargo reported no library for %s"
+                         % ", ".join(missing))
     args = []
     for name, files in externs.items():
         for f in files:
@@ -676,9 +672,9 @@ def rust_link_args(cargo_json: str) -> list[str]:
 
 
 def build_rust_harness(work: Path, meta: dict, tools: dict) -> Path | None:
-    """Assemble a Rust harness from meta["rust"] (one inline decode+serialize arm per FQN) and
-    rustc-compile it against the prebuilt rlibs. Mirrors the C++ harness build; returns the binary,
-    or None when there is nothing to decode."""
+    """Assemble a Rust harness from meta["rust"] (one inline decode-and-serialize arm per FQN) and
+    compile it with rustc against the prebuilt rlibs, like the C++ harness build. Returns the
+    binary, or None when there is nothing to decode."""
     schema_rs = work / "schema.rs"
     rust_paths = meta.get("rust") or {}
     if not schema_rs.is_file() or not rust_paths:
@@ -703,7 +699,7 @@ def build_rust_harness(work: Path, meta: dict, tools: dict) -> Path | None:
 
 
 def build_schema(schema: Path, work: Path, tools: dict, cxx: str):
-    """Generate + compile everything one schema needs. Returns (harness, rust_harness, pool, meta)."""
+    """Generate and compile what one schema needs. Returns (harness, rust_harness, pool, meta)."""
     from google.protobuf import descriptor_pb2, descriptor_pool
 
     include = str(schema.parent)
@@ -721,18 +717,11 @@ def build_schema(schema: Path, work: Path, tools: dict, cxx: str):
     for file_proto in file_set.file:
         pool.Add(file_proto)
 
-    # A schema whose package starts with `main` generates `namespace main`, and C++ forbids a
-    # namespace and a function of the same name in one scope -- so no program with an `int main()`
-    # can include that header, this harness included. An inherent conflict, not a decode question.
-    entry_package = next((f.package for f in file_set.file if f.name == schema.name), "")
-    if entry_package.split(".")[0] == "main":
-        raise Skip("package `main` cannot coexist with a program's int main()")
-
     generated = run([str(tools["rapidprotoc"]), "--arena", "--dump", f"-I{include}",
                      "--out-dir", str(work), str(schema)])
     if generated.returncode != 0:
-        # NOT a Skip: protoc accepted this schema, so our own front-end rejecting it is a
-        # regression that would otherwise leave coverage silently, one reassuring line at a time.
+        # Not a Skip: protoc accepted this schema, so our schema reader rejecting it is a
+        # regression, which as a skip would drop coverage one quiet line at a time.
         raise HarnessError("rapidprotoc rejects a protoc-valid schema: %s"
                            % first_error(generated.stderr))
 
@@ -751,13 +740,13 @@ def build_schema(schema: Path, work: Path, tools: dict, cxx: str):
 
     harness = work / "harness"
     # Only the out-dir on the include path: rapidprotoc copies the runtime headers there, so what
-    # gets compiled is exactly the self-contained output a consumer receives. Adding the repo's
-    # own include/ as well would put the same header behind two paths, which `#pragma once` cannot
-    # collapse -- every runtime type would be defined twice.
+    # is compiled is the self-contained output a user gets. The repo's include/ as well would put
+    # each runtime header behind two paths, which `#pragma once` can't collapse, so every runtime
+    # type would be defined twice.
     compiled = run([cxx, "-std=c++17", "-O0", "-I", str(work),
                     str(harness_source), "-o", str(harness)])
     if compiled.returncode != 0:
-        raise HarnessError("harness does not compile:\n%s" % compiled.stderr[:2000])
+        raise HarnessError("C++ harness does not compile:\n%s" % compiled.stderr[:2000])
 
     rust_harness = build_rust_harness(work, meta, tools) if "rustc" in tools else None
     return harness, rust_harness, pool, meta
@@ -771,9 +760,9 @@ def compare_arm(arm: str, harness: Path, descriptor, payload_file: Path, expecte
     if result.returncode != 0:
         return [("tool", "%s [%s]: harness failed: %s"
                  % (descriptor.full_name, arm, result.stderr.strip()))]
-    # Split on "\n" only (one println'd dump per payload), NOT splitlines(): a decoded string field
-    # could contain a Unicode line separator (U+0085/U+2028/U+2029) that the dumpers don't escape,
-    # and splitlines() would break on it, mis-aligning dumps against payloads.
+    # Split on "\n" only (one printed dump per payload) rather than splitlines(): a decoded string
+    # field can contain a Unicode line separator (U+0085, U+2028, U+2029) that the dumpers don't
+    # escape, and splitlines() would break on it, misaligning dumps and payloads.
     lines = result.stdout.split("\n")
     if lines and lines[-1] == "":
         lines.pop()  # the trailing newline after the last dump
@@ -805,10 +794,10 @@ def check_message(harness: Path, rust_harness: Path | None, work: Path, factory,
                   count: int, rng: random.Random, seed_dir: Path | None = None) -> MessageResult:
     """Round-trip `count` random messages of one type.
 
-    Returns (failures, shuffled_count, rust_compared). Each failure is a (category, text) pair -- the category is
-    assigned HERE, where the failure is produced, so the summary's tool-vs-mismatch split cannot
-    silently misclassify when a message is reworded. shuffled_count feeds the anti-vacuity floor:
-    a mutator that stopped mutating must not leave the sweep quietly canonical-only."""
+    Returns a MessageResult. Each failure is a (category, text) pair, with the category assigned
+    here, where the failure is produced, so the summary's tool-vs-mismatch split can't misfile a
+    reworded message. The shuffled count feeds the anti-vacuity floor: a mutator that stopped
+    mutating must not leave the run canonical-only without notice."""
     message_class = factory.GetPrototype(descriptor)
     payload_file = work / "payloads.bin"
     blob = bytearray()
@@ -822,10 +811,10 @@ def check_message(harness: Path, rust_harness: Path | None, work: Path, factory,
         except Exception as error:  # noqa: BLE001 - report and move on
             return MessageResult([("tool", "%s: protobuf could not serialize a generated message: %s"
                                    % (descriptor.full_name, error))], shuffled_count, 0)
-        # A payload the wire shuffler can change is decoded twice: as serialized, and shuffled
-        # (see the mutation section above) -- otherwise the canonical shape is the only one whose
-        # VALUES are ever compared. Single-record payloads often shuffle to themselves; decoding
-        # identical bytes twice proves nothing, so those variants are dropped.
+        # A payload the wire shuffler can change is decoded twice, as serialized and shuffled (see
+        # the mutation section above); otherwise the canonical shape is the only one whose values
+        # are compared. Single-record payloads often shuffle to themselves, and decoding identical
+        # bytes twice proves nothing, so those variants are dropped.
         try:
             shuffled = shuffle_wire(encoded, descriptor, rng) if encoded else encoded
         except Exception as error:  # noqa: BLE001 - a crashed wire mutator must not kill the sweep
@@ -838,32 +827,32 @@ def check_message(harness: Path, rust_harness: Path | None, work: Path, factory,
             shuffled_count += 1
         for label, payload in variants:
             blob += struct.pack("<I", len(payload)) + payload
-            # The oracle is protobuf's own DECODE of these bytes, not the message we filled in:
-            # both sides then answer the same question, a protobuf round-trip disagreement cannot
-            # pass for agreement -- and the mutator gets no say in what its shuffle "should" mean.
+            # The oracle is protobuf's own decode of these bytes, not the message we filled in:
+            # both sides answer the same question, a protobuf round-trip disagreement can't pass
+            # for agreement, and the mutator has no say in what its shuffle should mean.
             try:
                 expected.append((message_class.FromString(payload), payload, label))
             except Exception as error:  # noqa: BLE001 - a broken mutator must name itself
                 if label == "serialized":
                     raise  # protobuf rejecting its own serializer's bytes is not ours to classify
-                return MessageResult([("tool", "%s: protobuf rejected a shuffled payload -- the wire "
-                                       "mutator broke framing: %s\n    payload: %s"
+                return MessageResult([("tool", "%s: protobuf rejects a shuffled payload, so the "
+                                       "wire mutator broke its framing: %s\n    payload: %s"
                                        % (descriptor.full_name, error, payload.hex()))],
                                      shuffled_count, 0)
     payload_file.write_bytes(bytes(blob))
     if seed_dir is not None:
-        # One file per payload, for use as a fuzzer seed corpus (see check.sh's fuzz smoke). These
-        # are valid messages over real schemas -- the shuffled variants included, so non-canonical
-        # shapes seed the fuzzers too -- which is what a mutation-based fuzzer needs to reach
-        # decoder arms it would otherwise take a very long time to stumble into.
+        # One file per payload, as a fuzzer seed corpus (see the deep tier's fuzz smoke in
+        # check.sh). These are valid messages over real schemas, the shuffled variants included so
+        # that non-canonical shapes seed the fuzzers too: what a mutation-based fuzzer needs to
+        # reach decoder paths it would take a long time to stumble into.
         for index, (_, encoded, _) in enumerate(expected):
             (seed_dir / f"{descriptor.full_name}.{index}.bin").write_bytes(encoded)
 
     failures = compare_arm("C++", harness, descriptor, payload_file, expected, meta, False)
-    # Same payloads, same oracle, through the Rust decoder -- but only for a type the Rust generator
-    # names (meta["rust"]); a few AST messages with no Rust type (e.g. a group body) are C++-only.
-    # rust_compared counts the Rust-arm comparisons, so the run can prove the arm was not silently
-    # skipped (the anti-vacuity guard in main, mirroring the mutator check).
+    # The same payloads and oracle through the Rust decoder, but only for a type the Rust generator
+    # names (meta["rust"]); a few messages with no Rust type (a group body, say) are C++ only.
+    # rust_compared counts the Rust comparisons, so main can show that the Rust arm ran (as the
+    # mutator check does for the shuffler).
     rust_compared = 0
     if rust_harness is not None and ("." + descriptor.full_name) in meta.get("rust", {}):
         failures += compare_arm("Rust", rust_harness, descriptor, payload_file, expected, meta, True)
@@ -893,9 +882,9 @@ def describe_difference(wanted, got, path: str = "") -> str:
 
 def check_schema(schema: Path, tools: dict, cxx: str, seed: int, messages: int,
                  seed_dir: Path | None) -> SchemaResult:
-    """One schema end to end: (messages checked, skip reason or None, (category, text) failures,
-    shuffled-variant count, Rust-arm comparison count). A "build" failure aborts the whole schema --
-    that categorization is what lets main() subtract exactly those from the schema count.
+    """One schema end to end, as a SchemaResult: (messages checked, skip reason or None,
+    (category, text) failures, shuffled-variant count, Rust comparison count). A "build" failure
+    aborts the whole schema, and that category lets main() subtract those from the schema count.
 
     Runs in a worker process, so every argument is picklable and nothing is shared but `seed_dir`
     (whose files are named after the message FQN, unique across schemas).
@@ -932,27 +921,31 @@ def check_schema(schema: Path, tools: dict, cxx: str, seed: int, messages: int,
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--schema", type=Path, action="append",
-                        help="a schema to check (repeatable; default: every tests/corpus/*.proto)")
-    parser.add_argument("--messages", type=int, default=DEFAULT_MESSAGES,
+    parser.add_argument("--schema", type=Path, action="append", metavar="<file>",
+                        help="a schema to check (repeatable; default: every .proto under "
+                             "tests/corpus/)")
+    parser.add_argument("--messages", type=int, default=DEFAULT_MESSAGES, metavar="<n>",
                         help=f"random messages per message type (default: {DEFAULT_MESSAGES})")
-    parser.add_argument("--seed", type=int, default=0, help="RNG seed (default: 0)")
-    parser.add_argument("--build-dir", type=Path, default=DEFAULT_BUILD_DIR,
-                        help="where rapidprotoc and rapidproto_diffgen were built")
-    parser.add_argument("--cxx", default="g++", help="compiler for the generated harness")
-    parser.add_argument("--write-seeds", type=Path, default=None, metavar="DIR",
-                        help="also write every generated payload into DIR, as a fuzzer seed corpus")
+    parser.add_argument("--seed", type=int, default=0, metavar="<n>",
+                        help="RNG seed (default: 0)")
+    parser.add_argument("--build-dir", type=Path, default=DEFAULT_BUILD_DIR, metavar="<dir>",
+                        help="where rapidprotoc and rapidproto_diffgen were built "
+                             "(default: build/gcc)")
+    parser.add_argument("--cxx", default="g++", metavar="<compiler>",
+                        help="compiler for the generated harness (default: g++)")
+    parser.add_argument("--write-seeds", type=Path, default=None, metavar="<dir>",
+                        help="also write every payload to <dir>, as a fuzzer seed corpus")
     parser.add_argument("--verbose", action="store_true", help="name every schema and skip reason")
-    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4,
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4, metavar="<n>",
                         help="schemas to check in parallel (default: CPU count)")
     args = parser.parse_args()
 
-    # A zero or negative count/parallelism is a run that reports success having compared nothing
-    # (bench.py refuses the same shape for --repeat).
+    # A zero or negative count or parallelism is a run that reports success having compared
+    # nothing (bench.py refuses --repeat 0 the same way).
     if args.messages < 1:
-        raise SystemExit("--messages must be >= 1")
+        raise SystemExit("differential: error: --messages must be at least 1")
     if args.jobs < 1:
-        raise SystemExit("--jobs must be >= 1")
+        raise SystemExit("differential: error: --jobs must be at least 1")
 
     try:
         import google.protobuf.message_factory  # noqa: F401  (presence check; workers re-import)
@@ -960,15 +953,17 @@ def main() -> int:
         print("differential: protobuf Python bindings not installed; skipping")
         return SKIP_RC
 
-    # An explicit --build-dir that holds no tools is a typo, not a reason to report success; the
-    # DEFAULT one being unbuilt is the legitimate skip (nobody must build to run an unrelated stage).
+    # An explicit --build-dir that holds no tools is a typo, not a reason to report success; an
+    # unbuilt default one is the legitimate skip (nobody should have to build to run an unrelated
+    # stage).
     tools = {"rapidprotoc": args.build_dir / "rapidprotoc",
              "diffgen": args.build_dir / "rapidproto_diffgen"}
     explicit_build_dir = args.build_dir != DEFAULT_BUILD_DIR
     for path in tools.values():
         if not path.is_file():
             if explicit_build_dir:
-                raise SystemExit(f"--build-dir {args.build_dir}: {path.name} is not built there")
+                raise SystemExit(f"differential: error: --build-dir {args.build_dir}: {path.name} "
+                                 f"isn't built there")
             print(f"differential: {path} not built; skipping")
             return SKIP_RC
     protoc = shutil.which("protoc")
@@ -978,17 +973,17 @@ def main() -> int:
     tools["protoc"] = Path(protoc)
 
     # Optional Rust arm: decode every payload with the Rust decoder too, against the same oracle.
-    # Needs rustc + cargo + the Rust workspace; auto-disables otherwise (the C++ arm still runs). The
-    # rlibs (serde on) are prebuilt ONCE here, so each schema's harness is a single rustc compile --
-    # the Rust analog of the C++ arm's per-schema g++. The note is printed (not silent): the arm not
-    # running is exactly the kind of quiet coverage loss this file guards against.
+    # It needs rustc, cargo and the Rust workspace, and is skipped otherwise (the C++ arm still
+    # runs). The rlibs (serde on) are built once here, so each schema's harness is one rustc
+    # compile, as the C++ arm's is one g++ run. The skip is printed, since a missing arm is lost
+    # coverage.
     rust_dir = REPO / "rust"
     rustc = shutil.which("rustc")
     cargo = shutil.which("cargo")
     if rustc and cargo and (rust_dir / "Cargo.toml").is_file():
-        # ONE invocation so feature unification builds a single serde both rlibs share -- else the
-        # harness links two serde_core versions and `Msg: Serialize` won't match `to_line`'s bound.
-        # The JSON lists where each library landed; the diagnostics still go to stderr as text.
+        # One invocation, so feature unification builds a single serde both rlibs share; otherwise
+        # the harness links two serde_core versions and `Msg: Serialize` won't match `to_line`'s
+        # bound. The JSON lists where each library landed; diagnostics still go to stderr as text.
         built = run([cargo, "build", "--manifest-path", str(rust_dir / "Cargo.toml"),
                      "-p", "rapidproto", "-p", "rapidproto-diff", "--features", "rapidproto/serde",
                      "--message-format=json-render-diagnostics"])
@@ -996,33 +991,33 @@ def main() -> int:
             tools["rustc"] = Path(rustc)
             tools["rust_link_args"] = rust_link_args(built.stdout)
         else:
-            # The toolchain IS present, so a prebuild failure is a real Rust-side regression (a broken
-            # serde impl / rapidproto-diff), not a reason to skip -- fail, don't quietly drop the arm.
-            raise SystemExit("differential: Rust toolchain present but prebuilding its rlibs failed "
-                             "(a regression, not a skip):\n" + built.stderr[-1500:])
+            # The toolchain is present, so a prebuild failure is a Rust-side regression (a broken
+            # serde impl or rapidproto-diff), not a reason to skip.
+            raise SystemExit("differential: error: cargo failed to build rapidproto and "
+                             "rapidproto-diff:\n" + built.stderr[-1500:])
     else:
-        print("differential: Rust arm disabled (rustc/cargo/rust workspace not all present); "
-              "the C++ arm still runs")
+        print("differential: skipping the Rust decoder (needs rustc, cargo and rust/Cargo.toml); "
+              "the C++ decoder still runs")
 
     seed_dir = args.write_seeds
     if seed_dir is not None:
         seed_dir.mkdir(parents=True, exist_ok=True)
-        # Clear what a previous run left: payloads are named by message and index, so a re-run with
-        # a smaller --messages would otherwise leave the higher-index files of the older, larger run
-        # sitting in the seed corpus, unexplained and never regenerated.
+        # Clear what a previous run left: payloads are named by message and index, so a rerun with
+        # a smaller --messages would otherwise leave the older run's higher-index files in the seed
+        # corpus.
         for stale in seed_dir.glob("*.bin"):
             stale.unlink()
 
-    # rglob: the cross-file fixtures live in tests/corpus/imports and tests/corpus/nsedge, and those
-    # are exactly the ones that exercise imported types.
+    # rglob: the cross-file fixtures live in tests/corpus/imports and tests/corpus/nsedge, and they
+    # are the ones that exercise imported types.
     schemas = args.schema or sorted(CORPUS.rglob("*.proto"))
     for schema in schemas:
         if not schema.is_file():
-            raise SystemExit(f"--schema {schema} does not exist")
-    # One worker per schema. Each compiles a harness and runs it, so the work is dominated by
-    # subprocesses rather than Python -- but the payload generation and field comparison ARE Python,
-    # so processes (not threads) to escape the GIL. map() yields in input order, which keeps the
-    # skip/failure lines identical run to run regardless of who finishes first.
+            raise SystemExit(f"differential: error: --schema {schema} doesn't exist")
+    # One worker per schema. Each compiles a harness and runs it, so subprocesses dominate, but
+    # payload generation and field comparison are Python, so processes rather than threads, to get
+    # past the GIL. map() yields in input order, which keeps the skip and failure lines the same
+    # from run to run.
     checked = 0
     shuffled = 0
     rust_compared = 0
@@ -1041,31 +1036,31 @@ def main() -> int:
             if args.verbose:
                 print(f"  {schema.name}: done")
 
-    # Skips are printed every run, not just under --verbose: they are how a schema silently leaves
-    # coverage, and the count drifting is the thing worth noticing.
+    # Skips print on every run, not only with --verbose: they are how a schema leaves coverage,
+    # and a change in their count is worth noticing.
     for reason in skipped:
         print("   skipped " + reason)
     for _, text in failures:
-        print(">> " + text)
-    # Tool failures are counted apart from mismatches: one means our tools broke, the other
-    # means a decode disagreed with protobuf, and reporting a tool failure as a "mismatch" sends
-    # the reader looking for a decode bug that is not there. "build" failures abort their whole
-    # schema (build_schema raises), so they alone subtract from the schema count; the other tool
-    # failures are per message type and leave the rest of their schema checked.
+        print("error: " + text)
+    # Tool failures are counted apart from mismatches: one means our tools broke, the other that a
+    # decode disagreed with protobuf, and calling a tool failure a mismatch sends the reader
+    # looking for a decode bug that isn't there. "build" failures abort their whole schema
+    # (build_schema raises), so only they subtract from the schema count; other tool failures are
+    # per message type and leave the rest of their schema checked.
     build_failures = sum(1 for category, _ in failures if category == "build")
     tool_failures = build_failures + sum(1 for category, _ in failures if category == "tool")
     mismatches = len(failures) - tool_failures
     # Anti-vacuity for the wire mutator: a shuffler that stopped producing distinct variants (a
-    # stale predicate, an early return) would silently drop every non-canonical shape from
-    # coverage while the summary stayed green. Scoped to the FULL corpus sweep (no --schema):
-    # there ~75% of payloads shuffle distinct, so zero is a broken mutator -- but a --schema run
-    # can name only fixtures with no scalar to duplicate, nothing packable and one-record
-    # messages (nsedge/xpkg is one), which are legitimately zero-shuffle, not breakage.
+    # stale predicate, an early return) would drop every non-canonical shape from coverage while
+    # the summary stayed green. Only for the full run (no --schema), where most payloads shuffle
+    # to something distinct, so zero means a broken mutator. A --schema run can name only
+    # fixtures with no scalar to duplicate, nothing packable and one-record messages (nsedge/xpkg
+    # is one), which legitimately shuffle nothing.
     mutator_dead = args.schema is None and checked > 0 and shuffled == 0
-    # Anti-vacuity for the Rust arm (mirrors the mutator check): with the Rust toolchain present, a
-    # full-corpus run that compared ZERO payloads through the Rust decoder means the arm silently did
-    # nothing -- an empty meta["rust"], an FQN-convention drift between diffgen and the gate -- a
-    # green-but-vacuous Rust pass. A --schema run is exempt, as the mutator check is.
+    # Anti-vacuity for the Rust arm, as for the mutator: with the Rust toolchain present, a full
+    # run that compared no payload through the Rust decoder means the arm did nothing (an empty
+    # meta["rust"], or diffgen and this script spelling FQNs differently). A --schema run is
+    # exempt, as for the mutator.
     rust_arm_dead = args.schema is None and "rustc" in tools and checked > 0 and rust_compared == 0
     print("differential: %d message types over %d schemas, %d payloads each (+%d wire-shuffled "
           "variants), %d mismatches "
@@ -1075,20 +1070,18 @@ def main() -> int:
                                       % (tool_failures, "" if tool_failures == 1 else "s")
                                       if tool_failures else ""))
     if "rustc" in tools:
-        print("differential: the Rust decoder arm compared %d payloads" % rust_compared)
+        print("differential: %d payloads compared through the Rust decoder" % rust_compared)
     if mutator_dead:
-        print(">> no payload in the whole run produced a distinct wire-shuffled variant: the "
-              "mutator is not mutating, so the non-canonical decode paths were not compared")
+        print("error: no payload produced a distinct wire-shuffled variant; the wire mutator is "
+              "broken")
         return 1
     if rust_arm_dead:
-        print(">> the Rust toolchain is present but nothing was compared through the Rust decoder: "
-              "the Rust arm ran nothing (empty meta[\"rust\"] or an FQN mismatch), so a green result "
-              "would not have checked the Rust decoder at all")
+        print("error: rustc is present, but no payload went through the Rust decoder")
+        print("note: check diffgen's \"rust\" map in meta.json against the message names")
         return 1
     if checked == 0:
         why = ("every schema hit a tool failure" if tool_failures else "every schema skipped")
-        print(">> nothing was checked: %s. Something upstream is broken -- a green result here "
-              "would mean only that the test ran, not that anything decoded." % why)
+        print("error: nothing was checked: %s" % why)
         return 1
     return 1 if failures else 0
 

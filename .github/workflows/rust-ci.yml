@@ -1,9 +1,9 @@
 # Rust CI runs beside the C++ one (ci.yml) on every push to main and every pull request. A C++
 # change can break the Rust side too, because the generator is C++ and rapidproto-build ships a copy
 # of its sources and a wasm build of it. Lint, tests and the ecosystem bench's tests run as parallel
-# jobs, beside a build at the minimum supported Rust version, the docs.rs build, the wasm-blob
-# staleness gate, both generators on macOS and Windows, Miri (arena provenance/borrows), and a
-# libFuzzer+ASan smoke over the arena decoder.
+# jobs, beside a build at the minimum supported Rust version, the docs.rs build, the check that the
+# committed wasm blob is current, both generators on macOS and Windows, Miri (arena provenance and
+# borrows), and a short libFuzzer and ASan run over the arena decoder.
 #
 # The `rapidproto` runtime crate's no-alloc tier is tested and linted on its own (`-p rapidproto`),
 # and also runs under Miri: in a workspace command that builds tests, rustgen-golden's
@@ -27,13 +27,13 @@ defaults:
     working-directory: rust
 
 jobs:
-  # `--all-features` covers the whole workspace, including rapidproto-build (both generator backends
-  # and its golden dogfooding gate, run through each), consumer-example (whose build.rs runs the
-  # generator end to end), osm-pbf-example (the OSM showcase + its golden fixture test) and rapidproto-diff (the
-  # differential Serializer). rapidproto-bench is linted and tested SEPARATELY at its DEFAULT
-  # features, NOT via the blanket `--all-features` runs: its off-by-default `google-upb` arm pulls
-  # Google's upb `protobuf` crate, which needs an exact-version protoc + a C toolchain this runner
-  # lacks, so `--all-features` would fail to build it.
+  # `--all-features` covers the workspace except rapidproto-bench: rapidproto with `serde`,
+  # rapidproto-build (both generator backends, and its golden check through each),
+  # consumer-example (whose build.rs runs the generator end to end), osm-pbf-example and its golden
+  # fixture test, rapidproto-diff (the differential test's Serializer) and the rustgen-golden
+  # crates. rapidproto-bench is linted and tested on its own at its default features: its optional
+  # `google-upb` arm pulls Google's upb `protobuf` crate, which needs an exact protoc version and a
+  # C toolchain this runner lacks.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -57,10 +57,10 @@ jobs:
         run: cargo clippy -p rapidproto --all-targets -- -D warnings
       - name: Clippy (no-alloc)
         run: cargo clippy -p rapidproto --all-targets --no-default-features -- -D warnings
-      # The no-alloc tier gets its own run because a link to an alloc-gated item breaks only there.
-      # rapidproto runs alone there, because rustgen-golden's dependency turns on its `serde`.
-      # Generated code allows warnings, so `-D warnings` misses its broken links. The link check over
-      # the goldens catches them.
+      # The no-alloc tier gets its own runs because a link to an alloc-gated item breaks only there.
+      # rapidproto is documented alone, so that rustgen-golden's dependency doesn't turn on its
+      # `serde`. Generated code allows warnings, and `-D warnings` misses its broken links.
+      # rustdoc_check.py finds them in the goldens' docs.
       - name: Docs
         env:
           RUSTDOCFLAGS: -D warnings
@@ -72,10 +72,11 @@ jobs:
           cargo doc -p rustgen-golden --no-deps --no-default-features
 
   docs-rs:
-    # The published crates as docs.rs gets them: packaged, so a file the package leaves out fails here
-    # instead of on docs.rs. The docs build on nightly from each crate's `[package.metadata.docs.rs]`,
-    # which gives rapidproto-build only the wasm generator. Its native generator is built from the
-    # package separately, alone: with both generators, a missing C++ file falls back to wasm unnoticed.
+    # The published crates as docs.rs gets them: packaged, so a file the package leaves out fails
+    # here instead of on docs.rs. The docs build on nightly from each crate's
+    # `[package.metadata.docs.rs]`, which gives rapidproto-build only the wasm generator. Its native
+    # generator is built from the package separately, alone: with both generators, a missing C++
+    # file falls back to wasm unnoticed.
     runs-on: ubuntu-latest
     env:
       RUSTDOCFLAGS: -D warnings
@@ -85,8 +86,8 @@ jobs:
       - uses: dtolnay/install@cargo-docs-rs
       - name: Package the crates
         run: cargo package -p rapidproto -p rapidproto-build --no-verify
-      # `-D warnings` lets links to `#[doc(hidden)]` items through, so the rendered links are checked
-      # too.
+      # `-D warnings` lets links to `#[doc(hidden)]` items through, so the rendered links are
+      # checked too.
       - name: Docs from the packages
         run: |
           for crate in rapidproto rapidproto-build; do
@@ -113,15 +114,15 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test
         run: cargo test --workspace --exclude rapidproto-bench --all-features
-      # Selected alone, so neither the generated code nor rapidproto has serde here. In a workspace
-      # command, rustgen-golden's dependency turns on `rapidproto/serde`.
+      # These two select one package each and build the generated code and rapidproto without serde.
+      # In a workspace command, rustgen-golden's dependency turns on `rapidproto/serde`.
       - name: Run the consumer example (build.rs -> generator -> decode)
         run: cargo run -p consumer-example
       - name: Test (rapidproto, default features, so without serde)
         run: cargo test -p rapidproto
       - name: Test (no-alloc)
-        # The test harness keeps std (crate is no_std only outside tests), while the `alloc`
-        # feature is off — so this exercises the arena's no-allocator / exhaustion path.
+        # The test harness keeps std (the crate is no_std only outside tests) while `alloc` is off,
+        # so this tests the arena without an allocator, including running out of memory.
         run: cargo test -p rapidproto --no-default-features
       # A plain build leaves dev-dependencies out, so the generated decoders build on the no-alloc
       # tier here too, including their serde Serialize impls.
@@ -141,7 +142,7 @@ jobs:
         run: CXX=false RAPIDPROTO_EXPECT_FALLBACK=1 cargo test -p rapidproto-build --test smoke
 
   bench:
-    # rapidproto-bench at its DEFAULT features (see above): its tests in debug, then in release.
+    # rapidproto-bench at its default features (see lint): its tests in debug, then in release.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -152,19 +153,18 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test the ecosystem bench (debug, default features)
         run: cargo test -p rapidproto-bench
-      # rapidproto-bench's quick-protobuf arm decodes `Big.reals` (repeated double) by borrowing the
-      # input as an unaligned `&[f64]` -- UB that the debug build's alignment check aborts on. Its
-      # `bigset` agreement test is therefore release-only (`#[cfg(not(debug_assertions))]`), so the
-      # step above skips it; this release step runs it (the UB-check is compiled out, correct on this
-      # x86 host).
+      # The step above skips the release-only `bigset` agreement test: quick-protobuf borrows
+      # `Big.reals` as an unaligned `&[f64]`, which a debug build's alignment check aborts on (see
+      # rapidproto-bench/tests/agreement.rs).
       - name: Test the ecosystem bench in release (exercises the release-only quick-protobuf arm)
         run: cargo test -p rapidproto-bench --release
 
   msrv:
-    # The `rust-version` both published crates inherit from the workspace: the runtime at both tiers,
-    # the generated code of every golden at both tiers (with its serde impls), the `rapidproto-rust`
-    # tool, and the consumer example, which decodes through generated code. Generated modules allow
-    # all lints, so clippy's `incompatible_msrv` cannot see them, and only this build checks them.
+    # The `rust-version` both published crates inherit from the workspace: the runtime at both
+    # tiers, the generated code of every golden at both tiers (with its serde impls), the
+    # `rapidproto-rust` tool, and the consumer example, which decodes through generated code.
+    # Generated modules allow all lints, which hides them from clippy's `incompatible_msrv`; only
+    # this build checks them.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -195,8 +195,9 @@ jobs:
         run: cargo run -p consumer-example
 
   native-generator:
-    # rapidproto-build's generators on macOS and Windows. First native only, so a C++ compile failure
-    # fails the job instead of falling back to the wasm generator. Then both, which must agree.
+    # rapidproto-build's generators on macOS and Windows. First native only, so a C++ compile
+    # failure fails the job instead of falling back to the wasm generator. Then both, which must
+    # agree.
     strategy:
       fail-fast: false
       matrix:
@@ -213,11 +214,9 @@ jobs:
         run: cargo test -p rapidproto-build --test smoke ${{ runner.os == 'Windows' && '--release' || '' }}
 
   wasm-blob:
-    # The rapidproto-build crate ships the generator committed in two forms: a wasm blob and a copy
-    # of its C++ sources (cpp/). This gate rebuilds both from the repository's sources with the
-    # pinned wasi-sdk and diffs them against the committed ones: a difference means the C++
-    # generator changed without them being regenerated. The blob build is byte-reproducible, so the
-    # diff is exact.
+    # rapidproto-build ships the generator committed in two forms, a wasm blob and a copy of its C++
+    # sources (cpp/). check-wasm.sh rebuilds both with the pinned wasi-sdk and compares them with
+    # the committed ones: a difference means the C++ generator changed without them being rebuilt.
     runs-on: ubuntu-latest
     env:
       WASI_SDK_VERSION: "34.0"
@@ -237,13 +236,11 @@ jobs:
         run: rust/rapidproto-build/wasm/check-wasm.sh
 
   fuzz:
-    # Never-crash / no-UB gate for the arena decoder: a libFuzzer + AddressSanitizer harness
-    # (rust/rustgen-golden/fuzz) that drives arbitrary bytes through six generated decoders whose
-    # arms differ most. cargo-fuzz needs nightly.
-    # `fuzz build` is the always-on compile gate (catches harness / generated-code bitrot); the short
-    # seeded run then actually exercises the decoders -- a crash saves the input and fails the job.
-    # It runs 30s, like each C++ target in the deep job (raise -max_total_time for a longer local
-    # run).
+    # libFuzzer with AddressSanitizer over the arena decoder: the harness in
+    # rust/rustgen-golden/fuzz drives arbitrary bytes through the six generated decoders that differ
+    # most. `fuzz build` checks that the harness and the generated code still compile; the run from
+    # the committed seeds then lasts 30 s, as each C++ target does in the deep job, and a crash
+    # saves the input and fails the job. cargo-fuzz needs nightly.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -252,10 +249,9 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
-      # Pin the gnu host target. cargo-fuzz defaults --target to the triple IT was built for, and the
-      # prebuilt binary install-action fetches is musl-static -- so without this it builds for
-      # x86_64-unknown-linux-musl, whose std isn't installed here and whose static libc is ASan-
-      # incompatible. gnu is the runner's installed host target (dynamic libc), so ASan links cleanly.
+      # The gnu target is pinned: cargo-fuzz defaults --target to the triple it was built for, and
+      # install-action's prebuilt binary is musl-static. The musl std isn't installed here, and its
+      # static libc doesn't work with ASan; gnu is the runner's host target, with a dynamic libc.
       - name: Build the fuzz target (ASan)
         working-directory: rust/rustgen-golden
         run: cargo +nightly fuzz build --target x86_64-unknown-linux-gnu fuzz_arena
@@ -276,7 +272,7 @@ jobs:
     # binary), which Miri's isolation forbids.
     runs-on: ubuntu-latest
     env:
-      # Actively enforce the arena's strict-provenance claim (it uses no int→ptr casts).
+      # Strict provenance: the arena never casts an integer to a pointer.
       MIRIFLAGS: -Zmiri-strict-provenance
     steps:
       - uses: actions/checkout@v4

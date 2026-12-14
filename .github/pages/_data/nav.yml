@@ -1,6 +1,6 @@
-# The sidebar, in the manual's reading order (mirrors docs/README.md's listing). Every rendered
-# page must appear here -- tests/site_check.py fails the build otherwise (its NAV_EXEMPT names
-# the two deliberate exceptions) -- so this list cannot silently drift from the staged set.
+# The sidebar, in the manual's reading order (the order of docs/README.md's list). Every rendered
+# page must be listed here, except the two in tests/site_check.py's NAV_EXEMPT; the site check
+# fails the build otherwise.
 - title: Overview
   url: /
 - title: The arena decoder

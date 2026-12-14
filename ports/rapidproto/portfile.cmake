@@ -1,7 +1,8 @@
-# rapidproto is a HOST code-generator tool plus the header-only runtime it emits; it has no
-# third-party dependencies. Consumers invoke rapidprotoc at build time via rapidproto_generate(), so
-# a cross-compiling consumer depends on this port with "host": true. Release-only: the runtime is
-# header-only and the tool is a standalone host binary, so a debug build buys nothing.
+# rapidproto is a code-generator tool that runs on the host, plus the header-only runtime it writes;
+# it has no third-party dependencies. Consumers run rapidprotoc at build time through
+# rapidproto_generate(), so a cross-compiling consumer depends on this port with "host": true.
+# Release only: the runtime is header-only and the tool is a standalone host binary, so a debug
+# build adds nothing.
 set(VCPKG_BUILD_TYPE release)
 
 vcpkg_from_github(

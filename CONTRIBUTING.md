@@ -90,11 +90,11 @@ RAPIDPROTO_GATE_STAGES='gcc tidy' ./check.sh
 RAPIDPROTO_GATE_SKIP='tidy' ./check.sh
 ```
 
-Separate keys with spaces. Setting both variables is an error. `corpus` and `differential` fail
-unless `build/gcc` is already built, so on a fresh tree, list `gcc` with them. Both can also skip
-without turning the gate red: `differential` when `protoc` or the protobuf bindings are missing,
-`corpus` when nothing has been fetched. The summary reports such a stage as "ran but self-skipped
-(missing tool or data)".
+Separate keys with spaces. Setting both variables is an error. `corpus` and `differential` build
+the binaries they need in `build/gcc`, so they also run without `gcc`. Both can skip without
+turning the gate red: `differential` when `protoc` or the protobuf bindings are missing,
+`corpus` when nothing has been fetched. The summary lists such a stage as "self-skipped (missing
+tool or data)".
 
 The default gate is one tier, a fixed set of checks. Given an argument, `check.sh` runs `fix` or
 one of three other tiers:
@@ -108,8 +108,8 @@ one of three other tiers:
 - `./check.sh deep` runs none of the default stages. It runs the test suite under ASan and UBSan,
   fails if the library's line coverage drops below 85% (`COV_FLOOR`), runs each
   [fuzzer](#fuzzing) for a short time and runs the checks over the fetched corpus. Last, it reruns
-  the [golden](#goldens) regeneration scripts and fails if anything under `tests/` changes. That
-  check is skipped while `tests/` has uncommitted changes.
+  the [golden](#goldens) regeneration scripts and fails if they change anything under `tests/` or
+  a Rust golden. That check is skipped while any of those has uncommitted changes.
 
 If your bash is older than 4.4 (macOS ships 3.2) or you lack the pinned compilers, run
 `tests/system_build_test.sh` instead. It builds the `default` preset, runs ctest on the unit suite
@@ -180,7 +180,8 @@ A golden is a committed file holding the exact output a test expects. If the cod
 differs from it by a single byte, the test fails. Most live in [`tests/golden/`](tests/golden/)
 and the other `tests/*_golden/` directories, which hold the analyzed AST, wire structure, each C++
 generator's output and the arena layout plan. The Rust generator's goldens are
-[`rust/rustgen-golden/goldens/`](rust/rustgen-golden/goldens/) and
+[`rust/rustgen-golden/goldens/`](rust/rustgen-golden/goldens/),
+[`rust/rustgen-golden/src/lib.rs`](rust/rustgen-golden/src/lib.rs) and
 [`rust/rapidproto/src/example/weather.rs`](rust/rapidproto/src/example/weather.rs).
 
 Don't edit a golden by hand. After a change that's meant to alter generated code or the AST or wire
@@ -271,10 +272,10 @@ lists the other flags and what the test can't cover. The script takes `rapidprot
 `rapidproto_diffgen` generates each schema's harness, and a new test schema needs no extra code to
 be covered.
 
-A schema is skipped when protoc rejects it, when its package is `main` or starts with `main.`, or
-when it has no messages. Skip reasons print on every run, and `--verbose` also names each schema.
-The test fails when a field decodes differently, when `rapidprotoc` rejects a schema protoc
-accepted, when `rapidproto_diffgen` fails, or when a harness doesn't compile.
+A schema is skipped when protoc rejects it or when it has no messages. Skip reasons print on every
+run, and `--verbose` also names each schema. The test fails when a field decodes differently, when
+`rapidprotoc` rejects a schema protoc accepted, when `rapidproto_diffgen` fails, or when a harness
+doesn't compile.
 
 ## Fuzzing
 
@@ -339,7 +340,7 @@ benchmarks, leaves a partial corpus.
 `./check.sh deep` runs the sweep. To run it alone, as CI's corpus job does:
 
 ```sh
-RAPIDPROTO_GATE_STAGES='gcc corpus' ./check.sh
+RAPIDPROTO_GATE_STAGES='corpus' ./check.sh
 ```
 
 The sweep runs every fetched schema through `rapidprotoc` to generated arena, streaming and dump

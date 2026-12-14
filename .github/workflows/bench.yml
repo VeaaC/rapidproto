@@ -1,13 +1,9 @@
-# On-demand benchmark snapshot -- NOT a gate. GitHub-hosted runners are shared, frequency-uncontrolled
-# VMs, so the GB/s numbers are a ROUGH sanity signal (are we beating protoc/protozero, did a change
-# swing things a lot), not the pinned-P-core measurement tests/bench.py's methodology needs -- treat a
-# CI number as +/- tens of percent. Its value is (1) seeing arm64 numbers you have no other way to get,
-# and (2) a quick before/after eyeball. "NOT a gate" is about the NUMBERS; correctness still fails the
-# job: every scenario cross-checks its arms' decode checksums (against protoc/protozero where they have
-# an arm, RapidProto against RapidProto where they don't), both bench mains exit nonzero on a mismatch,
-# and this job propagates that -- so a red run flags an arm64 correctness divergence as a bonus.
-# Trigger it by hand from the Actions tab; results upload as artifacts (per arch x compiler) and a
-# compact summary prints to the log.
+# An on-demand benchmark snapshot, started by hand from the Actions tab. Its numbers fail nothing:
+# GitHub's shared runners don't hold a steady clock speed, so treat a result as plus or minus tens
+# of percent. They are a rough check against protobuf and protozero, a before-and-after look, and
+# the only way to get arm64 numbers. Correctness does fail the job: every scenario compares its
+# arms' decode checksums, and both bench programs exit non-zero on a mismatch. Results upload as
+# artifacts per arch and compiler, and a summary table prints to the log.
 name: Benchmark (on-demand)
 
 on:
@@ -36,21 +32,17 @@ jobs:
           mkdir -p bench-out
           tag='${{ matrix.arch }}-${{ matrix.cc }}'
           out="bench-out/bench.$tag.ndjson"
-          # bench.py builds both bench binaries, pins them (taskset -c 0), runs each ONCE
-          # (--repeat 1: this snapshot is never diffed, so repeats would only cost wall time), tags
-          # every record with its decoder (arena|stream), and merges to one snapshot. A shared runner
-          # spins to a steady frequency but still can't be trusted for tight deltas -- read as rough.
-          # No `|| true`, no empty-output exit 0: a bench build failure, a crashed binary, or a
-          # checksum mismatch (the binaries exit nonzero; bench.py's check_output propagates it)
-          # must turn this job red, or the header's correctness claim is a lie.
-          # --compile on the gcc legs only: the sweep is opt-in, and it always measures BOTH
-          # pinned compilers, so per arch it lands with the gcc leg once rather than twice.
+          # bench.py builds both bench programs, pins them to core 0 (taskset), runs each once
+          # (the snapshot is never compared, so repeats would only cost time), tags each record
+          # with its decoder (arena or stream) and merges them into one snapshot. A failed build,
+          # a crash or a checksum mismatch fails the job: the programs exit non-zero, and
+          # bench.py's check_output passes that on.
+          # --compile only with gcc: the compile-cost sweep measures both pinned compilers anyway,
+          # so it runs once per arch.
           python3 tests/bench.py run --repeat 1 --build-dir build/bench --core 0 --out "$out" \
             ${{ matrix.cc == 'gcc' && '--compile' || '' }}
-          [ -s "$out" ] || { echo "no benchmark output produced"; exit 1; }
-          # bench.py's own renderer, not a hand-rolled summary: the inline script this replaces
-          # hardcoded seven scenario labels while varint_dists() emits fifteen -- fx3..fx10 and
-          # mix13out were silently absent from every CI summary, with nothing linking the lists.
+          [ -s "$out" ] || { echo "::error::bench.py wrote nothing to $out"; exit 1; }
+          # bench.py's own table, so every scenario in the snapshot is listed.
           echo "=== $tag (informational, noisy CI) ==="
           python3 tests/bench.py table "$out"
       - uses: actions/upload-artifact@v4
