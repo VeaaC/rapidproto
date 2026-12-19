@@ -13,8 +13,8 @@ rust-version = "1.91"
 # rapidproto-build's tests run the wasm generator in wasmi, which takes minutes for the goldens
 # when unoptimized, so this workspace's debug builds optimize the interpreter. Cargo reads profiles
 # only from the root manifest of the workspace being built, so a user's own workspace is
-# unaffected. On x86_64 Windows that mix of an optimized wasmi and an unoptimized embedder needs
-# wasmi 2.0.6 or later (https://github.com/wasmi-labs/wasmi/issues/2061).
+# unaffected. On x86_64 Windows, an optimized wasmi with an unoptimized embedder crashes before
+# wasmi 2.0.6 (https://github.com/wasmi-labs/wasmi/issues/2061).
 [profile.dev.package.wasmi]
 opt-level = 3
 [profile.dev.package.wasmi_core]
