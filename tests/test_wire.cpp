@@ -45,7 +45,7 @@ T must(const std::optional<T>& opt) {
     return *opt;
 }
 
-// Compares bit patterns, which avoids -Wfloat-equal and is right for exactly representable values.
+// Compares bit patterns, which avoids -Wfloat-equal.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): commutative comparison
 bool bits_equal_float(float a, float b) noexcept {
     std::uint32_t x = 0;

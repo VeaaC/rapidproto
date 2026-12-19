@@ -1,5 +1,5 @@
 // Multi-component package and nested messages: the namespace a dumper must qualify against is
-// `com::example::deep`, not the enclosing class of a nested type.
+// `rp::arena::com::example::deep`, not the enclosing class of a nested type.
 syntax = "proto3";
 package com.example.deep;
 

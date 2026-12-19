@@ -147,13 +147,13 @@ TEST_CASE("arena: size overflow on untrusted counts/sizes is rejected, not wrapp
 }
 
 TEST_CASE("arena: a capacity limit fails allocation (the OOM path)", "[arena]") {
-    // A cap below the first chunk makes every grow fail, so each allocator returns null.
+    // A capacity limit below the first chunk fails every grow, so each allocator returns null.
     Arena arena;
     arena.set_capacity_limit(64);
     CHECK(arena.allocate(128, 8) == nullptr);
     CHECK(arena.create<int>(42) == nullptr);
     CHECK(arena.allocate_array<int>(100) == nullptr);
-    CHECK(arena.bytes_reserved() == 0);  // the cap blocked every reservation
+    CHECK(arena.bytes_reserved() == 0);  // the limit blocked every reservation
 }
 
 TEST_CASE("arena: a capacity limit admits small allocations but fails an oversized one",
@@ -163,7 +163,7 @@ TEST_CASE("arena: a capacity limit admits small allocations but fails an oversiz
     auto* ok = arena.create<int>(7);  // fits in the first chunk
     REQUIRE(ok != nullptr);
     CHECK(*ok == 7);
-    CHECK(arena.allocate(200000, 1) == nullptr);  // a chunk past the cap fails as OOM
+    CHECK(arena.allocate(200000, 1) == nullptr);  // a chunk past the limit fails as OOM
     CHECK(*ok == 7);  // the failed grow left the earlier allocation intact
 }
 

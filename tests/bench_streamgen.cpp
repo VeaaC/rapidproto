@@ -13,7 +13,7 @@
 //              we do. The groups and records scenarios have no protozero arm.
 // bench_harness.hpp does the measuring. Every arm must agree on a checksum, which checks
 // correctness and keeps the loops from being optimized away; a mismatch makes the program exit
-// non-zero. docs/running-benchmarks.md says how to run it.
+// non-zero. For how to run it, see docs/running-benchmarks.md.
 
 #include <algorithm>
 #include <cstdint>
@@ -29,7 +29,7 @@
 #include "bench_harness.hpp"    // rpbench: the measurement harness (shared with the arena bench)
 #include "bench_payloads.hpp"   // the shared payload directory (RAPIDPROTO_BENCH_DIR / _DUMP_DIR)
 #include "bench_records.hpp"
-#include "bench_varint.hpp"      // repeated-varint sweep builders (shared with the arena bench)
+#include "bench_varint.hpp"      // wire writers and the repeated-varint sweep (both benches)
 #include "proto2.rp.stream.hpp"  // generated p2::*; -Itests/streamgen_golden (pulls runtime.hpp)
 #include "rapidproto/runtime.hpp"
 
@@ -186,7 +186,7 @@ std::string make_skip_heavy() {
     for (int i = 0; i < kN; ++i) {
         put_tag(buf, 1, 0);
         put_varint(buf, static_cast<std::uint64_t>(i));
-        put_tag(buf, 11, 0);  // field 11 (bool), no callback so it gets skipped
+        put_tag(buf, 11, 0);  // field 11 (bool), no handler, so it's skipped
         put_varint(buf, static_cast<std::uint64_t>(i) & 1U);
     }
     return buf;
@@ -990,7 +990,8 @@ int scenario_mixed() {
 
 // Multi-byte tags
 //
-// Field 18 (expanded_nums) has a 2-byte tag (0x90 0x01), as fields 16 to 2047 do. In every other
+// Field 18 (expanded_nums) has a 2-byte tag (0x90 0x01), as fields 16 to 2047 do. The records
+// scenarios mix 2-byte tags (fields 16 to 20 of each record) in with 1-byte ones; in every other
 // scenario a per-value tag is 1 byte.
 int scenario_multibyte_tag() {
     const std::string buf = load_payload("multibyte-tag");
@@ -1056,7 +1057,7 @@ int scenario_multibyte_tag() {
 // Nested sub-messages
 //
 // Container { repeated Nested items = 5; Nested { int32 x = 1; } }: the streaming path that reads
-// a LEN payload, constructs the sub-message's decoder and recurses.
+// a length-delimited payload, constructs the sub-message's decoder and recurses.
 int scenario_nested() {
     const std::string buf = load_payload("nested-msg");
     const Arm arms[] = {
@@ -1231,7 +1232,7 @@ int scenario_groups() {
 // Sparse skip
 //
 // Each record has one handled field (i32) and three unhandled fields of different wire types
-// (varint, fixed64, len), so the skip dispatch over wire types is hot.
+// (varint, fixed64, length-delimited), so the skip dispatch over wire types is hot.
 int scenario_sparse() {
     const std::string buf = load_payload("sparse-skip");
     const Arm arms[] = {

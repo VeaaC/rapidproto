@@ -3,21 +3,22 @@
 #pragma once
 
 // Measurement harness shared by the standalone decode benchmarks (rapidproto_bench and
-// rapidproto_arena_bench). It's header-only, so each bench links its own copy. An arm is a nullary
+// rapidproto_arena_bench). It's header-only; each bench links its own copy. An arm is a nullary
 // closure returning a checksum, so it can carry any state, such as a fresh Arena or a protoc
 // message.
 //
 // What a change to the harness must keep:
 // - Every arm of a scenario runs in one binary, and a round samples each arm back to back. Arm k is
 //   reported as its cost ratio to arm 0, taken at one CPU frequency, so frequency drift cancels.
-// - The arm that starts a round rotates, so first-slot bias cancels.
+// - The arm that starts a round rotates, which cancels first-slot bias.
 // - A sample is as many calls as make arm 0's sample take about 10 ms, the same count for every
 //   arm, so the clock and counter reads don't weigh on a small payload.
 // - Rounds go on until every ratio has settled or the scenario's time budget runs out. Until the
 //   first check, a budget under 20 s (kMaxBudgetNs) is raised to 20 s.
 // - Costs are counted in cycles where the kernel allows unprivileged perf_event counters
 //   (perf_event_paranoid <= 2), in wall time otherwise.
-// - The process pins itself to one core and spins to a steady frequency first (prepare_env).
+// - Before measuring, prepare_env pins the calling thread to one core and spins that core to a
+//   steady frequency. Threads started from the pinned thread afterwards inherit the pin.
 //
 // docs/benchmark-method.md describes the method and the studies behind it.
 
@@ -83,12 +84,12 @@ inline long cpu_max_freq_khz(int cpu) {
     return khz;
 }
 
-// Pins the process to one core, so it doesn't migrate mid-measurement or run on the efficiency core
-// of a hybrid CPU, which would slow the whole run. Of the CPUs the process may run on
-// (`taskset -c N` narrows them), it takes RAPIDPROTO_BENCH_CPU=N when core N is one of them,
-// otherwise the one with the highest advertised max frequency, ties to the lowest index.
-// RAPIDPROTO_BENCH_NO_PIN skips the pinning. Then it spins for about 300 ms to reach a steady
-// frequency. Needs no root; call it once.
+// Pins the calling thread to one core, so it doesn't migrate mid-measurement or run on the
+// efficiency core of a hybrid CPU, which would slow the whole run. Threads it starts later inherit
+// the pin. Of the CPUs the thread may run on (`taskset -c N` narrows them), it takes
+// RAPIDPROTO_BENCH_CPU=N when core N is one of them, otherwise the one with the highest advertised
+// max frequency, ties to the lowest index. RAPIDPROTO_BENCH_NO_PIN skips the pinning. Then it spins
+// for about 300 ms to reach a steady frequency. Needs no root; call it once.
 inline void prepare_env() {
     if (std::getenv("RAPIDPROTO_BENCH_NO_PIN") == nullptr) {
         cpu_set_t allowed;

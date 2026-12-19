@@ -90,8 +90,8 @@ TEST_CASE("common-header: identical whichever model asked for it", "[common]") {
             set.files.back(), codegen::build_cpp_names(set.files.back(), set.files, prefix,
                                                        std::string(codegen::kStreamRoot)));
         CHECK(from_arena == from_stream);
-        // Two empty strings compare equal too, so the header must also carry the shared root and
-        // neither model root.
+        // Two empty strings compare equal too, so the header must also carry the shared root, and
+        // it names neither model root.
         CHECK(from_arena.find("namespace rp::common") != std::string::npos);
         CHECK(from_arena.find("rp::arena") == std::string::npos);
         CHECK(from_arena.find("rp::stream") == std::string::npos);

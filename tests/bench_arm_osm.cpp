@@ -616,11 +616,11 @@ int run_arm() {
     if (!rpbench::scenario_selected("osm_blocks") && !rpbench::scenario_selected("osm_file")) {
         return 0;
     }
-    // Pin the main thread now: libosmium's worker pool is a lazy static that inherits the
-    // affinity of the thread that first touches it, and the first touch is the validation call
-    // below, before any rpbench::run() would have pinned the process. Otherwise a scenario
-    // filter that skips every earlier scenario would start the pool unpinned, and the libosmium
-    // arm would run on several cores.
+    // Pin the main thread now: libosmium's worker pool is a lazy static that inherits the affinity
+    // of the thread that first touches it, and the first touch is the validation call below, before
+    // any rpbench::run() would have pinned the main thread. Otherwise a scenario filter that skips
+    // every earlier scenario would start the pool unpinned, and the libosmium arm would run on
+    // several cores.
     (void)rpbench::metric_fds();
 
     const Loaded data = load_dataset(RAPIDPROTO_OSM_DATASET);

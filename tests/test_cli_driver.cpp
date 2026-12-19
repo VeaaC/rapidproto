@@ -1,8 +1,8 @@
 // Tests for the shared CLI driver (rapidproto/cli/driver.hpp): flag parsing and its refusals, the
 // output plan and its order (plan_outputs), the on-disk .proto closure (disk_proto_paths, embedded
 // well-known types excluded), the writers' failure reporting, and the `outputs : prereqs` depfile
-// (write_depfile). tests/check_generate_names.sh, the gate's `names` stage, checks rapidprotoc's
-// depfile and incremental regeneration end to end.
+// (write_depfile). tests/check_generate_names.sh, the gate's `names` stage, checks the depfile's
+// first target and incremental regeneration through a CMake build.
 
 #include <catch_amalgamated.hpp>
 
@@ -479,8 +479,9 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
         CHECK(cli::namespace_prefix_problem(bad).has_value());
         CHECK(parse({"--namespace-prefix", bad, "a.proto"}).exit_code == 2);
     }
-    // Words the generator escapes when a proto uses them as names still work as namespaces: they
-    // clash only with a generated member, so a prefix may use them.
+    // The member-reserved words (`decode`, `Value`, `Key`, `kNumber`, `kName`) clash only with a
+    // generated member, so a prefix may use them. So may `arena` and `override`, which the
+    // generator never escapes.
     for (const char* fine : {"decode", "Value", "Key", "kNumber", "kName", "arena", "override"}) {
         INFO("prefix " << fine);
         CHECK_FALSE(cli::namespace_prefix_problem(fine).has_value());

@@ -50,8 +50,8 @@ namespace xr = rp::arena::xr;
 using namespace rapidproto;  // NOLINT(google-build-using-namespace): test convenience
 
 // The schema's enum bounds live in the shared common header (one type for both models):
-// rp_known_min and rp_known_max span the declared values, negatives included and aliases
-// collapsed, apart from the int32 rp_non_exhaustive sentinels.
+// rp_known_min and rp_known_max span the declared values, negatives included and aliases collapsed.
+// The rp_non_exhaustive sentinels at INT32_MIN and INT32_MAX are separate enumerators.
 static_assert(p2::Color::rp_known_min == static_cast<p2::Color>(-2));
 static_assert(p2::Color::rp_known_max == p2::Color::RED);  // CRIMSON aliases 1; max is still 1
 static_assert(p3::State::rp_known_min == p3::State::UNKNOWN);
@@ -1042,9 +1042,9 @@ TEST_CASE("arena-decode: nesting exactly at the depth limit is accepted, one pas
 }
 
 TEST_CASE("arena-decode: a capacity-limited arena surfaces OutOfMemory", "[arena-decode]") {
-    // A cap below the root message's storage makes the first arena allocation fail, and the decode
-    // returns nullptr with OutOfMemory: the path a failed heap allocation takes too, which a test
-    // can't reach otherwise.
+    // A capacity limit below the root message's storage makes the first arena allocation fail, and
+    // the decode returns nullptr with OutOfMemory: the path a failed heap allocation takes too,
+    // which a test can't reach otherwise.
     Arena arena;
     arena.set_capacity_limit(8);
     ArenaDecodeError err;

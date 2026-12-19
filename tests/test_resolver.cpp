@@ -74,8 +74,8 @@ std::string nested_messages(int depth) {
     return text;
 }
 
-// Resolves `text` and returns the line its depth-limit diagnostic names, checking on the way that
-// the position is inside the file and on a line that opens a message (the offending token).
+// Resolves `text` and returns the line its depth-cap diagnostic names, checking on the way that the
+// position is inside the file and on a line that opens a message (the offending token).
 int depth_error_line(const TempDir& dir, const std::string& text) {
     dir.write("deep.proto", text);
     ResolverConfig config;
@@ -335,8 +335,8 @@ TEST_CASE("resolver: a parse error says what it stopped at") {
         std::string at;  // the text the error points at
         std::string message;
     };
-    // 51 nested colon-less literals, one over the depth limit of 50. The error is raised at the
-    // 51st `{`, which is also the farthest token the parser reached (it tried for a `:` there).
+    // 51 nested colon-less literals, one over the depth cap of 50. The error is raised at the 51st
+    // `{`, which is also the farthest token the parser reached (it tried for a `:` there).
     std::string nested;
     for (int i = 0; i < 50; ++i) {
         nested += "{ a ";
@@ -382,16 +382,16 @@ TEST_CASE("resolver: a parse error says what it stopped at") {
 }
 
 TEST_CASE("resolver: a depth-cap error lands on the offending token, not a byte offset") {
-    // Parser errors carry token indices, and the resolver maps them to source positions. Both
-    // files are over the limit, so the limit decides the position and it must be the same in both;
-    // a position that tracks the file instead (a byte offset, or one lifted by the wrong amount)
-    // moves with the depth.
+    // Parser errors carry token indices, and the resolver maps them to source positions. Both files
+    // are over the cap, so the cap decides the position and it must be the same in both; a position
+    // that tracks the file instead (a byte offset, or one lifted by the wrong amount) moves with
+    // the depth.
     const TempDir dir("deepcap");
     CHECK(depth_error_line(dir, nested_messages(60)) == depth_error_line(dir, nested_messages(80)));
 }
 
 TEST_CASE("resolver: a depth-cap error inside an option value lands on the right column") {
-    // The same mapping inside an aggregate option value. The column pins the token, where a line
+    // The same mapping inside a nested list option value. The column pins the token, where a line
     // check would still pass with an offset lifted by the wrong amount within the line.
     const TempDir dir("deepcol");
     const std::string opens(51, '[');

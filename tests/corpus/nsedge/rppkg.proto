@@ -1,8 +1,8 @@
 // A package named `rapidproto`, the runtime's own namespace. Under the roots it lands at
-// `<prefix>::arena::rapidproto`, apart from `::rapidproto`, so it can't merge into it, and the
-// names below are free to be the runtime's own type names. This fixture pins that the package
-// needs no escape and that every reference from generated code still reaches the runtime's type
-// rather than the schema's same-named one.
+// `<prefix>::arena::rapidproto`, which can't merge into `::rapidproto`, and the names below are
+// free to be the runtime's own type names. This fixture pins that the package needs no escape and
+// that every reference from generated code still reaches the runtime's type rather than the
+// schema's same-named one.
 syntax = "proto3";
 package rapidproto;
 

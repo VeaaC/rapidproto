@@ -1,4 +1,4 @@
-// The streaming runtime's decode contract, tested apart from the generator through a simplified
+// The streaming runtime's decode contract, tested without the generator through a simplified
 // hand-written decoder in the generated shape: field tag types and a dispatch switch filtered at
 // compile time with `rapidproto::combine`, `handles_one` and `invoke_field`. Covers (tag, value)
 // dispatch, skipping unhandled and unknown fields, void and DecodeStatus callbacks, abort

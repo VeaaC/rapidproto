@@ -155,7 +155,7 @@ TEST_CASE("streamgen: generated headers match the goldens", "[streamgen]") {
         {"nopkg", nsedge},         // no package at all
         {"xpkg", nsedge},          // cross-file reference into a dotted package
         {"stdpkg", nsedge},        // package `std` -> namespace std_, never namespace std
-        {"rppkg", nsedge},         // package `rapidproto`, apart from the runtime's namespace
+        {"rppkg", nsedge},         // package `rapidproto`, distinct from the runtime's namespace
         {"gluenames", nsedge},     // names shaped like the Rust stream glue (`rp_rt`, `Sized`, ...)
         {"gluenames_sub", nsedge},   // its sub-package `gluenames.rp_rt`
         {"collide", nsedge},         // names Rust output refers to or derives (`Option`, `u8`, ...)
@@ -1201,9 +1201,9 @@ TEST_CASE("streamgen: colliding identifiers are de-duplicated and types bind abs
     static_assert(rp::stream::nm::MacroEnum::RP_FLATTEN_ ==
                   static_cast<rp::stream::nm::MacroEnum>(0));
     // A package named `rapidproto` keeps its name. Under the roots it lands at
-    // `rp::stream::rapidproto`, apart from the runtime's `::rapidproto`, so even a schema that
-    // names its messages `wire` and `Arena` can't redeclare anything the runtime owns. Only the
-    // prefix could, and the CLI refuses that (`cli::namespace_prefix_problem`).
+    // `rp::stream::rapidproto`, outside the runtime's `::rapidproto`, so even a schema that names
+    // its messages `wire` and `Arena` can't redeclare anything the runtime owns. Only the prefix
+    // could, and the CLI refuses that (`cli::namespace_prefix_problem`).
     static_assert(std::is_same_v<rp::stream::rapidproto::wire::x::Value, std::int32_t>);
     static_assert(rp::stream::rapidproto::WireType::A ==
                   static_cast<rp::stream::rapidproto::WireType>(0));

@@ -9,10 +9,10 @@
 // - Peak memory of one Dataset decode, arena decoder against protoc: in use (bytes_used against
 //   SpaceUsed) and held (bytes_reserved against SpaceAllocated). protoc's figures add the heap
 //   buffers of its long strings, which its Arena doesn't count (bench_protoc.cpp).
-// - Repeated and packed shapes, arena-warm against protoc: packed varint against fixed-width
-//   elements, many messages with small arrays against a few with big ones (same element counts),
-//   and an OSM-like run of sint64 deltas and enums. Then scalar records, in full and under a drop
-//   profile.
+// - Repeated and packed shapes, arena-warm against protoc and protoc-warm: packed varint against
+//   fixed-width elements, many messages with small arrays against a few with big ones (same element
+//   counts), and an OSM-like run of sint64 deltas and enums. Then scalar records, in full and under
+//   a drop profile.
 // - The packed-varint sweeps over element width and count (bench_varint.hpp).
 // - A chunk-cap sweep, arena decoder only, skipped in JSON mode: four shapes (Dataset, WideSet's
 //   many small arrays, BigSet's few big ones, ParticleSet's fixed-size sub-messages), each grown
@@ -25,17 +25,18 @@
 // rerunning this benchmark. The shapes above exist to make each one matter.
 // - Chunk cap, 96 KiB. The original sweep tried none, 64, 96 and 128 KiB. At 96 KiB held/used
 //   stayed at about 1.0-1.2x for every shape and size, against 1.4-1.9x uncapped, whose last chunk
-//   was about half empty (about twice the held memory at 32 MB). Warm time didn't depend on the
-//   cap, and 96 KiB stays under glibc's 128 KiB mmap threshold. The sweep now prints 1.0-1.2x for
-//   Dataset, WideSet and ParticleSet but 1.30-1.67x for BigSet. BigSet's packed `numbers` arrays
-//   hold 20,000 int64 elements, 160,000 bytes, more than the cap. A packed varint array is
-//   allocated at one element per input byte and then trimmed to the element count, and that
-//   allocation came after the original sweep.
+//   was about half empty (about twice the held memory for the largest inputs). Warm time didn't
+//   depend on the cap, and 96 KiB stays under glibc's 128 KiB mmap threshold. The sweep now prints
+//   1.0-1.2x for Dataset, WideSet and ParticleSet but 1.30-1.67x for BigSet. BigSet's packed
+//   `numbers` arrays hold 20,000 int64 elements, 160,000 bytes, more than the cap. A packed varint
+//   array is allocated at one element per input byte and then trimmed to the element count, and
+//   that allocation came after the original sweep.
 // - Inline sub-message cutoff, 16 bytes. The original sweep tried 16, 24 and 32 on ParticleSet,
 //   whose 24-byte Vec3 is boxed at 16 and stored inline from 24. A fixed-size sub-message of size S
 //   stored inline in a growable array costs about 2S of array memory (the element and its copy when
 //   the array grows), a pointer about 16 + S, so storing by value pays only up to S = 16. Inlining
-//   Vec3 raised used memory by 16% (57.6 to 67.1 MB at 32 MB of input) and gained no time.
+//   Vec3 raised used memory on the largest ParticleSet row (about 34 MB of input) by 16%, from 57.6
+//   to 67.1 MB, and gained no time.
 //
 // Strings and bytes need no tuning: they borrow from the input (ArenaString is a 12-byte cell), so
 // nothing is copied into the arena and there's no inline width to sweep.
@@ -89,8 +90,8 @@ std::uint64_t bits(double d) {
 // Payload builders
 
 // A builder's wire bytes. Deterministic serialization writes map entries in a fixed order, so a
-// payload's bytes are the same on every run. A failed serialize would leave every arm decoding a
-// wrong payload, so it ends the program.
+// payload's bytes are the same on every run. A failed serialize ends the program, since every arm
+// would decode a wrong payload.
 std::string serialized(const google::protobuf::MessageLite& message) {
     std::string out;
     bool ok = false;
@@ -142,7 +143,7 @@ std::string make_dataset(int people) {
     return serialized(ds);
 }
 
-// Many small arrays: each record carries six short repeated fields, so a decode makes many tiny
+// Many small arrays: six short repeated fields per record, which a decode turns into many tiny
 // allocations.
 std::string make_wide(int items) {
     bench::WideSet ws;
@@ -178,7 +179,7 @@ std::string make_big(int items, int per) {
 }
 
 // Packed-scalar shapes for the varint-against-fixed comparison: same element count and structure,
-// one all int64 (varint) and one all double (fixed width), so the two runs isolate the packed
+// one all int64 (varint) and one all double (fixed width). Together the two runs isolate the packed
 // decode cost per element kind.
 std::string make_big_varint(int items, int per) {
     bench::BigSet bs;
@@ -952,6 +953,9 @@ int main() {
     }
 #endif
 
+    // Peak memory of one Dataset decode. The arena decoder's in-use bytes include what its repeated
+    // arrays leave behind as they double (the old copies and the unused capacity), and held adds
+    // the unused end of each chunk; the chunk-cap sweep prints held/used by size.
     rapidproto::Arena mem_arena;
     (void)rp::arena::bench::Dataset::decode(view, mem_arena);
     const rpbaseline::ProtocMemory protoc_mem = rpbaseline::protoc_dataset_memory(buf);
@@ -976,9 +980,9 @@ int main() {
     }
 
     // Repeated and packed shapes, the axes that stress the arena decoder's repeated-field path:
-    // packed varint against fixed-width elements, and many messages with few elements against a
-    // few with many (same element counts). arena-warm against protoc; the arena decoder's cyc/B
-    // across these runs tracks its repeated-field decode work.
+    // packed varint against fixed-width elements, and many messages with few elements against a few
+    // with many (same element counts). arena-warm against protoc and protoc-warm; the arena
+    // decoder's cyc/B across these runs tracks its repeated-field decode work.
     if (!rpbench::json_mode()) {
         std::printf("\nrepeated / packed-array shapes (arena-warm vs protoc):\n");
     }
@@ -1023,13 +1027,12 @@ int main() {
         // The streaming bench decodes the same records from bench_records.hpp's hand-built wire.
         // The two aren't byte-identical, because proto3's serializer omits the zero-valued
         // implicit fields the hand builder writes, so check that they hold the same values:
-        // parsing the hand wire and serializing it again must reproduce protoc's bytes. That
-        // keeps the two programs' checksums comparable.
+        // parsing the hand wire and serializing it again through serialized(), as the payload was,
+        // must reproduce protoc's bytes. That keeps the two programs' checksums comparable.
         {
             bench::RecordSet reparsed;
-            std::string canon;
             if (!reparsed.ParseFromString(rpbench::make_records_wire(20000)) ||
-                !reparsed.SerializeToString(&canon) || canon != rbuf) {
+                serialized(reparsed) != rbuf) {
                 std::printf(
                     "FAIL: bench_records.hpp's hand-built RecordSet wire decodes to "
                     "different values than protoc's serialization\n");

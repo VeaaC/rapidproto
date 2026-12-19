@@ -44,12 +44,12 @@
 //     covered by the cross-check on this dataset; such a file would fail the check rather than
 //     be mismeasured.
 //
-// Threads: the harness pins the whole process to one core, and run_arm() forces that pin before
+// Threads: the harness pins the main thread to one core, and run_arm() forces that pin before
 // libosmium's lazy worker pool starts (the pool inherits the affinity of the thread that first
-// touches it), so every arm gets one core's worth of CPU whatever the scenario filter. The
-// numbers are single-core throughput. The libosmium arm is marked `threaded`, so the harness
-// compares the osm_file scenario on wall time (the cycle counters see only the calling thread)
-// and leaves out the arm's cyc/B and ins/B.
+// touches it), so every arm gets one core's worth of CPU whatever the scenario filter. The numbers
+// are single-core throughput. The libosmium arm is marked `threaded`, so the harness compares the
+// osm_file scenario on wall time (the cycle counters see only the calling thread) and leaves out
+// the arm's cyc/B and ins/B.
 
 namespace rposm {
 

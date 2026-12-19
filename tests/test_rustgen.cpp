@@ -315,7 +315,7 @@ constexpr std::string_view kArenaModesLeanGoldenStem = "arena_modes_lean";
 
 // Unknown-tracked goldens: `has_unknown_fields()` is only emitted under unknown-field tracking, so
 // these carry the one Rust decode round trip for (a) an inlined sub-message's own unknown mask,
-// apart from its parent's (au.Holder and its inlined au.Flag wrapper), and (b) a MessageSet
+// kept separate from its parent's (au.Holder and its inlined au.Flag wrapper), and (b) a MessageSet
 // payload read as unknown content (ms.Outer.Container). Both reuse corpus schemas. au.Clash has a
 // field named `has_unknown_fields`, which moves Debug's flag entry to `has_unknown_fields_`.
 constexpr std::string_view kArenaUnknownTrackedGoldenStem = "arena_unknown_tracked";

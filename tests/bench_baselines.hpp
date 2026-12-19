@@ -6,10 +6,10 @@
 //
 // GCC's inline-growth budget belongs to a whole translation unit, so code that shares one with the
 // RapidProto decoders compiles differently whenever they change size. A baseline beside them would
-// move with the code under test, and an A/B across two builds would move the control as far as
+// move with the code under test, and in an A/B across two builds the control would move as far as
 // the signal. In its own object a baseline is unaffected by the RapidProto arms, so a delta it
-// shows across two builds is placement or link noise (docs/benchmark-method.md#code-placement).
-// The same rule gives the compute, Google-payload and OSM arms files of their own.
+// shows across two builds is placement or link noise (docs/benchmark-method.md#code-placement). The
+// same rule gives the compute, Google-payload and OSM arms files of their own.
 #pragma once
 
 #include <cstddef>

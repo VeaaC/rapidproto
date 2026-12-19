@@ -1686,8 +1686,8 @@ int scenario(const char* name, const std::string& buf, ProtocFn protoc_sum, Aren
     const std::uint64_t c_stream = stream_sum(view);
     bool mismatch = c_arena != c_protoc || c_arena != c_stream;
 #ifdef RAPIDPROTO_HAVE_UPB
-    // Both upb walks must agree with the other decoders: the reflective one (validation only)
-    // and the accessor walk the timed arm runs (bench_upb.hpp).
+    // upb is checked twice: its reflective walk (validation only) and the accessor walk the timed
+    // arm runs (bench_upb.hpp) must each match the other decoders.
     rpupb::Found upb_msg = rpupb::find_message(upb_name);
     std::uint64_t c_upb = 0;
     const bool upb_ready = upb_msg.table != nullptr && gm_handles_ok;

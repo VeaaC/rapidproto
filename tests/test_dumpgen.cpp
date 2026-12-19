@@ -338,7 +338,7 @@ TEST_CASE("dumpgen: generated headers match the goldens", "[dumpgen]") {
     check_golden("arena_naming", generate_corpus("arena_naming.proto"));
     check_golden("naming", generate_corpus("naming.proto"));
     // Package shapes: `std` becomes `std_`, and a package named `rapidproto` keeps its spelling
-    // under the roots, apart from the runtime's own namespace.
+    // under the roots, separate from the runtime's own namespace.
     const std::string nsedge_dir = std::string(RAPIDPROTO_CORPUS_DIR) + "/nsedge";
     check_golden("stdpkg", generate(nsedge_dir, "stdpkg.proto"));
     check_golden("rppkg", generate(nsedge_dir, "rppkg.proto"));

@@ -3,7 +3,9 @@
 #pragma once
 
 // Builders for the repeated-varint sweep, shared by the arena and streaming benches so both measure
-// the same wire. The sweep runs the packed-varint decode path over two axes:
+// the same wire. The wire writers below (put_varint, put_tag, zigzag64) also serve
+// bench_records.hpp and the streaming bench's payload builders. The sweep runs the packed-varint
+// decode path over two axes:
 //   - element width: each distribution in varint_dists();
 //   - element count: 10, 100, ... up to 1,000,000.
 // The wire is one message holding only a packed `repeated int64` field 1 (the bench schema's

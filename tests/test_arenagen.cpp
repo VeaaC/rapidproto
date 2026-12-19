@@ -40,7 +40,7 @@
 #include "arenagen_golden/editions2023.rp.hpp"
 #include "arenagen_golden/editions2024.rp.hpp"  // 2024: decode-relevant defaults match 2023
 #include "arenagen_golden/escdedup_a.rp.hpp"    // same-package escape collision (pulls escdedup_b)
-#include "arenagen_golden/gluenames.rp.hpp"     // `rp_`-glue-shaped names (pulls gluenames_sub)
+#include "arenagen_golden/gluenames.rp.hpp"     // Rust-glue-shaped names (pulls gluenames_sub)
 #include "arenagen_golden/main.rp.hpp"  // cross-file imports: transitively pulls dep/forward/pub
 #include "arenagen_golden/messageset.rp.hpp"     // MessageSet: accepted, decodes as unknown
 #include "arenagen_golden/nopkg.rp.hpp"          // no package: types land directly under rp::arena
@@ -215,8 +215,8 @@ TEST_CASE("arenagen: generated headers match the goldens", "[arenagen]") {
     // the generated code's own `std::` names, and the header wouldn't compile.
     check_golden("stdpkg", generate(nsedge, "stdpkg.proto"));
     // A package named `rapidproto` keeps its spelling: under the roots it is
-    // `rp::arena::rapidproto`, apart from the runtime's `::rapidproto`, and the compile smoke
-    // shows the two don't collide.
+    // `rp::arena::rapidproto`, not the runtime's `::rapidproto`, and the compile smoke shows the
+    // two don't collide.
     check_golden("rppkg", generate(nsedge, "rppkg.proto"));
     // Names shaped like the Rust stream glue (`rp_rt`, `Sized`, ...): a Rust concern, but
     // the corpus is shared, so every generator compiles them too.

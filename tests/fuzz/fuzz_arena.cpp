@@ -4,8 +4,8 @@
 // message with over 64 required fields (the multi-word transient required mask), the
 // --unknown-present variant (unknown-field tracking, including its bool-wrapper inlining), and the
 // decode profile (raw payloads including a group, skipped dropped fields). On a successful decode a
-// few accessors exercise the read side. ASan and UBSan catch out-of-bounds access, overflow, leaks
-// and other UB. Build:
+// few accessors exercise the read side. ASan and UBSan catch out-of-bounds access, overflow and
+// other UB, and leaks. Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -Itests -fsanitize=fuzzer,address,undefined \
 //     -fno-sanitize-recover=all \
 //     tests/fuzz/fuzz_arena.cpp -o build/fuzz/fuzz_arena
