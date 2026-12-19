@@ -51,7 +51,7 @@ using namespace rapidproto;  // NOLINT(google-build-using-namespace): test conve
 
 // The schema's enum bounds live in the shared common header (one type for both models):
 // rp_known_min and rp_known_max span the declared values, negatives included and aliases collapsed.
-// The rp_non_exhaustive sentinels at INT32_MIN and INT32_MAX are separate enumerators.
+// The bounds leave out the rp_non_exhaustive sentinels at INT32_MIN and INT32_MAX.
 static_assert(p2::Color::rp_known_min == static_cast<p2::Color>(-2));
 static_assert(p2::Color::rp_known_max == p2::Color::RED);  // CRIMSON aliases 1; max is still 1
 static_assert(p3::State::rp_known_min == p3::State::UNKNOWN);

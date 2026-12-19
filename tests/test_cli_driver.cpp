@@ -480,8 +480,8 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
         CHECK(parse({"--namespace-prefix", bad, "a.proto"}).exit_code == 2);
     }
     // The member-reserved words (`decode`, `Value`, `Key`, `kNumber`, `kName`) clash only with a
-    // generated member, so a prefix may use them. So may `arena` and `override`, which the
-    // generator never escapes.
+    // generated member, so a prefix may use them. So may `arena` and `override`, which no C++
+    // generator escapes.
     for (const char* fine : {"decode", "Value", "Key", "kNumber", "kName", "arena", "override"}) {
         INFO("prefix " << fine);
         CHECK_FALSE(cli::namespace_prefix_problem(fine).has_value());

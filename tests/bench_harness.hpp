@@ -18,7 +18,7 @@
 // - Costs are counted in cycles where the kernel allows unprivileged perf_event counters
 //   (perf_event_paranoid <= 2), in wall time otherwise.
 // - Before measuring, prepare_env pins the calling thread to one core and spins that core to a
-//   steady frequency. Threads started from the pinned thread afterwards inherit the pin.
+//   steady frequency.
 //
 // docs/benchmark-method.md describes the method and the studies behind it.
 
