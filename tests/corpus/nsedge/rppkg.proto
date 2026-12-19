@@ -1,9 +1,8 @@
 // A package named `rapidproto`, the runtime's own namespace. Under the roots it lands at
-// `<prefix>::arena::rapidproto` -- three levels below `::rapidproto`, so it cannot merge into it,
-// and the names below are free to be exactly the runtime's own types. That is what this fixture
-// pins: the package needs no escape, and every reference from generated code still reaches the
-// RUNTIME's type rather than the schema's same-named one. Before the roots the two were one
-// namespace, and each name below redeclared a runtime type as a different kind of entity.
+// `<prefix>::arena::rapidproto`, apart from `::rapidproto`, so it can't merge into it, and the
+// names below are free to be the runtime's own type names. This fixture pins that the package
+// needs no escape and that every reference from generated code still reaches the runtime's type
+// rather than the schema's same-named one.
 syntax = "proto3";
 package rapidproto;
 
@@ -23,7 +22,7 @@ message ByteView {
   bytes b = 1;
 }
 
-// Top-level enums: the shape that reaches the STREAMING model as well.
+// Top-level enums: the shape that reaches the streaming decoder as well.
 enum WireType {
   WIRE_TYPE_A = 0;
 }

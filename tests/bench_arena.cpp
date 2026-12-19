@@ -1,52 +1,46 @@
-// Arena benchmark: a standalone -O3 -DNDEBUG executable (layout-stable, like rapidproto_bench).
-// Two parts:
-//   1. A realistic bench::Dataset (2000 records) decoded four ways and compared apples-to-apples:
-//        arena:     the arena decoder materializing a read-only tree in a bump Arena (under test)
-//        protoc:    protoc-generated C++ + google::protobuf::Arena (a materializing baseline)
-//        stream:    our streaming callback decoder (zero-materialization)
-//        protozero: mapbox pbf_reader (zero-materialization yardstick; absent -> that row is skipped)
-//      Reports parse TIME on the shared harness (bench_harness.hpp: drift-invariant ratios vs the
-//      protoc baseline + cycles/byte; arena measured "cold" = fresh arena and "warm" = reset+reuse)
-//      and peak MEMORY for the two MATERIALIZERS like-with-like: in use (arena bytes_used vs protoc
-//      SpaceUsed) and held (arena bytes_reserved vs protoc SpaceAllocated), protoc's each plus the
-//      heap buffers of its long strings, which its Arena doesn't count (bench_protoc.cpp). All four
-//      decoders must agree on a checksum.
-//   2. Repeated / packed-array shapes (arena-warm vs protoc): packed varint vs fixed-width elements
-//      (same element count) and many-messages-few-elements vs few-messages-many (same element count),
-//      isolating the arena's repeated-field decode cost across the axes that stress it.
-//   3. A chunk-cap sweep (arena only): three payload shapes (a mixed Dataset, a many-small-arrays
-//      WideSet, and a few-big-arrays BigSet), each grown from ~0.4 to ~32 MB. For each it reports
-//      the held/used ratio (the arena's growth + chunk-tail waste) and cold/warm parse time, so the
-//      Arena's chunk-growth policy can be tuned against varied sizes and allocation patterns.
+// Arena benchmark (rapidproto_arena_bench), a standalone -O3 -DNDEBUG executable with the same
+// alignment flags as rapidproto_bench. main() runs, in order:
+// - Dataset (2000 records) on the shared harness (bench_harness.hpp), protoc as arm 0: protoc with
+//   a new Arena per decode and protoc-warm with a reused block, the arena decoder cold (a fresh
+//   arena) and warm (reset and reused), the streaming decoder, protozero and upb. All of them must
+//   agree on one checksum before anything is timed.
+// - Google's payloads, the OSM scenarios and the compute schema, each in its own file, when this
+//   build has them.
+// - Peak memory of one Dataset decode, arena decoder against protoc: in use (bytes_used against
+//   SpaceUsed) and held (bytes_reserved against SpaceAllocated). protoc's figures add the heap
+//   buffers of its long strings, which its Arena doesn't count (bench_protoc.cpp).
+// - Repeated and packed shapes, arena-warm against protoc: packed varint against fixed-width
+//   elements, many messages with small arrays against a few with big ones (same element counts),
+//   and an OSM-like run of sint64 deltas and enums. Then scalar records, in full and under a drop
+//   profile.
+// - The packed-varint sweeps over element width and count (bench_varint.hpp).
+// - A chunk-cap sweep, arena decoder only, skipped in JSON mode: four shapes (Dataset, WideSet's
+//   many small arrays, BigSet's few big ones, ParticleSet's fixed-size sub-messages), each grown
+//   from about 0.3 to 36 MB of input. It prints held/used and the cold and warm decode times.
 //
-// Reading the Dataset numbers (interpretation lives here, not in the program's output):
-//   - The time advantage is partly a feature gap: protoc validates UTF-8 on every proto3 string
-//     (~20% of its parse); the arena does not. Discount that and the time win is ~2x, not ~2.5x.
-//   - The multiple varies with payload shape: more strings favor the arena, more packed scalars
-//     favor protoc. This payload is a realistic mix, so do not read one ratio as universal.
-//   - The held-memory gap (total malloc'd) is the single-pass-growable repeated-array realloc waste
-//     plus the arena's chunk-tail waste; the sweep's held/used column isolates the latter by size.
+// Tuned constants
 //
-// Knob tuning. The two tuned knobs are compile-time constants, so each was validated by
-// recompiling at several values and re-running this benchmark (one binary cannot sweep them); the
-// shapes below exist to make each knob matter. The chosen values and the evidence:
-//   - Arena chunk cap (arena_runtime.hpp kMaxChunk = 96 KiB): swept none / 64 / 96 / 128 KiB. 96 KiB
-//     holds held/used to ~1.0-1.2x across every shape and size here, vs ~1.4-1.9x uncapped (the
-//     uncapped final chunk is ~half empty, ~2x more held memory at 32 MB). Warm time is cap-
-//     independent; it stays under glibc's 128 KiB mmap threshold.
-//   - Inline-submsg cutoff (arenagen layout.hpp = 16 bytes): swept 16 / 24 / 32 on the Particle shape
-//     (24-byte Vec3, boxed at 16 and inlined at >=24). 16 wins: inlining a fixed-size sub-message of
-//     size S into a growable-array parent costs ~2S of array memory (the struct plus its single-pass
-//     realloc copy) vs ~16+S for a pointer, so inlining only pays up to S = 16; inlining the 24-byte
-//     Vec3 raised used-memory ~16% (57.6 -> 67.1 MB at 32 MB) with no time benefit.
+// The chunk cap (kMaxChunk, arena_runtime.hpp) and the inline sub-message cutoff (arenagen
+// layout.hpp) are compile-time constants, so each was tuned by rebuilding at several values and
+// rerunning this benchmark. The shapes above exist to make each one matter.
+// - Chunk cap, 96 KiB. The original sweep tried none, 64, 96 and 128 KiB. At 96 KiB held/used
+//   stayed at about 1.0-1.2x for every shape and size, against 1.4-1.9x uncapped, whose last chunk
+//   was about half empty (about twice the held memory at 32 MB). Warm time didn't depend on the
+//   cap, and 96 KiB stays under glibc's 128 KiB mmap threshold. The sweep now prints 1.0-1.2x for
+//   Dataset, WideSet and ParticleSet but 1.30-1.67x for BigSet. BigSet's packed `numbers` arrays
+//   hold 20,000 int64 elements, 160,000 bytes, more than the cap. A packed varint array is
+//   allocated at one element per input byte and then trimmed to the element count, and that
+//   allocation came after the original sweep.
+// - Inline sub-message cutoff, 16 bytes. The original sweep tried 16, 24 and 32 on ParticleSet,
+//   whose 24-byte Vec3 is boxed at 16 and stored inline from 24. A fixed-size sub-message of size S
+//   stored inline in a growable array costs about 2S of array memory (the element and its copy when
+//   the array grows), a pointer about 16 + S, so storing by value pays only up to S = 16. Inlining
+//   Vec3 raised used memory by 16% (57.6 to 67.1 MB at 32 MB of input) and gained no time.
 //
-// Strings and bytes are not a tuned knob: they borrow a {ptr,len} view into the input (arena_runtime.hpp
-// ArenaString is a fixed 12-byte cell), so nothing is copied into the arena and there is no inline width
-// to sweep -- the win is unconditional (no per-string memcpy, no string bytes in the arena).
+// Strings and bytes need no tuning: they borrow from the input (ArenaString is a 12-byte cell), so
+// nothing is copied into the arena and there's no inline width to sweep.
 //
-// RUN PINNED to one performance core (hybrid-core scheduling adds 30%+ noise); never run two pinned
-// copies on the same core at once:
-//   taskset -c 0 ./build/gcc/rapidproto_arena_bench
+// docs/running-benchmarks.md says how to run it.
 
 #include <algorithm>
 #include <chrono>
@@ -70,11 +64,11 @@
 #include "bench_arm_osm.hpp"             // OSM PBF scenarios (declaration only; own TU)
 #include "bench_arm_records_sparse.hpp"  // records under a drop profile (declaration only; own TU)
 #include "bench_baselines.hpp"  // third-party baselines, in their own TUs (see that header)
-#include "bench_harness.hpp"  // rpbench: the shared measurement harness (also used by rapidproto_bench)
-#include "bench_payloads.hpp"  // the shared payload directory (RAPIDPROTO_BENCH_DIR / _DUMP_DIR)
-#include "bench_records.hpp"   // the hand-built RecordSet wire, asserted against protoc below
-#include "bench_upb.hpp"       // upb baseline arm (whole header no-ops without RAPIDPROTO_HAVE_UPB)
-#include "bench_varint.hpp"    // repeated-varint sweep builders (shared with the streaming bench)
+#include "bench_harness.hpp"    // rpbench: the measurement harness (shared with rapidproto_bench)
+#include "bench_payloads.hpp"   // the shared payload directory (RAPIDPROTO_BENCH_DIR / _DUMP_DIR)
+#include "bench_records.hpp"    // the hand-built RecordSet wire, asserted against protoc below
+#include "bench_upb.hpp"     // upb baseline arm (whole header no-ops without RAPIDPROTO_HAVE_UPB)
+#include "bench_varint.hpp"  // repeated-varint sweep builders (shared with the streaming bench)
 #include "rapidproto/arena_runtime.hpp"
 #include "rapidproto/runtime.hpp"
 
@@ -84,7 +78,7 @@
 
 namespace {
 
-constexpr int kPeople = 2000;  // base size for the 3-way headline
+constexpr int kPeople = 2000;  // Dataset's record count in the timed scenario and the dump
 
 std::uint64_t bits(double d) {
     std::uint64_t b = 0;
@@ -92,7 +86,7 @@ std::uint64_t bits(double d) {
     return b;
 }
 
-// ── builders (protoc serializes the bytes every decoder then parses) ──────────────────────────────
+// Payload builders
 
 // A builder's wire bytes. Deterministic serialization writes map entries in a fixed order, so a
 // payload's bytes are the same on every run. A failed serialize would leave every arm decoding a
@@ -113,8 +107,8 @@ std::string serialized(const google::protobuf::MessageLite& message) {
     return out;
 }
 
-// The realistic mixed shape: records with scalars, strings, a nested message, repeated scalars/
-// strings/sub-messages, and a map. `people` scales the payload size.
+// The mixed shape: records with scalars, strings, a nested message, repeated scalars, strings and
+// sub-messages, and a map. `people` scales the payload size.
 std::string make_dataset(int people) {
     bench::Dataset ds;
     ds.set_name("benchmark-dataset");
@@ -148,7 +142,8 @@ std::string make_dataset(int people) {
     return serialized(ds);
 }
 
-// Many small arrays: each record carries six short repeated fields -> a flood of tiny allocations.
+// Many small arrays: each record carries six short repeated fields, so a decode makes many tiny
+// allocations.
 std::string make_wide(int items) {
     bench::WideSet ws;
     for (int i = 0; i < items; ++i) {
@@ -167,8 +162,9 @@ std::string make_wide(int items) {
     return serialized(ws);
 }
 
-// Few big arrays: a handful of records, each dominated by two large scalar arrays (the doubles array
-// alone is `per` * 8 bytes, exceeding the chunk cap so it takes its own chunk).
+// Few big arrays: a handful of records, each dominated by two large scalar arrays. The doubles
+// array alone is `per` * 8 bytes; at the chunk-cap sweep's `per` of 20,000 that exceeds the chunk
+// cap, so the array takes a chunk of its own.
 std::string make_big(int items, int per) {
     bench::BigSet bs;
     for (int i = 0; i < items; ++i) {
@@ -181,9 +177,9 @@ std::string make_big(int items, int per) {
     return serialized(bs);
 }
 
-// Packed-scalar shapes for the varint-vs-fixed decode comparison: same element count and structure,
-// one all-int64 (varint) and one all-double (fixed-width), so the two runs isolate the per-kind
-// packed decode cost (a variable-length varint element vs a constant-width one).
+// Packed-scalar shapes for the varint-against-fixed comparison: same element count and structure,
+// one all int64 (varint) and one all double (fixed width), so the two runs isolate the packed
+// decode cost per element kind.
 std::string make_big_varint(int items, int per) {
     bench::BigSet bs;
     for (int i = 0; i < items; ++i) {
@@ -204,12 +200,11 @@ std::string make_big_fixed(int items, int per) {
     }
     return serialized(bs);
 }
-// OSM-DenseNodes / vector-tile shape: repeated sub-messages, each carrying a packed sint64 DELTA run
-// (small signed values -> zigzag encodes to 1-2 bytes, the narrow-mixed regime the Struct/Bulk kernels
-// target) plus a packed small-enum run. Unlike the synthetic single-field/single-width `rv` sweep, this
-// exercises the kernels the way real packed-heavy formats do: many messages, realistic span sizes, a
-// delta+enum value MIX, and per-message framing overhead between the packed spans -- an honest witness
-// for the packed-varint wins. Deterministic xorshift so the bytes are reproducible.
+// The shape of OSM DenseNodes or a vector tile: repeated sub-messages, each with a packed sint64
+// run of deltas (small signed values whose zigzag encoding takes 1-2 bytes, the narrow mixed widths
+// the Struct and Bulk kernels target) and a packed run of small enums. It adds what the
+// single-field, single-width `rv` sweep lacks: many messages, framing between the packed spans,
+// and deltas mixed with enums. A deterministic xorshift makes the bytes reproducible.
 std::string make_big_osm(int items, int per) {
     bench::BigSet bs;
     std::uint64_t rng = 0x9E3779B97F4A7C15ULL;
@@ -222,7 +217,7 @@ std::string make_big_osm(int items, int per) {
     for (int i = 0; i < items; ++i) {
         bench::Big* b = bs.add_items();
         for (int k = 0; k < per; ++k) {
-            // 1-in-16 a larger jump (~3-byte zigzag), else a small delta (~1-2 byte zigzag).
+            // 1 in 16 a larger jump (up to 3 bytes zigzagged), else a small delta (1-2 bytes).
             const std::int64_t delta = ((next() % 16U) == 0U)
                                            ? static_cast<std::int64_t>(next() % 200000U) - 100000
                                            : static_cast<std::int64_t>(next() % 256U) - 128;
@@ -233,9 +228,8 @@ std::string make_big_osm(int items, int per) {
     return serialized(bs);
 }
 
-// Fixed-size sub-messages, always present: each record carries two 24-byte Vec3s. At the default
-// cutoff (16) a 24-byte Vec3 is boxed behind a pointer; recompiling with the cutoff >= 24 inlines it,
-// which is how the cutoff was tuned (see the knob-tuning note at the top of this file).
+// Fixed-size sub-messages, always present: each record carries two 24-byte Vec3s, boxed behind a
+// pointer at the default cutoff of 16 (see the tuned constants at the top of this file).
 std::string make_particles(int items) {
     bench::ParticleSet ps;
     for (int i = 0; i < items; ++i) {
@@ -254,8 +248,9 @@ std::string make_particles(int items) {
     return serialized(ps);
 }
 
-// A RecordSet of scalar-heavy records (no strings/packed/maps), small values so per-field cost is
-// dominated by tag dispatch. Every field is set, in ascending order (protoc serializes so).
+// A RecordSet of scalar-heavy records (no strings, packed fields or maps) with small values, so
+// per-field cost is dominated by tag dispatch. Every field is set, and protoc writes them in field
+// order, but proto3 leaves the zero values off the wire.
 std::string make_records(int count) {
     bench::RecordSet rs;
     const auto sample = [](bench::Sample* s, int base) {
@@ -292,13 +287,14 @@ std::string make_records(int count) {
     return serialized(rs);
 }
 
-// ── shared scenario payloads ───────────────────────────────────────────────────────────────────────
-// Every benched shape, keyed by the file stem both this bench and the Rust decode bench use under
-// RAPIDPROTO_BENCH_DIR. The make_* params here are the single source of truth: the dump
-// (RAPIDPROTO_BENCH_DUMP_DIR) writes make_scenario() for each name, and load_scenario() reads that same
-// file back, so both benches decode byte-identical, protoc-canonical input. Rust cannot produce these
-// bytes itself (it is decode-only), which is why the canonical payload is generated here and shared as
-// a file rather than built independently on each side.
+// Shared scenario payloads
+//
+// Every benched shape, keyed by the file stem this bench and the Rust decode bench both use under
+// RAPIDPROTO_BENCH_DIR. The make_* parameters here are the source: the dump
+// (RAPIDPROTO_BENCH_DUMP_DIR) writes make_scenario() for each name, and load_scenario() reads that
+// file back, so both benches decode the same protoc-serialized bytes. The Rust side is decode-only
+// and can't build them. `particles` is dumped for the Rust bench; this one times it only in the
+// chunk-cap sweep.
 constexpr std::string_view kScenarios[] = {"dataset", "big_varint", "big_fixed", "big_osm",
                                            "big",     "wide",       "records",   "particles"};
 
@@ -332,8 +328,8 @@ std::string make_scenario(std::string_view name) {
     std::exit(1);
 }
 
-// The payload for `name`: the shared file under RAPIDPROTO_BENCH_DIR when set (both benches then decode
-// the SAME bytes), else built in-process for a standalone C++ run.
+// The payload for `name`: the shared file under RAPIDPROTO_BENCH_DIR when set (both benches then
+// decode the same bytes), else built in-process for a standalone C++ run.
 std::string load_scenario(std::string_view name) {
     if (const char* const dir = rpbench::payload_dir()) {
         return rpbench::read_payload(std::string(dir) + "/" + std::string(name) + ".bin");
@@ -341,8 +337,11 @@ std::string load_scenario(std::string_view name) {
     return make_scenario(name);
 }
 
-// ── checksums (must agree across decoders for Dataset; guard optimize-away for the sweep shapes) ───
-// The arena walks are also the Rust bench's reference: the dump records them (shape_checksum).
+// Checksums
+//
+// Every arm of a scenario must arrive at the same checksum, which also keeps its decode from being
+// optimized away. The arena walks are the Rust bench's reference too: the dump records them
+// (shape_checksum).
 
 std::uint64_t checksum_arena_dataset(const rp::arena::bench::Dataset* d) {
     std::uint64_t s = static_cast<std::uint64_t>(d->version()) + d->name().size();
@@ -402,7 +401,7 @@ std::uint64_t checksum_arena_big(const rp::arena::bench::BigSet* b) {
         for (const double r : it.reals()) {
             s += bits(r);
         }
-        for (const std::int64_t v : it.zz()) {  // sint64 (zigzag) -- the OSM-delta shape
+        for (const std::int64_t v : it.zz()) {  // sint64 (zigzag), the OSM-delta shape
             s += static_cast<std::uint64_t>(v);
         }
         for (const rp::arena::bench::Kind k : it.kinds()) {
@@ -453,8 +452,8 @@ std::uint64_t checksum_arena_record(const rp::arena::bench::RecordSet* d) {
     return s;
 }
 
-// The arena walk's checksum over shape `name`'s payload, or nullopt when it does not decode. The dump
-// records it beside the payload (<name>.sum), and the Rust runner holds its arms to it.
+// The arena walk's checksum over shape `name`'s payload, or nullopt when it does not decode. The
+// dump records it beside the payload (<name>.sum), and the Rust runner holds its arms to it.
 std::optional<std::uint64_t> shape_checksum(std::string_view name, const std::string& payload) {
     rapidproto::Arena arena;
     const rapidproto::ByteView view(payload);
@@ -517,7 +516,7 @@ std::uint64_t checksum_stream(rapidproto::ByteView buf) {
     return st.ok() ? s : 0;
 }
 
-// ── timing ────────────────────────────────────────────────────────────────────────────────────────
+// Chunk-cap sweep timing
 
 volatile std::uint64_t g_sink = 0;
 
@@ -582,7 +581,8 @@ void sweep_shape(const char* name, Build build, ParseSum parse_sum,
     }
 }
 
-// ── repeated-varint sweep ───────────────────────────────────────────────────────────────────────
+// Repeated-varint sweeps
+//
 // Bare-Big checksums (a message carrying only packed int64 `numbers`, field 1) for the sweep arms.
 std::uint64_t checksum_big_arena(const rp::arena::bench::Big* b) {
     std::uint64_t s = 0;
@@ -594,8 +594,7 @@ std::uint64_t checksum_big_arena(const rp::arena::bench::Big* b) {
     return s;
 }
 
-// Same shape for the packed sint64 `zz` (field 3) and enum `kinds` (field 4) type-comparison arms: the
-// wire is identical packed varints, so the only difference from `numbers` is the zigzag / enum-cast conv.
+// The same for packed sint64 `zz` (field 3) and enum `kinds` (field 4), the per-type sweep's arms.
 std::uint64_t checksum_big_arena_zz(const rp::arena::bench::Big* b) {
     std::uint64_t s = 0;
     if (b != nullptr) {
@@ -615,22 +614,22 @@ std::uint64_t checksum_big_arena_kinds(const rp::arena::bench::Big* b) {
     return s;
 }
 
-// The packed int64 fill (rp::arena::bench::Big.numbers) across element byte width (fixed 1..10, uniform, 90/10
-// skew) x element count (10 .. 1,000,000): arena-warm vs protoc (and protozero as a raw-parse
-// yardstick). The streaming bench sweeps the SAME shapes, so the two map the packed-varint decode
-// surface for both decoders. Returns the count of arms whose checksum disagreed.
+// Packed int64 (rp::arena::bench::Big.numbers) across the element widths of
+// rpbench::varint_dists() and element counts from 10 to 1,000,000: arena-warm against protoc, with
+// protozero as a raw-parse reference. The streaming bench sweeps the same shapes. Returns the
+// number of arms whose checksum disagreed.
 int sweep_repeated_varint() {
     int bad = 0;
     for (const auto& dist : rpbench::varint_dists()) {
         for (const int count : rpbench::varint_lengths()) {
-            // Name first, so a scenario filter can skip the POOL BUILD below, not merely the
-            // measurement -- the pool is up to 80 MB and dominates a filtered run otherwise.
+            // Name first, so a scenario filter skips the pool build below and not only the
+            // measurement; a pool is up to 80 MB and would dominate a filtered run.
             const std::string name = rpbench::rv_scenario_name(dist, count);
             if (!rpbench::scenario_selected(name.c_str())) {
                 continue;
             }
-            // Distinct-seed pool, decoded whole per sample so no arm replays one memorized width
-            // sequence (arithmetic + rationale: bench_varint.hpp).
+            // A pool of distinct-seed buffers, decoded whole per sample (bench_varint.hpp says
+            // why).
             const rpbench::VarintPool built =
                 rpbench::load_varint_pool(rpbench::payload_stem(name), dist, count);
             const std::vector<std::string>& pool = built.buffers;
@@ -667,18 +666,17 @@ int sweep_repeated_varint() {
 // The element count of the per-type sweep below (and of its pools in the dump).
 constexpr int kTypeCount = 1'000'000;
 
-// Packed sint64 (`zz`, field 3) and packed enum (`kinds`, field 4) carry the SAME packed-varint wire as
-// `numbers`, so they run the SAME classifier + kernels; only the per-element conversion differs (zigzag
-// for sint64, an int32 cast for enum, vs ~identity for int64). This focused sweep decodes those two at
-// 1M elements so the conv cost is directly comparable to the "rv <dist> 1M" int64 rows. sint64 covers
-// every width; enum stays on the int32-safe narrow widths (a >4-byte value would truncate, and protoc
-// vs our decoders could then disagree -- and real enums are small anyway). Returns the count of
-// arms whose checksum disagreed.
+// Packed sint64 (`zz`, field 3) and packed enum (`kinds`, field 4) carry the same packed-varint
+// wire as `numbers`, so they run the same classifier and kernels; only the per-element conversion
+// differs (zigzag for sint64, an int32 cast for enum, next to nothing for int64). This sweep
+// decodes the two at 1M elements, so the conversion cost compares directly with the
+// `rv <dist> 1M` int64 rows. sint64 runs every width, enum only the widths whose values fit int32
+// (enum_narrow): a wider value would be truncated, and protoc and our decoders could then
+// disagree. Returns the number of arms whose checksum disagreed.
 int sweep_repeated_varint_types() {
     const auto run_type = [&](const rpbench::VarintDist& dist, int field_number, const char* tag,
                               auto arena_sum, auto protoc_sum, auto protozero_sum) {
-        // Name first, so a scenario filter skips the ~80 MB pool build below, not just the
-        // measurement (same reason as sweep_repeated_varint).
+        // Name first, so a scenario filter skips the pool build (as in sweep_repeated_varint).
         const std::string name = rpbench::rv_type_scenario_name(tag, dist, kTypeCount);
         if (!rpbench::scenario_selected(name.c_str())) {
             return 0;
@@ -762,8 +760,8 @@ void note_left_out() {
 
 int main() {
     // Dump mode: write the input of every scenario this bench compares (layout: bench_payloads.hpp)
-    // to RAPIDPROTO_BENCH_DUMP_DIR and exit without benching. Shapes are written as protoc serializes
-    // them; real-world datasets only when this build has them.
+    // to RAPIDPROTO_BENCH_DUMP_DIR and exit without benching. Shapes are written as protoc
+    // serializes them; real-world datasets only when this build has them.
     if (const char* const dir = std::getenv("RAPIDPROTO_BENCH_DUMP_DIR")) {
         for (const std::string_view name : kScenarios) {
             const std::string payload = make_scenario(name);
@@ -821,8 +819,8 @@ int main() {
         return 0;
     }
 
-    // The baseline's version is half a headline ratio's meaning; report it so a number is never
-    // separated from the libprotobuf it was measured against. (The macro encodes MMmmmppp.)
+    // Print the libprotobuf version, so a number is never separated from the protoc it was measured
+    // against. (The macro encodes MMmmmppp.)
     const std::string buf = load_scenario("dataset");
     const rapidproto::ByteView view(buf);
     if (rpbench::json_mode()) {
@@ -837,7 +835,7 @@ int main() {
     }
     note_left_out();
 
-    // Cross-check correctness first (Dataset, all three decoders).
+    // Cross-check every decoder's Dataset checksum before timing anything.
     rapidproto::Arena setup_arena;
     const rp::arena::bench::Dataset* adoc = rp::arena::bench::Dataset::decode(view, setup_arena);
     const std::uint64_t c_arena = checksum_arena_dataset(adoc);
@@ -850,16 +848,14 @@ int main() {
     mismatch = mismatch || c_arena != c_pz;
 #endif
 #ifdef RAPIDPROTO_HAVE_UPB
-    // upb joins the same cross-decoder bar: its REFLECTIVE checksum walk (bench_upb.hpp -- run
-    // once here, never timed) must agree with everyone else. A failed init degrades to a
-    // missing arm rather than a failed bench: the corpus pin, not this repo, owns upb's code.
+    // Both upb walks must agree with every other decoder: the reflective one (validation only,
+    // never timed) and the accessor walk the timed arm runs (bench_upb.hpp). A failed init
+    // degrades to a missing arm rather than a failed bench, since upb's code comes from the
+    // corpus pin.
     const bool upb_ok = rpupb::init();
     std::uint64_t c_upb = 0;
     if (upb_ok) {
         c_upb = rpupb::checksum_dataset(view);
-        // Both upb walks must agree with everyone: the generic REFLECTIVE one (validation
-        // only) and the accessor walk the timed arm runs -- so the timed arm's work is pinned
-        // equivalent before it is measured.
         mismatch = mismatch || c_arena != c_upb || rpupb::decode_and_sum_dataset(view) != c_upb;
     } else {
         std::fprintf(stderr, "note: upb arm unavailable (init failed above); measuring the rest\n");
@@ -885,10 +881,9 @@ int main() {
         return 1;
     }
 
-    // Headline parse-time comparison on the shared harness (bench_harness.hpp): frequency-invariant
-    // cycles/byte + drift-invariant ratios vs the protoc baseline, with a significance verdict.
-    // '+X%' = the decoder out-throughputs protoc (so +53% == 1.53x). protoc is arm 0 (the baseline);
-    // protoc and the arena are each measured "cold" (fresh arena) and "warm" (reset+reuse).
+    // The Dataset comparison on the shared harness (bench_harness.hpp), protoc as arm 0. '+X%' is
+    // an arm's throughput gain over protoc (+53% is 1.53 times). protoc and the arena decoder each
+    // run cold (a fresh arena per decode) and warm (one arena, reset and reused).
     rapidproto::Arena warm;
     if (!rpbench::json_mode()) {
         std::printf("bench: Dataset with %d people, wire = %zu bytes\n\n", kPeople, buf.size());
@@ -913,25 +908,21 @@ int main() {
 #endif
 #ifdef RAPIDPROTO_HAVE_UPB
     if (upb_ok) {
-        // Decode + accessor-walk checksum into a fresh upb arena (arena-cold semantics; upb has
-        // no reset, and the arm doesn't yet start each decode on a reused block with
-        // upb_Arena_Init): the SAME work every other arm does. The walk reads through
-        // pre-resolved upb_MiniTableField handles, not reflection, so upb isn't flattered (walk
-        // skipped) and avoids per-field name lookups; it pays a little more than generated
-        // getters would (see bench_upb.hpp).
+        // Decode and accessor-walk checksum into a fresh upb arena, like arena-cold: upb has no
+        // reset, and the arm doesn't yet start each decode on a reused block with
+        // upb_Arena_Init. bench_upb.hpp describes the walk and what it costs.
         arms.push_back({"upb", [&]() { return rpupb::decode_and_sum_dataset(view); }});
     }
 #endif
-    // From here on `bad` carries the harness's per-run mismatch counts to the exit code, same
-    // shape as bench_streamgen.cpp -- bench.yml's every-scenario-cross-checks claim is only true
-    // because these verdicts reach main's return.
+    // From here on `bad` carries the harness's per-run mismatch counts to the exit code, as in
+    // bench_streamgen.cpp; bench.yml relies on a mismatch in any scenario failing the program.
     int bad = 0;
     bad += rpbench::run("Dataset", static_cast<double>(buf.size()), arms);
 
 #ifdef RAPIDPROTO_BENCH_MESSAGES
-    // google_message1/2 (own TU, same placement rule as the compute arm below): a negative
-    // return is a checksum mismatch or dataset-load failure, a positive one the harness's
-    // per-arm mismatch count.
+    // google_message1/2 (own file, see bench_baselines.hpp): a negative return is a checksum
+    // mismatch in the startup check, a positive one the harness's per-arm mismatch count. An
+    // unreadable dataset skips the scenarios with a note and returns 0.
     {
         const int messages_bad = rpmessages::run_arm();
         if (messages_bad < 0) {
@@ -942,8 +933,8 @@ int main() {
 #endif
 
 #ifdef RAPIDPROTO_BENCH_OSM
-    // OSM PBF scenarios (own TU, same rules as the messages arm above): decode a real
-    // OpenStreetMap extract against protoc and libosmium -- see bench_arm_osm.hpp.
+    // OSM PBF scenarios (own file, same return values as the messages arm above): a real
+    // OpenStreetMap extract against protoc and libosmium (bench_arm_osm.hpp).
     {
         const int osm_bad = rposm::run_arm();
         if (osm_bad < 0) {
@@ -954,9 +945,8 @@ int main() {
 #endif
 
 #ifdef RAPIDPROTO_BENCH_COMPUTE
-    // The large real-world schema arm lives in its OWN translation unit (bench_arm_compute.cpp):
-    // measured variants sharing a translation unit re-time each other whenever the file changes,
-    // which produces deltas that look like results but are not (see bench_arm_compute.hpp).
+    // The large real-world schema, in its own file (bench_arm_compute.cpp; bench_baselines.hpp
+    // says why).
     if (!rpcompute::run_arm()) {
         return 1;
     }
@@ -985,10 +975,10 @@ int main() {
         std::printf("checksum %llu (all agree)\n", static_cast<unsigned long long>(c_arena));
     }
 
-    // Repeated / packed-array shapes: the axes that stress the arena's repeated-field path -- packed
-    // varint vs fixed-width elements (same element count), and many-messages-few-elements vs
-    // few-messages-many-elements (same element count). Arena (warm) against protoc; the arena cyc/B
-    // across these runs is the signal for repeated-field decode work.
+    // Repeated and packed shapes, the axes that stress the arena decoder's repeated-field path:
+    // packed varint against fixed-width elements, and many messages with few elements against a
+    // few with many (same element counts). arena-warm against protoc; the arena decoder's cyc/B
+    // across these runs tracks its repeated-field decode work.
     if (!rpbench::json_mode()) {
         std::printf("\nrepeated / packed-array shapes (arena-warm vs protoc):\n");
     }
@@ -1008,10 +998,10 @@ int main() {
     };
     bad += bench_bigset("packed int64(varint)", load_scenario("big_varint"));  // 200k varint elems
     bad += bench_bigset("packed double(fixed)", load_scenario("big_fixed"));   // 200k fixed elems
-    bad += bench_bigset("osm: sint64 deltas + enum", load_scenario("big_osm"));  // packed witness
+    bad += bench_bigset("osm: sint64 deltas + enum", load_scenario("big_osm"));  // see make_big_osm
     bad += bench_bigset("few msgs, big arrays", load_scenario("big"));  // 30 msgs x 20k elements
     {
-        const std::string wbuf = load_scenario("wide");  // 50k msgs x tiny arrays -- ~600k elements
+        const std::string wbuf = load_scenario("wide");  // 50k msgs x tiny arrays, 600k int32s
         rapidproto::ByteView v(wbuf);
         rapidproto::Arena w;
         std::vector<rpbench::Arm> a = {
@@ -1026,16 +1016,15 @@ int main() {
         bad += rpbench::run("many msgs, tiny arrays", static_cast<double>(wbuf.size()), a);
     }
     {
-        // Scalar-heavy records (no strings/packed/maps): decode time is dominated by per-field tag
-        // dispatch, so this is the shape that isolates dispatch-shape wins (unlike the string/array-bound
-        // shapes above). 20k records x ~34 bytes.
+        // Scalar-heavy records (no strings, packed fields or maps): decode time is dominated by
+        // per-field tag dispatch, so this shape isolates changes to dispatch, unlike the string-
+        // and array-bound shapes above. 20k records of about 67 bytes.
         const std::string rbuf = load_scenario("records");
-        // The streaming bench decodes the SAME scenario from bench_records.hpp's hand-built
-        // wire. The two are NOT byte-identical -- proto3's serializer omits zero-valued implicit
-        // fields the hand-builder writes explicitly (adding this check exposed that the old
-        // "identical bytes" comment was false) -- so assert VALUE equality through protoc as the
-        // oracle: parsing the hand wire and re-serializing must reproduce protoc's own bytes.
-        // That is what makes the two binaries' checksums comparable, checked instead of hoped.
+        // The streaming bench decodes the same records from bench_records.hpp's hand-built wire.
+        // The two aren't byte-identical, because proto3's serializer omits the zero-valued
+        // implicit fields the hand builder writes, so check that they hold the same values:
+        // parsing the hand wire and serializing it again must reproduce protoc's bytes. That
+        // keeps the two programs' checksums comparable.
         {
             bench::RecordSet reparsed;
             std::string canon;
@@ -1063,17 +1052,18 @@ int main() {
         bad += rprecords_sparse::run_arm(rbuf);
     }
 
-    // Repeated-varint sweep: the packed int64 decode surface across element byte width x count. Part of
-    // the machine-readable comparison (runs in JSON mode too), so it precedes the early return below.
+    // Repeated-varint sweep: packed int64 across element width and count. It's part of the
+    // machine-readable comparison (it runs in JSON mode too), so it comes before the early return
+    // below.
     bad += sweep_repeated_varint();
-    // Packed sint64 / enum at 1M: same wire+kernels, measuring the zigzag / enum-cast conversion cost.
+    // Packed sint64 and enum at 1M elements: the zigzag and enum-cast conversion cost.
     bad += sweep_repeated_varint_types();
 
-    // Chunk-cap sweep: held/used (the arena's growth + chunk-tail waste) and parse time across shapes
-    // and sizes up to ~32 MB. Arena only; this tunes the Arena's chunk-growth policy. It is deep
-    // analysis, not part of the machine-readable comparison, so JSON mode skips it entirely.
+    // Chunk-cap sweep: held/used and decode time across shapes and sizes up to about 36 MB, arena
+    // decoder only, for tuning the Arena's chunk growth (see the top of this file). It isn't part
+    // of the machine-readable comparison, so JSON mode skips it.
     if (rpbench::json_mode()) {
-        // A mismatch is also carried per-arm as "ok":false in this run's NDJSON output (bench.py
+        // A mismatch is also carried per arm as "ok":false in this run's NDJSON output (bench.py
         // echoes it on failure); keep the exit code too.
         return bad != 0 ? 1 : 0;  // the chunk-cap sweep (which feeds g_sink) is skipped
     }

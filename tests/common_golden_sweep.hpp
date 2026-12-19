@@ -1,14 +1,11 @@
 #pragma once
 
-// Test-support: byte-compare EVERY `<name>.rp.common.hpp` under a golden directory against a fresh
-// emit_common_header() of its entry. Shared by test_arenagen.cpp and test_dumpgen.cpp, whose model
-// goldens byte-pin the decoders while the common header each of them #includes -- where every enum
-// and the nesting mirror live -- would otherwise be compiled but compared by nothing.
+// Test support: byte-compares every `<name>.rp.common.hpp` under a golden directory with a fresh
+// emit_common_header() of its entry. test_arenagen.cpp and test_dumpgen.cpp share it: their goldens
+// pin the decoders, and the common header each decoder includes (the enums and the nesting mirror)
+// would otherwise be compiled but compared by nothing.
 //
-// Directory-driven on purpose: an earlier version was a hand-maintained case list per suite, which
-// then needed a completeness check policing the list -- two artifacts to keep in step per
-// directory. The sweep derives each case from the golden's own path instead, following the regen
-// scripts' layout conventions:
+// Each case is derived from the golden's path, following the regen scripts' layout:
 //
 //   <stem>.rp.common.hpp                  default prefix; entry = <stem>.proto in the first of
 //                                         `entry_dirs` that has it
@@ -16,7 +13,7 @@
 //   unknown/ <stem>...                    --namespace-prefix unk (regen_arenagen_goldens.sh)
 //
 // A golden in a subdirectory outside those conventions, or whose entry no schema provides, fails
-// loudly instead of being skipped.
+// rather than being skipped.
 
 #include <catch_amalgamated.hpp>
 
@@ -39,11 +36,10 @@ inline void check_all_common_goldens(const std::string& golden_dir,
     int seen = 0;
     int models_seen = 0;
     const std::filesystem::path root{golden_dir};
-    // Every arena/dump model golden in THIS directory must have its sibling common beside it
-    // (test_streamgen.cpp's hand-maintained list covers the streaming dir the same way). This is
-    // the "a golden must exist to be compared" direction a directory walk alone loses: a deleted
-    // common simply stops being visited, where the model header it belonged to is still here to
-    // miss it.
+    // Every arena or dump golden in this directory must have its common header beside it
+    // (test_streamgen.cpp's list covers the streaming directory the same way). A walk over the
+    // common headers alone would just stop visiting a deleted one; starting from the decoder
+    // goldens catches it.
     for (const auto& dir_entry : std::filesystem::recursive_directory_iterator(root)) {
         const std::string path = dir_entry.path().generic_string();
         constexpr std::string_view kHpp = ".rp.hpp";
@@ -104,8 +100,8 @@ inline void check_all_common_goldens(const std::string& golden_dir,
         REQUIRE(resolved.is_ok());
         ResolvedFileSet set = std::move(resolved).value();
         REQUIRE(analyze(set).is_ok());
-        // The arena root regardless of which suite sweeps: the common header is model-independent
-        // by construction, which test_common_header.cpp pins directly.
+        // The arena root whichever suite sweeps: the common header doesn't depend on the model,
+        // which test_common_header.cpp checks.
         const codegen::CppNameTable names = codegen::build_cpp_names(
             set.files.back(), set.files, codegen::effective_ns_prefix(prefix),
             std::string(codegen::kArenaRoot));

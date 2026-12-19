@@ -1,15 +1,14 @@
-// libFuzzer harness: the schema FRONT-END over arbitrary bytes -- lexer, parser, and the semantic
-// passes (editions features, FQN computation, type resolution, decode-relevant option
-// interpretation). The three decode targets beside this one leave the whole front-end unexercised,
-// yet it is the half that runs on a developer's machine over hand-written and generated files.
+// libFuzzer harness for the schema front-end over arbitrary bytes: the lexer, the parser and the
+// semantic passes (editions features, FQN computation, type resolution, decode-relevant option
+// interpretation). The three decode targets beside it don't reach the front-end.
 //
-// This is a ROBUSTNESS bar, not a trust boundary: a schema is trusted input (SECURITY.md puts a
-// malicious `.proto` out of scope, unlike wire bytes), but "never crash or invoke UB on any input"
-// still applies -- a malformed schema must be a clean diagnostic, never a crash.
+// A schema is trusted input (SECURITY.md puts a malicious `.proto` out of scope, unlike encoded
+// messages), but the front-end must still never crash or hit UB: a malformed schema gets a
+// diagnostic.
 //
-// Filesystem-free by construction: the bytes are treated as one already-read file, so no import
-// resolution runs. That path is I/O and path handling rather than parsing, and driving it would make
-// every input depend on what happens to be on disk.
+// No filesystem: the bytes are one already-read file, so no import resolution runs. That path is
+// I/O and path handling rather than parsing, and driving it would make each input depend on what's
+// on disk.
 //
 // Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -fsanitize=fuzzer,address,undefined \
@@ -42,15 +41,15 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (parsed.is_err()) {
         return 0;
     }
-    // Trailing tokens mean the file is not fully parsed -- rapidprotoc rejects that, so the semantic
-    // passes never see such an AST and neither should this.
+    // Trailing tokens mean the file isn't fully parsed; rapidprotoc rejects that, so the semantic
+    // passes never see such an AST.
     if (!parsed.value().remaining.empty()) {
         return 0;
     }
 
-    // The semantic passes run over a file SET, so wrap the one parsed file in a set the way the
-    // resolver would have. `analyze` mutates the AST in place (features, FQNs, resolved type
-    // references), which is the part most worth driving with hostile input.
+    // The semantic passes run over a file set, so wrap the parsed file in one the way the resolver
+    // would. `analyze` edits the AST in place (features, FQNs, resolved type references), the part
+    // most worth driving with malformed input.
     rapidproto::ResolvedFileSet set;
     set.files.push_back(std::move(parsed).value().value);
     set.files.front().filename = "fuzz.proto";

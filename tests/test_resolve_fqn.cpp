@@ -59,7 +59,7 @@ TEST_CASE("fqn: a file-level enum and its values are sibling-scoped") {
         enum MyEnum { UNSET = 0; VALUE = 1; }
     )");
     CHECK(f.enums[0].fqn == ".pkg.MyEnum");
-    // Enum values live in the ENCLOSING scope, not under the enum.
+    // Enum values live in the enclosing scope, not under the enum.
     CHECK(f.enums[0].values[0].fqn == ".pkg.UNSET");
     CHECK(f.enums[0].values[1].fqn == ".pkg.VALUE");
 }

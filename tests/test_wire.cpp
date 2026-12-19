@@ -1,7 +1,8 @@
-// Primitive unit tests for the type-agnostic wire reader -- the rapidproto::wire free functions
-// (read_varint / read_tag / read_tag_or_end / read_fixed32 / read_fixed64 / read_length_delimited /
-// skip_value / read_group). Hand-authored byte buffers exercise every primitive and every WireError,
-// plus a structural walk of the checked-in protoc fixtures. No external tools needed.
+// Unit tests for the type-agnostic wire reader, the `rapidproto::wire` free functions
+// (`read_varint`, `read_tag`, `read_tag_or_end`, `read_fixed32`, `read_fixed64`,
+// `read_length_delimited`, `skip_value`, `read_group`). Hand-built byte buffers exercise every
+// primitive and every WireError a 64-bit host can produce, and a structural walk decodes the
+// checked-in protoc fixtures.
 
 #include <catch_amalgamated.hpp>
 
@@ -33,8 +34,8 @@ ByteView view(const Bytes& bytes) {
 }
 ByteView view(Bytes&&) = delete;  // forbid views into a temporary (would dangle)
 
-// Unwrap an optional a helper returned, failing the test if empty. The explicit guard
-// (not just REQUIRE) is what clang-tidy's optional-access model recognizes.
+// Unwraps an optional a helper returned, failing the test if it's empty. The explicit guard is
+// for clang-tidy's optional-access model, to which REQUIRE is opaque.
 template <typename T>
 T must(const std::optional<T>& opt) {
     REQUIRE(opt.has_value());
@@ -44,7 +45,7 @@ T must(const std::optional<T>& opt) {
     return *opt;
 }
 
-// Exact bit-pattern comparison (avoids -Wfloat-equal; correct for exactly-representable values).
+// Compares bit patterns, which avoids -Wfloat-equal and is right for exactly representable values.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): commutative comparison
 bool bits_equal_float(float a, float b) noexcept {
     std::uint32_t x = 0;
@@ -62,9 +63,10 @@ bool bits_equal_double(double a, double b) noexcept {
     return x == y;
 }
 
-// --- thin, buffer-oriented drivers over the wire:: free readers -------------------------------
-// Each reads from the FRONT of the buffer, returning success + the decoded value + the WireError.
-// A leaf reader fails at the entry cursor, so its fail offset is definitionally 0 here.
+// Buffer-oriented drivers over the `wire::` free readers
+//
+// Each reads from the front of the buffer and returns success, the decoded value and the
+// WireError. A leaf reader fails at the entry cursor, so its fail offset is always 0 here.
 
 struct VarintRead {
     bool ok;
@@ -131,7 +133,7 @@ LenRead decode_len(const Bytes& bytes) {
     return {np != nullptr, value, err};
 }
 
-// Fused end-or-tag read for a decode loop's driver: distinguishes clean end / tag / malformed tag.
+// The decode loop's fused end-or-tag read: tells a clean end, a tag and a malformed tag apart.
 struct TagOrEnd {
     wire::TagState state;
     Tag tag;
@@ -146,9 +148,9 @@ TagOrEnd decode_tag_or_end(const Bytes& bytes) {
     return {state, tag, err};
 }
 
-// Skip a field's value whose tag (wire_type + field_number) is already consumed: the buffer is the
-// value bytes. Reports success, how many bytes were consumed, and (on failure) the WireError and the
-// absolute fail offset the reader wrote.
+// Skips a field's value whose tag is already consumed: the buffer holds the value bytes. Reports
+// success, the bytes consumed and, on failure, the WireError and the fail offset from the buffer
+// start.
 struct SkipResult {
     bool ok;
     std::size_t consumed;
@@ -165,9 +167,9 @@ SkipResult skip_value(const Bytes& bytes, WireType wire_type, std::uint32_t fiel
     return {np != nullptr, np != nullptr ? static_cast<std::size_t>(np - begin) : 0, err, fail_off};
 }
 
-// Read a group body whose SGROUP tag is already consumed: the buffer is the body bytes followed by
-// the matching EGROUP tag. Reports the body span, the total bytes consumed (through the EGROUP), and
-// (on failure) the WireError and the absolute fail offset.
+// Reads a group body whose SGROUP tag is already consumed: the buffer holds the body and then the
+// matching EGROUP tag. Reports the body, the bytes consumed through the EGROUP and, on failure,
+// the WireError and the fail offset from the buffer start.
 struct GroupRead {
     bool ok;
     ByteView body;  // borrows `bytes`
@@ -187,18 +189,16 @@ GroupRead decode_group(const Bytes& bytes, std::uint32_t field_number) {
             fail_off};
 }
 
-// One structural record, mirroring the removed WireReader::WireField. The payload variant is keyed by
-// wire type: Varint -> uint64_t, I64 -> uint64_t, I32 -> uint32_t, Len -> ByteView (payload span),
-// SGroup -> ByteView (group body span).
+// One field of a walked buffer. The payload type follows the wire type: Varint and I64 ->
+// uint64_t, I32 -> uint32_t, Len -> ByteView (the payload), SGroup -> ByteView (the group body).
 struct Field {
     std::uint32_t field_number;
     WireType wire_type;
     std::variant<std::uint64_t, std::uint32_t, ByteView> payload;
 };
 
-// Walk a whole buffer into its ordered fields via the wire:: free readers -- the accept/reject and
-// value semantics of the removed read_message/read_field pull API. On the first wire error returns
-// nullopt and, if out_error is non-null, writes the WireError.
+// Walks a whole buffer into its fields, in order, with the `wire::` free readers. On the first
+// wire error returns nullopt and writes the WireError to `out_error` if it's non-null.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat per-wire-type dispatch
 std::optional<std::vector<Field>> walk(ByteView input, WireError* out_error = nullptr) {
     const std::uint8_t* p = wire::byte_ptr(input);
@@ -307,7 +307,7 @@ TEST_CASE("wire: varint errors set the code", "[wire]") {
         CHECK_FALSE(r.ok);
         CHECK(r.err == WireError::TruncatedVarint);
     }
-    SECTION("overflow: 11th continuation byte") {
+    SECTION("overflow: 10th byte has the continuation bit set") {
         const VarintRead r =
             decode_varint({0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff});
         CHECK_FALSE(r.ok);
@@ -652,8 +652,8 @@ TEST_CASE("wire: structural-walk group error branches", "[wire]") {
 }
 
 TEST_CASE("wire: fail offset points at the deep failure position", "[wire]") {
-    // A group whose inner field is a truncated varint: the reader reports the absolute offset of the
-    // failing inner byte (measured from the group body start passed as `begin`), not the group start.
+    // A group whose inner field is a truncated varint: the reader reports the offset of the
+    // failing inner byte, counted from `begin` (the body start here), not where the group starts.
     const Bytes body = {0x10, 0x80};  // field2 varint (tag at 0), value byte 0x80 truncated at 1
     const SkipResult r = skip_value(body, WireType::SGroup, 1);
     CHECK_FALSE(r.ok);
@@ -661,7 +661,9 @@ TEST_CASE("wire: fail offset points at the deep failure position", "[wire]") {
     CHECK(r.fail_off == 1);  // the truncated value byte, not offset 0
 }
 
-// --- protoc fixtures (decode the checked-in .bin; skip gracefully if absent) -------------
+// Protoc fixtures
+//
+// The .bin files are checked in, so a missing one is a broken checkout and fails the test.
 
 namespace {
 
@@ -680,8 +682,6 @@ std::optional<std::string> read_fixture(const std::string& name) {
 
 TEST_CASE("wire: protoc Scalars fixture decodes", "[wire]") {
     const std::optional<std::string> bin = read_fixture("scalars.bin");
-    // Checked-in fixture: absence is a broken checkout, never a reason to pass. must() carries
-    // the guard clang-tidy's optional model can see (REQUIRE is opaque to it).
     const std::string bytes = must(bin);
     const std::vector<Field> fields = must(walk(ByteView(bytes)));
     CHECK_FALSE(fields.empty());
@@ -689,7 +689,6 @@ TEST_CASE("wire: protoc Scalars fixture decodes", "[wire]") {
 
 TEST_CASE("wire: protoc AllWire fixture decodes with a group", "[wire]") {
     const std::optional<std::string> bin = read_fixture("all_wire.bin");
-    // Checked-in fixture: absence is a broken checkout, never a reason to pass (must() as above).
     const std::string bytes = must(bin);
     const std::vector<Field> fields = must(walk(ByteView(bytes)));
     bool saw_group = false;

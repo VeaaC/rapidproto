@@ -1,7 +1,7 @@
-// A top-level ENUM named after a model root. Distinct from rootnames.proto's messages: an enum
-// lands in the shared common header, so before the roots existed this broke the streaming header
-// on its OWN -- no arena model, no second header, nothing to coexist with. That makes it the one
-// variant a single-model TU can catch, which is why it is a separate fixture.
+// A top-level enum named after a model root. Unlike rootnames.proto's messages, an enum lands in
+// the shared common header, so a clash breaks the streaming header on its own, with no arena header
+// beside it. That makes it the one variant a single-decoder translation unit can catch, which is
+// why it's a separate fixture.
 syntax = "proto3";
 package re;
 

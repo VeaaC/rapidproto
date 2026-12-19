@@ -1,10 +1,10 @@
-// libFuzzer harness: streaming decode() over arbitrary (untrusted) bytes, through THREE generated
-// decoders: the rich proto3 message (catch-all + unknown-field handler over the top-level walk),
-// the wire-exhaustive message (group / fixed / packed arms), and the editions message decoded
-// RECURSIVELY -- the sub-decoder path a real consumer runs on nested data, capped by a harness
-// depth counter (unbounded LEN nesting would exhaust the native stack -- recursion happens in
-// consumer code, so bounding it is the consumer's responsibility, not a decoder bug). ASan + UBSan catch any out-of-bounds / overflow /
-// UB. Build:
+// libFuzzer harness: streaming decode() over arbitrary bytes, through three generated decoders:
+// the rich proto3 message (a catch-all and an unknown-field handler over the top-level walk), the
+// wire-exhaustive message (groups, fixed-width and packed fields), and the editions message decoded
+// recursively, the way a program walks nested data through each sub-message's decoder. That
+// recursion runs in the caller's handlers, so bounding it is the caller's job (unbounded nesting
+// would exhaust the stack); a depth counter in the harness caps it. ASan and UBSan catch
+// out-of-bounds access, overflow and other UB. Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -Itests -fsanitize=fuzzer,address,undefined \
 //     -fno-sanitize-recover=all \
 //     tests/fuzz/fuzz_stream.cpp -o build/fuzz/fuzz_stream
@@ -15,8 +15,7 @@
 #include "streamgen_golden/proto3.rp.stream.hpp"
 #include "streamgen_golden/wire_all.rp.stream.hpp"
 
-// The generated types live under one root per model; alias each package once so the
-// bodies below read as they did before the roots existed. This file uses the stream model only.
+// Short names for the generated packages, which live under the streaming decoder's root.
 namespace ed23 = rp::stream::ed23;
 namespace p3 = rp::stream::p3;
 
@@ -24,8 +23,8 @@ namespace {
 
 constexpr int kMaxWalkDepth = 32;
 
-// Recurse into both message-typed fields (LEN-framed `child`, group-framed `delim`); past the
-// depth cap the sub-decoder is left undecoded (its bytes were already validated by the framing).
+// Recurse into both message-typed fields (length-delimited `child`, group `delim`); past the depth
+// cap the sub-message is left undecoded.
 rapidproto::DecodeStatus walk(ed23::M m, int depth, volatile std::size_t& sink) {
     if (depth >= kMaxWalkDepth) {
         return rapidproto::DecodeStatus::success();

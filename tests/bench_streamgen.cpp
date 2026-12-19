@@ -1,25 +1,18 @@
-// Isolated decode micro-benchmark, built as the standalone `rapidproto_bench` executable at
-// -O3 -DNDEBUG, NOT linked into the Catch2 test binary. Why standalone: measuring decoders inside
-// the large (3.5MB+) test binary makes results layout-sensitive; an unrelated code change can
-// swing even protozero's (unchanged) numbers by 30%+. A small dedicated binary is layout-stable and
-// fast to rebuild while iterating on the wire layer.
+// Streaming decoder benchmark: the standalone `rapidproto_bench` executable at -O3 -DNDEBUG,
+// outside the Catch2 test binary, so changes to the tests don't move the decoders' code and the
+// program rebuilds quickly.
 //
-// The harness self-pins to the core it starts on and reaches steady-state frequency before timing.
-// On a hybrid (P/E-core) CPU still launch it on a performance core so it does not pin to an E-core:
-//   taskset -c 0 ./build/gcc/rapidproto_bench
-//
-// Each scenario decodes a large buffer that stresses one decode path (focused) or several at once
-// (mixed), comparing three decoders over the same bytes:
-//   generated: the rapidproto-generated decoder (p2::Scalars; the product)
-//   wire:      a hand loop on the rapidproto::wire primitives, feature-equivalent (dispatch + validate)
-//   protozero: mapbox protozero, an established minimal-overhead pull parser (yardstick; its
-//                wire-type checks are protozero_assert()s compiled out under NDEBUG, so it validates
-//                marginally less than we do).
-// Methodology lives in bench_harness.hpp: each arm is measured against the baseline (arm 0) as a
-// frequency-drift-invariant cost ratio, sampled adaptively, and reported with a three-way
-// significance verdict; cycles/byte where the kernel permits it. All
-// decoders must agree on a checksum (guards correctness and stops the loops being optimized away);
-// a mismatch is reported and makes the process exit non-zero.
+// Each scenario decodes a large buffer that stresses one decode path, or several at once
+// (`mixed`), with up to three decoders over the same bytes:
+//   generated: the generated streaming decoder
+//   wire:      a hand loop on the rapidproto::wire primitives with the same dispatch and
+//              validation
+//   protozero: mapbox protozero, a minimal pull parser, as a reference. Its wire-type checks are
+//              protozero_assert()s, compiled out under NDEBUG, so it validates a little less than
+//              we do. The groups scenario has no protozero arm.
+// bench_harness.hpp does the measuring. Every arm must agree on a checksum, which checks
+// correctness and keeps the loops from being optimized away; a mismatch makes the program exit
+// non-zero. docs/running-benchmarks.md says how to run it.
 
 #include <algorithm>
 #include <cstdint>
@@ -31,17 +24,16 @@
 #include <string_view>
 #include <vector>
 
-#include "bench.rp.stream.hpp"  // generated bench::Big (int64 numbers); -I<BENCH_GEN>
-#include "bench_harness.hpp"  // rpbench: the shared measurement harness (also used by the arena bench)
-#include "bench_payloads.hpp"  // the shared payload directory (RAPIDPROTO_BENCH_DIR / _DUMP_DIR)
+#include "bench.rp.stream.hpp"  // generated bench::Big and bench::RecordSet; -I<BENCH_GEN>
+#include "bench_harness.hpp"    // rpbench: the measurement harness (shared with the arena bench)
+#include "bench_payloads.hpp"   // the shared payload directory (RAPIDPROTO_BENCH_DIR / _DUMP_DIR)
 #include "bench_records.hpp"
 #include "bench_varint.hpp"      // repeated-varint sweep builders (shared with the arena bench)
-#include "proto2.rp.stream.hpp"  // generated p2::Scalars; -Itests/streamgen_golden (pulls runtime.hpp)
+#include "proto2.rp.stream.hpp"  // generated p2::*; -Itests/streamgen_golden (pulls runtime.hpp)
 #include "rapidproto/runtime.hpp"
 
-// The generated types live under one root per model; alias each package once so the
-// bodies below read as they did before the roots existed. This file uses the stream model only.
-// OUTSIDE the protozero guard: every arm needs the aliases, protozero present or not.
+// The generated types live under one root per model; this file uses the streaming decoders only,
+// so alias each package once.
 namespace bench = rp::stream::bench;
 namespace p2 = rp::stream::p2;
 
@@ -60,7 +52,7 @@ struct Arm {
     Fn fn;
 };
 
-// Encoder-side buffer builders (the decoders under test are the SUT, never these).
+// Buffer builders for the payloads (never timed).
 using rpbench::put_tag;
 using rpbench::put_varint;
 using rpbench::zigzag64;
@@ -97,10 +89,9 @@ template <std::size_t N>
     return rpbench::run(scenario, static_cast<double>(bytes.size()), wrapped);
 }
 
-// Like run(), but over a POOL of distinct-seed buffers, each sample decoding the whole pool
-// (rpbench::pool_pass), so no arm replays a single memorized width sequence -- production decodes each
-// buffer once on fresh data, and a replayed byte loop otherwise looks artificially fast. `views` must
-// outlive the call. `total_bytes` is the pool's total size.
+// Like run(), but over a pool of distinct-seed buffers, each sample decoding the whole pool
+// (rpbench::pool_pass; bench_varint.hpp says why). `views` must outlive the call. `total_bytes` is
+// the pool's total size.
 template <std::size_t N>
 [[nodiscard]] int run_pool(const char* scenario, const std::vector<ByteView>& views,
                            double total_bytes, const Arm (&arms)[N]) {
@@ -114,11 +105,12 @@ template <std::size_t N>
 
 constexpr int kN = 2'000'000;
 
-// ── payloads ─────────────────────────────────────────────────────────────────────────────────────
+// Payloads
+//
 // Every single-buffer scenario's input, keyed by its file stem under <RAPIDPROTO_BENCH_DIR>/stream
-// (bench_payloads.hpp). The builders here are the single source of truth: the dump
-// (RAPIDPROTO_BENCH_DUMP_DIR) writes make_payload() for each stem and load_payload() reads that file
-// back, so this bench and the Rust streaming bench decode byte-identical input.
+// (bench_payloads.hpp). The builders here are the source: the dump (RAPIDPROTO_BENCH_DUMP_DIR)
+// writes make_payload() for each stem and load_payload() reads that file back, so this bench and
+// the Rust streaming bench decode the same bytes.
 
 std::string make_varint_1byte() {
     std::string buf;
@@ -264,8 +256,9 @@ std::string make_sparse() {
     return buf;
 }
 
-// Every payload: its stem and its builder (the records builder is shared with the arena bench,
-// bench_records.hpp, which asserts it value-equal to protoc's serialization at startup).
+// Every payload: its stem and its builder. The records builder (bench_records.hpp) is shared with
+// the arena bench, which checks at startup that it holds the same values as protoc's
+// serialization.
 struct Payload {
     std::string_view stem;
     std::string (*make)();
@@ -299,7 +292,7 @@ std::string make_payload(std::string_view stem) {
 }
 
 // The payload for `stem`: the shared file <RAPIDPROTO_BENCH_DIR>/stream/<stem>.bin when set (this
-// bench and the Rust one then decode the SAME bytes), else built in-process.
+// bench and the Rust one then decode the same bytes), else built in-process.
 std::string load_payload(std::string_view stem) {
     if (const char* const dir = rpbench::payload_dir()) {
         return rpbench::read_payload(std::string(dir) + "/stream/" + std::string(stem) + ".bin");
@@ -307,8 +300,8 @@ std::string load_payload(std::string_view stem) {
     return make_payload(stem);
 }
 
-// The single-handled-field scenarios: each differs only in which field/type it decodes, so their arm
-// bodies are written per case.
+// The single-handled-field scenarios: each differs only in which field and type it decodes, so
+// their arm bodies are written per case.
 
 int scenario_varint_1byte() {
     const std::string buf = load_payload("varint-1byte");
@@ -741,21 +734,21 @@ int scenario_packed() {
     return run("packed-int32", ByteView(buf), arms);
 }
 
-// Repeated-varint sweep: the packed int64 decode path (bench::Big.numbers, field 1) across
-// element byte width (fixed 1..10, uniform, 90/10 skew) x element count (10 .. 1,000,000). The arena
-// bench sweeps the SAME shapes; together they map the packed-varint decode surface for both decoders.
+// Repeated-varint sweep: packed int64 (bench::Big.numbers, field 1) across the element widths of
+// rpbench::varint_dists() and element counts from 10 to 1,000,000. The arena bench sweeps the same
+// shapes.
 int scenario_repeated_varint() {
     int bad = 0;
     for (const auto& dist : rpbench::varint_dists()) {
         for (const int count : rpbench::varint_lengths()) {
-            // Name first, so a scenario filter can skip the POOL BUILD below, not merely the
-            // measurement -- the pool is up to 80 MB and dominates a filtered run otherwise.
+            // Name first, so a scenario filter skips the pool build below and not only the
+            // measurement; a pool is up to 80 MB and would dominate a filtered run.
             const std::string name = rpbench::rv_scenario_name(dist, count);
             if (!rpbench::scenario_selected(name.c_str())) {
                 continue;
             }
-            // Distinct-seed pool, decoded whole per sample so no arm replays one memorized width
-            // sequence (arithmetic + rationale: bench_varint.hpp).
+            // A pool of distinct-seed buffers, decoded whole per sample (bench_varint.hpp says
+            // why).
             const rpbench::VarintPool built =
                 rpbench::load_varint_pool(rpbench::payload_stem(name), dist, count);
             const std::vector<std::string>& pool = built.buffers;
@@ -994,8 +987,10 @@ int scenario_mixed() {
     return run("mixed", ByteView(buf), arms);
 }
 
-// --- multi-byte tags: field 18 (expanded_nums) -> tag is 2 bytes (0x90 0x01). Real schemas have
-// field numbers >15 constantly; the 1-byte-tag micro-scenarios are an unrealistic best case. ------
+// Multi-byte tags
+//
+// Field 18 (expanded_nums) has a 2-byte tag (0x90 0x01), as every field above 15 does; the other
+// single-field scenarios have 1-byte tags.
 int scenario_multibyte_tag() {
     const std::string buf = load_payload("multibyte-tag");
     const Arm arms[] = {
@@ -1057,8 +1052,10 @@ int scenario_multibyte_tag() {
     return run("multibyte-tag", ByteView(buf), arms);
 }
 
-// --- nested sub-messages: Container{ repeated Nested items = 5; Nested{ int32 x = 1; } }. Exercises
-// the real streaming path -- read a LEN payload, construct a sub-decoder, recurse. -----------------
+// Nested sub-messages
+//
+// Container { repeated Nested items = 5; Nested { int32 x = 1; } }: the streaming path that reads
+// a LEN payload, constructs the sub-message's decoder and recurses.
 int scenario_nested() {
     const std::string buf = load_payload("nested-msg");
     const Arm arms[] = {
@@ -1153,9 +1150,10 @@ int scenario_nested() {
     return run("nested-msg", ByteView(buf), arms);
 }
 
-// --- groups: WithGroup{ group MyGroup = 1 { int32 a = 2; } }. Exercises the recursive group-decode
-// path (SGROUP..EGROUP, scan_group_end). protozero does NOT support groups (it throws on wire type
-// 3/4), so this scenario has no protozero arm -- generated vs wire only. -------------------------
+// Groups
+//
+// WithGroup { group MyGroup = 1 { int32 a = 2; } }: the recursive group decode (SGROUP to EGROUP,
+// scan_group_end). protozero throws on wire types 3 and 4, so this scenario has no protozero arm.
 int scenario_groups() {
     const std::string buf = load_payload("groups");
     const Arm arms[] = {
@@ -1229,8 +1227,10 @@ int scenario_groups() {
     return run("groups", ByteView(buf), arms);
 }
 
-// --- sparse: each record has one handled field (i32) + three unhandled fields of different wire
-// types (varint, fixed64, len), so the skip dispatch over wire types is genuinely hot. -----------
+// Sparse skip
+//
+// Each record has one handled field (i32) and three unhandled fields of different wire types
+// (varint, fixed64, len), so the skip dispatch over wire types is hot.
 int scenario_sparse() {
     const std::string buf = load_payload("sparse-skip");
     const Arm arms[] = {
@@ -1291,10 +1291,12 @@ int scenario_sparse() {
     return run("sparse-skip", ByteView(buf), arms);
 }
 
-// --- dense vs sparse record dispatch: a RecordSet of scalar-heavy Records (mirrors the arena bench's
-// `scalar records (dispatch-bound)` scenario, bench_arena.cpp make_records/checksum_*_record). Every
-// field is small so per-field cost is dominated by tag DISPATCH, isolating the streaming decoder's
-// dense-materialize (handle every field) vs sparse-extract (handle three, skip the rest) split. -----
+// Dense and sparse record dispatch
+//
+// A RecordSet of scalar-heavy Records: the records of the arena bench's
+// `scalar records (dispatch-bound)` scenario (bench_arena.cpp make_records and
+// checksum_arena_record), built by hand in bench_records.hpp. Every field is small, so per-field
+// cost is dominated by tag dispatch. The dense scenario handles every field, the sparse one three.
 
 // Sum every Sample field into the checksum, mirroring checksum_arena_record's `sample` lambda.
 std::uint64_t wire_sample_sum(ByteView span) {
@@ -1348,8 +1350,8 @@ std::uint64_t wire_sample_sum(ByteView span) {
     return s;
 }
 
-// Sum every Record field (f1..f15, f18..f20) plus both nested Samples, mirroring
-// checksum_arena_record / checksum_protoc_record's widening exactly.
+// Sum every Record field (f1..f15, f18..f20) plus both nested Samples, with the same widening as
+// checksum_arena_record and checksum_protoc_record.
 std::uint64_t wire_record_sum_dense(ByteView span) {
     std::uint64_t s = 0;
     const std::uint8_t* p = wire::byte_ptr(span);
@@ -1409,7 +1411,7 @@ std::uint64_t wire_record_sum_dense(ByteView span) {
     return s;
 }
 
-// dense-materialize: the generated decoder handles EVERY Record field and both nested Samples.
+// Dense: the generated decoder handles every Record field and both nested Samples.
 int scenario_records_dense() {
     const std::string buf = load_payload("records");
     const Arm arms[] = {
@@ -1488,9 +1490,8 @@ int scenario_records_dense() {
     return run("records dense (stream)", ByteView(buf), arms);
 }
 
-// sparse-extract: the generated decoder handles ONLY f1, f10, f20; it gives no callbacks for the
-// other ~17 Record fields and never descends into s1/s2 -- the decoder's per-wire skip handles the
-// rest. This is the case where most fields are skipped.
+// Sparse: the generated decoder handles only f1, f10 and f20. It has no handlers for the other 17
+// Record fields and never enters s1 or s2; its per-wire-type skip passes over them.
 int scenario_records_sparse() {
     const std::string buf = load_payload("records");
     const Arm arms[] = {
@@ -1571,10 +1572,10 @@ int scenario_records_sparse() {
 }  // namespace
 
 int main() {
-    // Generator mode: write every scenario's input into the given directory (stream/<stem>.bin, and
-    // rv/<stem>.pool per sweep pool -- bench_payloads.hpp) and exit WITHOUT benching. Run it once,
-    // then point this bench and the Rust streaming bench at the directory via RAPIDPROTO_BENCH_DIR so
-    // they decode byte-identical input.
+    // Dump mode: write every scenario's input into the given directory (stream/<stem>.bin, and
+    // rv/<stem>.pool per sweep pool; bench_payloads.hpp) and exit without benching. With
+    // RAPIDPROTO_BENCH_DIR set to that directory, this bench and the Rust streaming bench decode
+    // the same bytes.
     if (const char* const dir = std::getenv("RAPIDPROTO_BENCH_DUMP_DIR")) {
         for (const Payload& payload : kPayloads) {
             const std::filesystem::path path =
@@ -1636,7 +1637,7 @@ int main() {
     bad += scenario_records_dense();
     bad += scenario_records_sparse();
     if (bad != 0) {
-        // A mismatch is also carried per-arm as "ok":false in JSON mode; keep the exit code either way.
+        // A mismatch is also carried per arm as "ok":false in JSON mode; keep the exit code too.
         if (!rpbench::json_mode()) {
             std::printf("\nFAIL: %d checksum mismatch(es)\n", bad);
         }

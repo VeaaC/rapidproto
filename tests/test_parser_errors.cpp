@@ -14,7 +14,7 @@ using namespace rapidproto;  // NOLINT(google-build-using-namespace): test conve
 
 namespace {
 
-// A file is "rejected" if parse_file errors OR leaves tokens unconsumed.
+// A file is "rejected" if parse_file errors or leaves tokens unconsumed.
 bool file_rejects(std::string src) {
     return test::parse_file_rejects(std::move(src));
 }
@@ -64,9 +64,9 @@ TEST_CASE("file errors: malformed declarations are rejected") {
 }
 
 TEST_CASE("file errors: pathologically deep nesting fails cleanly (no stack overflow)") {
-    // The parser is recursive descent; without the depth cap, deeply nested input would overflow the
-    // stack. The cap (kMaxParseDepth) is far above any real schema, so absurd depths are rejected
-    // while legitimately-deep schemas still parse.
+    // The parser is recursive descent, so deeply nested input would overflow the stack without the
+    // depth cap. The cap (kMaxParseDepth) is far above any real schema, so absurd depths are
+    // rejected while deep real schemas still parse.
     SECTION("deeper than any real schema but under the cap still parses") {
         CHECK(file_accepts(nested_messages(30)));
     }
@@ -81,8 +81,8 @@ TEST_CASE("file errors: pathologically deep nesting fails cleanly (no stack over
     }
 
     SECTION("nested option-literal aggregates far over the cap are rejected, not crashed") {
-        // Same shape as the messages SECTION above: pin the REASON, not just "some error" -- a
-        // bare file_rejects() stayed green with the parse_value DepthGuard deleted outright.
+        // As for messages, pin the reason: a bare file_rejects() passes even without
+        // parse_value's DepthGuard.
         auto lr = lex(nested_aggregate(5000));
         REQUIRE(lr.is_ok());
         const LexResult lexed = std::move(lr).value();

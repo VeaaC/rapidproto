@@ -24,7 +24,7 @@ std::string_view sv(Range<char> r) {
 
 }  // namespace
 
-// --- primitives ------------------------------------------------------------
+// Primitives
 
 TEST_CASE("one matches a single element") {
     const auto p = rapidproto::one(is_digit);
@@ -108,7 +108,7 @@ TEST_CASE("take_until stops before a needle") {
     CHECK(p(Range<char>(missing)).is_err());
 }
 
-// --- combinators -----------------------------------------------------------
+// Combinators
 
 TEST_CASE("alt returns the first match") {
     const auto p = rapidproto::alt(rapidproto::tag("foo"), rapidproto::tag("bar"));
@@ -121,9 +121,9 @@ TEST_CASE("alt returns the first match") {
 }
 
 TEST_CASE("alt reports the farthest error on all-fail") {
-    // branch 1 gets 2 chars in before failing; branch 2 fails immediately.
-    // (recognize() normalizes the seq's tuple output to Range<char> so both
-    // branches share one output type, as alt requires.)
+    // Branch 1 gets 2 chars in before failing; branch 2 fails immediately. recognize() turns the
+    // seq's tuple output into a Range<char>, so both branches share the one output type alt
+    // requires.
     const auto p = rapidproto::alt(
         rapidproto::recognize(rapidproto::seq(rapidproto::tag("ab"), rapidproto::tag("cd"))),
         rapidproto::tag("x"));
@@ -268,7 +268,7 @@ TEST_CASE("separated_list parses item (sep item)*") {
     CHECK(p(Range<char>(trailing)).is_err());  // trailing separator
 }
 
-// --- deeper offset-propagation and failure-path coverage -------------------
+// Offset propagation and failure paths
 
 TEST_CASE("seq lifts offsets through nesting") {
     const auto p = rapidproto::seq(rapidproto::tag("a"),
@@ -372,7 +372,7 @@ TEST_CASE("cut: a committed failure stops alt from trying later branches") {
     const auto without = rapidproto::alt(rapidproto::tag("ab"), rapidproto::tag("a"));
     CHECK(without(Range<char>(s)).is_ok());
 
-    // With cut, the first branch's failure is fatal -> alt does NOT try the second.
+    // With cut, the first branch's failure is fatal, and alt doesn't try the second.
     const auto with = rapidproto::alt(rapidproto::cut(rapidproto::tag("ab")), rapidproto::tag("a"));
     auto r = with(Range<char>(s));
     REQUIRE(r.is_err());
@@ -396,7 +396,7 @@ TEST_CASE("cut: a committed failure propagates through many and opt") {
 }
 
 TEST_CASE("cut: commit after a prefix, with the failure offset lifted by seq") {
-    // recognize() unifies the seq's tuple output to Range so both alt branches match.
+    // recognize() gives both alt branches one output type, as in the farthest-error test.
     const auto committed = rapidproto::recognize(
         rapidproto::seq(rapidproto::tag("("), rapidproto::cut(rapidproto::tag("a"))));
 

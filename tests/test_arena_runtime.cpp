@@ -1,5 +1,5 @@
-// Unit tests for the arena runtime (arena_runtime.hpp): the bump Arena, the borrowed-view ArenaString,
-// ArrayView/MapView read-only views, and ArenaDecodeError.
+// Unit tests for the arena runtime (arena_runtime.hpp): the bump Arena, ArenaString's borrowed
+// view, the read-only ArrayView, StringArrayView and MapView, and ArenaDecodeError.
 
 #include <catch_amalgamated.hpp>
 
@@ -104,7 +104,7 @@ TEST_CASE("arena: reset rewinds and reuses chunks", "[arena]") {
     for (int i = 0; i < 5000; ++i) {  // same workload reuses the existing chunks
         REQUIRE(arena.create<std::uint64_t>(std::uint64_t{2}) != nullptr);
     }
-    CHECK(arena.bytes_reserved() == reserved_after_first);  // no new chunks malloc'd
+    CHECK(arena.bytes_reserved() == reserved_after_first);  // no new chunks allocated
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
@@ -115,7 +115,7 @@ TEST_CASE("arena: grow after reset keeps existing chunks reachable (no leak)", "
     }
     arena.reset();
     // One allocation larger than every existing chunk forces a grow; the new chunk must be spliced
-    // in (not orphan the existing successors). A LeakSanitizer build proves nothing is leaked.
+    // in without orphaning the chunks after it. The sanitizer build's LeakSanitizer catches a leak.
     constexpr std::size_t kBig = std::size_t{256} * 1024;
     auto* big = static_cast<char*>(arena.allocate(kBig, 8));
     REQUIRE(big != nullptr);
@@ -136,7 +136,7 @@ TEST_CASE("arena: size overflow on untrusted counts/sizes is rejected, not wrapp
     // allocate_array: a count that would overflow n*sizeof(T) must fail, not under-allocate.
     CHECK(arena.allocate_array<std::uint64_t>(SIZE_MAX / sizeof(std::uint64_t) + 1) == nullptr);
     CHECK(arena.allocate_array<std::uint64_t>(SIZE_MAX) == nullptr);
-    // A byte request so large that bytes+align would wrap must fail rather than malloc a tiny block.
+    // A byte request so large that bytes+align would wrap must fail, not allocate a tiny block.
     CHECK(arena.allocate(SIZE_MAX - 8, 8) == nullptr);
     CHECK(arena.allocate(SIZE_MAX, 16) == nullptr);
     // The arena is still usable after the rejected requests.
@@ -147,7 +147,7 @@ TEST_CASE("arena: size overflow on untrusted counts/sizes is rejected, not wrapp
 }
 
 TEST_CASE("arena: a capacity limit fails allocation (the OOM path)", "[arena]") {
-    // A cap below the first chunk makes every grow fail, so each allocator returns its OOM sentinel.
+    // A cap below the first chunk makes every grow fail, so each allocator returns null.
     Arena arena;
     arena.set_capacity_limit(64);
     CHECK(arena.allocate(128, 8) == nullptr);
@@ -177,8 +177,7 @@ TEST_CASE("arena: caller-provided initial buffer is used before any malloc", "[a
     CHECK(p >= buffer);
     CHECK(p < buffer + sizeof(buffer));
     const std::size_t reserved_from_buffer = arena.bytes_reserved();
-    // Allocations that stay within the buffer never grow (the chunk descriptor is inline, so a
-    // seeded arena that fits performs zero heap allocations -- proven separately under a new-counter).
+    // Allocations that stay within the buffer grow no chunk: `bytes_reserved()` doesn't change.
     for (int i = 0; i < 4; ++i) {
         REQUIRE(arena.allocate(16, 8) != nullptr);
     }
@@ -190,8 +189,8 @@ TEST_CASE("arena: caller-provided initial buffer is used before any malloc", "[a
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
 TEST_CASE("ArenaString: borrows a view of the input (no copy into the arena)", "[arena][string]") {
-    // make() stores a {ptr,len} VIEW into the input; it never copies, so the source must outlive the
-    // ArenaString and the view aliases the source bytes.
+    // make() stores a {ptr, len} view into the input and never copies, so the view aliases the
+    // source bytes, and the source must outlive the ArenaString.
     Arena arena;
 
     SECTION("empty") {
@@ -222,8 +221,8 @@ TEST_CASE("ArenaString: borrows a view of the input (no copy into the arena)", "
     }
 
     SECTION("every length round-trips with DISTINCT bytes") {
-        // Distinct bytes per index pin the ptr/len round-trip exactly (a uniform fill would not notice
-        // a truncated or off-by-one length). The source outlives the view within the loop body.
+        // Distinct bytes per index pin the ptr/len round trip; a uniform fill would miss a
+        // truncated or off-by-one length. The source outlives the view within the loop body.
         for (std::size_t n = 0; n <= 32; ++n) {
             std::string src;
             for (std::size_t i = 0; i < n; ++i) {
@@ -238,17 +237,17 @@ TEST_CASE("ArenaString: borrows a view of the input (no copy into the arena)", "
 
 TEST_CASE("ArenaString: a value larger than the 32-bit length is rejected, not truncated",
           "[arena][string]") {
-    // An ArenaString stores a 32-bit length, so >4 GiB is unrepresentable -- and only reachable
-    // at 64-bit (at 32-bit a size_t cannot exceed the limit).
+    // An ArenaString stores a 32-bit length, so it can't hold more than 4 GiB; only a 64-bit
+    // size_t can ask for more.
     if constexpr (sizeof(std::size_t) > sizeof(std::uint32_t)) {
         Arena arena;
         const char backing = 'x';
-        // A ByteView that *claims* >4 GiB over a 1-byte buffer. make() checks the size before any
-        // copy, so it returns empty without ever reading past the buffer.
+        // A ByteView that claims more than 4 GiB over a 1-byte buffer. make() checks the size
+        // before forming the view, so it returns empty without reading past the buffer.
         const ByteView too_big(&backing, static_cast<std::size_t>(UINT32_MAX) + 1);
         const ArenaString s = ArenaString::make(too_big, arena);
         CHECK(s.empty());                // rejected, not truncated to a bogus low-32-bit length
-        CHECK(arena.bytes_used() == 0);  // nothing was copied into the arena
+        CHECK(arena.bytes_used() == 0);  // no arena allocation
     }
 }
 
@@ -268,9 +267,9 @@ TEST_CASE("ArrayView: read-only contiguous view", "[arena][arrayview]") {
 }
 
 TEST_CASE("view storage types have their pinned sizes", "[arena][arrayview][map]") {
-    // ArrayView/MapView and ArenaString are all 12-byte / 4-align cells (a memcpy'd 8-byte pointer +
-    // a uint32 count/length). ByteView (raw input/field type) stays 16/8. The arenagen layout planner
-    // pins these via static_assert.
+    // ArrayView, MapView and ArenaString are 12-byte, 4-aligned cells: an 8-byte pointer stored by
+    // memcpy and a uint32 count or length. ByteView, the raw input and field type, stays 16 bytes.
+    // The arena layout planner and arena_runtime.hpp static_assert the same sizes.
     CHECK(sizeof(ArrayView<int>) == 12);
     CHECK(alignof(ArrayView<int>) == 4);
     CHECK(sizeof(MapView<ArenaString>) == 12);
@@ -342,9 +341,8 @@ TEST_CASE("MapView: linear find is last-wins", "[arena][map]") {
 }
 
 TEST_CASE("MapView: a miss compares equal to end(), on every map shape", "[arena][map]") {
-    // find() returning nullptr while end() was one-past-the-end made `find(k) != end()` -- the
-    // habit every std::map user has -- true for a MISS on a non-empty map, and then the caller
-    // dereferenced null. It was accidentally correct on an empty map, so a test could not see it.
+    // A miss returns end() on empty and non-empty maps alike, so `find(k) != end()` works as it
+    // does for a std::map.
     const Entry entries[] = {{1, 10}, {2, 20}};
     const MapView<Entry> full(ArrayView<Entry>(entries, 2));
     CHECK(full.find(99) == full.end());
@@ -368,9 +366,8 @@ TEST_CASE("MapView: the iterator is a forward iterator", "[arena][map]") {
     CHECK(std::distance(full.begin(), full.end()) == 2);
 }
 
-// The old spellings must not compile rather than report the wrong answer quietly: an iterator that
-// converted to bool or to a pointer would reinstate the bug in mirror image, since end() is
-// non-null on a non-empty map.
+// The iterator converts to neither bool nor a pointer: end() is non-null on a non-empty map, so a
+// test like `if (m.find(k))` would pass for a miss, and it must not compile.
 static_assert(!std::is_constructible_v<bool, MapView<Entry>::const_iterator>,
               "MapView iterators must not be testable as bools");
 static_assert(!std::is_convertible_v<MapView<Entry>::const_iterator, const Entry*>,
@@ -384,10 +381,10 @@ TEST_CASE("ArenaDecodeError: ok() reflects the code", "[arena]") {
 }
 
 TEST_CASE("ArenaDecodeError: rp_fail_input_too_large sets InputTooLarge", "[arena]") {
-    // The top-level decode rejects a >UINT32_MAX input up front: every repeated/map entry costs
-    // >=1 input byte, so a <=UINT32_MAX input bounds every element count to the uint32 ArrayView/
-    // MapView size (and every string length). The runtime path is a defensive guard -- a >4 GiB
-    // input can't be built with a practical test buffer, so only the failure wiring is exercised.
+    // The top-level decode rejects an input over UINT32_MAX bytes up front. Every repeated or map
+    // entry costs at least one input byte, so that bounds every element count (and every string
+    // length) to the uint32 size of ArrayView and MapView. A test can't build a 4 GiB input, so
+    // only the failure wiring is tested.
     ArenaDecodeError e;
     rp_fail_input_too_large(&e);
     CHECK(e.code == ArenaDecodeError::Code::InputTooLarge);
@@ -395,18 +392,15 @@ TEST_CASE("ArenaDecodeError: rp_fail_input_too_large sets InputTooLarge", "[aren
     rp_fail_input_too_large(nullptr);  // a null err must be a safe no-op
 }
 
-// A regression guard for a compiler warning that only appears in CONSUMER code: our own sources
-// never index a view an accessor returned by value, so GCC's -Wdangling-reference on that shape
-// reached a user rather than this repo's build. Keeping the pattern inside the warning-checked build
-// makes a reintroduction fail ./check.sh instead of a downstream project's CI. (The packed-varint
-// mask fix in the same change needs no guard here: no supported compiler diagnoses it, and
-// test_packed_kernels.cpp already drives every width through the kernel above its 256-byte gate.)
+// GCC 13 and 14 warn -Wdangling-reference when a `const&` is bound to an element of a view that
+// an accessor returned by value, a false positive only user code would otherwise meet. Keeping
+// that shape in the warning-checked build makes a regression fail ./check.sh rather than a user's
+// build.
 namespace {
 
 struct ViewHolder {
-    // A generated accessor returns its view BY VALUE; indexing that temporary is the ordinary way to
-    // read an element, and it made GCC 13/14 warn -Wdangling-reference (a false positive: the
-    // element lives in the arena, not in the view).
+    // A generated accessor returns its view by value, and indexing that temporary is the ordinary
+    // way to read an element; the element lives in the arena, not in the view.
     [[nodiscard]] ArrayView<std::uint32_t> values() const noexcept { return m_values; }
     ArrayView<std::uint32_t> m_values;
 };
@@ -425,8 +419,8 @@ std::uint32_t sum_through_temporary(const ViewHolder& h) {
 TEST_CASE("ArrayView: indexing a by-value accessor reads the arena, not a temporary", "[arena]") {
     const std::array<std::uint32_t, 3> backing{7, 8, 9};
     const ViewHolder holder{ArrayView<std::uint32_t>{backing.data(), backing.size()}};
-    // Taking the address of element 0 IS the assertion: the reference must point into `backing`,
-    // which outlives every temporary view.
+    // The address of element 0 is the assertion: the reference must point into `backing`, which
+    // outlives every temporary view.
     // NOLINTNEXTLINE(readability-container-data-pointer): the address is what is under test
     CHECK(&holder.values()[0] == backing.data());
     CHECK(sum_through_temporary(holder) == 24);

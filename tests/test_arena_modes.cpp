@@ -1,6 +1,6 @@
-// Tests for the field-modes core (rapidproto/arenagen/modes.hpp): the profile-file parser and
-// the name resolution/validation that turns entries into a per-field selection. Layout and
-// codegen consumption of the resolved modes are covered by the arena layout/generator suites.
+// Tests for the decode profile core (rapidproto/arenagen/modes.hpp): the profile file parser,
+// and the name resolution and validation that turn entries into a per-field selection. The arena
+// layout and generator tests cover how layout planning and code generation use the result.
 
 #include <catch_amalgamated.hpp>
 
@@ -163,10 +163,10 @@ TEST_CASE("modes: field and type entries resolve, with field-level precedence") 
     CHECK(m.fields.at(field_named(a, ".m.Msg.Nested", "deep_blob")) ==
           arenagen::FieldMode::Raw);  // type entries reach any depth
     CHECK(m.fields.count(field_named(a, ".m.Msg", "keep")) == 0);
-    CHECK(m.maps.empty());  // a type-level RAW silently leaves map<string, Blob> materialized
+    CHECK(m.maps.empty());  // a type-level raw leaves map<string, Blob> decoded, without a warning
     CHECK(m.profile_id.size() == 16);  // content hash (no `name` given)
-    // Type-level raw DOES apply to a required field (only drop is excluded there); the oneof
-    // member is excluded for both modes.
+    // Type-level raw does apply to a required field (only drop skips it); a oneof member is
+    // excluded for both modes.
     CHECK(m.fields.at(field_named(a, ".m.Msg", "req_blob")) == arenagen::FieldMode::Raw);
     bool oneof_member_selected = false;
     for (const auto& [node, mode] : m.fields) {
@@ -178,8 +178,8 @@ TEST_CASE("modes: field and type entries resolve, with field-level precedence") 
 TEST_CASE("modes: explicit map drops, enum type drops, and raw-required resolve") {
     const Analyzed a = analyze_schema();
     const auto modes = arenagen::resolve_field_modes(
-        spec_of({{arenagen::FieldMode::Drop, "m.Msg.by_name"},    // explicit MAP field entry
-                 {arenagen::FieldMode::Drop, "m.Hue"},            // enum TYPE entry
+        spec_of({{arenagen::FieldMode::Drop, "m.Msg.by_name"},    // explicit map field entry
+                 {arenagen::FieldMode::Drop, "m.Hue"},            // enum type entry
                  {arenagen::FieldMode::Raw, "m.Msg.req_blob"}}),  // raw on required is legal
         a.set, a.symbols);
     REQUIRE(modes.is_ok());
@@ -188,8 +188,8 @@ TEST_CASE("modes: explicit map drops, enum type drops, and raw-required resolve"
     CHECK(m.maps.begin()->second == arenagen::FieldMode::Drop);
     CHECK(m.fields.at(field_named(a, ".m.Msg", "hue")) == arenagen::FieldMode::Drop);
     CHECK(m.fields.at(field_named(a, ".m.Msg", "req_blob")) == arenagen::FieldMode::Raw);
-    // Type-level DROP silently skips the required field (no explicit entry to error on) while
-    // still dropping the type's other, non-required uses.
+    // Type-level drop skips the required field without an error, since no explicit entry names
+    // it, and still drops the type's other uses.
     const auto drop_type = arenagen::resolve_field_modes(
         spec_of({{arenagen::FieldMode::Drop, "m.Blob"}}), a.set, a.symbols);
     REQUIRE(drop_type.is_ok());
@@ -297,7 +297,7 @@ TEST_CASE("modes: profile identity is stable, order-independent, and name-overri
     CHECK(id_of({{arenagen::FieldMode::Drop, ".m.Msg.debug"},
                  {arenagen::FieldMode::Raw, "m.Blob"}}) == ab);
     CHECK(id_of({{arenagen::FieldMode::Drop, "m.Msg.debug"}}) != ab);
-    // A `name` keeps a human-readable prefix but still carries the content hash: two DIFFERENT
+    // A `name` keeps a human-readable prefix but still carries the content hash: two different
     // selections sharing a name must not produce one identity (they would link silently).
     const std::string named = id_of({{arenagen::FieldMode::Drop, "m.Msg.debug"}}, "lean");
     CHECK(named.rfind("lean_", 0) == 0);
@@ -327,7 +327,7 @@ TEST_CASE("modes: unknown-fields selects per message, folds into the id, and val
     REQUIRE(parsed.unknowns.size() == 1);
     CHECK(parsed.unknowns[0].name == "m.Msg");
 
-    // Per-message: exactly the named message wants the bit; a profile with only unknowns is active.
+    // Per-message: only the named message wants the bit; a profile with only unknowns is active.
     const auto one = arenagen::resolve_field_modes(parsed, a.set, a.symbols);
     REQUIRE(one.is_ok());
     CHECK(one.value().active());
@@ -344,18 +344,18 @@ TEST_CASE("modes: unknown-fields selects per message, folds into the id, and val
     CHECK(all.value().wants_unknown(nested));
     CHECK(all.value().normalized == std::vector<std::string>{"unknown *"});
 
-    // Subsumption + id stability: --unknown-present collapses any explicit per-message entries to
-    // the single stable `unknown *` line, so the flag's identity is one value regardless of extras.
+    // --unknown-present collapses any explicit per-message entries into the single `unknown *`
+    // line, so the flag gives one identity whatever else is listed.
     arenagen::FieldModesSpec all_plus;
     all_plus.unknown_all = true;
     all_plus.unknowns.push_back({"m.Blob", arenagen::Origin::from_flag("--unknown")});
     const auto plus = arenagen::resolve_field_modes(all_plus, a.set, a.symbols);
     REQUIRE(plus.is_ok());
     CHECK(plus.value().profile_id == all.value().profile_id);
-    // A per-message selection is a DIFFERENT identity from the global one.
+    // A per-message selection has a different identity from the global one.
     CHECK(one.value().profile_id != all.value().profile_id);
 
-    // Validation: unknown-fields names a message -- an enum, a field, or a typo is a hard error.
+    // An unknown-fields entry must name a message; an enum, a field or a typo is an error.
     const auto err_of = [&](const char* name) {
         arenagen::FieldModesSpec spec;
         spec.unknowns.push_back({name, arenagen::Origin::from_flag("--unknown")});
@@ -390,7 +390,7 @@ TEST_CASE("modes: parser handles CRLF and a missing trailing newline; identifier
 }
 
 TEST_CASE("modes: one profile resolves across a batch of unrelated entry files") {
-    // The global-profile workflow: entries that do NOT import each other, one profile naming
+    // The global-profile workflow: entries that don't import each other, one profile naming
     // fields from both. Resolution runs against the batch's union symbols, so every name lands.
     const test::TempDir dir("modes_batch");
     dir.write("one.proto", R"(syntax = "proto3"; package one;
@@ -414,5 +414,5 @@ TEST_CASE("modes: one profile resolves across a batch of unrelated entry files")
                                                {arenagen::FieldMode::Drop, "two.Other.note"}}),
                                       set, symbols);
     REQUIRE(modes.is_ok());
-    CHECK(modes.value().fields.size() == 3);  // p (via type), skip_me, note -- across both files
+    CHECK(modes.value().fields.size() == 3);  // p (via type), skip_me, note, across both files
 }

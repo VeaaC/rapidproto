@@ -40,9 +40,9 @@ std::size_t first_label_token(const std::vector<Token>& tokens) {
 }
 
 // A oneof, parsed through its enclosing message: the oneof parser is internal to parser.cpp
-// because a `group` member synthesizes a message that belongs to the MESSAGE, not the oneof.
+// because a `group` member synthesizes a message that belongs to the message, not the oneof.
 MessageNode message_ok(const std::string& body) {
-    const ParseContext ctx;  // proto2: the only syntax level whose grammar admits `group`
+    const ParseContext ctx;  // proto2, the default
     return parse_ok("message Holder { " + body + " }",
                     [&](Range<Token> in) { return parse_message(in, ctx); });
 }
@@ -67,7 +67,7 @@ bool field_rejects(std::string src, SyntaxLevel syntax) {
 
 }  // namespace
 
-// --- presence truth table ---------------------------------------------------
+// Presence truth table
 
 TEST_CASE("field presence: proto2") {
     CHECK(field_ok("required int32 x = 1;", SyntaxLevel::Proto2).presence ==
@@ -83,7 +83,7 @@ TEST_CASE("field presence: proto2") {
 TEST_CASE("field presence: proto3") {
     // No keyword + scalar -> implicit.
     CHECK(field_ok("int32 x = 1;", SyntaxLevel::Proto3).presence == FieldPresence::Implicit);
-    // `optional` -> explicit (hazzer).
+    // `optional` -> explicit.
     CHECK(field_ok("optional int32 x = 1;", SyntaxLevel::Proto3).presence ==
           FieldPresence::Explicit);
     // No keyword + message/enum type: implicit at parse time; the type-resolution pass promotes
@@ -99,7 +99,7 @@ TEST_CASE("field presence: editions default is explicit") {
     CHECK(field_ok("int32 x = 1;", SyntaxLevel::Edition).presence == FieldPresence::Explicit);
 }
 
-// --- repeated encoding truth table -----------------------------------------
+// Repeated encoding truth table
 
 TEST_CASE("repeated encoding: packable scalar defaults") {
     CHECK(field_ok("repeated int32 x = 1;", SyntaxLevel::Proto2).repeated_encoding ==
@@ -127,8 +127,8 @@ TEST_CASE("repeated encoding: a user type takes the syntax default until it is r
 }
 
 TEST_CASE("field: editions over-permissively accepts optional/required keywords") {
-    // Editions removed these keywords; the parser accepts them (parser-only). Editions presence
-    // is owned by the feature pass regardless.
+    // Editions removed these keywords, but the parser accepts them; the feature pass sets an
+    // editions field's presence anyway.
     CHECK(field_ok("required int32 x = 1;", SyntaxLevel::Edition).presence ==
           FieldPresence::Required);
     CHECK(field_ok("optional int32 x = 1;", SyntaxLevel::Edition).presence ==
@@ -140,7 +140,7 @@ TEST_CASE("field: numbers are not range-checked (parser only)") {
     CHECK(field_ok("int32 x = 536870911;", SyntaxLevel::Proto3).number == 536870911);  // 2^29 - 1
 }
 
-// --- type names, numbers, options ------------------------------------------
+// Type names, numbers, options
 
 TEST_CASE("field: scalar/qualified/leading-dot type names retained as written") {
     CHECK(field_ok("int32 x = 1;", SyntaxLevel::Proto3).type_name == "int32");
@@ -170,7 +170,7 @@ TEST_CASE("field: malformed declarations are rejected") {
     CHECK(field_rejects("int32 x = -1;", SyntaxLevel::Proto3));  // field number cannot be negative
 }
 
-// --- maps -------------------------------------------------------------------
+// Maps
 
 TEST_CASE("map field: key/value types, number, options") {
     const MapFieldNode m =
@@ -192,17 +192,16 @@ TEST_CASE("map field: scalar value and qualified value types") {
 }
 
 TEST_CASE("map field: key-type validity is not enforced (parser only)") {
-    // map<Foo, Bar> is an invalid key per the spec, but the parser stores it as written;
-    // key-type validity is a protoc/validation concern, not the parser's.
+    // map<Foo, Bar> has an invalid key type, but the parser stores it as written;
+    // resolve_types rejects it.
     const MapFieldNode m = parse_ok("map<Foo, Bar> m = 1;", parse_map_field);
     CHECK(m.key_type == "Foo");
     CHECK(m.value_type == "Bar");
 }
 
 TEST_CASE("map field: malformed declarations are rejected") {
-    // map_rejects, not `rejects`: the file-scope `rejects` wraps its argument in a Holder
-    // MESSAGE and parses that; this one hands the source to parse_map_field verbatim. One name
-    // for two grammars invited moving a CHECK between cases and silently changing what it tests.
+    // map_rejects, not `rejects`: the file-scope `rejects` wraps its argument in a Holder message,
+    // while this one hands the source to parse_map_field as is.
     auto map_rejects = [](std::string src) {
         return parse_rejects(std::move(src), parse_map_field);
     };
@@ -211,7 +210,7 @@ TEST_CASE("map field: malformed declarations are rejected") {
     CHECK(map_rejects("map<string, int32> m = 1"));   // missing ';'
 }
 
-// --- oneofs -----------------------------------------------------------------
+// Oneofs
 
 TEST_CASE("oneof: fields are always explicit, with options") {
     const OneofNode o = oneof_ok(
@@ -223,7 +222,6 @@ TEST_CASE("oneof: fields are always explicit, with options") {
     CHECK(o.fields[0].name == "a");
     CHECK(o.fields[0].number == 1);
     CHECK(o.fields[1].type_name == "Foo");
-    // oneof members always explicit, never repeated
     CHECK(o.fields[0].presence == FieldPresence::Explicit);
     CHECK(o.fields[1].presence == FieldPresence::Explicit);
     CHECK(o.fields[2].presence == FieldPresence::Explicit);
@@ -231,17 +229,16 @@ TEST_CASE("oneof: fields are always explicit, with options") {
 }
 
 TEST_CASE("oneof: the body follows the spec's OneofElement, which has no empty statement") {
-    // MessageElement lists EmptyDecl; OneofElement does not, and protoc agrees ("Expected type
-    // name."). An empty oneof BODY is still fine -- `{ OneofElement }` admits zero elements, so
-    // there the grammar is looser than protoc, and we follow the grammar.
+    // MessageElement lists EmptyDecl and OneofElement doesn't; protoc agrees ("Expected type
+    // name."). An empty oneof body passes: `{ OneofElement }` admits zero elements, and we follow
+    // the grammar where protoc is stricter.
     CHECK(rejects("oneof p { int32 i = 1; ; }"));
     CHECK(rejects("oneof p { ; }"));
     CHECK_FALSE(rejects("oneof p { }"));  // grammar-legal; protoc enforces a prose rule we do not
-    // The other half of the claim: MessageElement DOES list EmptyDecl, so `;` stays legal there.
+    // MessageElement does list EmptyDecl, so `;` stays legal in a message body.
     CHECK_FALSE(rejects("; int32 a = 1; ;"));
-    // The cardinality keywords are subtracted from a oneof field's LEADING identifier only, so a
-    // `.`-rooted fully-qualified name starting with one is still a legal type -- the hand-rolled
-    // token guard must not swallow it.
+    // The label check looks only at a member's first token, so a `.`-rooted type name that starts
+    // with a label keyword is still a legal type.
     CHECK_FALSE(rejects("oneof p { .optional.Foo f = 1; }"));
 }
 
@@ -269,9 +266,9 @@ TEST_CASE("oneof: a group member synthesizes a message in the ENCLOSING scope") 
 }
 
 TEST_CASE("oneof: a member must not carry a label") {
-    // protoc: "Fields in oneofs must not have labels", and the spec forbids it syntactically --
-    // there is no cardinality slot in either oneof production. parse_group accepts one at message
-    // scope (where the spec REQUIRES it), so the oneof body has to refuse it explicitly.
+    // protoc says "Fields in oneofs must not have labels", and the spec's oneof productions have
+    // no slot for one. parse_group accepts a label (at message scope the spec requires one), so
+    // the oneof body refuses it itself.
     for (const char* src :
          {"oneof p { optional group G = 2 { optional int32 x = 3; } }",
           "oneof p { repeated group G = 2 { optional int32 x = 3; } }",
@@ -283,8 +280,8 @@ TEST_CASE("oneof: a member must not carry a label") {
         const ParseContext ctx;
         auto r = parse_message(Range<Token>(lexed.tokens), ctx);
         REQUIRE(r.is_err());
-        // Pin the POSITION, not just the rejection: parser offsets are token indices, and the
-        // error must land on the label itself rather than at the brace or at end of input.
+        // The position too: a parser error's `byte_offset` holds a token index, and it must be
+        // the label's rather than the brace's or the end of input's.
         CHECK(r.error().byte_offset == first_label_token(lexed.tokens));
         CHECK(r.error().message.find("must not have a label") != std::string::npos);
     }

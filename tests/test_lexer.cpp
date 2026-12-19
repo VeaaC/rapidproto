@@ -82,9 +82,9 @@ TEST_CASE("float literal classification") {
 }
 
 TEST_CASE("greedy numeric munch: digit-led tokens glued to letters/dots are invalid") {
-    // Per the spec, a numeric literal greedily consumes following letters and dots,
-    // then must classify as an int or float -- otherwise it is a single invalid
-    // token (an error), NOT a split into a number + identifier. (Matches protoc.)
+    // Per the spec, a numeric literal greedily takes the letters and dots after it and must then
+    // classify as an int or a float; otherwise it is one invalid token (an error), as in protoc,
+    // rather than a number followed by an identifier.
     CHECK(lex("123abc").is_err());
     CHECK(lex("1to3").is_err());
     CHECK(lex("0.0.0").is_err());
@@ -118,8 +118,7 @@ TEST_CASE("string literal decoding: single quotes") {
 }
 
 TEST_CASE("string escapes: simple") {
-    // Source literal:  "\n\t\\\"\'\?\b"  (an escaped literal, not R"(...)": MSVC processes escape
-    // sequences inside raw strings, so the lexer's own escape inputs are written the portable way)
+    // Source literal:  "\n\t\\\"\'\?\b"
     // NOLINTNEXTLINE(modernize-raw-string-literal)
     const auto lr = lex_ok("\"\\n\\t\\\\\\\"\\'\\?\\b\"");
     REQUIRE(lr.tokens.size() == 1);

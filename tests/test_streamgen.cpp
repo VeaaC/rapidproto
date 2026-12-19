@@ -1,11 +1,11 @@
-// Generated-decoder tests. (1) A golden test that regenerates the streaming header for
-// proto2.proto and compares it byte-for-byte to the checked-in copy. (2) A compile-and-run test
-// that includes that checked-in generated header and decodes the `scalars.bin` wire fixture
-// through the generated `rp::stream::p2::Scalars` decoder, asserting every singular scalar.
+// Streaming generator tests. (1) Golden tests: each test schema's streaming header and the common
+// header beside it, regenerated and compared byte for byte with the checked-in copies. (2) Runtime
+// tests: the checked-in headers are included below, and their decoders run over the protoc wire
+// fixtures and hand-built buffers. (3) Compile-time checks of the handler dispatch rules and of
+// the generated names.
 //
-// Regenerate the goldens after an intentional generator change with: tests/regen_goldens.sh
-// (the in-test RAPIDPROTO_REGEN_GOLDEN mode can't rebuild this binary when a change breaks the
-// checked-in headers it #includes. The script drives the CLI directly; see it for the details).
+// Regenerate after an intentional generator change with tests/regen_goldens.sh; its header says
+// why the in-test RAPIDPROTO_REGEN_GOLDEN mode isn't enough here.
 
 #include <catch_amalgamated.hpp>
 
@@ -35,29 +35,29 @@
 #include "streamgen_golden/proto3.rp.stream.hpp"
 // IWYU pragma: begin_keep
 #include "streamgen_golden/collide.rp.stream.hpp"  // Rust-collision-shaped names (pulls collide_*)
-#include "streamgen_golden/gluenames.rp.stream.hpp"  // `rp_`-glue-shaped names (pulls gluenames_sub)
+#include "streamgen_golden/gluenames.rp.stream.hpp"  // Rust-glue-shaped names (pulls gluenames_sub)
 #include "streamgen_golden/main.rp.stream.hpp"    // cross-file: pulls dep/forward/pub via #include
 #include "streamgen_golden/naming.rp.stream.hpp"  // identifier dedup + absolute names: must compile
-#include "streamgen_golden/nopkg.rp.stream.hpp"   // NO package: types directly under rp::stream
-#include "streamgen_golden/rppkg.rp.stream.hpp"  // package `rapidproto`: keeps its name under the roots
-#include "streamgen_golden/stdpkg.rp.stream.hpp"  // package `std` -> namespace std_, not namespace std
-#include "streamgen_golden/usewkt.rp.stream.hpp"    // WKT closure: pulls google/protobuf/* headers
+#include "streamgen_golden/nopkg.rp.stream.hpp"   // no package: types directly under rp::stream
+#include "streamgen_golden/rppkg.rp.stream.hpp"   // package `rapidproto`: keeps its name
+#include "streamgen_golden/stdpkg.rp.stream.hpp"  // package `std` -> namespace std_
+#include "streamgen_golden/usewkt.rp.stream.hpp"  // WKT closure: pulls google/protobuf/* headers
 #include "streamgen_golden/weakmain.rp.stream.hpp"  // weak import: pulls weakdep via #include
-#include "streamgen_golden/xpkg.rp.stream.hpp"  // dotted package (pulls deep): com::example::deep
+#include "streamgen_golden/xpkg.rp.stream.hpp"  // pulls the dotted rp::stream::com::example::deep
 #include "streamgen_golden/xref.rp.stream.hpp"  // mutually-cyclic A<->B: must compile
-#include "streamgen_golden/xref_prefixed/xref.rp.stream.hpp"  // --namespace-prefix=pfx -> namespace pfx::stream::xr
+#include "streamgen_golden/xref_prefixed/xref.rp.stream.hpp"  // prefix pfx: pfx::stream::xr
 // IWYU pragma: end_keep
 #include "streamgen_golden/wire_all.rp.stream.hpp"  // group + packed coverage
 #include "streamgen_golden/packed.rp.stream.hpp"    // packed fixed-width (I32/I64) element decode
 #include "streamgen_golden/editions2023.rp.stream.hpp"  // editions DELIMITED + presence features
-#include "streamgen_golden/editions2024.rp.stream.hpp"  // IWYU pragma: keep -- 2024 compile-smoke
-#include "streamgen_golden/dep.rp.stream.hpp"  // cross-file decode target (rp::stream::dep::Dep; also via main)
-#include "streamgen_golden/pub.rp.stream.hpp"      // re-exported cross-file decode target
-#include "streamgen_golden/forward.rp.stream.hpp"  // public-import cross-file decode target
+#include "streamgen_golden/editions2024.rp.stream.hpp"  // IWYU pragma: keep (a decode target)
+#include "streamgen_golden/dep.rp.stream.hpp"           // cross-file decode target (also via main)
+#include "streamgen_golden/pub.rp.stream.hpp"           // re-exported cross-file decode target
+#include "streamgen_golden/forward.rp.stream.hpp"       // public-import cross-file decode target
 #include "streamgen_golden/weakdep.rp.stream.hpp"  // weak-import decode target (also via weakmain)
-#include "streamgen_golden/google/protobuf/timestamp.rp.stream.hpp"  // WKT decode target (also via usewkt)
-#include "streamgen_golden/google/protobuf/duration.rp.stream.hpp"  // WKT decode target (also via usewkt)
-#include "streamgen_golden/deep.rp.stream.hpp"                      // decode target (also via xpkg)
+#include "streamgen_golden/google/protobuf/timestamp.rp.stream.hpp"  // also via usewkt
+#include "streamgen_golden/google/protobuf/duration.rp.stream.hpp"   // also via usewkt
+#include "streamgen_golden/deep.rp.stream.hpp"             // decode target (also via xpkg)
 #include "streamgen_golden/gluenames_sub.rp.stream.hpp"    // decode target (also via gluenames)
 #include "streamgen_golden/collide_option.rp.stream.hpp"   // decode target (also via collide)
 #include "streamgen_golden/collide_visitor.rp.stream.hpp"  // decode target (also via collide)
@@ -66,6 +66,8 @@ using namespace rapidproto;  // NOLINT(google-build-using-namespace): test conve
 
 namespace {
 
+// read_file returns an empty string for a missing file. The fixtures are checked in, so every
+// fixture read below requires a non-empty result: a missing one is a broken checkout.
 using rapidproto::test::read_file;
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): proto path vs include dir, distinct roles
@@ -79,10 +81,8 @@ std::string generate_at(const std::string& proto_path, const std::string& includ
     return streamgen::generate_header(set.files.back(), set.files);
 }
 
-// The shared common header for the same entry, compared beside each model golden below. The model
-// golden byte-pins the decoder; the `<stem>.rp.common.hpp` it #includes -- where every enum and
-// the nesting mirror live -- was compiled by this TU but compared by nothing in this suite, so it
-// could drift (or be hand-edited) with the suite green as long as it still compiled.
+// The common header for the same entry, compared beside each streaming golden below: it holds
+// every enum and the nesting mirror, and the streaming golden #includes it.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): entry path vs include dir, distinct roles
 std::string common_header_at(const std::string& proto_path, const std::string& include_dir) {
     ResolverConfig config;
@@ -97,7 +97,7 @@ std::string common_header_at(const std::string& proto_path, const std::string& i
     return codegen::emit_common_header(set.files.back(), names);
 }
 
-// --- hand-built wire-buffer builders for the decode tests below ---
+// Wire-buffer builders for the decode tests below
 void put_varint(std::string& b, std::uint64_t v) {
     while (v >= 0x80U) {
         b.push_back(static_cast<char>(0x80U | (v & 0x7FU)));
@@ -136,9 +136,9 @@ TEST_CASE("streamgen: generated headers match the goldens", "[streamgen]") {
         std::string include;
     };
     const std::string imports = corpus + "/imports";
-    // Package shapes no other entry has: every other corpus file declares a single-component package.
-    // deep -> namespace rp::stream::com::example::deep, nopkg -> types directly under rp::stream
-    // (the root, never global scope), xpkg -> a cross-file reference INTO a dotted package.
+    // Package shapes: deep -> `rp::stream::com::example::deep`, nopkg -> types directly under
+    // `rp::stream` (the root, never global scope), xpkg -> a cross-file reference into a dotted
+    // package.
     const std::string nsedge = corpus + "/nsedge";
     const std::vector<Case> cases = {
         {"proto2", corpus},         {"proto3", corpus},     {"xref", corpus},
@@ -146,17 +146,17 @@ TEST_CASE("streamgen: generated headers match the goldens", "[streamgen]") {
         {"pub", imports},           {"forward", imports},   {"main", imports},
         {"weakdep", imports},  // weak import: type still usable, header still included
         {"weakmain", imports},      {"wire_all", fixtures}, {"packed", corpus},
-        {"editions2023", corpus},  // packed fixed-width; editions features
+        {"editions2023", corpus},  // editions features (DELIMITED, presence)
         {"editions2024", corpus},  // 2024 defaults (EXPLICIT presence, PACKED repeated)
         {"deep", nsedge},          // dotted package
         {"nopkg", nsedge},         // no package at all
         {"xpkg", nsedge},          // cross-file reference into a dotted package
         {"stdpkg", nsedge},        // package `std` -> namespace std_, never namespace std
-        {"rppkg", nsedge},         // package `rapidproto`, below the runtime's own namespace
+        {"rppkg", nsedge},         // package `rapidproto`, apart from the runtime's namespace
         {"gluenames", nsedge},     // names shaped like the Rust stream glue (`rp_rt`, `Sized`, ...)
-        {"gluenames_sub", nsedge},  // its sub-package `gluenames.rp_rt`
-        {"collide", nsedge},  // names Rust output refers to or derives (`Option`, `u8`, `type`, ...)
-        {"collide_option", nsedge},    // its sub-package `collide.Option`
+        {"gluenames_sub", nsedge},   // its sub-package `gluenames.rp_rt`
+        {"collide", nsedge},         // names Rust output refers to or derives (`Option`, `u8`, ...)
+        {"collide_option", nsedge},  // its sub-package `collide.Option`
         {"collide_visitor", nsedge}};  // its sub-package `collide.NodeVisitor`
 
     for (const Case& test : cases) {
@@ -172,10 +172,9 @@ TEST_CASE("streamgen: generated headers match the goldens", "[streamgen]") {
         test::check_golden(common_golden, test.name + " (common)", actual_common);
     }
 
-    // Completeness: every common golden in the directory must be compared by SOMETHING -- this
-    // loop, the well-known-type closure loop (usewkt + google/protobuf/*), or the xref_prefixed
-    // block. The lists are hand-maintained, so a dropped case would leave its common
-    // compiled-but-uncompared with everything green.
+    // Every common golden in the directory must be compared by this loop, the well-known-type
+    // closure loop (usewkt and google/protobuf/*) or the xref_prefixed block. The case lists are
+    // kept by hand, so this catches a common golden none of them covers.
     std::set<std::string> covered{"xref_prefixed/xref"};
     for (const Case& test : cases) {
         covered.insert(test.name);
@@ -205,9 +204,9 @@ TEST_CASE("streamgen: generated headers match the goldens", "[streamgen]") {
     }
 }
 
-// A `--namespace-prefix` nests every file's C++ namespace (and every absolute type reference) under
-// the prefix, so the generated decoders coexist with protoc's headers (which use the bare package
-// namespace) in one translation unit. The default (empty prefix) keeps protoc parity.
+// `--namespace-prefix` nests every file's C++ namespace, and every absolute type reference, under
+// the prefix. The default prefix is `rp`, and the model root `stream` sits under the prefix either
+// way.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): two independent generation checks
 TEST_CASE("streamgen: namespace prefix nests the generated namespace", "[streamgen]") {
     ResolverConfig config;
@@ -223,18 +222,17 @@ TEST_CASE("streamgen: namespace prefix nests the generated namespace", "[streamg
     CHECK(prefixed.find("namespace rp::dec::stream::p3 {") != std::string::npos);
     CHECK(prefixed.find("::rp::dec::stream::p3::Msg") !=
           std::string::npos);  // message refs: prefixed + nested
-    // The shared enum is prefixed but carries the COMMON root, not the model one (it lives in the
-    // common header under `<prefix>::common::<pkg>`, aliased into each model) -- the load-bearing
-    // coexistence invariant.
+    // The shared enum is prefixed but carries the common root rather than the model's: it lives in
+    // the common header under `<prefix>::common::<pkg>`, aliased into each model.
     CHECK(prefixed.find("::rp::dec::common::p3::State") != std::string::npos);
     CHECK(prefixed.find("::rp::dec::stream::p3::State") == std::string::npos);
     const std::string plain = streamgen::generate_header(p3set.files.back(), p3set.files);
     CHECK(plain.find("namespace rp::stream::p3 {") !=
-          std::string::npos);  // default (no prefix) still nests under stream
+          std::string::npos);  // the default prefix `rp`, with the stream root under it
     CHECK(plain.find("rp::dec") == std::string::npos);
 
-    // xref (mutually-cyclic) with prefix `rp`: byte-stable against the checked-in golden, which is
-    // also #included above so it COMPILES -- proving prefixed output is valid C++.
+    // xref (mutually cyclic) with prefix `pfx`: byte-stable against the checked-in golden, which
+    // is also #included above, so the prefixed output must compile.
     auto xr = resolve(std::string(RAPIDPROTO_CORPUS_DIR) + "/xref.proto", config);
     REQUIRE(xr.is_ok());
     ResolvedFileSet xrset = std::move(xr).value();
@@ -243,8 +241,8 @@ TEST_CASE("streamgen: namespace prefix nests the generated namespace", "[streamg
         streamgen::generate_header(xrset.files.back(), xrset.files, "pfx");
     const std::string golden =
         std::string(RAPIDPROTO_STREAMGEN_GOLDEN_DIR) + "/xref_prefixed/xref.rp.stream.hpp";
-    // The prefixed common header too: it is the reason this golden lives in its own subdir (its
-    // `pfx::common::xr` enums would otherwise collide with the unprefixed xref common's).
+    // The prefixed common header too. The prefixed and unprefixed generations write files of the
+    // same names, so these goldens live in their own subdirectory.
     const codegen::CppNameTable xr_names = codegen::build_cpp_names(
         xrset.files.back(), xrset.files, codegen::effective_ns_prefix("pfx"),
         std::string(codegen::kStreamRoot));
@@ -254,14 +252,14 @@ TEST_CASE("streamgen: namespace prefix nests the generated namespace", "[streamg
     test::check_golden(golden, "xref_prefixed stream header", xr_prefixed);
     test::check_golden(common_golden, "xref_prefixed common header", xr_common);
 
-    // Coexistence in one TU: the prefixed `pfx::stream::xr::A` and the unprefixed `rp::stream::xr::A` (both #included
-    // above) are distinct, usable types -- the same shape as coexisting with a protoc header.
+    // In one translation unit, the prefixed `pfx::stream::xr::A` and the unprefixed
+    // `rp::stream::xr::A` (both #included above) are distinct, usable types.
     static_assert(!std::is_same_v<pfx::stream::xr::A, rp::stream::xr::A>);
 }
 
-// An unknown-field handler (a 1-arg `[](rapidproto::UnknownField){}`) receives fields whose number
-// is not in the schema. Narrow semantics: a known field the caller didn't handle is NOT delivered
-// to it (it is simply skipped). Only truly non-schema field numbers are.
+// An unknown-field handler (a one-argument `[](rapidproto::UnknownField){}`) receives the fields
+// whose number isn't in the schema. A known field the caller didn't handle isn't delivered to it;
+// it's skipped.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one buffer build + one decode
 TEST_CASE("streamgen: an unknown-field handler receives only non-schema fields", "[streamgen]") {
     std::string buf;
@@ -293,7 +291,7 @@ TEST_CASE("streamgen: an unknown-field handler receives only non-schema fields",
 
     CHECK(s.ok());
     CHECK(known == 7);
-    // Only the non-schema numbers reach the handler -- not field 2 (known but unhandled).
+    // Only the non-schema numbers reach the handler, not field 2 (known but unhandled).
     CHECK(unknown_numbers == std::vector<std::uint32_t>{99, 100});
     CHECK(unknown_len_bytes == std::string("\x02hi", 3));
 
@@ -343,8 +341,8 @@ TEST_CASE("streamgen: a field catch-all does not receive unknown fields", "[stre
     CHECK(gen_unknown == 1);
 }
 
-// Packed FIXED-width repeated fields exercise the packed I32/I64 element path (read_fixed32/64 in
-// the packed sub-reader). The varint-only packed fixtures never reach it.
+// Packed fixed-width repeated fields take the packed I32/I64 element path (read_fixed32/64),
+// which the varint-only packed fixtures never reach.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds three packed payloads
 TEST_CASE("streamgen: packed fixed-width repeated fields decode per element", "[streamgen]") {
     std::string buf;
@@ -374,9 +372,9 @@ TEST_CASE("streamgen: packed fixed-width repeated fields decode per element", "[
     CHECK(pf == std::vector<float>{0.5F});
 }
 
-// An editions DELIMITED message field (ed23.M.delim) uses GROUP wire format (SGROUP/EGROUP), not
-// length-prefix: the wire form is taken from message_encoding, not is_group. The length-prefixed
-// `child` and the delimited `delim` both decode their inner field.
+// An editions DELIMITED message field (ed23.M.delim) uses the group wire format (SGROUP and
+// EGROUP); the wire form comes from message_encoding, not is_group. The length-prefixed `child`
+// and the delimited `delim` both decode their inner field.
 TEST_CASE("streamgen: editions DELIMITED field decodes via group wire format", "[streamgen]") {
     std::string buf;
     put_tag(buf, 3, 2);  // child: LEN { implicit_scalar(1) = 42 }
@@ -429,8 +427,8 @@ TEST_CASE("streamgen: oneof members fire per occurrence in wire order", "[stream
 }
 
 // A probe into a oneof member: `mid` (4) precedes the oneof's int member (5), so rp_do_4's probe
-// jumps straight to rp_do_5 -- a route that never passes the general switch. (The probe's
-// PRESENCE is pinned by the golden; this exercises what its destination does.)
+// jumps straight to rp_do_5 without passing the general switch. The golden pins the probe; this
+// runs its destination.
 TEST_CASE("streamgen: a probe past a straddling oneof reaches the member", "[streamgen]") {
     std::string buf;  // p2.OneofGroupStraddle: mid=7, tail=9 (conformant ascending order)
     put_tag(buf, 4, 0);
@@ -449,8 +447,8 @@ TEST_CASE("streamgen: a probe past a straddling oneof reaches the member", "[str
     CHECK(tail == 9);
 }
 
-// A repeated MESSAGE field fires its callback once per element, each a sub-decoder to recurse into
-// (the most common real-world shape; previously generated but never decoded at runtime).
+// A repeated message field fires its callback once per element, each with the sub-message's
+// decoder to recurse into.
 TEST_CASE("streamgen: a repeated message field fires per element", "[streamgen]") {
     std::string
         buf;  // p2.Container { items: [Nested{x=11}, Nested{x=22}] } (field 5, repeated msg)
@@ -474,10 +472,10 @@ TEST_CASE("streamgen: a repeated message field fires per element", "[streamgen]"
     CHECK(xs == std::vector<std::int32_t>{11, 22});  // one callback per element, in wire order
 }
 
-// A SINGULAR sub-message occurring twice fires the callback twice rather than failing -- the
-// streaming counterpart to the arena model, which rejects that buffer with RepeatedSingularMessage
-// because a read-only tree cannot merge. Neither model merges; this one hands both occurrences over
-// and leaves the policy to the caller. docs/semantics.md documents the asymmetry, so pin it.
+// A singular sub-message occurring twice fires the callback twice rather than failing. The arena
+// decoder rejects that input with RepeatedSingularMessage, since a read-only message can't merge.
+// Neither decoder merges; this one hands both occurrences to the caller, as
+// docs/semantics.md#fields-that-appear-more-than-once documents.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): three independent wire inputs
 TEST_CASE("streamgen: a singular sub-message occurring twice fires per occurrence", "[streamgen]") {
     std::string buf;        // p3.Msg { self { implicit_i: 1 }, self { implicit_i: 2 } }
@@ -500,10 +498,9 @@ TEST_CASE("streamgen: a singular sub-message occurring twice fires per occurrenc
     CHECK(s.ok());  // no error: unlike the arena model, this is not a rejection
     CHECK(seen == std::vector<std::int32_t>{1, 2});
 
-    // The same holds for a singular SCALAR and STRING: the model stores nothing, so it applies no
-    // last-wins either -- both occurrences reach the caller, and the two string values are handed
-    // over separately rather than joined. docs/semantics.md claims this for every field kind, so
-    // pin more than the sub-message case.
+    // The same holds for a singular scalar and string: the streaming decoder stores nothing, so
+    // it applies no last-wins either. Both occurrences reach the caller, and the two strings
+    // arrive separately rather than joined; docs/semantics.md says this for every field kind.
     std::string flat;
     put_tag(flat, 1, 0);  // implicit_i = 1
     put_varint(flat, 1);
@@ -524,19 +521,19 @@ TEST_CASE("streamgen: a singular sub-message occurring twice fires per occurrenc
     CHECK(ints == std::vector<std::int32_t>{1, 2});
     CHECK(names == std::vector<std::string>{"AAA", "BBB"});
 
-    // The exception docs/semantics.md names: a map ENTRY hands over one (key, value) pair, so a
-    // duplicate INSIDE one entry never reaches the caller -- only that entry's last key and last
-    // value do. This is the one place the streaming model resolves a duplicate for you.
+    // The exception docs/semantics.md names: a map entry hands over one (key, value) pair, so a
+    // duplicate inside one entry never reaches the caller, only that entry's last key and last
+    // value. This is the one place the streaming decoder resolves a duplicate.
     std::string entry;
     put_tag(entry, 1, 2);  // key = "a"
     put_varint(entry, 1);
     entry += "a";
-    put_tag(entry, 1, 2);  // key again = "b" -- this one is delivered
+    put_tag(entry, 1, 2);  // key again = "b", the one delivered
     put_varint(entry, 1);
     entry += "b";
     put_tag(entry, 2, 0);  // value = 7
     put_varint(entry, 7);
-    put_tag(entry, 2, 0);  // value again = 9 -- this one is delivered
+    put_tag(entry, 2, 0);  // value again = 9, the one delivered
     put_varint(entry, 9);
     std::string mbuf;
     put_tag(mbuf, 9, 2);  // p3.Msg.counts, map<string, int32>
@@ -552,14 +549,14 @@ TEST_CASE("streamgen: a singular sub-message occurring twice fires per occurrenc
     CHECK(pairs == std::vector<std::string>{"b=9"});  // one callback, the last of each
 }
 
-// Malformed input through a generated MAP decoder and a generated GROUP decoder propagates the wire
-// error (distinct paths from a scalar-field truncation).
+// Malformed input through a generated map decoder and a generated group decoder propagates the
+// wire error (paths apart from a scalar-field truncation).
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): two independent malformed inputs
 TEST_CASE("streamgen: map and group decoders report malformed input", "[streamgen]") {
     SECTION("truncated value inside a map entry") {
-        // p2.Container by_id (field 2, map<int32,Color>): a VALID 2-byte entry envelope, but the
-        // value varint inside the entry is truncated -- this exercises the map-entry sub-reader
-        // (rp_entry_reader), not the outer map-field LEN read.
+        // p2.Container by_id (field 2, map<int32,Color>): a valid 2-byte entry envelope, but the
+        // value varint inside the entry is truncated, so the error comes from the entry's own read
+        // rather than from the outer length-delimited read.
         std::string buf;
         put_tag(buf, 2, 2);     // field 2 (by_id), LEN
         buf.push_back('\x02');  // entry length 2 (envelope is valid)
@@ -568,7 +565,7 @@ TEST_CASE("streamgen: map and group decoders report malformed input", "[streamge
         const rp::stream::p2::Container c{ByteView(buf)};
         const DecodeStatus s = c.decode([&](auto, auto&&...) {});
         CHECK_FALSE(s.ok());
-        CHECK(s.wire == WireError::TruncatedVarint);  // raised by the entry sub-reader
+        CHECK(s.wire == WireError::TruncatedVarint);  // raised by the entry's read
     }
     SECTION("unterminated group") {
         std::string buf;  // p2.WithGroup MyGroup (field 1, group): SGROUP with no matching EGROUP
@@ -595,10 +592,9 @@ TEST_CASE("streamgen: an extension field surfaces as an unknown field", "[stream
     CHECK(unknown == std::vector<std::uint32_t>{100});  // the extension number is not in the schema
 }
 
-// Backstop the well-known-type and cross-file goldens with a RUNTIME decode (they were compiled but
-// never decoded): the WKT Timestamp/Duration, the cross-file main.Main -> dep/pub/fwd recursion,
-// the weak-import weakmain.WMain -> weakdep.WDep, and a message from each golden no other test
-// decodes.
+// Runs the decoders of the well-known-type and cross-file goldens: the WKT Timestamp and Duration,
+// the cross-file main.Main -> dep/pub/fwd recursion, the weak-import weakmain.WMain ->
+// weakdep.WDep, and a message from each golden no other test decodes.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): independent decode groups
 TEST_CASE("streamgen: well-known-type and cross-file decoders run", "[streamgen]") {
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): field number vs inner value, distinct
@@ -863,13 +859,11 @@ TEST_CASE("streamgen: well-known-type and cross-file decoders run", "[streamgen]
 // The dispatch gate is an exact value-type match. A correct callback still decodes; a
 // generic `[](auto, const auto&...)` catch-all matches every field; and mixing a catch-all with a
 // specific callback routes each field to the most specialized handler (no spurious "duplicate"
-// error).
-// (Wrong-value-type and duplicate-callback cases are now compile errors; the compile-fail harness
-// in tests/streamgen_compile_fail.sh asserts that.)
+// error). Wrong-value-type and duplicate-callback cases are compile errors, which
+// tests/streamgen_compile_fail.sh checks.
 TEST_CASE("streamgen: exact-match dispatch routes catch-all and specific callbacks",
           "[streamgen]") {
     const std::string bin = read_file(std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/msg.bin");
-    // Checked-in fixture: absence is a broken checkout, never a reason to pass.
     REQUIRE_FALSE(bin.empty());
 
     std::int32_t a = 0;    // routed to the specific callback
@@ -884,12 +878,10 @@ TEST_CASE("streamgen: exact-match dispatch routes catch-all and specific callbac
     CHECK(other_fields > 0);  // the catch-all handled the remaining fields
 }
 
-// A catch-all may read the tag's compile-time identity (kName / kNumber) -- the documented logging
-// pattern -- and still be a valid catch-all. (Regression: this previously failed to compile because
-// the dispatch probed the catch-all's tag slot with a member-less type.)
+// A catch-all may read the tag's compile-time identity (kName and kNumber), as the documented
+// logging pattern does, and still be a valid catch-all.
 TEST_CASE("streamgen: a catch-all can introspect the tag's kName/kNumber", "[streamgen]") {
     const std::string bin = read_file(std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/msg.bin");
-    // Checked-in fixture: absence is a broken checkout, never a reason to pass.
     REQUIRE_FALSE(bin.empty());
     int fields = 0;
     std::string a_name;
@@ -937,8 +929,7 @@ struct CbVariadicCatchAll {  // generic tag + value pack -> a catch-all (also ha
 struct CbUnknown {  // the explicit unknown-field handler
     void operator()(rapidproto::UnknownField /*uf*/) const {}
 };
-struct
-    CbIntrospectingCatchAll {  // a fixed-arity catch-all that READS the tag identity (kName/kNumber)
+struct CbIntrospectingCatchAll {  // a fixed-arity catch-all that reads kName and kNumber
     template <class T, class V>
     void operator()(T tag, V&& /*v*/) const {
         (void)tag.kNumber;
@@ -947,15 +938,15 @@ struct
 };
 }  // namespace
 
-// The exact-match gate primitives (which the generated static_asserts are built on)
-// accept and reject the right callback types. Checked at compile time; the end-to-end "this snippet
-// must fail to compile" cases live in tests/streamgen_compile_fail.sh (run by check.sh).
+// The exact-match gate primitives (which the generated static_asserts are built on) accept and
+// reject the right callback types, checked at compile time. The end-to-end "this snippet must fail
+// to compile" cases live in tests/streamgen_compile_fail.sh, which check.sh runs.
 TEST_CASE("streamgen: the exact-match dispatch gate accepts and rejects the right types",
           "[streamgen]") {
     using A = rp::stream::p3::Msg::a;
     using V = rp::stream::p3::Msg::a::Value;  // std::int32_t
-    // An exact callback handles the field; a convertible-but-wrong one and a wrapper-of-V one do
-    // not (they would silently narrow / silently wrap):
+    // An exact callback handles the field; a convertible-but-wrong one and a wrapper-of-V one
+    // don't (they would narrow or wrap the value):
     static_assert(handles_one<CbExactA, A, V>);
     static_assert(!handles_one<CbWrongA, A, V>);
     static_assert(!handles_one<CbOptionalA, A, V>);
@@ -963,30 +954,30 @@ TEST_CASE("streamgen: the exact-match dispatch gate accepts and rejects the righ
     static_assert(handles_one<CbCatchAll, A, V>);
     static_assert(is_catch_all<CbCatchAll, A, V>);
     static_assert(!is_catch_all<CbExactA, A, V>);
-    // Duplicate detection counts only SPECIFIC handlers, so a catch-all is exempt:
+    // Duplicate detection counts only specific handlers, so a catch-all is exempt:
     static_assert(specifically_handles<CbExactA, A, V>);
     static_assert(!specifically_handles<CbCatchAll, A, V>);
     static_assert(!specifically_handles<CbOptionalA, A, V>);
-    // A wrong-type or wrapper callback still TARGETS the field -> a wrong-type error, not a skip:
+    // A wrong-type or wrapper callback still targets the field -> a wrong-type error, not a skip:
     static_assert(targets<CbWrongA, A, V>);
     static_assert(targets<CbOptionalA, A, V>);
-    // Partial-generic callbacks (auto in exactly one position) are rejected; neither a concrete
-    // handler nor a full catch-all (including a variadic one) is partial-generic:
+    // Partial-generic callbacks (auto in one of the two positions only) are rejected; neither a
+    // concrete handler nor a full catch-all (including a variadic one) is partial-generic:
     static_assert(is_partial_generic<CbPartialValue, A, V>);
     static_assert(is_partial_generic<CbPartialTag, A, V>);
     static_assert(!is_partial_generic<CbExactA, A, V>);
     static_assert(!is_partial_generic<CbCatchAll, A, V>);
     static_assert(!is_partial_generic<CbVariadicCatchAll, A, V>);
-    // The unknown handler must specifically take UnknownField. A field catch-all -- even a variadic
-    // one that happens to accept a lone UnknownField -- is known-fields-only, NOT the unknown
+    // The unknown handler must specifically take UnknownField. A field catch-all, even a variadic
+    // one that happens to accept a lone UnknownField, is known-fields-only and isn't the unknown
     // handler:
     static_assert(specifically_handles_unknown<CbUnknown>);
     static_assert(!specifically_handles_unknown<CbCatchAll>);
     static_assert(!specifically_handles_unknown<CbVariadicCatchAll>);
     static_assert(!specifically_handles_unknown<CbExactA>);
-    static_assert(is_catch_all<CbVariadicCatchAll, A, V>);  // it IS a (known-field) catch-all
-    // A fixed-arity catch-all may READ the tag's identity (kName/kNumber) and still classify as a
-    // catch-all, not partial-generic -- the tag slot is probed with a tag-shaped type (tag_probe).
+    static_assert(is_catch_all<CbVariadicCatchAll, A, V>);  // it is a (known-field) catch-all
+    // A fixed-arity catch-all may read the tag's identity (kName/kNumber) and still classify as a
+    // catch-all, not partial-generic: the tag slot is probed with a tag-shaped type (tag_probe).
     static_assert(is_catch_all<CbIntrospectingCatchAll, A, V>);
     static_assert(!is_partial_generic<CbIntrospectingCatchAll, A, V>);
     static_assert(handles_one<CbIntrospectingCatchAll, A, V>);
@@ -1044,8 +1035,8 @@ TEST_CASE("streamgen: well-known-type closure generates self-contained headers",
             std::filesystem::path(RAPIDPROTO_STREAMGEN_GOLDEN_DIR) /
             (stem.string() + ".rp.stream.hpp");
         const std::string actual = streamgen::generate_header(file, set.files);
-        // Each file's shared common header too -- the embedded WKT sources have enums of their
-        // own (google.protobuf.Field.Kind etc.), and nothing else compares their commons.
+        // Each file's common header too: the embedded WKT sources have enums of their own
+        // (google.protobuf.Field.Kind and others), and nothing else compares their common headers.
         const codegen::CppNameTable names = codegen::build_cpp_names(
             file, set.files, codegen::effective_ns_prefix({}), std::string(codegen::kStreamRoot));
         const std::string actual_common = codegen::emit_common_header(file, names);
@@ -1081,35 +1072,35 @@ TEST_CASE("streamgen: colliding identifiers are de-duplicated and types bind abs
     static_assert(rp::stream::nm::E::decode_ == static_cast<rp::stream::nm::E>(0));
     static_assert(rp::stream::nm::E::decode__ == static_cast<rp::stream::nm::E>(1));
     static_assert(std::is_same_v<rp::stream::nm::M::e::Value, rp::stream::nm::E>);
-    // `std` is escaped in every role. Unescaped, each shadows the namespace the generated members
-    // name unrooted (`std::int32_t`, `std::string_view`), and the class stops compiling -- so these
-    // bindings existing at all is the regression test; the kName checks pin the wire name.
+    // `std` is escaped in every role. Unescaped, each would shadow the namespace the generated
+    // members name unrooted (`std::int32_t`, `std::string_view`), and the class wouldn't compile,
+    // so compiling these bindings is the test; the kName checks pin the wire name.
     static_assert(
         std::is_same_v<rp::stream::nm::Std::s::Value, rp::stream::nm::Std::std_>);  // nested type
     static_assert(
         std::is_same_v<rp::stream::nm::StdEnum::e::Value, rp::stream::nm::StdEnum::std_>);  // enum
     CHECK(rp::stream::nm::StdField::std_::kName == "std");                                  // field
     CHECK(rp::stream::nm::StdMap::std_::kName == "std");  // map field
-    // A package named `std` is escaped the same way; `namespace std` would be undefined behaviour.
+    // A package named `std` is escaped the same way.
     static_assert(std::is_same_v<rp::stream::std_::Types::n::Value, std::int32_t>);
-    // `RP_`-prefixed names are escaped like the lowercase `rp_` ones: RP_FLATTEN and RP_NOINLINE are
-    // object-like macros, so an unescaped name here would macro-expand rather than compile.
+    // `RP_`-prefixed names are escaped like the lowercase `rp_` ones: RP_FLATTEN and RP_NOINLINE
+    // are object-like macros, so an unescaped name here would macro-expand rather than compile.
     static_assert(
         std::is_same_v<rp::stream::nm::Macros::m::Value, rp::stream::nm::Macros::RP_FLATTEN_>);
     CHECK(rp::stream::nm::Macros::RP_NOINLINE_::kName == "RP_NOINLINE");
     static_assert(rp::stream::nm::MacroEnum::RP_FLATTEN_ ==
                   static_cast<rp::stream::nm::MacroEnum>(0));
     // A package named `rapidproto` keeps its name. Under the roots it lands at
-    // `rp::stream::rapidproto`, three levels below the runtime's `::rapidproto`, so even a schema
-    // that names its messages `wire` and `Arena` cannot redeclare anything the runtime owns. Only
-    // the PREFIX could, and that is refused (cli::namespace_prefix_problem).
+    // `rp::stream::rapidproto`, apart from the runtime's `::rapidproto`, so even a schema that
+    // names its messages `wire` and `Arena` can't redeclare anything the runtime owns. Only the
+    // prefix could, and the CLI refuses that (`cli::namespace_prefix_problem`).
     static_assert(std::is_same_v<rp::stream::rapidproto::wire::x::Value, std::int32_t>);
     static_assert(rp::stream::rapidproto::WireType::A ==
                   static_cast<rp::stream::rapidproto::WireType>(0));
-    // A FIELD named `stream` keeps its name -- the model roots sit above the package, so `stream` is
+    // A field named `stream` keeps its name: the model roots sit above the package, so `stream` is
     // an ordinary identifier everywhere below them.
     CHECK(rp::stream::nm::UsesStream::stream::kName == "stream");
-    // Names the emitters no longer reserve, because their own identifiers took the `rp_` prefix.
+    // Names the generators don't reserve, because their own identifiers take the `rp_` prefix.
     // These compile only if the proto name survived unescaped.
     static_assert(rp::stream::nm::Freed::Callbacks::kNumber == 1);
     static_assert(rp::stream::nm::Freed::RpFs::kNumber == 2);
@@ -1121,7 +1112,6 @@ TEST_CASE("streamgen: colliding identifiers are de-duplicated and types bind abs
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one callback per scalar field
 TEST_CASE("streamgen: a generated decoder decodes a wire fixture", "[streamgen]") {
     const std::string bin = read_file(std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/scalars.bin");
-    // Checked-in fixture: absence is a broken checkout, never a reason to pass.
     REQUIRE_FALSE(bin.empty());
 
     std::int32_t i32 = 0;
@@ -1158,7 +1148,7 @@ TEST_CASE("streamgen: a generated decoder decodes a wire fixture", "[streamgen]"
         [&](rp::stream::p2::Scalars::fl, float v) { fl = v; },
         [&](rp::stream::p2::Scalars::db, double v) { db = v; });
 
-    CHECK(status.ok());  // color (enum) + repeated fields are skipped, not errors
+    CHECK(status.ok());  // color (enum) and repeated fields are skipped, not errors
     CHECK(i32 == -7);
     CHECK(i64 == 42);
     CHECK(u32 == 300);
@@ -1176,9 +1166,10 @@ TEST_CASE("streamgen: a generated decoder decodes a wire fixture", "[streamgen]"
     CHECK(db == Catch::Approx(-2.25));
 }
 
-// The single-byte-tag fast path (fields 1..15) must behave identically to the general path (fields
-// >=16) on the boundary and on malformed input. Scalars spans it: i32=1 (fast) and color=16 (general).
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): three independent buffers in one case
+// The one-byte tag fast path (fields 1..15) must behave as the general path (fields 16 and up)
+// does, at the boundary and on malformed input. Scalars spans it: i32 = 1 (fast) and color = 16
+// (general).
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): four independent buffers in one case
 TEST_CASE("streamgen: raw-byte fast path matches the general path across the 15/16 boundary",
           "[streamgen]") {
     // (1) Boundary: a <=15 field (i32, 1-byte tag, fast path) and a >=16 field (color, 2-byte tag,
@@ -1201,16 +1192,16 @@ TEST_CASE("streamgen: raw-byte fast path matches the general path across the 15/
         CHECK(color == 2);
     }
 
-    // (2) A KNOWN field with the wrong wire type is skipped -- consistently for the fast field (i32)
-    //     and the general field (color) -- and NEVER delivered to an unknown-field handler (which is
-    //     for non-schema numbers only). The wrong wire type misses the fast switch and is skipped by
-    //     the field arm's wire-type guard on the general path.
+    // (2) A known field with the wrong wire type is skipped, for the fast field (i32) and the
+    //     general field (color) alike, and never delivered to an unknown-field handler, which gets
+    //     non-schema numbers only. The wrong wire type misses the fast switch, and the field arm's
+    //     wire-type guard on the general path skips it.
     {
         std::string buf;
-        put_tag(buf, 1, 2);  // i32 (fast) as LEN -- wrong wire
+        put_tag(buf, 1, 2);  // i32 (fast) as LEN, the wrong wire type
         put_varint(buf, 1);
         buf += "x";
-        put_tag(buf, 16, 2);  // color (general) as LEN -- wrong wire
+        put_tag(buf, 16, 2);  // color (general) as LEN, the wrong wire type
         put_varint(buf, 1);
         buf += "y";
         std::int32_t i32 = -1;
@@ -1228,8 +1219,8 @@ TEST_CASE("streamgen: raw-byte fast path matches the general path across the 15/
         CHECK(unknown.empty());  // neither known field leaked to the unknown handler
     }
 
-    // (3) An invalid tag is rejected identically whether encoded in one byte (fast-path range) or two
-    //     (general): a reserved wire type (6) never matches a fast case, so both go through the same
+    // (3) An invalid tag is rejected the same way in one byte (fast-path range) or two (general):
+    //     a reserved wire type (6) never matches a fast case, so both go through the same
     //     validating read_tag_or_end and fail.
     {
         std::string one;
@@ -1244,11 +1235,11 @@ TEST_CASE("streamgen: raw-byte fast path matches the general path across the 15/
         CHECK_FALSE(s2.ok());
     }
 
-    // (4) A NON-MINIMAL (over-long) tag of a low field is valid protobuf -- the wire spec is silent on
-    //     varint minimality and the reference parsers accept it. It misses the 1-byte fast path
-    //     (continuation bit set) and takes the general path, where it DECODES (identically to a canonical
-    //     tag), delivering the value to its callback. field 1 (i32, Varint) as 0x88 0x00 (== the tag 8,
-    //     non-minimal), + value 55.
+    // (4) A non-minimal (over-long) tag of a low field is valid protobuf: the wire format doesn't
+    //     require minimal varints, and the reference parsers accept them. It misses the one-byte
+    //     fast path (continuation bit set), takes the general path and decodes as a canonical tag
+    //     would, delivering the value to its callback. Field 1 (i32, Varint) as 0x88 0x00 (tag 8,
+    //     non-minimal), then value 55.
     {
         std::string buf;
         buf.push_back('\x88');
@@ -1266,10 +1257,10 @@ TEST_CASE("streamgen: raw-byte fast path matches the general path across the 15/
     }
 }
 
-// A non-minimal (over-long) tag must decode identically to the canonical 1-byte tag for every fast
-// field kind in the streaming decoder too -- including the string, sub-message, and oneof members that
-// are fast in streamgen (number <=15) and run the length/recursion/oneof-dispatch logic on the general
-// arm. over2() re-encodes a <=15 field's one-byte tag as a 2-byte non-minimal varint.
+// A non-minimal (over-long) tag must decode as the canonical one-byte tag does for each fast field
+// kind below, including the string, sub-message and oneof members (field numbers up to 15) that
+// run the length, recursion and oneof-dispatch logic on the general arm. over2() re-encodes such a
+// field's one-byte tag as a 2-byte non-minimal varint.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one independent parity block per kind
 TEST_CASE("streamgen: non-minimal tags decode identically across fast field kinds", "[streamgen]") {
     const auto tg = [](std::uint32_t f, std::uint32_t w) {
@@ -1281,7 +1272,7 @@ TEST_CASE("streamgen: non-minimal tags decode identically across fast field kind
         b.push_back(static_cast<char>(t >> 7U));  // 0x00 for t < 128
     };
 
-    // string s (Scalars field 12, wire LEN): the over-long tag delivers the same value to the callback.
+    // string s (Scalars field 12, wire LEN): the over-long tag delivers the same value.
     {
         std::string over;
         over2(over, 12, 2);
@@ -1306,8 +1297,9 @@ TEST_CASE("streamgen: non-minimal tags decode identically across fast field kind
         CHECK(unknown.empty());
     }
 
-    // oneof sub-message cn (Container field 4, wire LEN): the general arm runs oneof dispatch + message
-    // recursion; the over-long tag fires the sub-decoder with the same nested value.
+    // oneof sub-message cn (Container field 4, wire LEN): the general arm runs oneof dispatch and
+    // message recursion; the over-long tag hands over the sub-message's decoder with the same
+    // nested value.
     {
         std::string nested;  // Nested { x = 42 }
         put_tag(nested, 1, 0);
@@ -1324,7 +1316,7 @@ TEST_CASE("streamgen: non-minimal tags decode identically across fast field kind
                     [&](rp::stream::p2::Container::Nested::x, std::int32_t xv) { cn_x = xv; });
             });
         CHECK(s.ok());
-        CHECK(cn_x == 42);  // over-long oneof-submessage tag decoded through the sub-decoder
+        CHECK(cn_x == 42);  // the over-long oneof sub-message tag, decoded through its decoder
     }
 
     // repeated sub-message items (Container field 5, wire LEN): an over-long element tag fires the
@@ -1400,7 +1392,6 @@ TEST_CASE("streamgen: non-minimal tags decode identically across fast field kind
 TEST_CASE("streamgen: a generated decoder decodes enum, sub-message, and oneof fields",
           "[streamgen]") {
     const std::string bin = read_file(std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/msg.bin");
-    // Checked-in fixture: absence is a broken checkout, never a reason to pass.
     REQUIRE_FALSE(bin.empty());
 
     std::int32_t implicit_i = 0;
@@ -1418,7 +1409,7 @@ TEST_CASE("streamgen: a generated decoder decodes enum, sub-message, and oneof f
         [&](rp::stream::p3::Msg::implicit_i, std::int32_t v) { implicit_i = v; },
         [&](rp::stream::p3::Msg::state, rp::stream::p3::State v) { state = v; },  // open enum value
         [&](rp::stream::p3::Msg::self,
-            rp::stream::p3::Msg sub) -> DecodeStatus {  // sub-decoder, read recursively
+            rp::stream::p3::Msg sub) -> DecodeStatus {  // its decoder, read recursively
             saw_self = true;
             return sub.decode(
                 [&](rp::stream::p3::Msg::implicit_i, std::int32_t v) { self_implicit = v; });
@@ -1439,7 +1430,7 @@ TEST_CASE("streamgen: a generated decoder decodes enum, sub-message, and oneof f
     CHECK(state == rp::stream::p3::State::ON);
     CHECK(a == 7);  // the oneof member that is set
     CHECK(saw_self);
-    CHECK(self_implicit == 99);  // nested message decoded through the sub-decoder
+    CHECK(self_implicit == 99);  // nested message decoded through its decoder
     CHECK(nums == std::vector<std::int32_t>{1, 2, 3});   // packed scalar -> per element
     CHECK(unpacked == std::vector<std::int32_t>{4, 5});  // expanded scalar -> per element
     CHECK(states == std::vector<rp::stream::p3::State>{rp::stream::p3::State::ON,
@@ -1451,7 +1442,6 @@ TEST_CASE("streamgen: a generated decoder decodes enum, sub-message, and oneof f
 TEST_CASE("streamgen: a generated decoder decodes message-value and enum-value maps",
           "[streamgen]") {
     const std::string bin = read_file(std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/container.bin");
-    // Checked-in fixture: absence is a broken checkout, never a reason to pass.
     REQUIRE_FALSE(bin.empty());
 
     std::vector<std::pair<std::string, std::int32_t>> by_name;  // map<string, Nested> -> (key, x)
@@ -1460,7 +1450,7 @@ TEST_CASE("streamgen: a generated decoder decodes message-value and enum-value m
 
     const rp::stream::p2::Container container{ByteView(bin)};
     const DecodeStatus status = container.decode(
-        // Message-value map: the value arrives as a Nested sub-decoder, read recursively.
+        // Message-value map: the value arrives as a Nested decoder, read recursively.
         [&](rp::stream::p2::Container::by_name, std::string_view k,
             rp::stream::p2::Container::Nested v) -> DecodeStatus {
             std::int32_t x = 0;
@@ -1489,7 +1479,6 @@ TEST_CASE("streamgen: a generated decoder decodes message-value and enum-value m
 TEST_CASE("streamgen: a generated decoder decodes packed-repeated and group fields",
           "[streamgen]") {
     const std::string bin = read_file(std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/all_wire.bin");
-    // Checked-in fixture: absence is a broken checkout, never a reason to pass.
     REQUIRE_FALSE(bin.empty());
 
     std::int64_t zz = 0;
@@ -1514,7 +1503,7 @@ TEST_CASE("streamgen: a generated decoder decodes packed-repeated and group fiel
             packed.push_back(v);
         },  // packed repeated
         [&](::rp::stream::wire::AllWire::g,
-            ::rp::stream::wire::AllWire::G grp) -> DecodeStatus {  // group sub-decoder
+            ::rp::stream::wire::AllWire::G grp) -> DecodeStatus {  // the group's decoder
             saw_group = true;
             return grp.decode(
                 [&](::rp::stream::wire::AllWire::G::a, std::int32_t v) { group_a = v; });
@@ -1534,10 +1523,10 @@ TEST_CASE("streamgen: a generated decoder decodes packed-repeated and group fiel
 
 TEST_CASE("streamgen: a long sibling dependency chain is emitted in dependency order",
           "[streamgen]") {
-    // The streamgen twin of the arenagen long-chain test: each M(k) holds a field of M(k-1).Inner,
-    // so naming the nested type requires M(k-1)'s definition first -- one long must-precede path,
-    // unbounded in a protoc-valid schema (why ordered_siblings walks it iteratively; the ordering
-    // contract is what's observable at test-friendly sizes).
+    // The twin of test_arenagen.cpp's long-chain test: each M(k) holds a field of M(k-1).Inner, so
+    // naming the nested type needs M(k-1)'s definition first. The chain is one long must-precede
+    // path, unbounded in a protoc-valid schema; `ordered_siblings` walks it iteratively through
+    // `topo_order_siblings`, and this pins the order on a long one.
     constexpr int kChainLen = 300;
     std::string schema = "syntax = \"proto3\";\npackage chain;\n";
     for (int i = kChainLen; i >= 2; --i) {
@@ -1549,8 +1538,8 @@ TEST_CASE("streamgen: a long sibling dependency chain is emitted in dependency o
     dir.write("chain.proto", schema);
 
     const std::string header = generate_at(dir.path("chain.proto"), dir.root());
-    // Dependencies force definition order M1 < M2 < ... despite the reversed declaration order
-    // ("struct Mx {" is exact).
+    // Dependencies force the definition order M1 < M2 < ... against the reversed declaration
+    // order. The trailing " {" keeps "struct M1" from matching M19 and the like.
     std::size_t previous = header.find("struct M1 {");
     REQUIRE(previous != std::string::npos);
     for (int i = 2; i <= kChainLen; ++i) {
@@ -1563,11 +1552,11 @@ TEST_CASE("streamgen: a long sibling dependency chain is emitted in dependency o
 }
 
 TEST_CASE("streamgen: rp_bytes() exposes the exact undecoded span", "[streamgen]") {
-    // The hybrid seam (stream the outer message, arena-decode a chosen sub-message): a callback's
-    // sub-decoder must expose EXACTLY the sub-message's field bytes -- a LEN payload without its
-    // length prefix, and a group/DELIMITED body without its SGROUP/EGROUP framing -- because the
-    // arena model's decode() consumes a plain field sequence. The end-to-end handoff runs in
-    // examples/consumer; this pins the span itself.
+    // Streaming the outer message and arena-decoding a chosen sub-message needs the sub-message's
+    // decoder to expose its field bytes alone: a length-delimited payload without its length
+    // prefix, a group or DELIMITED body without its SGROUP and EGROUP tags, since the arena
+    // decoder's decode() takes a plain field sequence. examples/consumer runs the whole handoff;
+    // this pins the span.
     std::string sub;
     put_tag(sub, 1, 0);  // child.implicit_scalar = 42
     put_varint(sub, 42);
@@ -1596,7 +1585,7 @@ TEST_CASE("streamgen: rp_bytes() exposes the exact undecoded span", "[streamgen]
                 .ok());
     CHECK(len_span == rapidproto::ByteView(sub));    // payload only, no length prefix
     CHECK(group_span == rapidproto::ByteView(sub));  // body only, framing excluded
-    // Pointer identity: the span aliases the input buffer (zero-copy), not a match elsewhere.
+    // Pointer identity: the span borrows from the input buffer rather than matching a copy.
     CHECK(len_span.data() == len_buf.data() + 2);      // after the 1-byte tag + 1-byte length
     CHECK(group_span.data() == group_buf.data() + 1);  // after the 1-byte SGROUP tag
     // The root decoder's span is the whole input.

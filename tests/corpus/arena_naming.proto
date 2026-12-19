@@ -1,8 +1,8 @@
-// Fixture for arenagen identifier dedup, reserved-name escaping, and oneof-reader naming: a
+// Fixture for arenagen identifier dedup, reserved-name escaping and oneof-reader naming: a
 // synthesized type name that collides with a user name gains a `_` suffix, reserved names are
-// escaped, and same-typed oneof members stay distinguishable -- so the golden must still be valid
-// C++. Covers the <Map>Entry struct, the reserved decode() entry point, a field named like a oneof's
-// reader, and same-typed oneof members routed by distinct tag types.
+// escaped, and same-typed oneof members stay distinguishable, so the golden must still be valid
+// C++. Covers the <Map>Entry struct, the reserved decode() entry point, a field named like a
+// oneof's reader, and same-typed oneof members routed by distinct tag types.
 syntax = "proto3";
 
 package an;
@@ -13,7 +13,7 @@ message Collide {
   }
 
   optional int32 x = 1;        // explicit presence -> x() returns std::optional<int32> (no has_x())
-  int32 has_x = 2;             // a field literally named has_x -> plain has_x() accessor, no collision
+  int32 has_x = 2;             // a field named has_x -> plain has_x() accessor, no collision
   map<string, int32> foo = 3;  // synthesizes a FooEntry struct -> collides with the nested FooEntry
 
   oneof pick {  // reader: pick(...)
@@ -30,8 +30,8 @@ message Collide {
 }
 
 // C++ forbids a member with the same name as its class, so every synthesized or nested name must
-// also dedup against the ENCLOSING message's name -- not only against its siblings. protoc accepts
-// all three shapes below, and each produced a header that failed to compile at the consumer.
+// also dedup against the enclosing message's name, not only against its siblings. protoc accepts
+// all three shapes below; without that dedup, each header fails to compile.
 
 message Callback {      // a oneof capitalizing to its own class's name -> tag struct `Callback_`
   oneof callback {
@@ -44,15 +44,15 @@ message FooEntry {                   // a map whose entry type would take the cl
   map<string, int32> foo = 1;        // -> `FooEntry_`
 }
 
-message Outer {         // a nested message named like its parent -> the CHILD is deduped, `Outer_`
+message Outer {         // a nested message named like its parent -> the child is deduped, `Outer_`
   message Outer {
     int32 v = 1;
   }
   Outer inner = 1;      // still resolves to the nested type, now spelled Outer_
 }
 
-// Private storage members are derived (`m_` + the member's id), so they need the same dedup: without
-// it they can take the class's own name or a sibling's accessor. All protoc-valid.
+// Private storage members are derived (`m_` + the member's id), so they need the same dedup:
+// without it they can take the class's own name or a sibling's accessor. All protoc-valid.
 
 message m_x {          // storage for `x` would be `m_x` == the class -> `m_x_`
   int32 x = 1;
@@ -63,7 +63,7 @@ message Sibling {
   int32 m_foo = 2;
 }
 
-message config {       // the oneof READER method would take the class's name -> `config_`
+message config {       // the oneof reader method would take the class's name -> `config_`
   oneof config {
     string a = 1;
   }
@@ -76,15 +76,15 @@ message MaskOneof {    // a oneof named `mask` would derive `m_rp_mask` == the p
   optional int32 present = 2;
 }
 
-message Bytes {        // storage for `bytes` is `m_bytes`; the sibling accessor keeps its name now
+message Bytes {        // `bytes` storage dedups to `m_bytes_`; accessor `m_bytes()` keeps its name
   bytes bytes = 1;
   int32 m_bytes = 2;
 }
 
-// C++ keywords are legal proto field names. The generated header is compiled in the CONSUMER's
-// translation unit, so every keyword must be escaped -- including the C++20 ones, since a consumer
-// commonly builds at -std=c++20 even though this library targets 17. (The C++20 subset is compiled
-// at that standard by check.sh's keyword smoke; the rest are covered by this golden compiling here.)
+// C++ keywords are legal proto field names. The generated header is compiled in the user's
+// translation unit, so every keyword must be escaped, the C++20 ones included: users often build at
+// -std=c++20 although the library targets C++17. check.sh's `cxx20` stage compiles this golden at
+// C++20 and C++23; the test suite compiles it at C++17.
 message Keywords {
   int32 static_cast = 1;
   int32 const_cast = 2;

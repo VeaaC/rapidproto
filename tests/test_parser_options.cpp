@@ -18,8 +18,8 @@ namespace {
 using rapidproto::test::parse_ok;
 using rapidproto::test::parse_rejects;
 
-// Bit-pattern equality, because that is the claim under test (and -Wfloat-equal rightly rejects
-// a raw ==): the parse must produce the identical double the COMPILER produces for the literal.
+// Bit-pattern equality: the parse must produce the same double the compiler produces for the
+// literal (and -Wfloat-equal refuses a raw ==).
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): commutative comparison, order irrelevant
 bool same_bits(double parsed, double literal) {
     std::uint64_t p = 0;
@@ -31,7 +31,7 @@ bool same_bits(double parsed, double literal) {
 
 }  // namespace
 
-// --- option names -----------------------------------------------------------
+// Option names
 
 TEST_CASE("option decl: simple name and string value") {
     const Option o = parse_ok(R"(option java_package = "com.foo.bar";)", parse_option_decl);
@@ -67,7 +67,7 @@ TEST_CASE("option decl: extension component followed by dotted field path") {
     CHECK(std::get<Identifier>(o.value.value).name == "true");  // raw: not coerced to bool
 }
 
-// --- scalar values ----------------------------------------------------------
+// Scalar values
 
 TEST_CASE("scalar values: integers, signs, bases") {
     CHECK(std::get<std::uint64_t>(parse_ok("5", parse_value).value) == 5);
@@ -105,7 +105,7 @@ TEST_CASE("scalar values: strings and identifiers are distinct") {
     CHECK(std::get<Identifier>(parse_ok("max", parse_value).value).name == "max");
 }
 
-// --- message literals -------------------------------------------------------
+// Message literals
 
 TEST_CASE("message literal: brace body with colons and separators") {
     const OptionValue v = parse_ok(R"({ name: "x", count: 3; flag: true })", parse_value);
@@ -123,12 +123,12 @@ TEST_CASE("message literal: nested message without a colon, and angle brackets")
     const auto& ml = std::get<MessageLiteral>(v.value);
     REQUIRE(ml.fields.size() == 2);
 
-    // `inner { ... }` — message-valued field with no colon.
+    // `inner { ... }`: a message-valued field with no colon.
     const auto& inner = std::get<MessageLiteral>(ml.fields[0].value.value);
     REQUIRE(inner.fields.size() == 1);
     CHECK(std::get<std::uint64_t>(inner.fields[0].value.value) == 1);
 
-    // `outer: < ... >` — angle-bracket message literal.
+    // `outer: < ... >`: an angle-bracket message literal.
     const auto& outer = std::get<MessageLiteral>(ml.fields[1].value.value);
     CHECK(std::get<std::uint64_t>(outer.fields[0].value.value) == 2);
 }
@@ -155,7 +155,7 @@ TEST_CASE("message literal: Any type-URL field-name key") {
     CHECK(std::get<MessageLiteral>(f.value.value).fields.size() == 1);
 }
 
-// --- list literals ----------------------------------------------------------
+// List literals
 
 TEST_CASE("list literal: scalars, empty, and list of messages") {
     const OptionValue list_v = parse_ok("[1, 2, 3]", parse_value);
@@ -181,7 +181,7 @@ TEST_CASE("option decl: message-literal value") {
     CHECK(std::get<ListLiteral>(ml.fields[1].value.value).elements.size() == 2);
 }
 
-// --- compact options --------------------------------------------------------
+// Compact options
 
 TEST_CASE("compact options: multiple entries") {
     const std::vector<Option> opts =
@@ -205,9 +205,8 @@ TEST_CASE("scalar values: float overflow underflows to 0, overflows to inf") {
     CHECK(std::get<double>(parse_ok("1e-400", parse_value).value) ==
           Catch::Approx(0.0));  // not inf
     CHECK(std::get<double>(parse_ok("-1e-400", parse_value).value) == Catch::Approx(0.0));
-    // An exponent too large for the EXPONENT'S own integer type must still classify by its sign:
-    // protoc accepts this literal and yields 0 (a former classify-by-reparse path returned +inf
-    // for it, because from_chars leaves its output unmodified on out-of-range).
+    // An exponent too large for the exponent's own integer type still classifies by its sign:
+    // protoc accepts this literal and yields 0.
     CHECK(std::get<double>(parse_ok("1e-99999999999999999999", parse_value).value) ==
           Catch::Approx(0.0));
     CHECK(std::isinf(std::get<double>(parse_ok("1e99999999999999999999", parse_value).value)));
@@ -217,10 +216,9 @@ TEST_CASE("scalar values: float overflow underflows to 0, overflows to inf") {
 }
 
 TEST_CASE("scalar values: float literals parse bit-exact on every platform") {
-    // These pin the parse against the compiler's own conversion on whichever standard library
-    // this suite runs under -- the macOS job runs them under libc++, whose num_get differs from
-    // libstdc++'s in exactly the ways make_float documents. The denormal is the sharpest edge:
-    // a parse that misreports underflow flattens it to exact 0.
+    // These pin the parse against the compiler's conversion under each standard library the suite
+    // runs with; the macOS job uses libc++, whose num_get differs from libstdc++'s in the ways
+    // make_float documents. A parse that misreports underflow flattens the denormal to 0.
     CHECK(same_bits(std::get<double>(parse_ok("0.1", parse_value).value), 0.1));
     CHECK(same_bits(std::get<double>(parse_ok("3.14159e10", parse_value).value), 3.14159e10));
     CHECK(same_bits(std::get<double>(parse_ok("5e-324", parse_value).value),
@@ -274,7 +272,7 @@ TEST_CASE("message literal: scalar field requires a colon, message field may omi
     CHECK_FALSE(parse_rejects("{ a { b: 1 } }", parse_value));  // message value may omit ':'
 }
 
-// --- error cases ------------------------------------------------------------
+// Error cases
 
 TEST_CASE("option decl rejects malformed input") {
     CHECK(parse_rejects("option = 5;", parse_option_decl));       // missing name

@@ -2,13 +2,12 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// The hand-built wire for the `scalar records (dispatch-bound)` scenario, shared by BOTH
-// benches. NOT byte-identical to protoc's serialization: proto3 omits zero-valued implicit
-// fields this builder writes explicitly (a wire shape protoc parsers accept; the decoded VALUES
-// are equal). bench_arena.cpp asserts that value equality on every run, in main() immediately
-// before the scalar-records scenario is measured, by re-serializing a protoc parse of these
-// bytes -- before that check the two constructions were an unpinned two-binary mirror kept equal
-// by care alone, under a comment that wrongly claimed byte identity.
+// The hand-built RecordSet wire that the streaming bench's `records dense (stream)` and
+// `records sparse (stream)` scenarios decode. The arena bench's `scalar records (dispatch-bound)`
+// decodes protoc's serialization of the same records instead. The two aren't byte-identical:
+// proto3 omits the zero-valued implicit fields this builder writes, a form protoc's parsers also
+// accept. The decoded values are equal, and bench_arena.cpp checks that on every run, just before
+// the scalar-records scenario, by serializing a protoc parse of these bytes again.
 
 #include <cstdint>
 #include <string>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Christian Vetter
 //
-// The streaming goldens' cross-file include chain. This file includes only the headers of the
-// importing schemas, so every imported type below is declared only if those headers include their
-// imports' headers. test_streamgen.cpp includes the imported headers directly and can't check that.
+// The streaming goldens' cross-file include chain. This file includes only the importing schemas'
+// headers, so an imported type below is declared only if those headers include their imports'
+// headers. test_streamgen.cpp includes the imported headers directly, so it can't check that.
 
 #include <catch_amalgamated.hpp>
 
@@ -13,10 +13,9 @@
 #include "streamgen_golden/usewkt.rp.stream.hpp"
 #include "streamgen_golden/weakmain.rp.stream.hpp"
 
-// A field whose type comes from an imported .proto resolves because the generated header
-// #includes the import's header. `main` pulls dep + forward; forward re-exports pub (public
-// import). Reaching this body means the whole include chain compiled with the right cross-file
-// bindings.
+// A field typed from an imported .proto resolves through the import's header, which the generated
+// header #includes: `main` pulls in dep and forward, and forward re-exports pub (a public import).
+// The static_asserts also pin each cross-file binding.
 TEST_CASE("streamgen: cross-file type references resolve through emitted includes", "[streamgen]") {
     // The imported types are reached only through the included headers' own includes, the chain
     // this test checks.

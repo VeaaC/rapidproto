@@ -1,11 +1,11 @@
-// libFuzzer harness: arena decode() over arbitrary (untrusted) bytes, into a fresh Arena, through
-// FIVE generated decoders whose arms differ most: the rich proto3 message (strings, repeated, maps,
-// oneofs, recursion, the depth guard), the wire-exhaustive message (groups, fixed32/64, packed),
-// the >64-required-fields message (the multi-word transient required mask), the
-// --unknown-present variant (the per-message unknown bit, incl. its bool-wrapper inlining), and
-// the field-modes profile (raw payload capture incl. groups, dropped-field skips). On a
-// successful decode a few accessors exercise the read side. ASan + UBSan catch any out-of-bounds /
-// overflow / leak / UB. Build:
+// libFuzzer harness: arena decode() over arbitrary bytes into a fresh Arena, through the five
+// generated decoders that differ most: the rich proto3 message (strings, repeated, maps, oneofs,
+// recursion, the depth limit), the wire-exhaustive message (groups, fixed32/64, packed), the
+// message with over 64 required fields (the multi-word transient required mask), the
+// --unknown-present variant (unknown-field tracking, including its bool-wrapper inlining), and the
+// decode profile (raw payloads including a group, skipped dropped fields). On a successful decode a
+// few accessors exercise the read side. ASan and UBSan catch out-of-bounds access, overflow, leaks
+// and other UB. Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -Itests -fsanitize=fuzzer,address,undefined \
 //     -fno-sanitize-recover=all \
 //     tests/fuzz/fuzz_arena.cpp -o build/fuzz/fuzz_arena
@@ -18,8 +18,7 @@
 #include "arenagen_golden/proto3.rp.hpp"
 #include "arenagen_golden/wire_all.rp.hpp"
 
-// The generated types live under one root per model; alias each package once so the
-// bodies below read as they did before the roots existed. This file uses the arena model only.
+// Short names for the generated packages, which live under the arena decoder's root.
 namespace au = rp::arena::au;
 namespace fm = rp::arena::fm;
 namespace mr = rp::arena::mr;

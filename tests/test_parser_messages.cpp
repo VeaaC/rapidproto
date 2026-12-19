@@ -32,7 +32,7 @@ MessageNode message_ok(std::string src, SyntaxLevel syntax) {
 
 }  // namespace
 
-// --- syntax / file level ----------------------------------------------------
+// Syntax and file level
 
 TEST_CASE("file: syntax declaration sets the level; absent => proto2") {
     CHECK(file_ok("").syntax_level == SyntaxLevel::Proto2);  // empty file
@@ -88,7 +88,7 @@ TEST_CASE("file: top-level enums and extends") {
     CHECK(f.extends[0].fields[0].number == 100);
 }
 
-// --- services are dropped ---------------------------------------------------
+// Services are dropped
 
 TEST_CASE("file: service blocks are parsed past and dropped") {
     const FileNode f = file_ok(R"(
@@ -107,7 +107,7 @@ TEST_CASE("file: service blocks are parsed past and dropped") {
     CHECK(f.messages[2].name == "After");
 }
 
-// --- message bodies ---------------------------------------------------------
+// Message bodies
 
 TEST_CASE("message: a mix of element kinds") {
     const MessageNode m = message_ok(R"(
@@ -182,16 +182,14 @@ TEST_CASE("message: nested extend") {
     CHECK(m.extends[0].fields[0].number == 50);
 }
 
-// --- groups -----------------------------------------------------------------
+// Groups
 
 TEST_CASE("message: group synthesizes a nested message and a lowercased is_group field") {
     const MessageNode m = message_ok("message M { repeated group Result = 1 { int32 score = 2; } }",
                                      SyntaxLevel::Proto2);
-    // synthesized nested message keeps the capitalized name
     REQUIRE(m.nested_messages.size() == 1);
     CHECK(m.nested_messages[0].name == "Result");
     CHECK(m.nested_messages[0].fields[0].name == "score");
-    // field is lowercased, references the group type, is_group, delimited, repeated
     REQUIRE(m.fields.size() == 1);
     CHECK(m.fields[0].name == "result");
     CHECK(m.fields[0].type_name == "Result");
@@ -225,12 +223,12 @@ TEST_CASE("file: group inside a file-level extend hoists its message to the file
 }
 
 TEST_CASE("extend: the body follows ExtensionElement, which lists only fields and groups") {
-    // ExtensionElement = ExtensionFieldDecl | GroupDecl -- the one element list in the grammar with
-    // neither OptionDecl nor EmptyDecl. protoc rejects both spellings here too.
+    // ExtensionElement = ExtensionFieldDecl | GroupDecl, the one element list in the grammar with
+    // neither OptionDecl nor EmptyDecl; protoc rejects both spellings here too.
     CHECK(file_rejects("extend Foo { optional int32 a = 100; ; }"));
     CHECK(file_rejects("extend Foo { option deprecated = true; }"));
-    // ExtensionFieldDeclIdentifier subtracts only the cardinality keywords, NOT `option` -- so
-    // `option` is a legal extension-field TYPE name, which an OptionDecl branch used to swallow.
+    // ExtensionFieldDeclIdentifier excludes only the cardinality keywords, so `option` is a legal
+    // extension-field type name.
     const FileNode f = file_ok("extend Foo { optional option x = 100; }");
     REQUIRE(f.extends.size() == 1);
     REQUIRE(f.extends[0].fields.size() == 1);

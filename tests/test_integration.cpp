@@ -1,3 +1,6 @@
+// Front-end tests over the fetched corpus: every schema lexes and parses, and a few real schemas
+// resolve end to end.
+
 #include <catch_amalgamated.hpp>
 
 #include <cstddef>
@@ -22,17 +25,17 @@ using namespace rapidproto;  // NOLINT(google-build-using-namespace): test conve
 namespace {
 
 // The fetched corpus lives in the gitignored build/corpus (CONTRIBUTING.md, "The fetched
-// corpus"); these cases skip, rather than pass, when it is absent.
+// corpus"); these cases skip, rather than pass, when it's absent.
 //
-// Every case is tagged `[.corpus]`: the leading dot HIDES it from a default
-// `rapidproto_tests` run, so a machine that HAS fetched the corpus still doesn't pay for it
-// on the default gate path. Sweeping 8000+ schemas costs ~47s, and check.sh runs the test
-// binary unfiltered four times (gcc, clang, and the deep tier's sanitizer + coverage builds),
-// where under ASan it is far worse. Run them deliberately:
+// Every case is tagged `[.corpus]`. The leading dot hides it from a default `rapidproto_tests`
+// run, so the gate doesn't pay for the corpus where it's fetched: check.sh runs the test binary
+// unfiltered four times (gcc, clang, and the deep tier's sanitizer and coverage builds). Run
+// them with:
 //     ./build/gcc/rapidproto_tests [corpus]
-// One marker file per fetched source (mirrors each Source.probe in tests/fetch_corpus.py).
-// All of them are checked, not just the first: googleapis alone is 99.7% of the corpus, so
-// probing only protobuf would let a corpus that is 7 files out of 8018 look complete.
+
+// One marker file per fetched source, matching each `Source.probe` in tests/fetch_corpus.py.
+// Every source is probed: googleapis is nearly the whole corpus, so a probe of protobuf alone
+// would let a fetch that lost googleapis look complete.
 constexpr const char* kSourceProbes[] = {
     "protobuf/src/google/protobuf/descriptor.proto",
     "protobuf-benchmarks/benchmarks/benchmarks.proto",
@@ -59,16 +62,12 @@ std::filesystem::path protobuf_root(const std::filesystem::path& corpus) {
     return corpus / "protobuf" / "src";
 }
 
-// The corpus root, or SKIP out of the calling test case if it has not been fetched.
+// The corpus root, or SKIP out of the calling test case if it hasn't been fetched. SKIP rather
+// than SUCCEED, so an absent corpus reads as "not checked" instead of as a passed assertion.
+// Catch2's SKIP doesn't return, so the caller can use the result unconditionally.
 //
-// SKIP rather than SUCCEED: an absent corpus must read as "not checked", never as a green
-// assertion -- these cases are the only thing standing between the hand-written front-end and
-// a schema shape protoc accepts but RapidProto does not. (Catch2's SKIP does not return, so
-// the caller can use the result unconditionally.)
-//
-// A PARTIAL corpus is a hard failure, not a skip. Absent means "you chose not to fetch";
-// partial means a fetch broke, and silently checking a fraction of the schemas while
-// reporting the same green result is the failure mode worth being loudest about.
+// A partial corpus fails. Absent means the corpus wasn't fetched; partial means a fetch broke,
+// and a pass over a fraction of the schemas would look the same as a full one.
 std::filesystem::path require_corpus() {
     const std::optional<std::filesystem::path> dir = find_corpus_dir();
     std::vector<std::string> missing;
@@ -98,19 +97,18 @@ std::optional<std::string> read_file(const std::filesystem::path& path) {
     }
     std::ostringstream contents;
     contents << file.rdbuf();
-    // Not checking `contents` afterwards: inserting zero characters sets its failbit, which a
-    // legitimately empty .proto (valid, and present in real trees) would trip. The open check
-    // above is what catches an unreadable file.
+    // `contents` isn't checked afterwards: inserting zero characters sets its failbit, which an
+    // empty .proto (valid, and present in real trees) would trip. The open check above catches
+    // an unreadable file.
     return contents.str();
 }
 
 }  // namespace
 
-// Also tagged [sweep] so the gate can exclude it: check.sh's corpus stage drives every schema
-// through rapidprotoc, which parses all of them on the way to generating, so re-lexing and
-// re-parsing the same 8018 files costs ~47s to re-prove a strict subset. Kept for direct
-// front-end diagnosis: `rapidproto_tests [sweep]` reports lex/parse errors per file, where
-// rapidprotoc reports only the first error of a whole pipeline run.
+// Also tagged [sweep] so the gate can exclude it: the gate's corpus stage runs rapidprotoc over
+// every schema, which parses each of them on the way to generating. Run it to diagnose the
+// front-end: `rapidproto_tests [sweep]` reports the lex or parse error of each failing file,
+// where rapidprotoc reports only the first error of a run.
 TEST_CASE("integration: every corpus .proto lexes and parses end to end", "[.corpus][sweep]") {
     const std::filesystem::path root = require_corpus();
 
@@ -141,16 +139,15 @@ TEST_CASE("integration: every corpus .proto lexes and parses end to end", "[.cor
         }
     }
 
-    // One INFO carrying every failure, not one per iteration: a scoped INFO inside the loop
-    // is destroyed at the end of its iteration, so by the time the CHECK below runs none of
-    // them are live and the report says only how many failed, never which.
+    // One INFO carrying every failure: an INFO scoped to a loop iteration is gone by the time
+    // the CHECK below runs, so the report would say how many failed but not which.
     std::string detail;
     for (const auto& failure : failures) {
         detail += "\n  " + failure;
     }
     INFO("parsed " << count << " files; " << failures.size() << " failed" << detail);
-    // googleapis alone is ~7993 schemas. A floor well below that catches a truncated fetch
-    // (an interrupted checkout leaves a partial tree) without being brittle to a pin bump.
+    // A floor well below the corpus size catches a truncated fetch (an interrupted checkout
+    // leaves a partial tree) and survives a pin bump.
     CHECK(count > 5000);
     CHECK(failures.empty());
 }
@@ -158,12 +155,10 @@ TEST_CASE("integration: every corpus .proto lexes and parses end to end", "[.cor
 TEST_CASE("integration: resolve a real multi-file schema with WKT imports", "[.corpus]") {
     const std::filesystem::path root = require_corpus();
 
-    // The conformance suite's proto3 message schema imports seven well-known types. None of
-    // the seven is fetched to disk (the sparse patterns pull only descriptor.proto,
-    // plugin.proto and the two test_messages schemas), so resolving them can only come from
-    // the EMBEDDED well-known types -- and every dependency must precede the entry in the
-    // topological order. If a future pin bump adds any of these seven to the fetched set,
-    // this silently becomes a disk-resolution test instead.
+    // The conformance suite's proto3 message schema imports seven well-known types. The fetch
+    // patterns in tests/fetch_corpus.py leave all seven out, so they can only resolve from the
+    // embedded well-known types, and every dependency must precede the entry in the topological
+    // order. A pin bump that fetches any of them turns this into a disk-resolution test.
     ResolverConfig config;
     config.include_paths = {protobuf_root(root).string()};
     const std::string rel = "google/protobuf/test_messages_proto3.proto";
@@ -199,9 +194,8 @@ TEST_CASE("integration: descriptor.proto resolves end to end", "[.corpus]") {
 TEST_CASE("integration: the editions conformance schema resolves end to end", "[.corpus]") {
     const std::filesystem::path root = require_corpus();
 
-    // test_messages_edition2023.proto is the only real-world EDITIONS schema published
-    // anywhere; RapidProto's editions support is otherwise exercised solely against its own
-    // synthetic tests/corpus/editions*.proto. It imports nothing, so a default ResolverConfig
+    // The upstream conformance schema for edition 2023; the rest of the editions coverage is
+    // our own tests/corpus/editions*.proto. It imports nothing, so a default ResolverConfig
     // (no include paths at all) must be enough to resolve it.
     const ResolverConfig config;
     const std::filesystem::path entry =

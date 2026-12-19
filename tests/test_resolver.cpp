@@ -57,7 +57,7 @@ std::vector<std::string> split_lines(const std::string& text) {
         pos = next + 1;
     }
     if (pos < text.size()) {
-        lines.push_back(text.substr(pos));  // a trailing partial line still counts
+        lines.push_back(text.substr(pos));
     }
     return lines;
 }
@@ -74,9 +74,8 @@ std::string nested_messages(int depth) {
     return text;
 }
 
-// Resolves `text` and returns the line its depth-cap diagnostic names, checking on the way that the
-// position is INSIDE the file (the byte offset ran off the end) and names a line that opens a
-// message (the offending token), rather than one a byte count happened to land on.
+// Resolves `text` and returns the line its depth-limit diagnostic names, checking on the way that
+// the position is inside the file and on a line that opens a message (the offending token).
 int depth_error_line(const TempDir& dir, const std::string& text) {
     dir.write("deep.proto", text);
     ResolverConfig config;
@@ -165,8 +164,8 @@ TEST_CASE("resolver: an import cycle is detected") {
 }
 
 TEST_CASE("resolver: an import chain over the depth cap is rejected, not crashed") {
-    // Import resolution is a recursive DFS; a deep chain (each file imports the next) would overflow
-    // the stack without the cap. Exceed it and confirm a clean error, not a crash.
+    // Import resolution is a recursive DFS, so a long chain (each file imports the next) would
+    // overflow the stack without the cap.
     const TempDir dir("deepchain");
     const int n = 120;  // exceeds kMaxImportDepth
     for (int i = 0; i < n; ++i) {
@@ -215,7 +214,7 @@ TEST_CASE("resolver: different spellings of the same import map to one file") {
     auto result = resolve(dir.path("a.proto"), config);
 
     REQUIRE(result.is_ok());
-    // "lib.proto" and "./lib.proto" are the same file -> resolved exactly once (a + lib).
+    // "lib.proto" and "./lib.proto" are the same file -> resolved once (a + lib).
     CHECK(result.value().files.size() == 2);
     CHECK(result.value().file_index.count("lib.proto") == 1);
 }
@@ -250,7 +249,7 @@ TEST_CASE("resolver: an entry that can't be read says why") {
     CHECK(render_error(missing.error(), sources)
               .rfind("error: cannot read '" + dir.path("does_not_exist.proto") + "': ", 0) == 0);
 
-    // A directory used to open as an empty file and generate an empty schema.
+    // A directory is reported as one rather than read as an empty schema.
     auto directory = resolve(dir.path("sub"), config, sources);
     REQUIRE(directory.is_err());
     CHECK(render_error(directory.error(), sources) ==
@@ -336,8 +335,8 @@ TEST_CASE("resolver: a parse error says what it stopped at") {
         std::string at;  // the text the error points at
         std::string message;
     };
-    // 51 nested colon-less literals, one over the depth cap of 50. The cap is raised at the 51st
-    // `{`, which is also as far as a token match got: the `:` it tried in front of it.
+    // 51 nested colon-less literals, one over the depth limit of 50. The error is raised at the
+    // 51st `{`, which is also the farthest token the parser reached (it tried for a `:` there).
     std::string nested;
     for (int i = 0; i < 50; ++i) {
         nested += "{ a ";
@@ -350,7 +349,7 @@ TEST_CASE("resolver: a parse error says what it stopped at") {
         // What no file element accepts is left over, and reported as such.
         {R"(syntax = "proto3"; message A {} foo)", "foo", "unexpected 'foo'"},
         // A construct the parser backs out of names the farthest token it reached, not its own
-        // first token, which is fine.
+        // first token.
         {R"(syntax = "proto3"; message A { int32 = 1; })", "= 1", "unexpected '='"},
         {R"(syntax = "proto3"; message A { int32[] xs = 1; })", "[]", "unexpected '['"},
         {R"(syntax = "proto3"; message A { oneof o { int32 = 1; } })", "= 1", "unexpected '='"},
@@ -383,21 +382,17 @@ TEST_CASE("resolver: a parse error says what it stopped at") {
 }
 
 TEST_CASE("resolver: a depth-cap error lands on the offending token, not a byte offset") {
-    // The parser reports failure positions as TOKEN INDICES and the resolver maps them back to a
-    // source position. too_deep() stored the token's BYTE offset in that slot, so the diagnostic
-    // landed in the wrong column -- and on a file with more bytes than tokens, past the end of it.
-    //
-    // Both files are over the cap, so the position is decided by the CAP and must be identical --
-    // which is what this can assert without seeing kMaxParseDepth. A position that tracks the file
-    // instead (a byte offset, or one lifted by the wrong amount) moves with the depth.
+    // Parser errors carry token indices, and the resolver maps them to source positions. Both
+    // files are over the limit, so the limit decides the position and it must be the same in both;
+    // a position that tracks the file instead (a byte offset, or one lifted by the wrong amount)
+    // moves with the depth.
     const TempDir dir("deepcap");
     CHECK(depth_error_line(dir, nested_messages(60)) == depth_error_line(dir, nested_messages(80)));
 }
 
 TEST_CASE("resolver: a depth-cap error inside an option value lands on the right column") {
-    // The same bug in an aggregate. This is the tighter of the two shapes: the exact column pins
-    // the token, where a line check would still pass if the offset were lifted by the wrong amount
-    // within the line. (On this fixture the old code also ran past EOF, reporting 3:1.)
+    // The same mapping inside an aggregate option value. The column pins the token, where a line
+    // check would still pass with an offset lifted by the wrong amount within the line.
     const TempDir dir("deepcol");
     const std::string opens(51, '[');
     const std::string closes(51, ']');
@@ -429,7 +424,7 @@ TEST_CASE("resolver: a parse error in an imported file is attributed to that fil
     REQUIRE(result.is_err());
     const std::string rendered = render_error(result.error(), sources);
     INFO(rendered);
-    CHECK(rendered.find("bad.proto:1:") != std::string::npos);  // the IMPORTED file
+    CHECK(rendered.find("bad.proto:1:") != std::string::npos);  // the imported file
     CHECK(rendered.find("main.proto") == std::string::npos);    // not the entry file
 }
 
@@ -450,7 +445,7 @@ TEST_CASE("resolver: a semantic error renders with file:line:col at the node") {
     REQUIRE(analyzed.is_err());
     const std::string rendered = render_error(analyzed.error(), sources);
     INFO(rendered);
-    // Exact line:col -- the caret lands on the field name token `x` (line 2, column 21).
+    // At the field name token `x`: line 2, column 21.
     CHECK(rendered == dir.path("a.proto") + ":2:21: error: unknown type 'Missing' in message 'A'");
 }
 
@@ -478,7 +473,7 @@ TEST_CASE("resolver: a disk copy overrides the embedded well-known type") {
         import "google/protobuf/timestamp.proto";
         message A {}
     )");
-    // A custom timestamp.proto on the include path shadows the embedded WKT.
+    // A custom timestamp.proto on the include path shadows the embedded copy.
     dir.write(
         "google/protobuf/timestamp.proto",
         R"(syntax = "proto3"; package google.protobuf; message Timestamp { int32 marker = 99; })");
@@ -537,8 +532,8 @@ TEST_CASE("resolver: an entry that another entry imports resolves once, in eithe
     for (const auto& entries :
          {std::vector<std::string>{dir.path("a.proto"), dir.path("b.proto")},
           std::vector<std::string>{dir.path("b.proto"), dir.path("a.proto")},
-          // b spelled as a DISK PATH entry while a's import says "b.proto":
-          // the canonical-name identity must collapse the two spellings.
+          // b given as a disk path while a's import says "b.proto": the canonical name must
+          // collapse the two spellings.
           std::vector<std::string>{dir.root() + "/b.proto", dir.path("a.proto")}}) {
         SourceRegistry sources;
         auto result = resolve(entries, config, sources);
@@ -559,7 +554,7 @@ TEST_CASE("resolver: a batch spans nested folders with cross-folder imports") {
     ResolverConfig config;
     config.include_paths = {dir.root()};
     SourceRegistry sources;
-    // The nested files are BOTH entries and imports; each must key to its import-relative name.
+    // The nested files are both entries and imports; each must key to its import-relative name.
     auto result = resolve(
         {dir.path("top.proto"), dir.path("sub/inner.proto"), dir.path("sub/deep/leaf.proto")},
         config, sources);

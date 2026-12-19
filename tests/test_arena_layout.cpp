@@ -1,10 +1,12 @@
-// Golden tests for the arena layout planner: resolve + analyze each corpus scenario, plan the
-// arena layout of every message, serialize it with the layout dumper, and assert it matches a
-// checked-in expected dump byte-for-byte. This pins every layout decision (field kind, padding-
-// minimized member order + offsets, the bit-packed presence/value mask, fixed-size verdict, inline-
-// vs-pointer sub-message choice, oneof union) before any C++ is emitted.
-// Regenerate with `RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests "[arena-layout]"` and read
-// the diff CAREFULLY -- like the AST goldens, these have no behavioral backstop yet.
+// Golden tests for the arena layout planner: resolve and analyze each corpus scenario, plan the
+// arena layout of every message, dump it with the layout dumper, and compare it with a checked-in
+// expected dump byte for byte. This pins every layout decision before any C++ is emitted: field
+// kind, the padding-minimized member order and offsets, the bit-packed presence and value mask,
+// the fixed-size verdict, inline or pointer storage for a sub-message, and the oneof union.
+// Regenerate with `tests/regen_goldens.sh` (all goldens), or just these with
+// `RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests "[arena-layout]"`, and read the diff
+// with care. A layout that breaks decoding fails the arena decode tests, but only these dumps pin
+// which of the correct layouts the planner picks, and each message's flatten verdict.
 
 #include <catch_amalgamated.hpp>
 
@@ -29,8 +31,7 @@ using namespace rapidproto;  // NOLINT(google-build-using-namespace): test conve
 
 namespace {
 
-// One golden protocol for the scenario loop AND the profile case below (it needed a profile
-// argument, so it used to open-code a second copy of this block).
+// The golden check for the scenario loop and the profile case below.
 void check_layout_golden(const std::string& name, const std::string& actual) {
     test::check_golden(std::string(RAPIDPROTO_ARENA_LAYOUT_GOLDEN_DIR) + "/" + name + ".txt", name,
                        actual);
@@ -53,17 +54,17 @@ std::string produce_dump(const std::string& entry) {
     return arenalayoutdump::dump_layouts(layouts);
 }
 
-// A planned schema, kept together because a LayoutSet holds raw AST back-pointers (MessageLayout::
-// message, MemberPlan::field, ...) into the ResolvedFileSet it was planned from: dropping the set
-// would dangle every one of them.
+// A planned schema, kept together because a LayoutSet holds raw AST back-pointers
+// (`MessageLayout::message`, `MemberPlan::field`, ...) into the ResolvedFileSet it was planned
+// from: dropping the set would leave every one of them dangling.
 struct Planned {
     ResolvedFileSet set;
     SymbolTable symbols;
     arenagen::LayoutSet layouts;
 };
 
-// Plan an inline schema at a chosen flatten budget.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): temp-dir name vs schema text, distinct roles
+// Plans an inline schema at a chosen flatten budget.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): temp-dir name vs schema text
 Planned plan_at_budget(const std::string& name, const std::string& schema, std::size_t budget) {
     const test::TempDir dir(name);
     dir.write("s.proto", schema);
@@ -94,16 +95,15 @@ bool marked(const Planned& plan, const std::string& fqn) {
 
 }  // namespace
 
-// The budget pass is otherwise covered only by golden dumps, which pin whatever it happens to do.
-// These pin the RULES, so a retune shows up as a deliberate golden change and a rule change fails
-// a named assertion instead.
+// The golden dumps pin whatever the flatten budget pass decides for the corpus; these tests pin
+// its rules, so a retune changes goldens and a rule change fails a named assertion.
 
 TEST_CASE("arena-layout: the flatten budget never marks a message that inlines no closure",
           "[arena-layout]") {
-    // Leaf6 is wide but flat; Inner blows the budget through Leaf6 and is marked. Wide then inlines
-    // NOTHING (its only target is already marked), so marking it would bound nothing below and only
-    // cost a call -- exactly the reason a leaf is exempt. WideLeaf is the control: the same ten arms
-    // with no message field at all.
+    // Leaf6 is wide but flat; Inner goes over the budget through Leaf6 and is marked. Wide then
+    // inlines nothing (its only target is already marked), so marking it would bound nothing and
+    // only cost a call, the reason a leaf is exempt. WideLeaf is the control: the same ten arms
+    // with no message field.
     const std::string schema =
         "syntax = \"proto3\";\npackage f;\n"
         "message Leaf6 { int32 a=1; int32 b=2; int32 c=3; int32 d=4; int32 e=5; int32 f=6; }\n"
@@ -118,8 +118,8 @@ TEST_CASE("arena-layout: the flatten budget never marks a message that inlines n
     CHECK_FALSE(marked(plan, ".f.Leaf6"));  // a leaf, however wide
     CHECK_FALSE(marked(plan, ".f.WideLeaf"));  // a leaf, however wide
     CHECK_FALSE(marked(plan, ".f.Wide"));      // inlines nothing: Inner is already marked
-    // Wide's cost counts its own 11 arms and NOTHING from the marked Inner -- the marked flag, not
-    // the cost value, is what stops a closure accumulating upward.
+    // Wide's cost counts its own 11 arms and nothing from the marked Inner: the marked flag stops a
+    // closure from accumulating upward, whatever the cost value.
     CHECK(planned(plan, ".f.Wide").flatten_cost == 11);
     CHECK(planned(plan, ".f.Inner").flatten_cost == 11);  // kept after marking, for review
 }
@@ -141,10 +141,10 @@ TEST_CASE("arena-layout: the flatten budget marks strictly above the budget, not
 
 TEST_CASE("arena-layout: a oneof member's sub-message counts toward the flatten budget",
           "[arena-layout]") {
-    // Oneof members are decode arms and their targets are inlined like any other, but a golden
-    // whose message is over budget on its plain fields alone cannot tell. Holder trips the budget
-    // ONLY through the oneof: 2 own arms + Leaf6's 6. OneofOnly is the leaf control -- five oneof
-    // members, no sub-message, so it stays flattened however many arms it has.
+    // Oneof members are decode arms, and their targets are inlined like any other. Holder goes
+    // over the budget only through the oneof (2 own arms plus Leaf6's 6), which a message over
+    // budget on its plain fields can't show. OneofOnly is the leaf control: five oneof members and
+    // no sub-message, so it stays flattened however many arms it has.
     const std::string schema =
         "syntax = \"proto3\";\npackage o;\n"
         "message Leaf6 { int32 a=1; int32 b=2; int32 c=3; int32 d=4; int32 e=5; int32 f=6; }\n"
@@ -160,7 +160,7 @@ TEST_CASE("arena-layout: a oneof member's sub-message counts toward the flatten 
 }
 
 TEST_CASE("arena-layout: a flatten-budget cycle is broken at one message", "[arena-layout]") {
-    // Mutual recursion has to be broken somewhere, and exactly one message is enough: the other
+    // Mutual recursion has to be broken somewhere, and one marked message is enough: the other
     // stays flattened, and its flatten stops at the marked one.
     const std::string schema =
         "syntax = \"proto3\";\npackage c;\n"
@@ -177,8 +177,7 @@ TEST_CASE("arena-layout: a flatten-budget cycle is broken at one message", "[are
 }
 
 TEST_CASE("arena-layout: flatten budget 0 disables the pass", "[arena-layout]") {
-    // Budget 0 means flatten everything, and is otherwise unreachable from the test suite --
-    // nothing else exercises the pass's early return.
+    // Budget 0 means flatten everything; no other test reaches the pass's early return.
     const std::string schema =
         "syntax = \"proto3\";\npackage z;\n"
         "message Leaf6 { int32 a=1; int32 b=2; int32 c=3; int32 d=4; int32 e=5; int32 f=6; }\n"
@@ -191,8 +190,8 @@ TEST_CASE("arena-layout: flatten budget 0 disables the pass", "[arena-layout]") 
         CHECK_FALSE(layout.noinline_decode);
         CHECK(layout.flatten_cost == 0);  // nothing was computed, not "costs nothing"
     }
-    // Same schema at budget 4 does mark, so the case above is a real disable and not a schema that
-    // simply never trips the budget.
+    // The same schema at budget 4 does mark, so the case above disables the pass rather than
+    // staying under the budget.
     CHECK(marked(plan_at_budget("layout_flatten_on", schema, 4), ".z.Inner"));
 }
 
@@ -230,12 +229,12 @@ TEST_CASE("arena-layout: field modes reshape the plan (raw members, dropped fiel
 TEST_CASE("arena-layout: a deep wrapper-first reference chain is planned without deep recursion",
           "[arena-layout]") {
     // M300 { required M299 f; } ... M2 { required M1 f; } M1 { required int32 v; }, declared
-    // wrapper-first so the planner must chase forward references (declared bottom-up, memoization
-    // keeps the chain shallow and nothing interesting happens). `required` carries no presence
-    // bit, so every link is fixed-size 4 bytes and would inline FOREVER -- the reference-chain
-    // recursion is unbounded in a protoc-valid schema. Past kMaxChainDepth the planner degrades
-    // the sub-message to pointer storage -- the cycle-back-edge fallback -- instead of recursing
-    // toward a stack overflow. Links computed later (shallow, memoized) still inline.
+    // wrapper-first so the planner must chase forward references; declared bottom-up, memoization
+    // would keep the chain shallow. `required` carries no presence bit, so every link is a
+    // fixed-size 4 bytes and could inline without bound in a protoc-valid schema. Past
+    // `kMaxChainDepth` the planner falls back to pointer storage, as for a cycle's back edge,
+    // instead of recursing toward a stack overflow. Links computed later (shallow, memoized) still
+    // inline.
     constexpr int kChainLen = 300;  // > the planner's kMaxChainDepth (200)
     std::string schema = "syntax = \"proto2\";\npackage chain;\n";
     for (int i = kChainLen; i >= 2; --i) {
@@ -257,9 +256,8 @@ TEST_CASE("arena-layout: a deep wrapper-first reference chain is planned without
     const arenagen::LayoutSet layouts = arenagen::plan_layouts(set, symbols);
 
     REQUIRE(layouts.layouts.size() == kChainLen);  // every message got a plan
-    // A shallow link inlines its 4-byte fixed-size target (without the depth cap the WHOLE chain
-    // would: every link is fixed-size 4); the top of the chain, planned at capped depth, holds a
-    // pointer instead.
+    // A shallow link inlines its 4-byte target, as the whole chain would without the depth cap;
+    // the top of the chain, planned at capped depth, holds a pointer.
     const arenagen::MessageLayout* m2 = layouts.find(".chain.M2");
     REQUIRE(m2 != nullptr);
     REQUIRE(m2->members.size() == 1);

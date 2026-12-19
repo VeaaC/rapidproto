@@ -1,8 +1,6 @@
-// Top-level types named after the generator's own root segments. Before the roots existed, a
-// top-level `stream` collided with the model sub-namespace: the two headers would not compile
-// together, and a top-level ENUM of that name broke the streaming header on its own. Under
-// `<prefix>::<model>::<pkg>` nothing the generator invents lives in package scope, so these are
-// ordinary names -- which only a TU including BOTH models can demonstrate (see tests/test_coexistence.cpp).
+// Top-level types named after the generator's own root segments. Under `<prefix>::<model>::<pkg>`
+// nothing the generator invents lives in package scope, so these are ordinary names, which only a
+// translation unit including both decoders can show (tests/test_coexistence.cpp).
 syntax = "proto3";
 package rn;
 

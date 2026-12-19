@@ -2,15 +2,12 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// The two parse primitives every front-end suite builds on: lex + parse-whole-file, requiring
-// success AND full consumption for the ok path, and defining "rejected" as "errored OR left tokens
-// unconsumed" for the negative one. Before this header those two definitions were restated in
-// ~18 per-file helpers (three of which spelled rejection `!r.is_ok()` and five `r.is_err()`);
-// each suite now keeps only its one-line domain wrapper. Two deliberate outsiders: the
-// test_integration corpus sweep re-states the pipeline inline because it ACCUMULATES per-file
-// failure strings instead of REQUIREing on the first (the whole-corpus report is the point),
-// and test_parser_errors' depth-cap SECTIONs do too because they pin the error MESSAGE, which
-// these bool/FileNode-returning helpers cannot carry.
+// The two parse primitives the front-end suites build on: lex and parse the whole file, requiring
+// success and full consumption for the ok path, and "rejected" meaning "errored or left tokens
+// unconsumed" for the negative one. Each suite keeps only a one-line wrapper. Two places restate
+// the pipeline inline: test_integration.cpp's corpus sweep collects every file's failure instead
+// of stopping at the first, and test_parser_errors.cpp's depth sections pin the error message,
+// which these helpers can't return.
 
 #include <string>
 #include <utility>
@@ -33,8 +30,7 @@ inline FileNode parse_file_ok(std::string src) {
     return std::move(r.value().value);
 }
 
-// Whether the whole-file parse REJECTS `src`: an error, or tokens left unconsumed (a parse that
-// silently stopped early is as wrong as one that failed).
+// Whether the whole-file parse rejects `src`: an error, or tokens left unconsumed.
 inline bool parse_file_rejects(std::string src) {
     auto lr = lex(std::move(src));
     REQUIRE(lr.is_ok());

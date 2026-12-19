@@ -1,4 +1,4 @@
-// Order-independence pin, reverse order -- see pkgorder_a.proto.
+// Order-independence pin, reverse order; see pkgorder_a.proto.
 syntax = "proto3";
 
 package po.wrap_b;

@@ -1,7 +1,6 @@
 // No `package` at all. The types still land under the roots (`rp::arena::Root`, never global
-// scope), so this pins that the roots do not depend on a package being present -- the dumper
-// internals open `rp::arena::rp_dump_detail` and qualify against it. The only corpus file without
-// a package.
+// scope): this pins that the roots don't depend on a package, since the dumper internals open
+// `rp::arena::rp_dump_detail` and qualify against it. The only test schema without a package.
 syntax = "proto3";
 
 message Root {

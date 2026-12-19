@@ -46,8 +46,8 @@ inline std::string errno_reason(int error) {
     return error == 0 ? std::string() : ": " + std::generic_category().message(error);
 }
 
-// Read a whole payload file, fatal on a missing OR empty file (a 0-byte file would otherwise decode as
-// an empty message and silently "measure" nothing rather than erroring).
+// Read a whole payload file, fatal on a missing or empty file (a 0-byte file would decode as an
+// empty message, and the bench would measure nothing without an error).
 inline std::string read_payload(const std::string& path) {
     errno = 0;
     const std::ifstream in(path, std::ios::binary);
@@ -87,8 +87,9 @@ inline bool write_payload(const std::filesystem::path& path, const std::string& 
     return true;
 }
 
-// Write `sum` to `path` in decimal: the checksum the C++ arms agree on over a real-world dataset's
-// input, which the Rust runner holds its own (field-for-field ported) walks to.
+// Write `sum` to `path` in decimal: the checksum the C++ arms agree on over an arena shape's or a
+// real-world dataset's input, which the Rust runner holds its own (field-for-field ported) walks
+// to.
 inline bool write_sum(const std::filesystem::path& path, std::uint64_t sum) {
     return write_payload(path, std::to_string(sum) + "\n");
 }
@@ -126,8 +127,8 @@ inline std::vector<std::string> read_pool(const std::string& path) {
     return buffers;
 }
 
-// The varint-sweep pool `stem` -- (dist, count, field_number) -- loaded from <dir>/rv/<stem>.pool when
-// RAPIDPROTO_BENCH_DIR is set, else built.
+// The varint-sweep pool `stem`, the one for (dist, count, field_number): read from
+// <dir>/rv/<stem>.pool when RAPIDPROTO_BENCH_DIR is set, else built.
 inline VarintPool load_varint_pool(const std::string& stem, const VarintDist& dist, int count,
                                    int field_number = 1) {
     const char* const dir = payload_dir();
@@ -175,7 +176,8 @@ inline bool write_pool(const std::filesystem::path& path, const std::vector<std:
     return true;
 }
 
-// Write the varint-sweep pool `stem` -- (dist, count, field_number) -- to <dir>/rv/<stem>.pool.
+// Write the varint-sweep pool `stem`, the one for (dist, count, field_number), to
+// <dir>/rv/<stem>.pool.
 inline bool dump_varint_pool(const char* dir, const std::string& stem, const VarintDist& dist,
                              int count, int field_number = 1) {
     return write_pool(rv_pool_path(dir, stem),

@@ -1,10 +1,9 @@
-// End-to-end pipeline test: a self-contained multi-file
-// schema spanning proto2 + proto3 + editions(2023), a dropped `service`, file-scope
-// `extend`, a group, extension ranges, reserved ranges/names, a map, a oneof, and a
-// full-fidelity custom option. It is written to a temp dir and driven through the real
-// entry points: resolve() (disk -> lex -> parse -> topo) then analyze() (features ->
-// FQNs -> type resolution -> option interpretation). Assertions spot-check the
-// decode-relevant resolved set the AST must nail.
+// End-to-end pipeline test: a self-contained multi-file schema spanning proto2, proto3 and
+// editions (2023), a dropped `service`, file-scope `extend`, a group, extension ranges, reserved
+// ranges and names, a map, a oneof, and a full-fidelity custom option. It is written to a temp dir
+// and driven through the real entry points: resolve() (disk -> lex -> parse -> topo), then
+// analyze() (features -> FQNs -> type resolution -> option interpretation). The assertions
+// spot-check the decode-relevant parts of the resolved set.
 
 #include <catch_amalgamated.hpp>
 

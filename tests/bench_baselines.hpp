@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Christian Vetter
 //
-// The third-party baseline arms of the arena benchmark, declared here and defined in their OWN
+// The third-party baseline arms of the arena benchmark, declared here and defined in their own
 // translation units.
 //
-// This separation is load-bearing, not tidiness. GCC's inline-growth budget is a whole-TU
-// property, so while the protozero arms lived beside the RapidProto decoders in
-// bench_arena.cpp, changing the size of OUR code changed the codegen of THEIRS: across a build
-// with and without RP_FLATTEN, `checksum_protozero` -- which contains no RapidProto code at all
-// -- compiled 4.2x smaller (11,974 -> 2,879 bytes) and measured 25% slower. A baseline that
-// moves when the code under test changes is not a baseline; it made an A/B across those builds
-// uninterpretable, because the control moved as far as the signal did.
-//
-// Kept in its own object, a baseline is unaffected by anything the RapidProto arms do, so any
-// delta it shows across two builds is placement/link noise -- a usable noise meter rather than a
-// confound. See docs/benchmark-method.md#code-placement.
+// GCC's inline-growth budget belongs to a whole translation unit, so code that shares one with the
+// RapidProto decoders compiles differently whenever they change size. A baseline beside them would
+// move with the code under test, and an A/B across two builds would move the control as far as
+// the signal. In its own object a baseline is unaffected by the RapidProto arms, so a delta it
+// shows across two builds is placement or link noise (docs/benchmark-method.md#code-placement).
+// The same rule gives the compute, Google-payload and OSM arms files of their own.
 #pragma once
 
 #include <cstddef>
@@ -33,10 +28,9 @@ struct ProtocMemory {
     std::size_t held;
 };
 
-// Each entry point PARSES AND CHECKSUMS in its own translation unit -- exporting only the
-// checksum would leave the parse (the measured work) in the caller's TU and reintroduce the
-// coupling. Checksums are computed identically to the corresponding RapidProto arm, so the two
-// are comparable and a mismatch is a correctness failure.
+// Each entry point parses and checksums in its own translation unit; exporting only the checksum
+// would leave the parse, the measured work, in the caller's. Each checksum is computed as the
+// matching RapidProto arm computes it, so a mismatch is a correctness failure.
 std::uint64_t protoc_dataset(const std::string& buf);
 std::uint64_t protoc_big_set(const std::string& buf);
 std::uint64_t protoc_wide(const std::string& buf);

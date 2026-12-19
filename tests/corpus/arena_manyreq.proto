@@ -1,8 +1,9 @@
-// Fixture for arenagen parse emission: >64 required fields, so the transient required-presence bitmask
-// (rp_req) must be a multi-word uint64[] -- a single uint64 would shift by >=64 (UB) on field 65+.
-// Also carries the `required <small fixed-size message>` shape (ReqInline below): such a field inlines
-// BY VALUE with NO resting presence bit (required is always-present), which the Rust generator must
-// emit without a `1 << -1` mask access -- a shape otherwise absent from the corpus.
+// Fixture for the arena decoder's required-field check: over 64 required fields, so the transient
+// required-presence bitmask (rp_req) must be a multi-word uint64[]; a single uint64 would shift by
+// 64 or more (UB) from field 65 on. Also carries the `required <small fixed-size message>` shape
+// (ReqInline below), which no other test schema has: such a field is stored by value with no
+// resting presence bit (a required field is always present), and the Rust generator must emit it
+// without a `1 << -1` mask access.
 syntax = "proto2";
 
 package mr;

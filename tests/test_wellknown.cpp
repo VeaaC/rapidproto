@@ -41,7 +41,7 @@ TEST_CASE("wellknown: embedded descriptor.proto is itself parseable") {
     REQUIRE(src.has_value());
     const FileNode file =
         test::parse_file_ok(std::string(src.value_or(std::string_view{})));  // value_or: tidy-safe
-    // descriptor.proto is proto2 with extension ranges + extend.
+    // descriptor.proto is proto2 with extension ranges.
     CHECK(file.syntax_level == SyntaxLevel::Proto2);
     CHECK_FALSE(file.messages.empty());
 }

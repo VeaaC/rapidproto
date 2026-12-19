@@ -1,8 +1,8 @@
-// Fixture for the arena layout planner: exercises every storage decision in one message --
-// padding reorder, bit-packed bools + presence, SSO strings, inline-fixed vs pointer sub-messages
-// (the size cutoff), a single-bool wrapper (inlined), self-reference -> pointer, repeated/map views,
-// and a heterogeneous oneof union. proto3 so singular scalars are implicit (no presence bit) while
-// `optional` fields are explicit (a presence bit), giving both in one golden.
+// Fixture for the arena layout planner, covering every storage decision in one message: padding
+// reorder, bit-packed bools and presence, borrowed strings, inline-fixed vs pointer sub-messages
+// (the size cutoff), a single-bool wrapper (inlined), self-reference -> pointer, repeated and map
+// views, and a heterogeneous oneof union. proto3, so singular scalars are implicit (no presence
+// bit) while `optional` fields are explicit (a presence bit), giving both in one golden.
 syntax = "proto3";
 
 package al;
@@ -28,11 +28,11 @@ message HasString {  // contains a string -> not fixed-size -> pointer when used
   string s = 1;
 }
 
-message BoolWrap {  // a single singular bool -> a small fixed-size message, inlined when used as a field
+message BoolWrap {  // a single singular bool: a small fixed-size message, inlined as a field
   bool value = 1;
 }
 
-message SelfRef {  // self-referential -> the recursive field is a pointer, message is not fixed-size
+message SelfRef {  // self-referential: the recursive field is a pointer; not fixed-size
   SelfRef next = 1;
   int32 v = 2;
 }
@@ -43,10 +43,10 @@ message Layout {
   bool b2 = 3;               // value bit
   int32 small = 4;           // inline 4/4 (implicit)
   optional int32 opt = 5;    // inline 4/4 + presence bit (explicit)
-  string name = 6;           // ArenaString 16/8 (implicit)
-  optional string oname = 7; // ArenaString 16/8 + presence bit (explicit)
+  string name = 6;           // ArenaString 12/4 (implicit)
+  optional string oname = 7; // ArenaString 12/4 + presence bit (explicit)
   Color color = 8;           // inline enum 4/4 (implicit)
-  Point pt = 9;              // inline-fixed 8/8 + presence bit (message presence is explicit)
+  Point pt = 9;              // inline-fixed 8/4 + presence bit (message presence is explicit)
   Big bg = 10;               // pointer (exceeds cutoff)
   HasString hs = 11;         // pointer (not fixed-size)
   BoolWrap flag = 12;        // single-bool wrapper -> inlined sub-message + presence bit (const T*)
@@ -57,7 +57,7 @@ message Layout {
   map<int32, Point> grid = 16;     // MapView, entry {int32, inline Point}
   oneof choice {
     int32 ci = 17;   // 4/4 in the union
-    string cs = 18;  // ArenaString 16/8 in the union (largest -> sizes the union)
-    Point cp = 19;   // inline Point 8/8 in the union
+    string cs = 18;  // ArenaString 12/4 in the union (largest -> sizes the union)
+    Point cp = 19;   // inline Point 8/4 in the union
   }
 }

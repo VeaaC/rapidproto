@@ -67,9 +67,9 @@ TEST_CASE("enum: int32 boundary and negative-hex value numbers") {
 }
 
 TEST_CASE("enum: an INT64_MIN-magnitude value number parses without signed overflow") {
-    // Invalid input (far outside int32), so the numbers are unspecified -- the parse must simply
-    // succeed: parse_int32 negates a 2^63 magnitude, which must happen in the unsigned domain
-    // (the signed negation would be UB; UBSan guards this).
+    // Invalid input (far outside int32), so the numbers are unspecified and the parse need only
+    // succeed. parse_int32 negates a 2^63 magnitude, which must happen in the unsigned domain: the
+    // signed negation would be UB, which the UBSan build catches.
     const EnumNode e = parse_enum_ok(
         "enum E { A = 0; B = -9223372036854775808; C = -0x8000000000000000; "
         "reserved -9223372036854775808 to -1; }",

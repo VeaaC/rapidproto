@@ -103,7 +103,7 @@ inline std::string load_payload(const char* path) {
     return {};
 }
 
-// ── google_message1: full walk, present fields only, all four decoders ───────────────────────
+// google_message1 walks
 
 inline std::uint64_t gm1_protoc(google::protobuf::Arena& arena, const std::string& buf) {
     auto* m = rpbaseline::new_in_arena<pm::GoogleMessage1>(&arena);
@@ -547,7 +547,7 @@ inline std::uint64_t gm1_stream(rapidproto::ByteView buf) {
     return st.ok() ? s : 0;
 }
 
-// ── google_message2: full walk, present fields only ──────────────────────────────────────────
+// google_message2 walks
 
 inline std::uint64_t gm2_protoc(google::protobuf::Arena& arena, const std::string& buf) {
     auto* m = rpbaseline::new_in_arena<pm::GoogleMessage2>(&arena);
@@ -975,10 +975,9 @@ namespace rpmessages {
 #ifdef RAPIDPROTO_HAVE_UPB
 namespace upbwalk {
 
-// The handle structs and walks below were first emitted from the schema field lists and are
-// hand-maintained since (there is no checked-in emitter); on a corpus pin bump, diff them
-// against the protoc walks above -- same fields, same order, same contribution kinds -- and
-// trust the startup cross-validation to catch what inspection misses.
+// The handle structs and walks below are maintained by hand and must match the protoc walks
+// above: the same fields in the same order, each contributing the same way. The startup
+// cross-check catches a walk that drifts.
 
 struct UpbGmHandles {
     const upb_MiniTableField* m1_field1 = nullptr;
@@ -1687,8 +1686,8 @@ int scenario(const char* name, const std::string& buf, ProtocFn protoc_sum, Aren
     const std::uint64_t c_stream = stream_sum(view);
     bool mismatch = c_arena != c_protoc || c_arena != c_stream;
 #ifdef RAPIDPROTO_HAVE_UPB
-    // Two upb checksums, both validated: the generic REFLECTIVE walk (validation only) and the
-    // accessor walk the timed arm runs -- pinning the timed work equivalent before measuring.
+    // Both upb walks must agree with the other decoders: the reflective one (validation only)
+    // and the accessor walk the timed arm runs (bench_upb.hpp).
     rpupb::Found upb_msg = rpupb::find_message(upb_name);
     std::uint64_t c_upb = 0;
     const bool upb_ready = upb_msg.table != nullptr && gm_handles_ok;
@@ -1754,10 +1753,7 @@ int scenario(const char* name, const std::string& buf, ProtocFn protoc_sum, Aren
     };
 #ifdef RAPIDPROTO_HAVE_UPB
     if (upb_ready) {
-        // Decode + accessor-walk checksum: the SAME work every other arm does, through
-        // pre-resolved upb_MiniTableField handles -- not flattering upb by skipping the walk, and
-        // avoiding reflection's lookups, though a little dearer than generated getters (see
-        // bench_upb.hpp).
+        // Decode and accessor-walk checksum; bench_upb.hpp describes the walk and what it costs.
         arms.push_back({"upb", [&buf, upb_timed_sum]() { return upb_timed_sum(buf); }});
     }
 #endif
@@ -1770,8 +1766,8 @@ int run_arm() {
     const std::string gm1 = load_payload(RAPIDPROTO_GM1_DATASET);
     const std::string gm2 = load_payload(RAPIDPROTO_GM2_DATASET);
     if (gm1.empty() || gm2.empty()) {
-        // Degrade, don't fail: the paths were baked at configure, and a corpus deleted since
-        // then should cost the SCENARIOS, not the whole bench run (same rule as the upb arm).
+        // Skip rather than fail: the paths were fixed at configure time, and a corpus deleted
+        // since should cost these scenarios, not the whole bench run (as with the upb arm).
         std::fprintf(stderr,
                      "note: cannot load '%s', skipping google_message1 and google_message2; "
                      "python3 tests/fetch_corpus.py --only protobuf-benchmarks --force restores "

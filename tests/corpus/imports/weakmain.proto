@@ -1,5 +1,6 @@
-// Entry exercising a weak import: the field type wd.WDep is fully usable, so weakmain.rp.stream.hpp
-// must #include weakdep.rp.stream.hpp (weak is filtered the same as standard, only Option is skipped).
+// Entry exercising a weak import: the field type wd.WDep is fully usable, so
+// weakmain.rp.stream.hpp must include weakdep.rp.stream.hpp. Weak imports are included like
+// standard ones; only `import option` is skipped.
 syntax = "proto2";
 
 package wm;

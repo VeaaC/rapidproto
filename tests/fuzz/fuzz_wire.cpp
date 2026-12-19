@@ -1,6 +1,7 @@
-// libFuzzer harness: the wire reader over arbitrary (untrusted) bytes. Drives the rapidproto::wire
-// free readers -- walk every tag with read_tag_or_end and skip its value with skip_value (exercising
-// the recursive group walk + length handling). ASan + UBSan catch any out-of-bounds / overflow / UB.
+// libFuzzer harness for the wire reader over arbitrary bytes: walks every tag with the
+// rapidproto::wire free readers (read_tag_or_end) and skips its value with skip_value, which covers
+// the recursive group walk and length handling. ASan and UBSan catch out-of-bounds access, overflow
+// and other UB.
 // Build:
 //   clang++-20 -std=c++17 -O1 -g -Iinclude -Itests -fsanitize=fuzzer,address,undefined \
 //     -fno-sanitize-recover=all \

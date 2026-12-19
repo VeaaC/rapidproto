@@ -1,9 +1,13 @@
 #pragma once
 
-// Test-support: THE field-modes profile for the arena_modes corpus, shared by every suite that
-// consumes it (layout dump golden, generated-header golden, decode tests) so they can never
-// drift apart. Must stay in lockstep with tests/corpus/arena_modes.modes, the same selection's
-// CLI spelling (the golden comparison fails if the two diverge); mirrors the corpus comments.
+// Test support: the decode profile for tests/corpus/arena_modes.proto, shared by the layout dump
+// golden (test_arena_layout.cpp), the arena and dumper header goldens (test_arenagen.cpp,
+// test_dumpgen.cpp) and the Rust golden (test_rustgen.cpp).
+//
+// It must stay in lockstep with tests/corpus/arena_modes.modes, the same selection in the CLI's
+// format: regen_arenagen_goldens.sh and regen_dumpgen_goldens.sh generate their goldens through the
+// .modes file, test_arenagen.cpp and test_dumpgen.cpp generate them again through this header, and
+// the golden comparison fails if the two disagree.
 
 #include <initializer_list>
 #include <utility>

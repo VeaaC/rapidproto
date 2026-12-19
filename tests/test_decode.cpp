@@ -1,9 +1,8 @@
-// The decode runtime contract, exercised directly: this hand-writes a decoder the way the generator
-// emits one (field-identity tags + a compile-time-filtered dispatch switch over
-// rapidproto::combine/handles/invoke_field), so the runtime is tested independently of the
-// generator. Covers every part of the contract: (tag, value) dispatch, subset skipping,
-// unknown-field skipping, void vs DecodeStatus callbacks, abort propagation, and wire-error
-// propagation.
+// The streaming runtime's decode contract, tested apart from the generator through a simplified
+// hand-written decoder in the generated shape: field tag types and a dispatch switch filtered at
+// compile time with `rapidproto::combine`, `handles_one` and `invoke_field`. Covers (tag, value)
+// dispatch, skipping unhandled and unknown fields, void and DecodeStatus callbacks, abort
+// propagation and wire-error propagation.
 
 #include <catch_amalgamated.hpp>
 
@@ -51,7 +50,7 @@ struct Demo {
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): mirrors generated dispatch
     [[nodiscard]] DecodeStatus decode(Cbs&&... cbs) const {
         auto dispatch = combine(std::forward<Cbs>(cbs)...);
-        // Value-thread the cursor through the wire:: free readers, exactly as the generator emits.
+        // Value-threads the cursor through the `wire::` free readers, as generated code does.
         const std::uint8_t* p = wire::byte_ptr(m_bytes);
         const std::uint8_t* const begin = p;
         const std::uint8_t* const end = p + m_bytes.size();
@@ -127,7 +126,7 @@ struct Demo {
 private:
     ByteView m_bytes;
 
-    // Skip a field's value, advancing the cursor `p`; on a wire error returns a non-ok DecodeStatus.
+    // Skips a field's value and advances `p`; returns a failed DecodeStatus on a wire error.
     static DecodeStatus skip(const std::uint8_t*& p, const std::uint8_t* end,
                              const std::uint8_t* begin, Tag tag, WireError& we) {
         std::size_t fail_off = 0;
@@ -240,5 +239,5 @@ TEST_CASE("decode: a wire error mid-stream stops after earlier fields are delive
 TEST_CASE("decode: read with no callbacks traverses and validates, delivering nothing",
           "[decode]") {
     const Demo demo{view(kDemo)};
-    CHECK(demo.decode().ok());  // every field skipped; still walks + validates the whole message
+    CHECK(demo.decode().ok());
 }

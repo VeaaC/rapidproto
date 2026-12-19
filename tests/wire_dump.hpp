@@ -1,11 +1,10 @@
 #pragma once
 
-// Test-support: serialize the structural decode of a protobuf wire buffer to a
-// deterministic, diff-friendly text dump for the golden tests. Type-agnostic — it shows
-// every field's wire type and raw value plus the caller-applied interpretations, and for
-// LEN payloads renders BOTH the raw bytes and, when the span fully re-parses, a nested
-// message (the type-agnostic ambiguity is intentional and pinned by the golden). This is
-// NOT protobuf serialization; it only exists to make wire structure assertable.
+// Test support: writes the structural decode of a protobuf input as deterministic, diff-friendly
+// text for the golden tests. It knows no schema: each field shows its wire type and raw value with
+// the interpretations dump_field applies (i64, zz64, f64, f32), and a length-delimited payload
+// shows its bytes and, when the span parses as a non-empty field list, a nested message as well.
+// The golden pins that ambiguity.
 
 #include <array>
 #include <cmath>
@@ -21,19 +20,17 @@
 
 namespace rapidproto::wiredump {
 
-// One structural record, mirroring the old WireReader::WireField (which the runtime no longer ships).
-// The payload variant is keyed by wire type: Varint -> uint64_t, I64 -> uint64_t, I32 -> uint32_t,
-// Len -> ByteView (payload span), SGroup -> ByteView (the group body span).
+// One field record. The payload variant is keyed by wire type: Varint -> uint64_t, I64 -> uint64_t,
+// I32 -> uint32_t, Len -> ByteView (the payload span), SGroup -> ByteView (the group body span).
 struct DumpField {
     std::uint32_t field_number;
     WireType wire_type;
     std::variant<std::uint64_t, std::uint32_t, ByteView> payload;
 };
 
-// Collect a whole buffer's fields in declared order via the wire:: free readers -- the exact
-// accept/reject and value semantics of the removed read_message/WireReader::read_field pull API
-// (drive read_tag_or_end, then read the value per wire type). On the first wire error returns nullopt
-// and, if out_error is non-null, writes the WireError (offsets are irrelevant to the dump).
+// Collects a whole input's fields in input order with the wire:: free readers: read_tag_or_end,
+// then the value reader for the wire type. On the first wire error, returns nullopt and, if
+// out_error is non-null, writes the WireError there (offsets don't matter to the dump).
 inline std::optional<std::vector<DumpField>> collect_fields(ByteView input, WireError* out_error) {
     const std::uint8_t* p = wire::byte_ptr(input);
     const std::uint8_t* const begin = p;
@@ -101,11 +98,10 @@ inline std::optional<std::vector<DumpField>> collect_fields(ByteView input, Wire
                 continue;
             }
             case WireType::EGroup:
-                err =
-                    WireError::UnexpectedEndGroup;  // matches read_field's top-level EGROUP reject
+                err = WireError::UnexpectedEndGroup;  // no group to close, as in skip_value
                 break;
         }
-        // A value read failed (or a stray EGROUP): report the first error and stop.
+        // A value read failed (or a stray end-group tag): report the first error and stop.
         if (out_error != nullptr) {
             *out_error = err;
         }
@@ -240,7 +236,7 @@ private:
                 break;
             }
             case WireType::EGroup:
-                line(head + "EGROUP");  // never produced by read_message; defensive
+                line(head + "EGROUP");  // collect_fields never yields one; it fails instead
                 break;
         }
     }

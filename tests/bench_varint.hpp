@@ -2,15 +2,14 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// Shared builders for the repeated-varint decode sweep, used by BOTH benches (arena and streaming) so
-// the two measure the SAME wire shape. The sweep characterises the packed-varint decode path across
-// two axes:
-//   - element byte width: fixed 1..10 bytes per element, uniform(1..10), and a 90%-1-byte / 10%-uniform
-//     skew (the common real-world shape: mostly small ids with an occasional large value);
+// Builders for the repeated-varint sweep, shared by the arena and streaming benches so both measure
+// the same wire. The sweep runs the packed-varint decode path over two axes:
+//   - element width: each distribution in varint_dists();
 //   - element count: 10, 100, ... up to 1,000,000.
-// The wire bytes are a single message carrying only a packed `repeated int64` field number 1 -- the
-// bench schema's `Big.numbers` -- so the decode is dominated by the packed-varint fill and nothing else.
-// Value generation is deterministic (a fixed-seed PRNG), so ins/B is reproducible run to run.
+// The wire is one message holding only a packed `repeated int64` field 1 (the bench schema's
+// `Big.numbers`), so the packed-varint fill dominates the decode. The arena bench's per-type sweep
+// carries the same varints in fields 3 and 4 (make_packed_i64). Values come from a fixed-seed PRNG,
+// so ins/B is reproducible from run to run.
 
 #include <algorithm>
 #include <cstdint>
@@ -35,10 +34,10 @@ inline std::uint64_t zigzag64(std::int64_t v) {
     return (static_cast<std::uint64_t>(v) << 1U) ^ static_cast<std::uint64_t>(v >> 63);
 }
 
-// An int64 whose protobuf varint encoding is EXACTLY `width` bytes (1..10). Widths 1..9 are positive
-// values in the band [2^(7*(width-1)), 2^(7*width)-1]; width 10 needs the 64th bit, i.e. a negative
-// int64 (protobuf sign-extends it to the full 10-byte form). `salt` varies the value within the band
-// without changing the byte count.
+// An int64 whose protobuf varint encoding is `width` bytes (1..10). Widths 1..9 are positive values
+// in the band [2^(7*(width-1)), 2^(7*width)-1]; width 10 needs the 64th bit, so it's a negative
+// int64 (protobuf sign-extends it to the full 10-byte form). `salt` varies the value within the
+// band without changing the byte count.
 inline std::int64_t varint_of_width(int width, std::uint64_t salt) {
     if (width <= 1) {
         return static_cast<std::int64_t>(salt % 128U);  // 0..127 -> 1 byte
@@ -50,23 +49,24 @@ inline std::int64_t varint_of_width(int width, std::uint64_t salt) {
     return static_cast<std::int64_t>(lo + (salt % lo));  // [lo, 2*lo-1] stays inside the width band
 }
 
-// One element-width distribution: `mode` is 1..10 for a fixed width, 0 for uniform(1..10), or -1 for
-// the 90%-1-byte / 10%-uniform(1..10) skew. `label` is the compact scenario tag ("fx1".."fx10",
-// "unif", "skew").
+// One element-width distribution. `mode` is 1..10 for a fixed width, 0 for uniform(1..10), -1 for
+// the 90%-1-byte / 10%-uniform(1..10) skew, -2 for uniform(1..2), -3 for uniform(1..3) and -4 for
+// uniform(1..3) with a 1% 10-byte outlier. `label` is the compact scenario tag ("fx1".."fx10",
+// "unif", "skew", "mix12", "mix13", "mix13out").
 struct VarintDist {
     std::string label;
     int mode;
-    // Narrow enough for the enum type-comparison sweep (every value comfortably int32; the
-    // sweep's historical set is the <=3-byte widths plus the narrow mixes). ON the dist rather
-    // than restated as a label list at the call site, where a new narrow dist added here was
-    // silently skipped.
+    // Every value fits int32 comfortably, so the enum per-type sweep runs this distribution (the
+    // widths up to 3 bytes and the narrow mixes). It's kept here rather than as a label list at
+    // the call site, which a new distribution could miss.
     bool enum_narrow = false;
 };
 
-// The distributions the sweep covers: fixed 1..10, uniform(1..10), the 90/10 skew, the common
-// NARROW-mixed shapes -- uniform 1..2 byte (values <= 16383) and uniform 1..3 byte (<= ~2M), the shape
-// of delta-encoded sequences, small ids/indices, enum arrays and counts -- and mix13out (1..3 byte with
-// a 1% 10-byte outlier, a resync/sentinel value) to exercise the Struct kernel's no-cliff bail.
+// The distributions the sweep covers: fixed 1..10 bytes, uniform(1..10), and the 90/10 skew, the
+// common real-world shape of mostly small ids with an occasional large value. Then the narrow mixes
+// of delta-encoded sequences, small ids and indices, enum arrays and counts: uniform 1..2 bytes
+// (values up to 255) and 1..3 bytes (up to 32,767). mix13out adds a 1% 10-byte outlier to 1..3
+// bytes, like a resync or sentinel value, to test how the kernels handle a rare wide value.
 inline std::vector<VarintDist> varint_dists() {
     std::vector<VarintDist> out;
     out.reserve(15);
@@ -98,17 +98,16 @@ inline std::string length_tag(int count) {
     return std::to_string(count);
 }
 
-// `count` int64 element values under `dist`, deterministic (seeded from the mode and `seed`). `seed`
-// selects an independent buffer with the SAME distribution but a different width/value SEQUENCE -- the
-// bench decodes a pool of many seeds so the branch predictor can't memorize one sequence (which would
-// make a replayed byte loop look artificially fast, since production decodes each buffer once on fresh
-// data).
+// `count` int64 element values under `dist`, deterministic (seeded from the mode and `seed`). Each
+// `seed` gives an independent buffer with the same distribution but a different sequence of widths
+// and values; the benches decode pools of many seeds (see kPoolElements).
 inline std::vector<std::int64_t> varint_values(const VarintDist& dist, int count,
                                                std::uint64_t seed = 0) {
     std::vector<std::int64_t> out;
     out.reserve(static_cast<std::size_t>(count));
-    // Seed = the golden-ratio mixer XOR the mode XOR a per-buffer mix; `+ 32` biases mode (range -1..10)
-    // to a positive, collision-free per-distribution offset so each (distribution, seed) is reproducible.
+    // Seed = the golden-ratio mixer XOR the mode XOR a per-buffer mix. `+ 32` maps the mode
+    // (-4..10) to a positive offset distinct per distribution, so each (distribution, seed) is
+    // reproducible.
     std::mt19937_64 rng(0x9E3779B97F4A7C15ULL ^ static_cast<std::uint64_t>(dist.mode + 32) ^
                         (seed * 0xD1B54A32D192ED03ULL));
     std::uniform_int_distribution<int> any_width(1, 10);
@@ -142,8 +141,8 @@ inline std::string rv_scenario_name(const VarintDist& dist, int count) {
     return "rv " + dist.label + " " + length_tag(count);
 }
 
-// The arena bench's per-type sweep (`rv-zz <dist> 1M`, `rv-enum <dist> 1M`): the same packed varints
-// carried by the sint64 / enum field, so only the per-element conversion differs.
+// The arena bench's per-type sweep (`rv-zz <dist> 1M`, `rv-enum <dist> 1M`): the same packed
+// varints carried by the sint64 or enum field, so only the per-element conversion differs.
 inline std::string rv_type_scenario_name(const char* tag, const VarintDist& dist, int count) {
     return std::string("rv-") + tag + " " + dist.label + " " + length_tag(count);
 }
@@ -155,10 +154,10 @@ inline std::string payload_stem(std::string name) {
     return name;
 }
 
-// The wire bytes of a message carrying one packed varint field (`field_number`, wire type 2) with these
-// values as raw varints -- field 1 is bench.Big.numbers (int64); passing field 3 (sint64 `zz`) or 4
-// (enum `kinds`) reuses the IDENTICAL payload bytes to measure the zigzag / enum-cast conversion cost
-// against int64. protoc, both rapidproto decoders, and protozero all decode the identical buffer.
+// The wire bytes of a message carrying one packed varint field (`field_number`, wire type 2) with
+// these values as raw varints. Field 1 is bench.Big.numbers (int64); field 3 (sint64 `zz`) or 4
+// (enum `kinds`) carries the same payload bytes, to measure the zigzag or enum-cast conversion
+// against int64. protoc, both rapidproto decoders and protozero all decode the same buffer.
 inline std::string make_packed_i64(const std::vector<std::int64_t>& values, int field_number = 1) {
     std::string payload;
     for (const std::int64_t v : values) {
@@ -171,20 +170,19 @@ inline std::string make_packed_i64(const std::vector<std::int64_t>& values, int 
     return buf;
 }
 
-// The fewest elements a pool holds, so the branch predictor cannot learn its width sequence. On 64
-// buffers of 10 elements, the streaming bench's `rv mix13 10` read 4x faster than on unseen data;
-// pools of 2^17 elements and more read within ~1% of each other.
+// The fewest elements a pool holds, so the branch predictor can't learn its width sequence. A
+// decode loop replaying one memorized sequence looks faster than a program decoding fresh data: on
+// 64 buffers of 10 elements, the streaming bench's `rv mix13 10` read 4 times as fast as on unseen
+// data, and pools of 2^17 elements and more read within about 1% of each other.
 constexpr long kPoolElements = 1L << 17;
 
-// A pool of distinct-seed packed-varint buffers with one shape, plus their total size -- what every
-// sweep decodes, a whole pass per sample (rpbench::pool_pass), so no arm replays a single memorized
-// width sequence. Pool size: enough buffers for kPoolElements, within a ~64 MB budget; the floors of
-// 64 and 8 buffers keep the pools of 10k elements and more as they were (8 buffers of 1M 10-byte
-// elements are 80 MB). Each element is <= 10 bytes, so count*10 over-estimates a buffer; that only
-// makes the pool smaller, never unsafe. Returns the strings ONLY -- the caller builds its ByteView
-// vector over them after the vector is fully populated (a returned view container would dangle on SSO
-// buffers).
-// This arithmetic existed in three copies across the two benches before it lived here.
+// A pool of distinct-seed packed-varint buffers with one shape, plus their total size: what every
+// sweep decodes, a whole pass per sample (rpbench::pool_pass). The pool holds enough buffers for
+// kPoolElements and at least 64, capped by a ~64 MB budget but never fewer than 8 (8 buffers of 1M
+// 10-byte elements are 80 MB). Each element is at most 10 bytes, so count*10 overestimates a
+// buffer, which only makes the pool smaller. Returns the strings only: the caller builds its
+// ByteView vector over them once the vector is fully populated (a returned view container would
+// dangle on SSO buffers).
 struct VarintPool {
     std::vector<std::string> buffers;
     double total_bytes = 0;

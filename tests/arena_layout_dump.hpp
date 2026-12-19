@@ -1,10 +1,10 @@
 #pragma once
 
-// Test-support: serialize an arena LayoutSet (the output of arenagen::plan_layouts) to deterministic,
-// diff-friendly text. Mirrors ast_dump.hpp in spirit -- two-space indentation, one node per line,
-// attributes in a fixed order -- and exists only to pin every layout decision (field kind, memory
-// order + offsets, the bit-packed presence/value mask, fixed-size verdict, inline-vs-pointer
-// sub-message choice, oneof union) in a golden, before any C++ is emitted.
+// Test support: writes an arena LayoutSet (the output of arenagen::plan_layouts) as deterministic,
+// diff-friendly text in ast_dump.hpp's style (two-space indentation, one node per line, attributes
+// in a fixed order). A golden pins every layout decision before any C++ is generated: field kind,
+// memory order and offsets, the bit-packed presence and value mask, the fixed-size verdict, inline
+// or pointer sub-messages, oneof unions, the flatten decision and dropped fields.
 
 #include <algorithm>
 #include <string>
@@ -55,8 +55,8 @@ private:
         return m.map_field != nullptr ? m.map_field->name : "?";
     }
 
-    // The storage mechanism that encodes presence. A `required` field additionally carries no resting
-    // bit (validated transiently at parse); that is shown separately by dump_member.
+    // How presence is stored. A `required` field also has no resting bit (the decoder checks it
+    // during the decode); dump_member shows that separately.
     static std::string presence_str(const arenagen::MemberPlan& m) {
         if (m.presence_bit >= 0) {
             return " presence=bit" + std::to_string(m.presence_bit);
@@ -65,8 +65,8 @@ private:
             case arenagen::FieldKind::PointerSubMsg:
                 return " presence=ptr";
             case arenagen::FieldKind::Raw:
-                // Singular: absence is a null-DATA view (present-empty payloads stay
-                // non-null), the pointer convention. Repeated: element count, like any array.
+                // Singular: absence is a view with null data (a present empty payload stays
+                // non-null), as for pointers. Repeated: the element count, as for any array.
                 return m.field->is_repeated ? " presence=empty" : " presence=data";
             case arenagen::FieldKind::Repeated:
             case arenagen::FieldKind::Map:
@@ -103,8 +103,7 @@ private:
             head += " value=bit" + std::to_string(m.value_bit);
         }
         if (m.field != nullptr && m.field->presence == FieldPresence::Required) {
-            head +=
-                " required";  // the generated decoder validates presence transiently; no resting bit
+            head += " required";  // checked during the decode; no resting bit
         }
         line(head);
     }
@@ -151,9 +150,9 @@ private:
         std::string head = "message " + layout.fqn + " size=" + num(layout.size) +
                            " align=" + num(layout.align) +
                            " fixed=" + (layout.fixed_size ? "yes" : "no");
-        // The flatten-budget decision, so a budget change is a reviewable text diff rather than only
-        // a code-size or timing movement. `cost` is the accumulated closure cost the threshold was
-        // compared against, reported either way so the decision can be checked against it.
+        // The flatten-budget decision, so a budget change is a reviewable text diff rather than
+        // only a code-size or timing movement. `cost` is the accumulated closure cost the threshold
+        // was compared against, reported either way so the decision can be checked against it.
         head += std::string(" decode=") + (layout.noinline_decode ? "noinline" : "flatten") +
                 " cost=" + num(layout.flatten_cost);
         line(head);
@@ -164,8 +163,8 @@ private:
         for (const arenagen::OneofPlan& o : layout.oneofs) {
             dump_oneof(o);
         }
-        // Profile-dropped fields: no member exists, so show the omission explicitly -- a silent
-        // hole in the dump would make a profile's effect unreviewable.
+        // A field the profile drops has no member, so the dump lists it; a silent hole would hide
+        // the profile's effect.
         for (const FieldNode* field : layout.dropped) {
             line("field " + field->name + " num=" + std::to_string(field->number) + " dropped");
         }

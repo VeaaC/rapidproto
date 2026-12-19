@@ -2,38 +2,25 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// The arena bench's upb baseline arm: upb is protobuf upstream's own
-// speed-focused C parser (the engine under its dynamic-language runtimes), which makes it the
-// honest yardstick for a materializing decode. Compiled from the corpus's
-// pinned protobuf checkout (tests/fetch_corpus.py) -- dev-only, never vendored, protozero's
-// model plus compilation; CMakeLists gates everything on RAPIDPROTO_HAVE_UPB.
+// The arena bench's upb arm. upb is protobuf's own C decoder, the one under its Python, Ruby and
+// PHP packages. It's compiled from the fetched corpus's protobuf checkout (tests/fetch_corpus.py),
+// never vendored, and CMakeLists.txt gates everything here on RAPIDPROTO_HAVE_UPB.
 //
-// No upb codegen plugin anywhere: the message schema reaches upb as an embedded
-// FileDescriptorSet (protoc --descriptor_set_out at build time, cmake/embed_binary.cmake), a
-// upb_DefPool turns it into a MiniTable at startup, and upb_Decode runs off that. Building the
-// two codegen plugins would mean building protobuf's compiler from source; the runtime route
-// needs only upb's C files plus its pre-generated descriptor bootstrap
-// (upb/reflection/cmake/ -- shipped precisely so reflection works without codegen).
+// No upb code generator runs. The schema reaches upb as an embedded FileDescriptorSet
+// (protoc --descriptor_set_out at build time, cmake/embed_binary.cmake); a upb_DefPool turns it
+// into a MiniTable at startup, and upb_Decode runs off that. The generator plugins would need
+// protobuf's compiler built from source, while this route needs only upb's C files and its
+// pre-generated descriptor bootstrap (upb/reflection/cmake/). The build turns fasttable on, and at
+// this pin upb builds fasttable entries for runtime MiniTables too.
 //
-// What the TIMED arm measures -- the SAME work as every other arm: decode, then read every
-// present field into the checksum. upb pays its walk through upb_MiniTableField handles
-// resolved once at init and upb's typed inline accessors, so it is not flattered (walk skipped)
-// and avoids reflection's per-field FieldDef dispatch. It still pays somewhat more than a codegen
-// consumer: generated .upb.h getters pass a compile-time constant upb_MiniTableField, so the
-// compiler folds the offset and mode tests that a runtime handle has to load and branch on (not
-// measured). The REFLECTIVE walk below exists for validation
-// only: at startup both upb walks and every other decoder must agree on one checksum, which
-// pins the timed walk equivalent before anything is measured.
-//
-// The configuration is VALIDATED, not assumed: a standalone decode-vs-decode probe (2M
-// back-to-back iterations per arm, no checksum walks, aliasing off, quiesced box, 2026-09-07)
-// measured this runtime-MiniTable + fasttable setup at 2.16x protoc on google_message1 -- the
-// band upstream's own figures put upb in -- so a weak upb showing on the map/string-heavy
-// Dataset is upb's genuine shape behavior, not a mis-setup. The IN-TREE rows read lower mainly
-// because the timed arm also pays the read-out walk (reading fields OUT of a upb message costs
-// more than reading our arena's structs -- see docs/benchmark-method.md). The probe validates the
-// CONFIGURATION; the
-// table is the like-for-like comparison. Plugin-generated tables might still buy upb a little.
+// The timed arm does the same work as every other arm: decode, then read every present field into
+// the checksum. It reads through upb's typed inline accessors with upb_MiniTableField handles
+// resolved once at init, so it skips reflection's per-field FieldDef dispatch. Generated .upb.h
+// getters would still be a little cheaper (by an amount not measured): they pass a constant
+// upb_MiniTableField, so the compiler folds the offset and mode tests that a runtime handle loads
+// and branches on. The reflective walk (message_sum) is for validation only; at startup both upb
+// walks and every other decoder must agree on one checksum. docs/benchmark-method.md has what
+// this setup costs upb.
 
 #ifdef RAPIDPROTO_HAVE_UPB
 
@@ -66,10 +53,8 @@ extern const unsigned rp_upb_bench_desc_len;
 
 namespace rpupb {
 
-// The Dataset walk's pre-resolved accessor handles. upb_MiniTableField pointers looked up ONCE
-// at init by name; the timed walk then reads through upb's typed inline accessors, with none of
-// reflection's per-field name lookups. Generated .upb.h getters still read a little cheaper:
-// their field description is a compile-time constant (see the note at the top of this file).
+// The Dataset walk's accessor handles, looked up by name once at init (see the note at the top of
+// this file).
 struct DatasetFields {
     const upb_MiniTableField* name = nullptr;
     const upb_MiniTableField* version = nullptr;
@@ -92,7 +77,7 @@ struct DatasetFields {
     const upb_MiniTableField* at_value = nullptr;
 };
 
-// Owned for the process lifetime; set up once by init(). Not RAII -- a bench main has no
+// Owned for the process lifetime; set up once by init(). Not RAII, since a bench main has no
 // teardown worth modeling, and upb's def pool must outlive every MiniTable pointer taken.
 struct State {
     upb_DefPool* pool = nullptr;
@@ -112,10 +97,10 @@ inline State& state() {
     return s;
 }
 
-// Add one embedded FileDescriptorSet (cmake/embed_binary.cmake output) to the pool. The bytes
-// are the Set ENVELOPE -- one length-prefixed FileDescriptorProto in field 1 (every embedded
-// schema here is a single standalone file) -- and upb_DefPool_AddFile wants the bare
-// FileDescriptorProto, so strip the tag + varint length by hand. Tag 0x0A = (1 << 3) | LEN.
+// Adds one embedded FileDescriptorSet (cmake/embed_binary.cmake output) to the pool. The bytes are
+// the Set's envelope, one length-prefixed FileDescriptorProto in field 1 (every embedded schema
+// here is a single standalone file), and upb_DefPool_AddFile wants the bare FileDescriptorProto, so
+// the tag (0x0A = (1 << 3) | LEN) and varint length are stripped by hand.
 inline bool add_descriptor_set(const unsigned char* bytes, unsigned len, const char* what) {
     State& s = state();
     if (s.pool == nullptr) {
@@ -226,10 +211,9 @@ inline bool init() {
     return true;
 }
 
-// Decode + ACCESSOR-walk checksum: the timed arm's whole body, doing the same work as every
-// other arm (decode, then read every present field into the checksum). Same contribution rule
-// as bench_arena.cpp's walks; validated at startup against both the reflective walk and
-// protoc's checksum.
+// Decode and accessor-walk checksum, the timed arm's whole body (see the note at the top of this
+// file). Same contribution rule as bench_arena.cpp's walks; checked at startup against the
+// reflective walk and protoc's checksum.
 inline std::uint64_t decode_and_sum_dataset(rapidproto::ByteView buf) {
     State& s = state();
     const DatasetFields& d = s.ds;
@@ -295,10 +279,12 @@ inline std::uint64_t decode_and_sum_dataset(rapidproto::ByteView buf) {
     return sum;
 }
 
-// ── the one-time reflection checksum (validation only, never timed) ──────────────────────────
-// The same per-value contribution rule every arm uses (see bench_arena.cpp's checksums), walked
-// generically: strings/bytes add their size, bools 1/0, floats their bit pattern, integers their
-// value; messages recurse; maps add per-entry key+value contributions.
+// The one-time reflection checksum (validation only, never timed)
+//
+// The per-value contribution rule every arm uses (see bench_arena.cpp's checksums), walked
+// generically: strings and bytes add their size, bools 1 or 0, doubles their bit pattern, floats
+// the bit pattern of their value widened to double, integers their value (int32 and enums
+// zero-extended from 32 bits). Messages recurse; maps add each entry's key and value.
 
 inline std::uint64_t value_contrib(upb_CType ct, upb_MessageValue v);
 
@@ -307,11 +293,9 @@ inline std::uint64_t message_sum(const upb_Message* m, const upb_MessageDef* md)
     const int n = upb_MessageDef_FieldCount(md);
     for (int i = 0; i < n; ++i) {
         const upb_FieldDef* f = upb_MessageDef_Field(md, i);
-        // PRESENT-FIELDS-ONLY, the one convention every walk can implement: the streaming
-        // decoder is wire-driven and cannot see an absent field's default, and proto2 defaults
-        // are non-zero (google_message1's field129 defaults to a 21-char string). A field with
-        // presence that is absent contributes nothing; implicit-presence scalars (proto3
-        // Dataset) are read unconditionally -- absent means zero means no contribution.
+        // Present fields only (the convention in bench_arm_messages.hpp): an absent field with
+        // presence adds nothing. Implicit-presence scalars (proto3 Dataset) are read
+        // unconditionally; an absent one is zero and adds nothing.
         if (upb_FieldDef_HasPresence(f) && !upb_Message_HasFieldByDef(m, f)) {
             continue;
         }

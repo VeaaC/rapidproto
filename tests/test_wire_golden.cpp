@@ -1,9 +1,9 @@
-// Golden tests for the wire reader: decode each checked-in protoc .bin fixture, serialize
-// its structural wire dump, and assert it matches a checked-in expected dump byte-for-byte.
-// Regenerate (after an intentional reader/dump change) with `tests/regen_goldens.sh` (all goldens),
-// or just these with `RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests "[wire-golden]"`.
-// Fixtures (.bin) are produced by tests/wire_fixtures/generate.py (needs protoc) and are
-// checked in; a missing fixture skips its scenario rather than failing.
+// Golden tests for the wire reader: decode each checked-in protoc .bin fixture, write its
+// structural wire dump, and compare it with a checked-in expected dump byte for byte.
+// Regenerate after an intentional reader or dump change with `tests/regen_goldens.sh` (all
+// goldens), or just these with
+// `RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests "[wire-golden]"`.
+// tests/wire_fixtures/generate.py writes the fixtures (it needs protoc).
 
 #include <catch_amalgamated.hpp>
 
@@ -36,8 +36,7 @@ TEST_CASE("wire-golden: fixture dumps match expectations", "[wire-golden]") {
     for (const std::string& name : scenarios) {
         const std::string bin = std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/" + name + ".bin";
         const std::string golden = std::string(RAPIDPROTO_WIRE_GOLDEN_DIR) + "/" + name + ".txt";
-        // The fixtures are CHECKED IN: a missing one is a broken checkout or a bad move, and
-        // must fail loudly -- a skip here read as green when a fixture vanished.
+        // The fixtures are checked in, so a missing one is a broken checkout and fails the test.
         INFO("fixture: " << bin);
         REQUIRE(file_exists(bin));
 
