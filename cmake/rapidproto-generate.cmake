@@ -18,9 +18,9 @@ include_guard(GLOBAL)
 # `import_dirs_abs` holds the absolute import dirs in -I order.
 function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs)
   # The import-dir test resolves symlinks (REALPATH), since canonical_entry_name weakly_canonical()s
-  # both the entry and the import dir. file(RELATIVE_PATH) alone is lexical. Without it, a symlinked
-  # import dir would make the helper declare a header the CLI never writes, and the command would
-  # rerun on every build.
+  # both the entry and the import dir. file(RELATIVE_PATH) alone is lexical. Without REALPATH, a
+  # symlinked import dir would make the helper declare a header the CLI never writes, and the
+  # command would rerun on every build.
   #
   # Like weakly_canonical, resolve the longest existing prefix and re-attach the rest. REALPATH
   # leaves the whole path unresolved when its last component is missing, and an entry another rule

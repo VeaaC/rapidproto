@@ -368,8 +368,9 @@ if(RAPIDPROTO_BUILD_TESTS)
                                                    rapidproto_arenagen_lib rapidproto_rustgen_lib
                                                    rapidproto_strict)
 
-  # The starter CMake project runs rapidproto_generate() end to end: it generates a schema that
-  # imports another, plain and under a decode profile, and builds and runs a program against each.
+  # The starter CMake project runs rapidproto_generate() end to end: it generates decoders for a
+  # schema that imports another, plain and under a decode profile, and builds and runs a program
+  # against each.
   # Built here, it uses the helper the way a FetchContent build does.
   add_subdirectory(examples/consumer)
   # Decodes OpenStreetMap data with both decoders; skips itself without zlib.
