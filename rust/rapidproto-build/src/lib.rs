@@ -66,7 +66,7 @@
 //!
 //! To keep the generated code under version control and review its diffs like any other source,
 //! generate it with the `rapidproto-rust` command instead of a build script.
-//! `cargo install rapidproto-build --version 0.1.0-alpha.2` installs it. Its flags set the same
+//! `cargo install rapidproto-build --version 0.1.0-alpha.3` installs it. Its flags set the same
 //! options as `Config`'s methods, and `rapidproto-rust --help` lists them.
 //!
 //! # How the generator runs

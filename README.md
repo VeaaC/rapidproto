@@ -208,10 +208,10 @@ build script. Pin both to the same version:
 ```toml
 # Cargo.toml
 [dependencies]
-rapidproto = "=0.1.0-alpha.2"
+rapidproto = "=0.1.0-alpha.3"
 
 [build-dependencies]
-rapidproto-build = "=0.1.0-alpha.2"
+rapidproto-build = "=0.1.0-alpha.3"
 ```
 
 Generated code works only with the runtime from the same release. When the two differ, the build
