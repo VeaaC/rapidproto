@@ -1,6 +1,6 @@
 # A project that uses RapidProto through rapidproto_generate(). It generates decoders for a schema
-# that imports another, then again under a decode profile, and runs a program against each as a test
-# that decodes a message.
+# that imports another, then again under a decode profile, and builds a program against each that
+# CTest runs to decode a message.
 #
 # Configured on its own, it finds an installed RapidProto; point CMAKE_PREFIX_PATH at the install
 # prefix. RapidProto's own build also adds it when its tests are on, and there it uses the

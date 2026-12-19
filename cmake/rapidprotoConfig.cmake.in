@@ -1,8 +1,8 @@
 @PACKAGE_INIT@
 
 # Imported targets: rapidproto::rapidprotoc, the generator, and rapidproto::runtime, the installed
-# runtime headers. Generated code doesn't need rapidproto::runtime, since every rapidprotoc run
-# copies the runtime beside its headers.
+# runtime headers. Generated code can do without the latter: each run of the generator copies the
+# runtime beside the headers it writes.
 include("${CMAKE_CURRENT_LIST_DIR}/rapidprotoTargets.cmake")
 
 # The rapidproto_generate() helper, installed beside this Config.

@@ -294,8 +294,8 @@ cmake_case() {
   if [[ -n "$refused" ]]; then
     echo "error: cmake $label: configured, but must be refused"; fail=1; return
   fi
-  if grep -rqF -- "$want" "$dir/b" --include=build.ninja --include=build.make --include=link.txt \
-       --include='*.make' 2>/dev/null; then
+  if grep -rqF --include=build.ninja --include=build.make --include=link.txt --include='*.make' \
+       -- "$want" "$dir/b" 2>/dev/null; then
     echo "ok   [cmake $label]"
   else
     echo "error: cmake $label: the generated build system never passes '$want'"; fail=1
@@ -309,10 +309,12 @@ cmake_case empty-refused 'NAMESPACE_PREFIX ""' 'REFUSED:NAMESPACE_PREFIX needs a
 # variable would otherwise fall back to the default without notice.
 cmake_case empty-generator 'GENERATOR ""' 'REFUSED:GENERATOR needs a value'
 cmake_case empty-outdir    'OUT_DIR ""' 'REFUSED:OUT_DIR needs a value'
-# The helper's other checks also take a value CMake reads as false as a value. `OUT_DIR N` writes
-# to N, and `GENERATOR OFF`, a profile keyword such as `DROP N` without the arena decoder and a
-# stray `N` are refused like any other wrong value.
-cmake_case falsy-outdir    'OUT_DIR N' "--out-dir $WORK/cm_falsy-outdir/N"
+# The helper's other checks also take a value CMake reads as false as a value. An OUT_DIR ending in
+# -NOTFOUND is used as given (absolute here, so the case doesn't depend on how a relative OUT_DIR
+# resolves), and `GENERATOR OFF`, a profile keyword such as `DROP N` without the arena decoder and
+# a stray `N` are refused like any other wrong value.
+cmake_case falsy-outdir    'OUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/o-NOTFOUND' \
+  "--out-dir $WORK/cm_falsy-outdir/b/o-NOTFOUND"
 cmake_case falsy-generator 'GENERATOR OFF' 'REFUSED:GENERATOR must be stream, arena, or both'
 for kw in FIELD_MODES DROP RAW UNKNOWN; do
   cmake_case "falsy-$kw" "GENERATOR stream $kw N" \

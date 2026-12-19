@@ -230,8 +230,8 @@ if(RAPIDPROTO_INSTALL)
     INSTALL_DESTINATION ${RAPIDPROTO_INSTALL_CMAKEDIR})
   write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/rapidprotoConfigVersion.cmake
-    # Before 1.0 a minor release may break compatibility. 0.5 accepts any 0.5.x but not 0.4 or 0.6.
-    # Revisit at 1.0.
+    # Before 1.0 a minor release may break compatibility: find_package(rapidproto 0.5) accepts any
+    # installed 0.5.x but not 0.4 or 0.6. Revisit at 1.0.
     COMPATIBILITY SameMinorVersion
     # The version check accepts a project with another pointer size, such as a 32-bit target build
     # using a 64-bit install, because the runtime is header-only and rapidprotoc runs on the build
@@ -254,9 +254,9 @@ endif()
 if(RAPIDPROTO_BUILD_TESTS)
   enable_testing()
 
-  # Vendored Catch2 v3, amalgamated, for a test build without network access. A library of its own
-  # without the strict flags, with SYSTEM headers, it trips no -Werror. The amalgamated .cpp also
-  # supplies main().
+  # Vendored Catch2 v3, amalgamated, for a test build without network access. It builds as its own
+  # library without the strict flags, and its headers are SYSTEM, so it trips no -Werror. The
+  # amalgamated .cpp also supplies main().
   add_library(catch2_vendored STATIC tests/catch_amalgamated.cpp)
   target_include_directories(catch2_vendored SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tests)
   target_compile_features(catch2_vendored PUBLIC cxx_std_17)
@@ -369,8 +369,8 @@ if(RAPIDPROTO_BUILD_TESTS)
                                                    rapidproto_strict)
 
   # The starter CMake project runs rapidproto_generate() end to end: it generates a schema that
-  # imports another, compiles a program against it and decodes. Built here, it uses the helper the
-  # way a FetchContent build does.
+  # imports another, plain and under a decode profile, and builds and runs a program against each.
+  # Built here, it uses the helper the way a FetchContent build does.
   add_subdirectory(examples/consumer)
   # Decodes OpenStreetMap data with both decoders; skips itself without zlib.
   add_subdirectory(examples/osm-pbf)
@@ -414,8 +414,7 @@ if(RAPIDPROTO_BUILD_TESTS)
     set(RAPIDPROTO_GM_PRESENT FALSE)
   endif()
 
-  # The helper declares every file the run writes, common headers and runtime copies included. One
-  # run writes both decoders and one common header per schema. bench_arena.cpp uses
+  # One run writes both decoders and one common header per schema. bench_arena.cpp uses
   # rp::arena::bench::Dataset, rp::stream::bench::Dataset and protoc's bench::Dataset side by side.
   rapidproto_generate(rapidproto_bench_schema
     GENERATOR both
@@ -555,10 +554,10 @@ if(RAPIDPROTO_BUILD_TESTS)
         "${CORPUS_DIR}/protobuf/third_party/utf8_range")
       # Third-party C measured as shipped: -O3 like every arm, warnings are upstream's business.
       target_compile_options(rapidproto_upb_bench PRIVATE -O3 -DNDEBUG -w ${RAPIDPROTO_BENCH_ALIGN})
-      # Fasttable on x86-64 and arm64 (with gcc or clang), where upb supports it; forced elsewhere,
-      # upb #errors. At this pin upb builds fasttable entries for runtime MiniTables too, and
-      # without them the arm would time upb's generic decoder, which upb's own numbers don't use.
-      # On other processors the arm runs without it.
+      # Fasttable on x86-64 and arm64 (with gcc or clang), where upb supports it; forced on
+      # elsewhere, upb stops with #error. At this pin upb builds fasttable entries for runtime
+      # MiniTables too, and without them the arm would time upb's generic decoder, which upb's own
+      # numbers don't use. On other processors the arm runs without it.
       # PRIVATE is enough. For a C++ includer the define only adds a trailing flexible-array member
       # to a MiniTable (C code always has it), and only upb's own code reads the fasttable.
       if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|aarch64|arm64")

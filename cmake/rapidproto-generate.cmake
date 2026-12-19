@@ -4,8 +4,8 @@
 # The helper runs rapidproto::rapidprotoc: the in-tree ALIAS when RapidProto's sources are part of
 # the build (this file included from CMakeLists.txt), or the imported target when
 # find_package(rapidproto) included the installed copy. An imported generator already exists at
-# configure time, and the helper asks it which files a run writes (--list-outputs). For the in-tree
-# one, not built yet, the helper declares a smaller set (see the two OUTPUT modes below). A cross
+# configure time, and the helper asks it which files a run writes (--list-outputs). The in-tree one
+# isn't asked; the helper declares a smaller set for it (see the two OUTPUT modes below). A cross
 # build needs the imported generator (_rapidproto_require_host_tool). With the runtime copied beside
 # the headers on every run, the output directory is all a target needs on its include path.
 
@@ -18,9 +18,9 @@ include_guard(GLOBAL)
 # `import_dirs_abs` holds the absolute import dirs in -I order.
 function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs)
   # The import-dir test resolves symlinks (REALPATH), since canonical_entry_name weakly_canonical()s
-  # both the entry and the import dir. file(RELATIVE_PATH) alone is lexical. With a symlinked import
-  # dir the helper would declare a header the CLI never writes, and the command would rerun on every
-  # build.
+  # both the entry and the import dir. file(RELATIVE_PATH) alone is lexical. Without it, a symlinked
+  # import dir would make the helper declare a header the CLI never writes, and the command would
+  # rerun on every build.
   #
   # Like weakly_canonical, resolve the longest existing prefix and re-attach the rest. REALPATH
   # leaves the whole path unresolved when its last component is missing, and an entry another rule
@@ -364,8 +364,8 @@ function(rapidproto_generate target)
     # prints the schema files the run reads. They become configure dependencies, and an added or
     # removed import re-runs the queries.
     #
-    # The queries take the generation command's flags, all but --depfile, and its --out-dir, for a
-    # refusal to name the real directory.
+    # The queries pass the generation command's flags except --depfile, --out-dir included, so a
+    # refusal names the real directory.
     execute_process(
       COMMAND "${_cli_bin}" ${_common} ${_model_flags} --out-dir "${RPG_OUT_DIR}"
               --list-outputs ${_protos_abs}
@@ -404,7 +404,8 @@ function(rapidproto_generate target)
         _rapidproto_output_header(_h "${_proto_abs}" ".rp.dump.hpp" "${RPG_OUT_DIR}" "${_import_dirs_abs}")
         list(APPEND _outputs "${_h}")
       endif()
-      # The common header is declared too. Every run writes it, and a deleted one is regenerated.
+      # The common header is declared too: every run produces it, whichever decoders are selected,
+      # so a deleted one comes back.
       _rapidproto_output_header(_h "${_proto_abs}" ".rp.common.hpp" "${RPG_OUT_DIR}" "${_import_dirs_abs}")
       list(APPEND _outputs "${_h}")
     endforeach()
