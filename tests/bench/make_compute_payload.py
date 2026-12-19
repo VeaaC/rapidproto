@@ -4,13 +4,13 @@
 """Encode a synthetic google.cloud.compute.v1beta.Instance with protoc, as the payload for the
 arena benchmark's compute scenario."""
 
-# The other arena scenarios decode tests/bench/bench.proto, which can't show what a large
-# real-world schema costs. compute.proto is the largest schema in the fetched corpus, and the
-# scenario asks whether its flattened decoder's size costs throughput as well as build time.
-# compute.proto has no natural payload, so this builds a plausible one: an instance with many
-# disks, network interfaces, labels, service accounts, accelerators and a metadata block, with
-# invented values in the schema's own shape. protoc encodes it at build time, so nothing derived
-# is committed and a corpus pin bump can't leave a stale payload behind.
+# The other arena scenarios decode small schemas, tests/bench/bench.proto among them, and can't show
+# what a large real-world schema costs. compute.proto is the largest schema in the fetched corpus,
+# and the scenario asks whether its flattened decoder's size costs throughput as well as build time.
+# compute.proto has no natural payload, so this builds a plausible one: an instance with many disks,
+# network interfaces, labels, service accounts, accelerators and a metadata block, with invented
+# values in the schema's own shape. protoc encodes it at build time, so nothing derived is committed
+# and a corpus pin bump can't leave a stale payload behind.
 #
 # The payload stays small (about 40 KB) because the question is the decoder's size, not the
 # input's. It fills as much of `Instance`'s sub-message closure as it can, since code that never

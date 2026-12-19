@@ -1,29 +1,26 @@
-# Embed a runtime header into a generated C++ translation unit, at build time.
+# Writes a C++ file that holds a runtime header's text, at build time.
 #
-# Run via:  cmake -DRUNTIME_HPP=<path> -DRUNTIME_REL=<repo-relative path> -DOUTPUT_CPP=<path>
-#           -DEMBED_NS=<ns> -DEMBED_FUNC=<fn> -DEMBED_DECL=<decl-header> -P cmake/embed_runtime.cmake
-# Invoked by an add_custom_command keyed on the runtime header, so the embedded copy is regenerated
-# whenever it changes -- there is no checked-in copy to keep in sync. Pure CMake: no external tool.
+# Run as:  cmake -DRUNTIME_HPP=<path> -DRUNTIME_REL=<repo-relative path> -DOUTPUT_CPP=<path>
+#                -DEMBED_NS=<ns> -DEMBED_FUNC=<fn> -DEMBED_DECL=<decl-header>
+#                -P cmake/embed_runtime.cmake
 #
-# The output defines <EMBED_NS>::<EMBED_FUNC>() (declared in <EMBED_DECL>); the CLI writes that text
-# next to its output so generated headers are self-contained. Every input is passed explicitly by
-# CMakeLists' _rapidproto_embed_runtime() -- one call per embedded runtime (codegen's runtime.hpp,
-# arenagen's arena_runtime.hpp, dumpgen's dump_runtime.hpp).
+# The output defines <EMBED_NS>::<EMBED_FUNC>(), declared in <EMBED_DECL>, which returns the text;
+# rapidprotoc writes it beside its output for the generated headers to include. CMakeLists.txt's
+# _rapidproto_embed_runtime() runs this once per runtime header (runtime.hpp, arena_runtime.hpp,
+# dump_runtime.hpp) and passes every input. The rule depends on the header and on this script. No
+# embedded copy is checked in. Plain CMake, no other tool.
 
-# Every input is REQUIRED: the old defaults duplicated the codegen call site's values in a second
-# place, and made a forgotten -D produce a silently mis-namespaced TU instead of an error.
+# A forgotten -D stops here instead of writing a file in the wrong namespace.
 foreach(_required RUNTIME_HPP RUNTIME_REL OUTPUT_CPP EMBED_NS EMBED_FUNC EMBED_DECL)
   if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
     message(FATAL_ERROR "embed_runtime.cmake: -D${_required}=... is required (and must be non-empty)")
   endif()
 endforeach()
 
-# A runtime header (runtime.hpp is ~67 KB) exceeds the limit MSVC hard-caps a single string literal
-# at (C2026) -- gcc and clang accept far larger, MSVC does not. Embed it as raw-string CHUNKS held
-# in a std::array and joined once at run time:
-# each chunk stays well under the cap and no single literal is ever large, while the text stays
-# readable (not a hex blob). Chunks break on NEWLINE boundaries so a multi-byte UTF-8 sequence is
-# never split. This file is internal to rapidprotoc; the runtime the CLI writes is the plain header.
+# The text goes in as raw-string chunks in a std::array, joined once at run time, because a runtime
+# header is longer than MSVC lets a single string literal be (error C2026). Unlike a hex array, the
+# chunks stay readable. The generated file is part of the generator; what rapidprotoc writes is the
+# plain header.
 file(READ "${RUNTIME_HPP}" _text)
 string(LENGTH "${_text}" _total)
 if(_total EQUAL 0)
@@ -35,12 +32,11 @@ if(NOT _collision EQUAL -1)
   message(FATAL_ERROR "embed_runtime: raw-string delimiter collision in ${RUNTIME_HPP}")
 endif()
 
-# ~8000 bytes per chunk (well under MSVC's per-literal cap), each ending at a newline. LENGTH/FIND/
-# SUBSTRING are all byte-indexed, and a newline is one byte, so breaking there never splits a char.
-# The break is newline-only, so a chunk is ~8000 + (length of the line it ends on): this assumes
-# runtime-header lines stay well under MSVC's per-literal cap (they are ~280 chars today). A single
-# line longer than that cap would need character-boundary splitting instead (as embed_wellknown.py
-# does); the runtime headers are our own, so the assumption is safe and checked by the Windows CI.
+# About 8000 bytes per chunk, well under MSVC's cap, each ending at a newline. string(LENGTH),
+# string(FIND) and string(SUBSTRING) count bytes, and a newline is one byte, so a break never splits
+# a UTF-8 sequence. Every line of a runtime header must stay far below the cap, since a chunk runs
+# 8000 bytes plus the rest of the line it ends on; the Windows CI job compiles the result. A longer
+# line would need splitting on character boundaries, as wellknown/embed_wellknown.py does.
 set(_chunk_bytes 8000)
 set(_pos 0)
 set(_count 0)

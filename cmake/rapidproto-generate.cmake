@@ -1,42 +1,31 @@
-# rapidproto-generate.cmake -- defines rapidproto_generate(), the helper that turns .proto schemas into
-# a linkable, header-only target by driving the rapidproto code generators.
+# rapidproto_generate(), which turns .proto schemas into a header-only target you link. The usage
+# comment is above the function, and docs/integration.md#cmake-integration has the full guide.
 #
-# It works whether rapidproto is used in-tree (the main project include()s this file and the
-# generator is the rapidproto::rapidprotoc ALIAS) or from an installed package
-# (find_package(rapidproto) include()s the installed copy and the same target names are imported).
-# What differs is how much the build system is told about the generated files: with an installed
-# (imported) generator the helper ASKS it for the exact output list at configure time
-# (`--list-outputs`); in-tree the tool does not exist yet, so a smaller list is declared -- see
-# the two modes where the OUTPUT list is built, below. (Cross-compilation additionally REQUIRES
-# the imported form -- see _rapidproto_require_host_tool.) The generated output is self-contained --
-# the CLIs drop a std-only copy of the runtime beside the headers, so a consumer needs only the
-# OUT_DIR on its include path.
+# The helper runs rapidproto::rapidprotoc: the in-tree ALIAS when RapidProto's sources are part of
+# the build (this file included from CMakeLists.txt), or the imported target when
+# find_package(rapidproto) included the installed copy. An imported generator already exists at
+# configure time, and the helper asks it which files a run writes (--list-outputs). The in-tree one
+# isn't asked; the helper declares a smaller set for it (see the two OUTPUT modes below). A cross
+# build needs the imported generator (_rapidproto_require_host_tool). With the runtime copied beside
+# the headers on every run, the output directory is all a target needs on its include path.
 
 include_guard(GLOBAL)
 
-# FALLBACK-MODE ONLY (the query mode asks the CLI instead): the header path the CLI writes for
-# `proto_abs`, computed so it can be a custom command's OUTPUT. Mirrors the generator's ENTRY rule
-# (resolver.cpp canonical_entry_name + driver.hpp header_path) -- and only that rule: the entry's
-# path relative to the first import dir that contains it, else its basename, with ".proto" -> `ext`,
-# under `out_dir`. `import_dirs_abs` is the absolute import dirs in -I order.
+# Fallback mode only: the path the CLI writes for the entry `proto_abs` with suffix `ext`, for the
+# custom command to declare. It follows the CLI's rule for entries (canonical_entry_name in
+# resolver.cpp, header_path in driver.hpp): the entry's path relative to the first import dir that
+# contains it, else its file name, with `.proto` replaced by `ext`, under `out_dir`.
+# `import_dirs_abs` holds the absolute import dirs in -I order.
 function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs)
-  # Resolve symlinks (REALPATH) for the import-relative test, matching canonical_entry_name, which
-  # weakly_canonical()s both the entry and the include dir before relativizing. file(RELATIVE_PATH)
-  # is purely lexical, so without this a symlinked import dir would compute a different stem than
-  # the CLI writes, and CMake would error with "output not produced by COMMAND".
+  # The import-dir test resolves symlinks (REALPATH), since canonical_entry_name weakly_canonical()s
+  # both the entry and the import dir. file(RELATIVE_PATH) alone is lexical. Without REALPATH, a
+  # symlinked import dir would make the helper declare a header the CLI never writes, and the
+  # command would rerun on every build.
   #
-  # The FALLBACK below deliberately does NOT use the resolved path: when the entry resolves under no
-  # import dir, canonical_entry_name returns the spelling it was given made absolute (links not
-  # followed), and the CLI names the header from that. Taking REALPATH's basename here instead made
-  # the two disagree for a symlinked entry whose link name differs from its target --
-  # `protolink/alias.proto -> ../real/aaa.proto` had CMake declare aaa.rp.hpp while the CLI wrote
-  # alias.rp.hpp, so the declared output never appeared and the target regenerated on every build.
-  # Mirror weakly_canonical: resolve the longest EXISTING prefix, then re-attach what is missing.
-  # REALPATH leaves the WHOLE path unresolved as soon as its last component is absent -- not just
-  # that component -- and an entry another rule generates does not exist when this runs, possibly
-  # several directories deep. Resolving only the parent would close one level and leave the rest
-  # disagreeing with the CLI, which resolves at BUILD time when the file is there. A build tree
-  # below macOS's /var -> /private/var makes this ordinary rather than exotic.
+  # Like weakly_canonical, resolve the longest existing prefix and re-attach the rest. REALPATH
+  # leaves the whole path unresolved when its last component is missing, and an entry another rule
+  # generates can be missing several directories deep, while the CLI resolves it at build time when
+  # it exists. A build tree under macOS's /var, a link to /private/var, runs into this routinely.
   set(_probe "${proto_abs}")
   set(_missing_tail "")
   while(NOT EXISTS "${_probe}")
@@ -67,19 +56,19 @@ function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs
       break()
     endif()
   endforeach()
+  # Under no import dir the CLI names the header after the entry as given, without following links:
+  # for `alias.proto`, a link to `../real/aaa.proto`, it writes alias.rp.hpp, not aaa.rp.hpp.
   if(_rel STREQUAL "")
-    get_filename_component(_rel "${proto_abs}" NAME)  # as GIVEN -- see above
+    get_filename_component(_rel "${proto_abs}" NAME)
   endif()
   string(REGEX REPLACE "\\.proto$" "" _rel "${_rel}")
   set(${out_var} "${out_dir}/${_rel}${ext}" PARENT_SCOPE)
 endfunction()
 
-# The generator's on-disk binary, when one can exist at CONFIGURE time. An IMPORTED target
-# (find_package consumers) must yield one -- IMPORTED_LOCATION, possibly per-configuration -- and
-# a location that does not exist on disk is a broken install, refused here rather than silently
-# degrading to the smaller fallback declaration set. Empty ONLY for a non-imported target (the
-# in-tree ALIAS: this project's own build, or a FetchContent consumer), which this very
-# buildsystem builds and so cannot exist yet.
+# The generator's binary, when it exists at configure time. An imported target (from find_package)
+# must have one, at IMPORTED_LOCATION or a per-configuration location. If none exists on disk the
+# install is broken, and that's an error rather than a quiet switch to the fallback mode. Empty for
+# the in-tree target, whose binary may not exist at configure time.
 function(_rapidproto_tool_location out_var tool target)
   set(_resolved "${tool}")
   get_target_property(_alias "${tool}" ALIASED_TARGET)
@@ -134,9 +123,7 @@ function(_rapidproto_indent out_var text)
 endfunction()
 
 # Stops the configure if a configure-time run of the generator `bin` failed, showing what it printed
-# on stderr. `rc` and `err` are that execute_process's RESULT_VARIABLE and ERROR_VARIABLE. (The run
-# itself stays at the call site: an argument list passed through here would merge its elements
-# after a path with an unbalanced `[` or `]`.)
+# on stderr. `rc` and `err` are that execute_process's RESULT_VARIABLE and ERROR_VARIABLE.
 function(_rapidproto_check_run target bin rc err)
   if(rc EQUAL 0)
     return()
@@ -152,9 +139,8 @@ function(_rapidproto_check_run target bin rc err)
   message(FATAL_ERROR "rapidproto_generate(${target}): rapidprotoc failed\n${err}")
 endfunction()
 
-# Error unless `tool` is an imported target (came from find_package) -- under cross-compilation that is a
-# host-built generator that can actually run on the build machine, whereas the in-tree ALIAS is built for
-# the target and would not.
+# Fails unless `tool` is an imported target, from find_package. In a cross build the in-tree
+# generator is built for the target and can't run on the build machine.
 function(_rapidproto_require_host_tool tool target)
   set(_resolved "${tool}")
   get_target_property(_alias "${tool}" ALIASED_TARGET)
@@ -171,51 +157,59 @@ function(_rapidproto_require_host_tool tool target)
 endfunction()
 
 # rapidproto_generate(<target>
-#   PROTOS <file.proto>...          # schema entry files (generated as ONE batch with their imports)
-#   [GENERATOR arena|stream|both]   # which decoder(s) to emit (default: arena -- the default model)
-#   [DUMP]                          # also emit the JSON-like debug dumper (<stem>.rp.dump.hpp); needs arena
-#   [IMPORT_DIRS <dir>...]          # -I import search roots (the root your .proto tree imports against)
-#   [NAMESPACE_PREFIX <ns>]         # rename the root the generated code lives under (default: rp)
-#   [OUT_DIR <dir>]                 # where headers are written (default: a private dir under the build)
-#   [UNKNOWN_PRESENT]               # arena: reserve the "unknown fields present" bit on every message
-#   [UNKNOWN <message>...]          # arena: reserve that bit on these messages only
-#   [FIELD_MODES <file>...]         # arena: decode profile files (`name|drop|raw|unknown-fields <name>`)
-#   [DROP <name>...]                # arena: drop these fields/types (no storage, no accessor)
-#   [RAW <name>...]                 # arena: keep message fields'/types' payloads for deferred decodes
-#   [NO_WELLKNOWN])                 # do not supply the embedded google.protobuf well-known types
+#   PROTOS <file.proto>...         # the entries, generated in one run with their imports
+#   [GENERATOR arena|stream|both]  # the decoders to write (default: arena)
+#   [DUMP]                         # also write <stem>.rp.dump.hpp, the debug dumper
+#   [IMPORT_DIRS <dir>...]         # look for imported schemas in these directories, in order
+#   [NAMESPACE_PREFIX <ns>]        # set the root namespace (default: rp)
+#   [OUT_DIR <dir>]                # write the generated files under <dir>
+#   [NO_WELLKNOWN]                 # don't fall back on the bundled well-known types
+#   [FIELD_MODES <file>...]        # read a decode profile from each file; see docs/profiles.md
+#   [DROP <name>...]               # drop a field, or every field of type <name>
+#   [RAW <name>...]                # keep a sub-message field raw, or every field of type <name>
+#   [UNKNOWN <message>...]         # add has_unknown_fields() to these messages
+#   [UNKNOWN_PRESENT])             # add has_unknown_fields() to every message
 #
-# Creates an INTERFACE library `<target>`. Linking it (target_link_libraries(app PRIVATE <target>)) both
-# generates the headers before `app` compiles and adds OUT_DIR to `app`'s include path, so
-# `#include "<schema-stem>.rp.stream.hpp"` (or ".rp.hpp") resolves.
+# OUT_DIR defaults to ${CMAKE_CURRENT_BINARY_DIR}/rapidproto/<target>. DUMP, FIELD_MODES, DROP, RAW,
+# UNKNOWN and UNKNOWN_PRESENT need the arena decoder.
 #
-# GENERATOR both writes both headers into one OUT_DIR and they COEXIST in a single translation unit:
-# the arena types live at `rp::arena::pkg::Msg`, the streaming types at `rp::stream::pkg::Msg`, and
-# the schema's enums are ONE shared type in `<stem>.rp.common.hpp` that both #include. So a TU can use both models at once
-# (examples/consumer decodes the same bytes both ways to prove it).
+# Creates the interface library <target>. Linking it, as in
+# `target_link_libraries(app PRIVATE <target>)`, generates the headers before `app` compiles, puts
+# OUT_DIR on its include path so `#include "<stem>.rp.hpp"` resolves, and requires C++17. Build
+# <target>_generate to generate the headers alone. docs/integration.md#cmake-integration has the
+# details.
+#
+# With GENERATOR both, one source file can include both headers, as examples/consumer does to
+# decode the same bytes both ways. With the default root namespace the arena decoder's types are in
+# `rp::arena::pkg`, the streaming decoder's in `rp::stream::pkg`, and both use the enums in
+# `<stem>.rp.common.hpp`.
 function(rapidproto_generate target)
   set(_options UNKNOWN_PRESENT NO_WELLKNOWN DUMP)
   set(_one OUT_DIR GENERATOR NAMESPACE_PREFIX)
   set(_multi PROTOS IMPORT_DIRS FIELD_MODES DROP RAW UNKNOWN)
   cmake_parse_arguments(RPG "${_options}" "${_one}" "${_multi}" ${ARGN})
 
-  # Every one-value keyword refuses an explicit empty value. cmake_parse_arguments leaves the
-  # variable UNSET for an empty value, which otherwise looks exactly like omitting the keyword --
-  # so `GENERATOR ${UNSET_VAR}` silently generated the arena default and `OUT_DIR ""` silently
-  # used the private build dir, when the caller plainly meant to pass something.
+  # A one-value keyword with an empty value is an error. cmake_parse_arguments leaves the variable
+  # unset then, as if the keyword were missing, and `OUT_DIR ""` or `GENERATOR ${UNSET_VAR}` would
+  # otherwise quietly get the default.
   foreach(_kw NAMESPACE_PREFIX GENERATOR OUT_DIR)
     if("${_kw}" IN_LIST RPG_KEYWORDS_MISSING_VALUES)
       message(FATAL_ERROR "rapidproto_generate(${target}): ${_kw} needs a value")
     endif()
   endforeach()
 
-  if(RPG_UNPARSED_ARGUMENTS)
+  # The value checks below use DEFINED, which asks whether a value was given. A truth test would
+  # take `OUT_DIR N`, `NAMESPACE_PREFIX N` or a stray `N` as left out, since CMake reads `N`, `OFF`,
+  # `0` and its other false words as false. PROTOS keeps a truth test, which refuses `PROTOS N` or a
+  # `-NOTFOUND` value as missing at configure time.
+  if(DEFINED RPG_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "rapidproto_generate(${target}): unexpected arguments: ${RPG_UNPARSED_ARGUMENTS}")
   endif()
   if(NOT RPG_PROTOS)
     message(FATAL_ERROR "rapidproto_generate(${target}): PROTOS is required")
   endif()
-  if(NOT RPG_GENERATOR)
-    set(RPG_GENERATOR "arena")  # arena is the default decoder model (see rapidprotoc)
+  if(NOT DEFINED RPG_GENERATOR)
+    set(RPG_GENERATOR "arena")  # rapidprotoc's default as well
   endif()
 
   set(_jobs "")
@@ -230,9 +224,11 @@ function(rapidproto_generate target)
       "rapidproto_generate(${target}): GENERATOR must be stream, arena, or both (got '${RPG_GENERATOR}')")
   endif()
 
-  if(NOT RPG_OUT_DIR)
+  if(NOT DEFINED RPG_OUT_DIR)
     set(RPG_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/rapidproto/${target}")
   endif()
+  # A relative OUT_DIR resolves against the source directory, a known bug that docs/integration.md
+  # warns about.
   get_filename_component(RPG_OUT_DIR "${RPG_OUT_DIR}" ABSOLUTE)
 
   set(_common "")
@@ -242,9 +238,6 @@ function(rapidproto_generate target)
     list(APPEND _import_dirs_abs "${_dir_abs}")
     list(APPEND _common "-I${_dir_abs}")
   endforeach()
-  # DEFINED, not truthiness: CMake reads `NAMESPACE_PREFIX N` (or `no`/`off`/`false`/`0`) as false,
-  # so a truthiness test silently dropped the flag and generated under the default instead. `N` is a
-  # plausible short namespace.
   if(DEFINED RPG_NAMESPACE_PREFIX)
     list(APPEND _common "--namespace-prefix" "${RPG_NAMESPACE_PREFIX}")
   endif()
@@ -252,9 +245,9 @@ function(rapidproto_generate target)
     list(APPEND _common "--no-wellknown")
   endif()
 
-  # add_custom_command(DEPFILE) drives regeneration when an imported .proto changes. Ninja supports it
-  # on every CMake we need; the Makefile generators require CMake >= 3.20, Xcode/Visual Studio >= 3.21.
-  # Where unsupported, generation is still correct but won't auto-retrigger on an import edit.
+  # The depfile reruns generation when an imported schema changes. Ninja supports DEPFILE on every
+  # CMake this file accepts; Makefiles need 3.20, and Xcode or Visual Studio 3.21. Without it
+  # generation still works, but an edit to an import doesn't rerun it.
   set(_rpg_depfile TRUE)
   if(NOT CMAKE_GENERATOR MATCHES "Ninja")
     set(_rpg_depfile_cmake 3.20)
@@ -273,11 +266,11 @@ function(rapidproto_generate target)
     set(_RAPIDPROTO_DEPFILE_WARNED TRUE CACHE INTERNAL "rapidproto depfile-unsupported warning shown")
   endif()
 
-  # CMP0116 (CMake >= 3.20): Ninja transforms add_custom_command DEPFILEs -- their paths are interpreted
-  # relative to CMAKE_CURRENT_BINARY_DIR, the same as the Makefile generators. Set it explicitly (both to
-  # silence the dev warning and to lock the behavior in) and run the generator from that matching base.
-  # On older CMake the policy doesn't exist and Ninja reads the depfile raw, relative to the top build
-  # dir -- so point there instead. Either way the CLI emits depfile paths relative to its working dir.
+  # Under CMP0116 (CMake 3.20 and later) Ninja reads depfile paths relative to
+  # CMAKE_CURRENT_BINARY_DIR, as the Makefile generators do; setting the policy also silences its
+  # warning. Older CMake has no such policy, and Ninja reads the paths relative to the top build
+  # directory. The CLI writes them relative to its working directory, which is whichever of the two
+  # applies.
   if(POLICY CMP0116)
     cmake_policy(SET CMP0116 NEW)
     set(_rpg_workdir "${CMAKE_CURRENT_BINARY_DIR}")
@@ -285,10 +278,9 @@ function(rapidproto_generate target)
     set(_rpg_workdir "${CMAKE_BINARY_DIR}")
   endif()
 
-  # GENERATOR both rides the same single invocation: the CLI writes both decoders (+ the shared
-  # common header) per file, so the custom command lists every selected header as OUTPUT under one
-  # multi-target depfile. The model flags and produced headers derive from the selected jobs
-  # (arena before stream, matching the CLI's emit + depfile-target order).
+  # One run writes every selected decoder and the common header per file, declared together by one
+  # custom command with one depfile. The flags and, in the fallback below, the declared headers
+  # follow the selected decoders, arena before stream, the order the CLI writes them in.
   set(_model_flags "")
   set(_modes_files_abs "")
   if("arena" IN_LIST _jobs)
@@ -310,7 +302,8 @@ function(rapidproto_generate target)
     foreach(_name IN LISTS RPG_UNKNOWN)
       list(APPEND _model_flags "--unknown=${_name}")
     endforeach()
-  elseif(RPG_FIELD_MODES OR RPG_DROP OR RPG_RAW OR RPG_UNKNOWN OR RPG_UNKNOWN_PRESENT)
+  elseif(DEFINED RPG_FIELD_MODES OR DEFINED RPG_DROP OR DEFINED RPG_RAW OR DEFINED RPG_UNKNOWN
+         OR RPG_UNKNOWN_PRESENT)
     message(FATAL_ERROR
       "rapidproto_generate(${target}): FIELD_MODES/DROP/RAW/UNKNOWN/UNKNOWN_PRESENT shape the arena "
       "decoder; use GENERATOR arena or both (got '${RPG_GENERATOR}')")
@@ -318,7 +311,7 @@ function(rapidproto_generate target)
   if("stream" IN_LIST _jobs)
     list(APPEND _model_flags "--stream")
   endif()
-  # The debug dumper (<stem>.rp.dump.hpp) reads the arena accessors, so it needs the arena header.
+  # The debug dumper (<stem>.rp.dump.hpp) needs the arena header, whose accessors it reads.
   if(RPG_DUMP)
     if(NOT "arena" IN_LIST _jobs)
       message(FATAL_ERROR
@@ -330,8 +323,8 @@ function(rapidproto_generate target)
 
   set(_cli rapidproto::rapidprotoc)
   if(NOT TARGET ${_cli})
-    # Checked first, so that this is the only error: everything below reads the target's
-    # properties, and CMake's own error for that doesn't say what to do.
+    # Checked before anything reads the target's properties. CMake's own error for a missing target
+    # doesn't say what to do.
     message(FATAL_ERROR
       "rapidproto_generate(${target}): there is no ${_cli} target; call find_package(rapidproto) "
       "first, or add RapidProto's sources with add_subdirectory() or FetchContent")
@@ -340,42 +333,22 @@ function(rapidproto_generate target)
     _rapidproto_require_host_tool(${_cli} ${target})
   endif()
 
-  # ONE rapidprotoc invocation for the whole target: the entries resolve as a batch (shared
-  # imports parse once, and a FIELD_MODES profile resolves against every proto's symbols at once,
-  # so one profile can span the target's schemas). The cost: touching any listed proto re-runs
-  # generation for the whole target.
+  # CMake lists can't carry a path containing `;`, and an unbalanced `[` or `]` in a path merges the
+  # list items after it. The helper doesn't support such paths, though the CLI does.
   set(_protos_abs "")
   foreach(_proto IN LISTS RPG_PROTOS)
     get_filename_component(_proto_abs "${_proto}" ABSOLUTE)
     list(APPEND _protos_abs "${_proto_abs}")
   endforeach()
 
-  # The OUTPUT list, two modes:
-  #
-  # ASK THE GENERATOR (find_package consumers -- the tool exists at configure time). The CLI's
-  # `--list-outputs` dry-runs the real resolver and prints every path a generation would write, so
-  # the declared list is exact by construction: imported schemas' headers, the embedded well-known
-  # types' whole closure, and the runtime copies included. Predicting that list here instead means
-  # mirroring the resolver's lexing and naming rules in CMake, which is how this helper once
-  # accumulated ~380 lines that drifted from the CLI in six different ways. A schema error
-  # surfaces right here at configure time, with the CLI's own diagnostic. `--list-inputs` is the
-  # matching on-disk .proto closure: CONFIGURE_DEPENDS on it, so an added or removed import
-  # re-runs this query instead of leaving the declared list stale. Sharing an OUT_DIR between two
-  # targets is not a supported layout; the explicit overlap check below the two modes is what
-  # refuses it (CMake's own conflict detection does not -- see there).
-  #
-  # ENTRIES-ONLY FALLBACK (the in-tree ALIAS and FetchContent -- this buildsystem builds the tool,
-  # so there is nothing to ask yet). The listed schemas' headers, their common headers, and the
-  # runtime copies (whose paths are constant) are declared; an IMPORTED schema's headers are
-  # generated but undeclared, so deleting one of those needs a regeneration (touch an entry, or
-  # rebuild from clean) to recover. This is the released behavior, kept deliberately small rather
-  # than grown back into a resolver mirror.
+  # The OUTPUT list comes from one of two modes. A generator that exists at configure time is asked
+  # for it (query mode); the in-tree one, or any run with an entry missing at configure time, gets a
+  # smaller list the helper works out itself (fallback mode).
   set(_outputs "")
   _rapidproto_tool_location(_cli_bin ${_cli} ${target})
-  # An entry another build rule produces does not exist at configure time, so the generator cannot
-  # be asked about it yet -- that shape takes the fallback, like a not-yet-built in-tree tool.
-  # The cost, disclosed in the docs: a TYPO'D entry is indistinguishable from a generated one, so
-  # its "cannot read" error surfaces at build rather than configure.
+  # The generator can't be asked about an entry that doesn't exist at configure time, such as one
+  # another build rule generates. A misspelled entry looks the same: it passes configure, and the
+  # build tool then fails on the missing file.
   if(_cli_bin)
     foreach(_proto_abs IN LISTS _protos_abs)
       if(NOT EXISTS "${_proto_abs}")
@@ -385,10 +358,14 @@ function(rapidproto_generate target)
     endforeach()
   endif()
   if(_cli_bin)
-    # The queries carry exactly the generation command's content flags plus --out-dir, so a
-    # refusal's diagnostic names the consumer's real directory. NOTE the newline->list split
-    # cannot represent a path containing `;`; the CLI accepts such a .proto name, this helper
-    # does not.
+    # Query mode. --list-outputs resolves the schemas as a run would and prints every path the run
+    # writes: the imported schemas' headers, the well-known types the schemas import and the runtime
+    # copies included. A schema error fails the configure with the CLI's diagnostic. --list-inputs
+    # prints the schema files the run reads. They become configure dependencies, and an added or
+    # removed import re-runs the queries.
+    #
+    # The queries pass the generation command's flags except --depfile, --out-dir included, so a
+    # refusal names the real directory.
     execute_process(
       COMMAND "${_cli_bin}" ${_common} ${_model_flags} --out-dir "${RPG_OUT_DIR}"
               --list-outputs ${_protos_abs}
@@ -406,10 +383,14 @@ function(rapidproto_generate target)
       OUTPUT_VARIABLE _inputs ERROR_VARIABLE _in_err RESULT_VARIABLE _in_rc)
     _rapidproto_check_run(${target} "${_cli_bin}" "${_in_rc}" "${_in_err}")
     string(REPLACE "\n" ";" _inputs "${_inputs}")
-    # The BINARY is a configure input too: upgrading an installed rapidproto in place must re-run
-    # the query, or a version emitting a different file set leaves the declared list stale.
+    # The binary is a configure input too, because an installed RapidProto upgraded in place may
+    # write another set of files.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_inputs} "${_cli_bin}")
   else()
+    # Fallback mode: the entries' headers and common headers, and the runtime copies. An imported
+    # schema's headers are written but not declared. A deleted one comes back at the next run, which
+    # touching an entry forces. Declaring them would mean repeating the resolver's naming rules in
+    # CMake.
     foreach(_proto_abs IN LISTS _protos_abs)
       if("arena" IN_LIST _jobs)
         _rapidproto_output_header(_h "${_proto_abs}" ".rp.hpp" "${RPG_OUT_DIR}" "${_import_dirs_abs}")
@@ -423,14 +404,12 @@ function(rapidproto_generate target)
         _rapidproto_output_header(_h "${_proto_abs}" ".rp.dump.hpp" "${RPG_OUT_DIR}" "${_import_dirs_abs}")
         list(APPEND _outputs "${_h}")
       endif()
-      # The shared common header is an output too. Undeclared, deleting it did not re-run the
-      # command -- the build stayed broken on `fatal error: <stem>.rp.common.hpp: No such file or
-      # directory` until something else invalidated the batch.
+      # The common header is declared too: every run produces it, whichever decoders are selected,
+      # so a deleted one comes back.
       _rapidproto_output_header(_h "${_proto_abs}" ".rp.common.hpp" "${RPG_OUT_DIR}" "${_import_dirs_abs}")
       list(APPEND _outputs "${_h}")
     endforeach()
-    # The runtime copies need no prediction -- their paths are constant -- so the fallback
-    # declares them too.
+    # The runtime copies, at fixed paths.
     list(APPEND _outputs "${RPG_OUT_DIR}/rapidproto/runtime.hpp")
     if("arena" IN_LIST _jobs)
       list(APPEND _outputs "${RPG_OUT_DIR}/rapidproto/arena_runtime.hpp")
@@ -439,16 +418,14 @@ function(rapidproto_generate target)
       list(APPEND _outputs "${RPG_OUT_DIR}/rapidproto/dump_runtime.hpp")
     endif()
   endif()
-  # No two rapidproto_generate() calls may declare one path: CMake conflict-checks only a custom
-  # command's FIRST output, so overlapping SECONDARY outputs (with a shared OUT_DIR, always at
-  # least rapidproto/runtime.hpp) configure cleanly everywhere -- then Ninja hard-errors at build
-  # ("multiple rules generate") while Make SILENTLY resolves them by whichever target builds last.
-  # Refused in both modes, at configure -- give each target its own OUT_DIR. Each declared path
-  # records the target that declared it, for the error.
+  # No two rapidproto_generate() calls may declare one path. CMake checks only a custom command's
+  # first output for conflicts, and two targets that share an OUT_DIR share at least
+  # rapidproto/runtime.hpp: Ninja then fails at build time ("multiple rules generate"), and Make
+  # quietly uses whichever target builds last. Each declared path records its target for the error.
   foreach(_out IN LISTS _outputs)
     get_property(_owner GLOBAL PROPERTY "_rapidproto_output:${_out}")
     if("${_owner}" STREQUAL "${target}")
-      # The default OUT_DIR comes from the target name, so a repeated name lands here.
+      # With the default OUT_DIR, which comes from the target name, a repeated name lands here.
       message(FATAL_ERROR
         "rapidproto_generate(${target}): an earlier call made this target; give each call its "
         "own target name")
@@ -463,14 +440,11 @@ function(rapidproto_generate target)
     set_property(GLOBAL PROPERTY "_rapidproto_output:${_out}" "${target}")
   endforeach()
 
-  # Name the depfile off the first header -- in BOTH modes the first entry's first decoder header:
-  # the CLI plans entries before imports and decoders before the common header precisely so that
-  # this anchor is the depfile's own first target (Ninja accepts a depfile only when its first
-  # target is the rule's first output) and a write_file output whose mtime advances every run
-  # (Make re-runs a rule forever when its target stays older than an edited prerequisite, which a
-  # skip-identical common header would). The CLI lists every entry's decoder header as a depfile
-  # target (so each output node gets the import edges), and re-running regenerates the whole
-  # batch.
+  # The depfile is named after the first declared output, in both modes the first entry's first
+  # decoder header. The CLI keeps that header first (plan_outputs in rapidproto/cli/driver.hpp) and
+  # rewrites it on every run. It is then the depfile's first target, as Ninja requires, and its
+  # mtime always advances, as Make needs. The CLI lists every entry's decoder header as a depfile
+  # target, each with the import edges.
   list(GET _outputs 0 _anchor)
   set(_depfile_cli "")
   set(_depfile_cmd "")
@@ -478,18 +452,21 @@ function(rapidproto_generate target)
     set(_depfile_cli --depfile "${_anchor}.d")
     set(_depfile_cmd DEPFILE "${_anchor}.d")
   endif()
-  # Run from the depfile's interpretation base (see _rpg_workdir) so the targets the CLI emits --
-  # relative to its working directory -- match how the build tool names the output nodes. All CLI
-  # arguments are absolute, so the working directory does not otherwise matter.
-  # The headers must regenerate when the generator BINARY changes, not merely build after it: a
-  # target name in DEPENDS reliably gives the ordering edge, but through an ALIAS the file-level
-  # edge on the executable has been observed missing (stale headers after a generator rebuild).
-  # Depend on the dealiased target AND its file explicitly.
+  # The headers must regenerate when the generator's binary changes, not just build after it. A
+  # target name in DEPENDS gives the ordering, but through an ALIAS the dependency on the file has
+  # been seen missing. The command depends on the dealiased target and on its file.
   set(_cli_dep "${_cli}")
   get_target_property(_cli_dealiased "${_cli}" ALIASED_TARGET)
   if(_cli_dealiased)
     set(_cli_dep "${_cli_dealiased}")
   endif()
+  # One rapidprotoc run for the whole target: shared imports are read once, and a FIELD_MODES
+  # profile resolves against all of the target's schemas and can cover several. An edit to any of
+  # them regenerates the whole target.
+  #
+  # The command runs from the depfile's base directory (_rpg_workdir), where the relative targets
+  # the CLI writes into the depfile match the build tool's names for the outputs. Its arguments are
+  # all absolute, and nothing else depends on the working directory.
   add_custom_command(
     OUTPUT ${_outputs}
     COMMAND ${_cli} ${_common} ${_model_flags} --out-dir "${RPG_OUT_DIR}" ${_depfile_cli} ${_protos_abs}
@@ -499,10 +476,9 @@ function(rapidproto_generate target)
     COMMENT "rapidproto: ${target}"
     VERBATIM)
 
-  # A driver target builds all the headers; the INTERFACE library consumers link depends on it (so
-  # linking the library triggers generation) and carries OUT_DIR as a usage-requirement include dir
-  # plus the C++17 floor -- without it a consumer inherits the toolchain's default standard, and the
-  # generated headers happen to compile only where that default is >= 17.
+  # <target>_generate builds the headers. The interface library depends on it, and linking the
+  # library generates them. The library also carries OUT_DIR as an include directory and cxx_std_17,
+  # because the headers need C++17 and a compiler's default standard may be older.
   add_custom_target(${target}_generate DEPENDS ${_outputs})
   add_library(${target} INTERFACE)
   add_dependencies(${target} ${target}_generate)

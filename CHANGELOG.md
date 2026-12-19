@@ -17,7 +17,7 @@ in any release, a patch release too.
 ### Breaking
 
 None of these needs a change to your C++ code. They change how `rapidprotoc` reads its command
-line and your schemas.
+line and your schemas, and how `rapidproto_generate()` reads its arguments.
 
 - `rapidprotoc` refuses an empty flag value such as `--out-dir=`, `--depfile=` or `-I ''` with a
   usage error (exit code 2). If a script passes a variable that may be empty, as in
@@ -30,6 +30,11 @@ line and your schemas.
   Correct the path.
 - A `syntax` other than `"proto2"` or `"proto3"` is now an error, as it is in protoc. Correct the
   `syntax` line.
+- `rapidproto_generate()` no longer mistakes a value CMake reads as false, such as `N`, `OFF` or
+  `0`, for a missing one. `OUT_DIR N` writes to `N`, not the default directory. `GENERATOR OFF`,
+  a stray `N`, and `DROP N`, `RAW N`, `FIELD_MODES N` or `UNKNOWN N` without the arena decoder
+  used to be ignored and now fail at configure time, like any other wrong value. Correct or remove
+  the argument.
 
 ### Added
 
@@ -89,6 +94,9 @@ line and your schemas.
   before CMake 3.20, Xcode and Visual Studio before 3.21) now says to touch a `.proto` listed in
   `PROTOS` or to use a newer CMake. It used to suggest re-running CMake, which regenerates
   nothing.
+- Built as part of another project (FetchContent or `add_subdirectory`), RapidProto uses that
+  project's build type. When the project set none, RapidProto used to build its own targets as
+  Debug.
 - The debug dumper no longer renders a deeply nested value once for every group around it. A
   layout attempt that can't fit now stops early, so a dump's cost stays near the size of its
   output.
