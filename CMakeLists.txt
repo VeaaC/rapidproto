@@ -5,10 +5,6 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-if(NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE Debug)
-endif()
-
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(GNUInstallDirs)
@@ -24,6 +20,10 @@ endif()
 option(RAPIDPROTO_BUILD_TESTS "Build the test suite" ${_rp_top_level})
 option(RAPIDPROTO_WERROR "Treat warnings as errors for our own targets" ${_rp_top_level})
 option(RAPIDPROTO_INSTALL "Register install/export rules" ${_rp_top_level})
+# A subproject builds with the parent's build type, even when the parent sets none.
+if(_rp_top_level AND NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Debug)
+endif()
 # AddressSanitizer + UndefinedBehaviorSanitizer on our OWN targets only (never vendored Catch2, which
 # links no strict target). For an untrusted-input decoder this catches runtime UB the static checks
 # can't; -fno-sanitize-recover makes a finding abort so it surfaces in the test run / gate.
@@ -144,16 +144,6 @@ target_link_libraries(rapidproto_cli PRIVATE rapidproto_lib rapidproto_strict)
 # single literal hits MSVC's per-literal cap and no per-TU warning suppression is needed.
 function(_rapidproto_embed_runtime out_var header ns func decl)
   get_filename_component(_stem "${header}" NAME_WE)
-  # NAME_WE keys the output file, so two same-dir calls with headers sharing a stem would collide
-  # on one OUTPUT. CMake diagnoses a duplicate first output itself, but names only the build-dir
-  # path; refuse it here with the header named instead. Keyed per binary dir, matching where the
-  # collision is real.
-  get_property(_used GLOBAL PROPERTY RAPIDPROTO_EMBED_STEMS)
-  if("${CMAKE_CURRENT_BINARY_DIR}|${_stem}" IN_LIST _used)
-    message(FATAL_ERROR "_rapidproto_embed_runtime: a second header with stem '${_stem}' "
-                        "(from ${header}) would collide with the first embed's output rule")
-  endif()
-  set_property(GLOBAL APPEND PROPERTY RAPIDPROTO_EMBED_STEMS "${CMAKE_CURRENT_BINARY_DIR}|${_stem}")
   set(_out "${CMAKE_CURRENT_BINARY_DIR}/generated/${_stem}_embedded.cpp")
   add_custom_command(
     OUTPUT "${_out}"
@@ -246,9 +236,8 @@ if(RAPIDPROTO_INSTALL)
   include(CMakePackageConfigHelpers)
   set(RAPIDPROTO_INSTALL_CMAKEDIR ${CMAKE_INSTALL_LIBDIR}/cmake/rapidproto)
 
-  # Export under a short, namespaced name (rapidproto::rapidprotoc, not ::rapidprotoc) so the installed
-  # imported target matches the in-tree ALIAS -- one rapidproto_generate() works either way.
-  set_target_properties(rapidprotoc PROPERTIES EXPORT_NAME rapidprotoc)
+  # Exported as rapidproto::runtime, the name of the in-tree ALIAS. rapidprotoc exports under its
+  # target name, which already matches its ALIAS.
   set_target_properties(rapidproto_runtime PROPERTIES EXPORT_NAME runtime)
 
   install(TARGETS rapidprotoc rapidproto_runtime
@@ -470,7 +459,6 @@ if(RAPIDPROTO_BUILD_TESTS)
   # one translation unit.
   rapidproto_generate(rapidproto_bench_schema
     GENERATOR both
-    NAMESPACE_PREFIX rp
     PROTOS ${BENCH_PROTOS}
     IMPORT_DIRS ${BENCH_IMPORT_DIRS}
     OUT_DIR "${BENCH_GEN}")
@@ -535,12 +523,11 @@ if(RAPIDPROTO_BUILD_TESTS)
       tests/bench_protoc.cpp
       "${BENCH_GEN}/bench.pb.cc")
     # protobuf::libprotobuf carries protobuf's include dirs and (on 22+) its Abseil deps transitively;
-    # rapidproto_bench_schema generates the rapidproto headers and adds BENCH_GEN to the includes
-    # (still needed directly too, for protoc's bench.pb.h beside them).
+    # rapidproto_bench_schema generates the rapidproto headers and adds BENCH_GEN to the includes.
+    # protoc writes bench.pb.h there too.
     # Schema target first, as above: one runtime copy for every include site.
     target_link_libraries(rapidproto_arena_bench PRIVATE rapidproto_bench_schema rapidproto
                                                          protobuf::libprotobuf)
-    target_include_directories(rapidproto_arena_bench PRIVATE "${BENCH_GEN}")
     # -O3 for the measured code; protobuf's generated headers trip our strict warnings, so the bench
     # is NOT linked against rapidproto_strict (it is a standalone measurement, like rapidproto_bench).
     target_compile_options(rapidproto_arena_bench PRIVATE -O3 -DNDEBUG ${RAPIDPROTO_BENCH_ALIGN})
@@ -551,7 +538,6 @@ if(RAPIDPROTO_BUILD_TESTS)
     set(BENCH_SPARSE_GEN "${CMAKE_CURRENT_BINARY_DIR}/generated/bench-records-sparse")
     rapidproto_generate(rapidproto_bench_records_sparse_schema
       GENERATOR arena
-      NAMESPACE_PREFIX rp
       PROTOS "${BENCH_PROTO}"
       IMPORT_DIRS "${BENCH_PROTO_DIR}"
       FIELD_MODES "${BENCH_PROTO_DIR}/records_sparse.modes"
@@ -778,9 +764,6 @@ if(RAPIDPROTO_BUILD_TESTS)
     # fetch_corpus.py), because compute.proto is not in this repository. Note the cost -- that
     # decoder takes ~99s to compile on gcc against ~9s unflattened, which is the effect under
     # test showing up in this project's own build.
-    #
-    # The decoder is generated under the `rp` namespace prefix so RapidProto's
-    # google::cloud::compute types cannot collide with anything protoc emits in the same TU.
     set(COMPUTE_PROTO "${CORPUS_DIR}/googleapis/google/cloud/compute/v1beta/compute.proto")
     if(NOT EXISTS "${COMPUTE_PROTO}")
       message(STATUS
@@ -796,7 +779,6 @@ if(RAPIDPROTO_BUILD_TESTS)
       set(COMPUTE_OUT "${CMAKE_CURRENT_BINARY_DIR}/generated/bench-compute")
       rapidproto_generate(rapidproto_compute_schema
         GENERATOR arena
-        NAMESPACE_PREFIX rp
         PROTOS "${COMPUTE_PROTO}"
         IMPORT_DIRS "${CORPUS_DIR}/googleapis" "${CORPUS_DIR}/protobuf/src"
         OUT_DIR "${COMPUTE_OUT}")

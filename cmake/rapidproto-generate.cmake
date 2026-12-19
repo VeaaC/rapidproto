@@ -208,13 +208,15 @@ function(rapidproto_generate target)
     endif()
   endforeach()
 
-  if(RPG_UNPARSED_ARGUMENTS)
+  # DEFINED tests whether an argument was given. A truth test would treat `OUT_DIR N` or a stray `N`
+  # as left out, since CMake reads `N`, `OFF`, `0` and its other false words as false.
+  if(DEFINED RPG_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "rapidproto_generate(${target}): unexpected arguments: ${RPG_UNPARSED_ARGUMENTS}")
   endif()
   if(NOT RPG_PROTOS)
     message(FATAL_ERROR "rapidproto_generate(${target}): PROTOS is required")
   endif()
-  if(NOT RPG_GENERATOR)
+  if(NOT DEFINED RPG_GENERATOR)
     set(RPG_GENERATOR "arena")  # arena is the default decoder model (see rapidprotoc)
   endif()
 
@@ -230,7 +232,7 @@ function(rapidproto_generate target)
       "rapidproto_generate(${target}): GENERATOR must be stream, arena, or both (got '${RPG_GENERATOR}')")
   endif()
 
-  if(NOT RPG_OUT_DIR)
+  if(NOT DEFINED RPG_OUT_DIR)
     set(RPG_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/rapidproto/${target}")
   endif()
   get_filename_component(RPG_OUT_DIR "${RPG_OUT_DIR}" ABSOLUTE)
@@ -310,7 +312,8 @@ function(rapidproto_generate target)
     foreach(_name IN LISTS RPG_UNKNOWN)
       list(APPEND _model_flags "--unknown=${_name}")
     endforeach()
-  elseif(RPG_FIELD_MODES OR RPG_DROP OR RPG_RAW OR RPG_UNKNOWN OR RPG_UNKNOWN_PRESENT)
+  elseif(DEFINED RPG_FIELD_MODES OR DEFINED RPG_DROP OR DEFINED RPG_RAW OR DEFINED RPG_UNKNOWN
+         OR RPG_UNKNOWN_PRESENT)
     message(FATAL_ERROR
       "rapidproto_generate(${target}): FIELD_MODES/DROP/RAW/UNKNOWN/UNKNOWN_PRESENT shape the arena "
       "decoder; use GENERATOR arena or both (got '${RPG_GENERATOR}')")

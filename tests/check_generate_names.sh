@@ -9,7 +9,8 @@
 #      the header path the CLI writes; 13 shapes compare the two rules.
 #   2. The CLI's refusals: inputs it can't name unambiguously, bad decode profiles, and schemas
 #      the C++ headers can't express.
-#   3. NAMESPACE_PREFIX passed through the helper, and an empty one refused.
+#   3. NAMESPACE_PREFIX passed through the helper, empty values refused, and values CMake reads as
+#      false (`N`, `OFF`) taken as given.
 #   4. The declared outputs in both modes: in query mode (--list-outputs) a second build is a
 #      no-op and every deleted output comes back; fallback mode declares a smaller set. Also the
 #      configure-time refusals (a broken schema, a broken install, a generator with no location,
@@ -291,7 +292,7 @@ cmake_case() {
     echo "error: cmake $label: configure failed"; tail -3 <<<"$out"; fail=1; return
   fi
   if [[ -n "$refused" ]]; then
-    echo "error: cmake $label: accepted a value the CLI refuses"; fail=1; return
+    echo "error: cmake $label: configured, but must be refused"; fail=1; return
   fi
   if grep -rqF -- "$want" "$dir/b" --include=build.ninja --include=build.make --include=link.txt \
        --include='*.make' 2>/dev/null; then
@@ -308,6 +309,16 @@ cmake_case empty-refused 'NAMESPACE_PREFIX ""' 'REFUSED:NAMESPACE_PREFIX needs a
 # variable would otherwise fall back to the default without notice.
 cmake_case empty-generator 'GENERATOR ""' 'REFUSED:GENERATOR needs a value'
 cmake_case empty-outdir    'OUT_DIR ""' 'REFUSED:OUT_DIR needs a value'
+# The helper's other checks also take a value CMake reads as false as a value. `OUT_DIR N` writes
+# to N, and `GENERATOR OFF`, a profile keyword such as `DROP N` without the arena decoder and a
+# stray `N` are refused like any other wrong value.
+cmake_case falsy-outdir    'OUT_DIR N' "--out-dir $WORK/cm_falsy-outdir/N"
+cmake_case falsy-generator 'GENERATOR OFF' 'REFUSED:GENERATOR must be stream, arena, or both'
+for kw in FIELD_MODES DROP RAW UNKNOWN; do
+  cmake_case "falsy-$kw" "GENERATOR stream $kw N" \
+    'REFUSED:FIELD_MODES/DROP/RAW/UNKNOWN/UNKNOWN_PRESENT'
+done
+cmake_case falsy-stray     'GENERATOR arena N' 'REFUSED:unexpected arguments: N'
 
 # Declared outputs (query mode)
 #
@@ -581,5 +592,5 @@ fi
 
 [[ $fail -eq 0 ]] || exit 1
 echo "generate names: ${#cases[@]} entry shapes, ${#refusals[@]} refusals," \
-     "${#generated[@]} outputs restored; the NAMESPACE_PREFIX, fallback, configure-error and" \
+     "${#generated[@]} outputs restored; the keyword-value, fallback, configure-error and" \
      "prefix-compile cases pass"
