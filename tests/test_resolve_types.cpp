@@ -10,6 +10,7 @@
 #include "rapidproto/resolve.hpp"
 #include "rapidproto/resolver.hpp"
 #include "rapidproto/result.hpp"
+#include "rapidproto/source.hpp"
 
 using namespace rapidproto;  // NOLINT(google-build-using-namespace): test convenience
 
@@ -184,12 +185,16 @@ TEST_CASE("types: a reference into a non-imported file fails") {
         {"a.proto", R"(syntax = "proto3"; package a; message A { b.B field = 1; })"},  // no import
         {"b.proto", R"(syntax = "proto3"; package b; message B {})"},
     });
+    SourceRegistry registry;
+    set.files[0].source = registry.add("a.proto", std::string());
+    set.files[1].source = registry.add("b.proto", std::string());
     auto table = resolve_types(set);
     REQUIRE(table.is_err());  // B exists but is not visible to a.proto
     CHECK(table.error().message == "'b.B' is in a file that isn't imported here");
     // The note points at the definition, so it names the file the way diagnostics do.
     REQUIRE(table.error().note.has_value());
     // NOLINTBEGIN(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(registry.filename(table.error().note->source) == "b.proto");
     CHECK(table.error().note->byte_offset ==
           std::string(R"(syntax = "proto3"; package b; message B {})").find("B {}"));
     CHECK(table.error().note->message == "import this file to use it");

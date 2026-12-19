@@ -15,10 +15,9 @@
 
 namespace rapidproto::test {
 
-inline arenagen::FieldModes arena_modes_profile(const ResolvedFileSet& set,
-                                                const SymbolTable& symbols) {
+// The profile's selection without its `name`; test_rustgen.cpp's Rust golden uses it unnamed.
+inline arenagen::FieldModesSpec arena_modes_spec() {
     arenagen::FieldModesSpec spec;
-    spec.profile_name = "lean";
     for (const auto& [mode, name] :
          std::initializer_list<std::pair<arenagen::FieldMode, const char*>>{
              {arenagen::FieldMode::Drop, "fm.Holder.debug"},
@@ -28,6 +27,13 @@ inline arenagen::FieldModes arena_modes_profile(const ResolvedFileSet& set,
              {arenagen::FieldMode::Raw, "fm.Holder.grp"}}) {
         spec.entries.push_back({mode, name, {}});
     }
+    return spec;
+}
+
+inline arenagen::FieldModes arena_modes_profile(const ResolvedFileSet& set,
+                                                const SymbolTable& symbols) {
+    arenagen::FieldModesSpec spec = arena_modes_spec();
+    spec.profile_name = "lean";
     auto resolved = arenagen::resolve_field_modes(spec, set, symbols);
     REQUIRE(resolved.is_ok());
     return std::move(resolved).value();

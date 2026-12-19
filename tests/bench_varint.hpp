@@ -20,6 +20,21 @@
 
 namespace rpbench {
 
+// The wire writers of both benches' payload builders.
+inline void put_varint(std::string& b, std::uint64_t v) {
+    while (v >= 0x80U) {
+        b.push_back(static_cast<char>(0x80U | (v & 0x7FU)));
+        v >>= 7U;
+    }
+    b.push_back(static_cast<char>(v));
+}
+inline void put_tag(std::string& b, std::uint32_t field, std::uint32_t wire) {
+    put_varint(b, (static_cast<std::uint64_t>(field) << 3U) | wire);
+}
+inline std::uint64_t zigzag64(std::int64_t v) {
+    return (static_cast<std::uint64_t>(v) << 1U) ^ static_cast<std::uint64_t>(v >> 63);
+}
+
 // An int64 whose protobuf varint encoding is EXACTLY `width` bytes (1..10). Widths 1..9 are positive
 // values in the band [2^(7*(width-1)), 2^(7*width)-1]; width 10 needs the 64th bit, i.e. a negative
 // int64 (protobuf sign-extends it to the full 10-byte form). `salt` varies the value within the band
@@ -145,20 +160,12 @@ inline std::string payload_stem(std::string name) {
 // (enum `kinds`) reuses the IDENTICAL payload bytes to measure the zigzag / enum-cast conversion cost
 // against int64. protoc, both rapidproto decoders, and protozero all decode the identical buffer.
 inline std::string make_packed_i64(const std::vector<std::int64_t>& values, int field_number = 1) {
-    const auto put_varint = [](std::string& b, std::uint64_t v) {
-        while (v >= 0x80U) {
-            b.push_back(static_cast<char>(0x80U | (v & 0x7FU)));
-            v >>= 7U;
-        }
-        b.push_back(static_cast<char>(v));
-    };
     std::string payload;
     for (const std::int64_t v : values) {
         put_varint(payload, static_cast<std::uint64_t>(v));
     }
     std::string buf;
-    put_varint(buf,
-               (static_cast<std::uint64_t>(field_number) << 3U) | 2U);  // tag: field, wire type LEN
+    put_tag(buf, static_cast<std::uint32_t>(field_number), 2);  // wire type LEN
     put_varint(buf, payload.size());
     buf += payload;
     return buf;

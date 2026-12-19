@@ -94,8 +94,8 @@ TEST_CASE("driver: disk_proto_paths lists the file the resolver read", "[cli]") 
 }
 
 TEST_CASE("driver: write_depfile emits `outputs : prereqs`", "[cli]") {
-    const std::filesystem::path tmp = std::filesystem::temp_directory_path() / "rp_cli_driver_test";
-    std::filesystem::create_directories(tmp);
+    const test::TempDir dir("cli_depfile");
+    const std::filesystem::path tmp(dir.root());
     const std::filesystem::path depfile = tmp / "out.d";
     CHECK(cli::write_depfile(depfile, {tmp / "a.rp.stream.hpp", tmp / "b.rp.stream.hpp"},
                              {tmp / "a.proto", tmp / "b.proto"}));
@@ -482,10 +482,9 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
     // ...and the default is a real prefix, so a caller that never passes the flag still gets roots.
     const cli::ParseResult defaulted = parse({"a.proto"});
     REQUIRE(defaulted.options.has_value());
-    if (defaulted.options.has_value()) {
-        CHECK(defaulted.options->namespace_prefix ==
-              std::string(rapidproto::codegen::kDefaultNsPrefix));
-    }
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(defaulted.options->namespace_prefix ==
+          std::string(rapidproto::codegen::kDefaultNsPrefix));
     CHECK(cli::namespace_prefix_problem("").has_value());
     // A prefix that would not COMPILE as written is refused rather than silently altered --
     // `--namespace-prefix=std` used to hand back `std_`, a namespace nobody asked for -- as is one

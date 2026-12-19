@@ -73,9 +73,15 @@ TEST_CASE("common-header: identical whichever model asked for it", "[common]") {
     //
     // A schema with both a top-level enum and a nested one (the mirror), plus imports, so the
     // comparison covers every part of the header rather than a bare enum block.
-    for (const char* entry : {"editions2023.proto", "naming.proto", "proto2.proto"}) {
+    const std::string corpus = RAPIDPROTO_CORPUS_DIR;
+    const std::vector<std::pair<std::string, std::string>> schemas = {
+        {corpus, "editions2023.proto"},
+        {corpus, "naming.proto"},
+        {corpus, "proto2.proto"},
+        {corpus + "/imports", "main.proto"}};
+    for (const auto& [dir, entry] : schemas) {
         INFO("schema " << entry);
-        const ResolvedFileSet set = resolve_set(RAPIDPROTO_CORPUS_DIR, entry);
+        const ResolvedFileSet set = resolve_set(dir, entry);
         const std::string prefix = codegen::effective_ns_prefix({});
         const std::string from_arena = codegen::emit_common_header(
             set.files.back(), codegen::build_cpp_names(set.files.back(), set.files, prefix,
@@ -153,15 +159,13 @@ TEST_CASE("common-header: model_namespace nests messages, not enums", "[common]"
     CHECK(codegen::cpp_type_name(plain, msg_fqn).find("::arena::") != std::string::npos);
     CHECK(codegen::cpp_type_name(nested, enum_fqn) == codegen::cpp_type_name(plain, enum_fqn));
 
-    // --namespace-prefix wraps the ROOTS: ::rp::stream::p3::Msg, and the enum keeps its own root
-    // at ::rp::common::p3::State -- model-independent, which is what lets both models alias one type.
+    // --namespace-prefix wraps the ROOTS: ::acme::stream::p3::Msg, and the enum keeps its own root
+    // at ::acme::common::p3::State -- model-independent, which is what lets both models alias one type.
     const codegen::CppNameTable prefixed =
-        codegen::build_cpp_names(set.files.front(), set.files, codegen::effective_ns_prefix("rp"),
+        codegen::build_cpp_names(set.files.front(), set.files, codegen::effective_ns_prefix("acme"),
                                  std::string(codegen::kStreamRoot));
-    CHECK(codegen::cpp_type_name(prefixed, msg_fqn).find("::rp::stream::p3::") !=
-          std::string::npos);
-    CHECK(codegen::cpp_type_name(prefixed, enum_fqn).find("::rp::common::p3::") !=
-          std::string::npos);
+    CHECK(codegen::cpp_type_name(prefixed, msg_fqn).rfind("::acme::stream::p3::", 0) == 0);
+    CHECK(codegen::cpp_type_name(prefixed, enum_fqn).rfind("::acme::common::p3::", 0) == 0);
     CHECK(codegen::cpp_type_name(prefixed, enum_fqn).find("::stream::") == std::string::npos);
 }
 

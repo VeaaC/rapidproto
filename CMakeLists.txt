@@ -360,6 +360,7 @@ if(RAPIDPROTO_BUILD_TESTS)
     tests/test_packed_kernels.cpp
     tests/test_printer.cpp
     tests/test_streamgen.cpp
+    tests/test_streamgen_includes.cpp
     tests/test_cli_driver.cpp
     tests/test_coexistence.cpp
     tests/test_common_header.cpp
@@ -474,7 +475,7 @@ if(RAPIDPROTO_BUILD_TESTS)
     IMPORT_DIRS ${BENCH_IMPORT_DIRS}
     OUT_DIR "${BENCH_GEN}")
 
-  add_executable(rapidproto_bench tests/bench_streamgen.cpp tests/bench_stream_isolated.cpp)
+  add_executable(rapidproto_bench tests/bench_streamgen.cpp)
   # Schema target FIRST: its OUT_DIR (carrying the CLI's own runtime drop) must precede
   # rapidproto's include/ in the search order, so every include site resolves the ONE generated
   # copy -- the pre-helper -I order did the same.

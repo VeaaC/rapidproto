@@ -38,6 +38,7 @@
 #ifdef RAPIDPROTO_HAVE_UPB
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 #include "upb/base/descriptor_constants.h"

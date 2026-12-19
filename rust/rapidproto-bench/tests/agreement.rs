@@ -449,7 +449,7 @@ fn every_stream_scenario_sums_what_cpp_sums() {
     assert_eq!(
         scenarios.len(),
         105,
-        "the C++ streaming bench's 107 scenarios, less its two two-tier ones"
+        "the C++ streaming bench's 105 scenarios"
     );
     for sc in scenarios {
         let (input, expected) = match &sc.source {

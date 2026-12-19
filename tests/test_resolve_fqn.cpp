@@ -86,14 +86,15 @@ TEST_CASE("fqn: extension fields derive from the declaration scope, not the exte
         syntax = "proto2";
         package pkg;
         extend google.protobuf.FileOptions { optional int32 my_opt = 50000; }
-        message Holder { extend Foo { optional int32 nested_ext = 100; } }
+        message Holder { optional int32 plain = 1; extend Foo { optional int32 nested_ext = 100; } }
     )");
     // file-level extend: declaration scope is the file package.
     CHECK(f.extends[0].fields[0].fqn == ".pkg.my_opt");
     // nested extend: declaration scope is the enclosing message.
     CHECK(f.messages[0].extends[0].fields[0].fqn == ".pkg.Holder.nested_ext");
     // regular (non-extension) fields have no FQN.
-    CHECK(f.messages[0].fields.empty());
+    REQUIRE(f.messages[0].fields.size() == 1);
+    CHECK(f.messages[0].fields[0].fqn.empty());
 }
 
 TEST_CASE("fqn: a value in a deeply nested enum is sibling-scoped to its message") {

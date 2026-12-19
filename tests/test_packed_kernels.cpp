@@ -181,6 +181,16 @@ std::vector<std::int64_t> handoff_span() {
     return v;
 }
 
+// handoff_span with 4096 one-byte values in front: Bulk1 decodes 4096 bytes, the progress the
+// decoder needs before it classifies the remaining 2002 bytes again.
+std::vector<std::int64_t> bulk1_reclassify_span() {
+    std::vector<std::int64_t> v = fixed_width_values(1, 4096);
+    for (int i = 0; i < 400; ++i) {
+        v.push_back(varint_of_width(i % 3 == 0 ? 7 : 4, static_cast<std::uint64_t>(i)));
+    }
+    return v;
+}
+
 // A homogeneous-3-byte run interrupted by a 1- and a 2-byte value: the P0 merged-varint shape.
 std::vector<std::int64_t> merged_guard_span() {
     std::vector<std::int64_t> v;
@@ -301,7 +311,7 @@ TEST_CASE("packed-kernels: large spans with embedded wide varints", "[packed-ker
         REQUIRE(bytes.size() > 1032U);
         require_all_paths_decode(bytes, vals);
     }
-    SECTION("Bulk1 block -> wide-value re-classify transition") {
+    SECTION("one Bulk1 block, then the byte loop decodes the wide values") {
         const std::vector<std::int64_t> vals = handoff_span();
         require_all_paths_decode(encode_packed(vals), vals);
     }
@@ -330,6 +340,16 @@ TEST_CASE("packed-kernels: Struct 9/10-byte in-place + re-classify paths", "[pac
         const std::vector<std::int64_t> vals = reclassify_span();
         require_all_paths_decode(encode_packed(vals), vals);
     }
+    SECTION("a long Bulk1 run, then the wide values are classified again") {
+        const std::vector<std::int64_t> vals = bulk1_reclassify_span();
+        const std::vector<std::uint8_t> bytes = encode_packed(vals);
+        int width = 0;
+        REQUIRE(wire::packed_strategy(bytes.data(), bytes.size(), &width) ==
+                wire::PackedKernel::Bulk1);
+        REQUIRE(wire::packed_strategy(bytes.data() + 4096, bytes.size() - 4096, &width) ==
+                wire::PackedKernel::Swar);
+        require_all_paths_decode(bytes, vals);
+    }
 }
 
 TEST_CASE("packed-kernels: malformed input rejected on every path", "[packed-kernels]") {
@@ -356,5 +376,13 @@ TEST_CASE("packed-kernels: malformed input rejected on every path", "[packed-ker
         bytes.push_back(0x00U);
         require_all_paths_reject(bytes, WireError::VarintOverflow,
                                  300);  // overlong starts at byte 300
+    }
+    SECTION("10-byte varint past bit 63 inside a Struct block") {
+        // struct_wide_outlier_span()'s first 10-byte value sits at bytes 99..108; a last byte of 2
+        // sets bit 64.
+        std::vector<std::uint8_t> bytes = encode_packed(struct_wide_outlier_span());
+        REQUIRE(bytes[108] == 0x01U);
+        bytes[108] = 0x02U;
+        require_all_paths_reject(bytes, WireError::VarintOverflow, 99);
     }
 }

@@ -60,6 +60,9 @@
 #include <string_view>
 #include <vector>
 
+#include <google/protobuf/io/coded_stream.h>
+#include <google/protobuf/io/zero_copy_stream_impl_lite.h>
+
 #include "bench.pb.h"                    // protoc: bench::Dataset / WideSet / BigSet
 #include "bench.rp.hpp"                  // arenagen: rp::arena::bench::Dataset / WideSet / BigSet
 #include "bench.rp.stream.hpp"           // streamgen: rp::stream::bench::Dataset
@@ -91,11 +94,19 @@ std::uint64_t bits(double d) {
 
 // ── builders (protoc serializes the bytes every decoder then parses) ──────────────────────────────
 
-// A builder's wire bytes. A failed serialize would leave every arm decoding a wrong payload, so it
-// ends the program.
+// A builder's wire bytes. Deterministic serialization writes map entries in a fixed order, so a
+// payload's bytes are the same on every run. A failed serialize would leave every arm decoding a
+// wrong payload, so it ends the program.
 std::string serialized(const google::protobuf::MessageLite& message) {
     std::string out;
-    if (!message.SerializeToString(&out)) {
+    bool ok = false;
+    {
+        google::protobuf::io::StringOutputStream stream(&out);
+        google::protobuf::io::CodedOutputStream coded(&stream);
+        coded.SetSerializationDeterministic(true);
+        ok = message.SerializeToCodedStream(&coded) && !coded.HadError();
+    }  // the streams flush into `out` when they go out of scope
+    if (!ok) {
         std::fprintf(stderr, "bench: protoc failed to serialize a payload\n");
         std::exit(1);
     }

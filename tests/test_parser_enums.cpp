@@ -80,8 +80,7 @@ TEST_CASE("enum: an INT64_MIN-magnitude value number parses without signed overf
 
 TEST_CASE("enum: parser does not enforce allow_alias or first-value-zero (parser only)") {
     // Duplicate numbers and a nonzero proto3 first value both parse; protoc validates these.
-    const EnumNode e =
-        parse_enum_ok("enum E { option allow_alias = true; A = 5; B = 5; }", SyntaxLevel::Proto3);
+    const EnumNode e = parse_enum_ok("enum E { A = 5; B = 5; }", SyntaxLevel::Proto3);
     REQUIRE(e.values.size() == 2);
     CHECK(e.values[0].number == 5);
     CHECK(e.values[0].number == e.values[1].number);

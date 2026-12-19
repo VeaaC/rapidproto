@@ -65,13 +65,11 @@ inline std::string load_payload(const char* path) {
     const auto* p = reinterpret_cast<const unsigned char*>(raw.data());
     std::size_t i = 0;
     const std::size_t n = raw.size();
-    auto varint = [&](std::uint64_t& v) {
+    auto varint = [&](std::uint64_t& v) {  // false on a truncated varint or one over 10 bytes
         v = 0;
-        int shift = 0;
-        while (i < n) {
+        for (int shift = 0; shift < 64 && i < n; shift += 7) {
             const unsigned char b = p[i++];
             v |= static_cast<std::uint64_t>(b & 0x7F) << shift;
-            shift += 7;
             if ((b & 0x80) == 0) {
                 return true;
             }
@@ -86,7 +84,7 @@ inline std::string load_payload(const char* path) {
         const unsigned wt = tag & 7U;
         if (wt == 2) {
             std::uint64_t len = 0;
-            if (!varint(len) || i + len > n) {
+            if (!varint(len) || len > n - i) {
                 break;
             }
             if ((tag >> 3) == 3) {

@@ -35,8 +35,7 @@
 #include "bench_harness.hpp"  // rpbench: the shared measurement harness (also used by the arena bench)
 #include "bench_payloads.hpp"  // the shared payload directory (RAPIDPROTO_BENCH_DIR / _DUMP_DIR)
 #include "bench_records.hpp"
-#include "bench_two_tier.hpp"  // micro-vs-large-TU decode (out-of-line-primitive penalty)
-#include "bench_varint.hpp"    // repeated-varint sweep builders (shared with the arena bench)
+#include "bench_varint.hpp"      // repeated-varint sweep builders (shared with the arena bench)
 #include "proto2.rp.stream.hpp"  // generated p2::Scalars; -Itests/streamgen_golden (pulls runtime.hpp)
 #include "rapidproto/runtime.hpp"
 
@@ -62,16 +61,9 @@ struct Arm {
 };
 
 // Encoder-side buffer builders (the decoders under test are the SUT, never these).
-void put_varint(std::string& b, std::uint64_t v) {
-    while (v >= 0x80U) {
-        b.push_back(static_cast<char>(0x80U | (v & 0x7FU)));
-        v >>= 7U;
-    }
-    b.push_back(static_cast<char>(v));
-}
-void put_tag(std::string& b, std::uint32_t field, std::uint32_t wire) {
-    put_varint(b, (static_cast<std::uint64_t>(field) << 3U) | wire);
-}
+using rpbench::put_tag;
+using rpbench::put_varint;
+using rpbench::zigzag64;
 void put_fixed32(std::string& b, std::uint32_t v) {
     for (unsigned i = 0; i < 4U; ++i) {
         b.push_back(static_cast<char>((v >> (8U * i)) & 0xFFU));
@@ -81,9 +73,6 @@ void put_fixed64(std::string& b, std::uint64_t v) {
     for (unsigned i = 0; i < 8U; ++i) {
         b.push_back(static_cast<char>((v >> (8U * i)) & 0xFFU));
     }
-}
-std::uint64_t zigzag64(std::int64_t v) {
-    return (static_cast<std::uint64_t>(v) << 1U) ^ static_cast<std::uint64_t>(v >> 63);
 }
 std::uint64_t double_bits(double d) {
     std::uint64_t b = 0;
@@ -296,8 +285,6 @@ constexpr Payload kPayloads[] = {
     {"groups", make_groups},
     {"sparse-skip", make_sparse},
     {"records", [] { return rpbench::make_records_wire(20000); }},
-    {"two-tier", [] { return rp_bench_scalars_buffer(kN); }},
-    {"two-tier-mbtag", [] { return rp_bench_mbtag_buffer(kN); }},
 };
 
 std::string make_payload(std::string_view stem) {
@@ -1583,38 +1570,6 @@ int scenario_records_sparse() {
 
 }  // namespace
 
-// The comprehensive Scalars decode compiled IN CONTEXT -- amid this large bench TU's many decoders,
-// so the compiler keeps read_varint & co. out-of-line and calls them per element. The identical
-// decode compiled ALONE (rp_bench_decode_scalars_micro, bench_stream_isolated.cpp) inlines them.
-RP_BENCH_DEFINE_SCALARS_DECODE(rp_bench_decode_scalars_ctx)
-RP_BENCH_DEFINE_MBTAG_DECODE(rp_bench_decode_mbtag_ctx)
-extern std::uint64_t rp_bench_decode_scalars_micro(rapidproto::ByteView);  // the isolated-TU twins
-extern std::uint64_t rp_bench_decode_mbtag_micro(rapidproto::ByteView);
-
-namespace {
-
-// Two-tier: the SAME generated decode, isolated (micro, primitives inlined) vs in-context (large TU,
-// primitives out-of-line). The ratio is the out-of-line-primitive penalty a real large program pays.
-int scenario_two_tier() {
-    int bad = 0;
-    const std::string buf = load_payload("two-tier");
-    const Arm arms[] = {
-        {"micro (own TU)", [](ByteView b) { return rp_bench_decode_scalars_micro(b); }},
-        {"large TU", [](ByteView b) { return rp_bench_decode_scalars_ctx(b); }},
-    };
-    bad += run("two-tier", ByteView(buf), arms);
-    // Same tiers for the multi-byte-tag path: does inlining the primitives help or hurt the tag read?
-    const std::string mbuf = load_payload("two-tier-mbtag");
-    const Arm marms[] = {
-        {"micro (own TU)", [](ByteView b) { return rp_bench_decode_mbtag_micro(b); }},
-        {"large TU", [](ByteView b) { return rp_bench_decode_mbtag_ctx(b); }},
-    };
-    bad += run("two-tier-mbtag", ByteView(mbuf), marms);
-    return bad;
-}
-
-}  // namespace
-
 int main() {
     // Generator mode: write every scenario's input into the given directory (stream/<stem>.bin, and
     // rv/<stem>.pool per sweep pool -- bench_payloads.hpp) and exit WITHOUT benching. Run it once,
@@ -1680,7 +1635,6 @@ int main() {
     bad += scenario_sparse();
     bad += scenario_records_dense();
     bad += scenario_records_sparse();
-    bad += scenario_two_tier();
     if (bad != 0) {
         // A mismatch is also carried per-arm as "ok":false in JSON mode; keep the exit code either way.
         if (!rpbench::json_mode()) {

@@ -55,9 +55,6 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     set.files.push_back(std::move(parsed).value().value);
     set.files.front().filename = "fuzz.proto";
     set.file_index.emplace(set.files.front().filename, 0);
-    auto analyzed = rapidproto::analyze(set);
-    if (analyzed.is_err()) {
-        return 0;
-    }
+    (void)rapidproto::analyze(set);
     return 0;
 }

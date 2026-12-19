@@ -83,7 +83,6 @@ inline double ns_since(Clock::time_point t) {
 
 inline bool json_mode();  // defined below; prepare_env announces the pinned core unless JSON output
 
-#if defined(__linux__)
 // A CPU's advertised max frequency in kHz, or -1 if sysfs cannot answer. Used only to rank cores.
 inline long cpu_max_freq_khz(int cpu) {
     char path[128];
@@ -99,7 +98,6 @@ inline long cpu_max_freq_khz(int cpu) {
     std::fclose(f);
     return khz;
 }
-#endif
 
 // One-time (no root): pin to a FIXED, FAST core so we neither migrate mid-measurement nor -- on a
 // hybrid P/E-core CPU -- get stuck on an efficiency core, which runs these decode benchmarks ~2x
@@ -109,7 +107,6 @@ inline long cpu_max_freq_khz(int cpu) {
 // highest advertised max frequency, ties to the lowest index. Then spin to steady-state frequency so
 // we do not measure the turbo ramp. RAPIDPROTO_BENCH_NO_PIN opts out of pinning entirely.
 inline void prepare_env() {
-#if defined(__linux__)
     if (std::getenv("RAPIDPROTO_BENCH_NO_PIN") == nullptr) {
         cpu_set_t allowed;
         CPU_ZERO(&allowed);
@@ -156,7 +153,6 @@ inline void prepare_env() {
             }
         }
     }
-#endif
     const auto t0 = Clock::now();
     volatile std::uint64_t x = 0;
     while (ns_since(t0) < 300e6) {
@@ -237,7 +233,6 @@ inline Counters metric_fds() {
         const Counters got{open_counter(PERF_COUNT_HW_CPU_CYCLES),
                            open_counter(PERF_COUNT_HW_INSTRUCTIONS),
                            extra ? open_named_event(extra) : -1};
-#if defined(__linux__)
         // sample() reads the counters only when the cycle counter works, and run() takes the
         // ratios from cycles, so losing that one costs both figures and the cycle-based ratios.
         if (got.cyc < 0) {
@@ -255,7 +250,6 @@ inline Counters metric_fds() {
                          "warning: the instruction counter is unavailable, so there are no ins/B "
                          "figures\n");
         }
-#endif
         return got;
     }();
     return c;
@@ -294,7 +288,6 @@ inline std::uint64_t call_n(const Work& f, std::size_t calls) {
 
 // One timed sample of `calls` calls.
 inline Cost sample(Counters cnt, const Work& f, std::uint64_t& out, std::size_t calls) {
-#if defined(__linux__)
     if (cnt.cyc >= 0) {
         ioctl(cnt.cyc, PERF_EVENT_IOC_RESET, 0);
         ioctl(cnt.instr, PERF_EVENT_IOC_RESET, 0);  // ioctl on -1 is a harmless no-op (EBADF)
@@ -323,8 +316,6 @@ inline Cost sample(Counters cnt, const Work& f, std::uint64_t& out, std::size_t 
         }
         return {ns, static_cast<double>(c), static_cast<double>(ins), static_cast<double>(xt)};
     }
-#endif
-    (void)cnt;
     const auto t0 = Clock::now();
     out = call_n(f, calls);
     return {ns_since(t0), -1.0, -1.0, -1.0};

@@ -296,7 +296,7 @@ TEST_CASE("arena-decode: raw-byte fast path matches the general path across the 
 // over-long tag runs the same reader as the fast peek arm. over2() re-encodes a <=15 field's tag (a
 // single byte < 128) as a 2-byte non-minimal varint: continuation bit set on byte 0, zero high byte.
 // Each block decodes the same field two ways (over-long vs canonical tag) and asserts value parity.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): one independent parity block per kind
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one independent block per kind
 TEST_CASE("arena-decode: non-minimal tags decode identically across fast field kinds",
           "[arena-decode]") {
     const auto tag = [](std::uint32_t f, std::uint32_t w) {
@@ -436,6 +436,110 @@ TEST_CASE("arena-decode: non-minimal tags decode identically across fast field k
         REQUIRE(m->unpacked().size() == 2);
         CHECK(m->unpacked()[0] == 8);
         CHECK(m->unpacked()[1] == 9);
+    }
+
+    // The kinds below are checked against the value they carry. `over` appends field `f`'s tag
+    // (wire type `w`), over-long, then `value`.
+    const auto over = [&](std::string& b, std::uint32_t f, std::uint32_t w,
+                          std::string_view value) {
+        over2(b, f, w);
+        b += value;
+    };
+    Arena arena;
+
+    // fixed32 f32 (field 7, wire I32).
+    {
+        std::string value;
+        put_le(value, 0x01020304U, 4);
+        std::string buf;
+        req(buf);
+        over(buf, 7, 5, value);
+        const p2::Scalars* m = p2::Scalars::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        CHECK(m->f32() == 0x01020304U);
+    }
+
+    // singular sub-message self (p3 field 5), stored by pointer.
+    {
+        std::string value;
+        put_varint(value, 2);  // length
+        put_tag(value, 1, 0);  // implicit_i = 99
+        put_varint(value, 99);
+        std::string buf;
+        over(buf, 5, 2, value);
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->self() != nullptr);
+        CHECK(m->self()->implicit_i() == 99);
+    }
+
+    // singular sub-message d (main.Main field 1), stored inline.
+    {
+        std::string value;
+        put_varint(value, 2);  // length
+        put_tag(value, 1, 0);  // v = 42
+        put_varint(value, 42);
+        std::string buf;
+        over(buf, 1, 2, value);
+        const main::Main* m = main::Main::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->d() != nullptr);
+        CHECK(m->d()->v() == 42);
+    }
+
+    // oneof members: the scalar a (p3 field 10) and the sub-message cn (p2.Container field 4).
+    {
+        std::string value;
+        put_varint(value, 7);
+        std::string buf;
+        over(buf, 10, 0, value);
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        std::int32_t a = 0;
+        m->pick([&](p3::Msg::Pick::a, std::int32_t v) { a = v; },
+                [](auto, auto) { FAIL("unexpected oneof member"); });
+        CHECK(a == 7);
+    }
+    {
+        std::string value;
+        put_varint(value, 2);  // length
+        put_tag(value, 1, 0);  // x = 7
+        put_varint(value, 7);
+        std::string buf;
+        over(buf, 4, 2, value);
+        const p2::Container* c = p2::Container::decode(ByteView(buf), arena);
+        REQUIRE(c != nullptr);
+        std::optional<std::int32_t> x;
+        c->choice([&](p2::Container::Choice::cn, const p2::Container::Nested& n) { x = n.x(); },
+                  [](auto, auto) { FAIL("unexpected oneof member"); });
+        CHECK(x == std::optional<std::int32_t>(7));
+    }
+
+    // repeated sub-message items (p2.Container field 5): an over-long and a canonical element tag.
+    {
+        std::string buf;
+        over(buf, 5, 2, std::string_view("\x02\x08\x01", 3));  // Nested { x = 1 }
+        put_len(buf, 5, std::string_view("\x08\x02", 2));      // Nested { x = 2 }
+        const p2::Container* c = p2::Container::decode(ByteView(buf), arena);
+        REQUIRE(c != nullptr);
+        REQUIRE(c->items().size() == 2);
+        CHECK(c->items()[0].x() == std::optional<std::int32_t>(1));
+        CHECK(c->items()[1].x() == std::optional<std::int32_t>(2));
+    }
+
+    // repeated packed fixed32 codes (p3 field 13, wire LEN packed): the fixed-width fill.
+    {
+        std::string value;
+        put_varint(value, 8);  // length
+        put_le(value, 10, 4);
+        put_le(value, 20, 4);
+        std::string buf;
+        over(buf, 13, 2, value);
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->codes().size() == 2);
+        CHECK(m->codes()[0] == 10);
+        CHECK(m->codes()[1] == 20);
     }
 }
 
@@ -757,16 +861,22 @@ TEST_CASE("arena-decode: group framing -- terminator recognition and errors", "[
         CHECK(err.offset == 3);
     }
 
-    // A wire error inside a group body caught by the extent scan reports an absolute offset:
-    // the truncated tag sits at buffer offset 3.
+    // A wire error inside a group body caught by the extent scan reports its offset from the start
+    // of the message that holds the group, here a sub-message: 3, not the buffer offset 7.
     {
+        std::string sub;
+        put_tag(sub, 1, 0);  // zz = 1
+        put_varint(sub, 2);
+        put_tag(sub, 8, 3);              // SGROUP(8) at offset 2
+        sub += static_cast<char>(0x98);  // a truncated tag varint (continuation bit, then end)
         std::string w;
-        put_tag(w, 5, 0);  // after = 1
-        put_varint(w, 1);
-        put_tag(w, 2, 3);              // SGROUP(2) at offset 2
-        w += static_cast<char>(0x98);  // a truncated tag varint (continuation bit, then end)
+        put_tag(w, 1, 0);  // zz = 1
+        put_varint(w, 2);
+        put_tag(w, 6, 2);  // nested, its body at buffer offset 4
+        put_varint(w, sub.size());
+        w += sub;
         ArenaDecodeError err{};
-        CHECK(p2::OneofGroup::decode(ByteView(w), arena, &err) == nullptr);
+        CHECK(::rp::arena::wire::AllWire::decode(ByteView(w), arena, &err) == nullptr);
         CHECK(err.code == ArenaDecodeError::Code::Wire);
         CHECK(err.offset == 3);
     }

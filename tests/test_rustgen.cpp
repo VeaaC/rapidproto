@@ -16,6 +16,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include "arena_modes_profile.hpp"
 #include "parse_helpers.hpp"
 #include "rapidproto/arenagen/layout.hpp"  // plan_layouts / LayoutOptions / LayoutSet
 #include "rapidproto/arenagen/modes.hpp"   // FieldModesSpec / FieldMode / resolve_field_modes
@@ -306,15 +307,6 @@ arenagen::FieldModesSpec modes_golden_spec() {
 // decoder a compiled raw-group round-trip (tests/decode.rs), the one group-decode path no plain golden
 // reaches, matching C++ `test_arena_decode` "raw fields hold their exact payloads".
 constexpr std::string_view kArenaModesLeanGoldenStem = "arena_modes_lean";
-arenagen::FieldModesSpec arena_modes_golden_spec() {
-    arenagen::FieldModesSpec spec;
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.debug", {}});
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.extra", {}});
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.old_ids", {}});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "fm.Blob", {}});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "fm.Holder.grp", {}});
-    return spec;
-}
 
 // Unknown-tracked goldens: `has_unknown_fields()` is only emitted under an `--unknown-present`
 // profile, so these carry the one Rust decode round-trip for (a) an inlined sub-message's OWN
@@ -1181,9 +1173,9 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
     stems.emplace_back(kModesGoldenStem);
     // A second modes golden: the proto2 arena_modes schema (raw group + raw/drop fields), mirroring
     // the C++ arena_modes profile, so the Rust raw-group decode path has a compiled round-trip.
-    check_golden(std::string(kArenaModesLeanGoldenStem),
-                 gen_corpus_modes("arena_modes.proto", arena_modes_golden_spec(),
-                                  kArenaModesLeanGoldenStem));
+    check_golden(
+        std::string(kArenaModesLeanGoldenStem),
+        gen_corpus_modes("arena_modes.proto", test::arena_modes_spec(), kArenaModesLeanGoldenStem));
     stems.emplace_back(kArenaModesLeanGoldenStem);
     // Unknown-tracked goldens for the two MessageSet / inlined-wrapper unknown-mask decode round-trips.
     check_golden(std::string(kArenaUnknownTrackedGoldenStem),

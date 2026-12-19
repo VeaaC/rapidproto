@@ -42,9 +42,8 @@ constexpr const char* kSourceProbes[] = {
 std::optional<std::filesystem::path> find_corpus_dir() {
     // Relative to the plausible CWDs the test binary is launched from.
     const std::filesystem::path candidates[] = {
-        "build/corpus",        // CWD = repo root (how check.sh runs the binary)
-        "../corpus",           // CWD = build/<preset>
-        "../../build/corpus",  // CWD = build/<preset> (alternate layout)
+        "build/corpus",  // CWD = repo root (how check.sh runs the binary)
+        "../corpus",     // CWD = build/<preset>
     };
     for (const auto& candidate : candidates) {
         if (std::filesystem::is_directory(candidate)) {

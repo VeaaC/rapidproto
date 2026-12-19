@@ -9,6 +9,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -360,10 +361,14 @@ TEST_CASE("arenagen: a long sibling dependency chain is emitted in dependency or
 
     const std::string header = generate(dir.root(), "chain.proto");
     // Dependencies force definition order M1 < M2 < ... despite the reversed declaration order
-    // ("class Mx {" is exact: the trailing " {" keeps M1 from matching M19 etc.; a missing class
-    // fails loudly because npos < npos is false).
+    // ("class Mx {" is exact: the trailing " {" keeps M1 from matching M19 etc.).
+    std::size_t previous = header.find("class M1 {");
+    REQUIRE(previous != std::string::npos);
     for (int i = 2; i <= kChainLen; ++i) {
-        CHECK(header.find("class M" + std::to_string(i - 1) + " {") <
-              header.find("class M" + std::to_string(i) + " {"));
+        const std::size_t at = header.find("class M" + std::to_string(i) + " {");
+        INFO("class M" << i);
+        REQUIRE(at != std::string::npos);
+        CHECK(previous < at);
+        previous = at;
     }
 }

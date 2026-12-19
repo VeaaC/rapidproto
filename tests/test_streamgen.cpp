@@ -57,6 +57,10 @@
 #include "streamgen_golden/weakdep.rp.stream.hpp"  // weak-import decode target (also via weakmain)
 #include "streamgen_golden/google/protobuf/timestamp.rp.stream.hpp"  // WKT decode target (also via usewkt)
 #include "streamgen_golden/google/protobuf/duration.rp.stream.hpp"  // WKT decode target (also via usewkt)
+#include "streamgen_golden/deep.rp.stream.hpp"                      // decode target (also via xpkg)
+#include "streamgen_golden/gluenames_sub.rp.stream.hpp"    // decode target (also via gluenames)
+#include "streamgen_golden/collide_option.rp.stream.hpp"   // decode target (also via collide)
+#include "streamgen_golden/collide_visitor.rp.stream.hpp"  // decode target (also via collide)
 
 using namespace rapidproto;  // NOLINT(google-build-using-namespace): test convenience
 
@@ -373,8 +377,6 @@ TEST_CASE("streamgen: packed fixed-width repeated fields decode per element", "[
 // An editions DELIMITED message field (ed23.M.delim) uses GROUP wire format (SGROUP/EGROUP), not
 // length-prefix: the wire form is taken from message_encoding, not is_group. The length-prefixed
 // `child` and the delimited `delim` both decode their inner field.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): builds a LEN and a group
-// sub-message
 TEST_CASE("streamgen: editions DELIMITED field decodes via group wire format", "[streamgen]") {
     std::string buf;
     put_tag(buf, 3, 2);  // child: LEN { implicit_scalar(1) = 42 }
@@ -595,8 +597,9 @@ TEST_CASE("streamgen: an extension field surfaces as an unknown field", "[stream
 
 // Backstop the well-known-type and cross-file goldens with a RUNTIME decode (they were compiled but
 // never decoded): the WKT Timestamp/Duration, the cross-file main.Main -> dep/pub/fwd recursion,
-// and the weak-import weakmain.WMain -> weakdep.WDep -- covering every never-run golden.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): three independent decode groups
+// the weak-import weakmain.WMain -> weakdep.WDep, and a message from each golden no other test
+// decodes.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): independent decode groups
 TEST_CASE("streamgen: well-known-type and cross-file decoders run", "[streamgen]") {
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): field number vs inner value, distinct
     const auto sub_i32 = [](std::string& b, std::uint32_t field, std::int32_t inner) {
@@ -670,6 +673,190 @@ TEST_CASE("streamgen: well-known-type and cross-file decoders run", "[streamgen]
             });
         CHECK(s.ok());
         CHECK(v == 5);
+    }
+
+    // One message from each golden that no other test decodes.
+    const auto put_len = [](std::string& b, std::uint32_t field, const std::string& payload) {
+        put_tag(b, field, 2);
+        put_varint(b, payload.size());
+        b += payload;
+    };
+    namespace deep = rp::stream::com::example::deep;
+    SECTION("xref: the A <-> B cycle") {
+        std::string inner;  // xr.A { id = 3 }
+        put_tag(inner, 2, 0);
+        put_varint(inner, 3);
+        std::string b;  // xr.B { a = inner }
+        put_len(b, 1, inner);
+        std::string buf;  // xr.A { b = b, id = 2 }
+        put_len(buf, 1, b);
+        put_tag(buf, 2, 0);
+        put_varint(buf, 2);
+        std::int32_t outer_id = 0;
+        std::int32_t inner_id = 0;
+        const DecodeStatus s = rp::stream::xr::A{ByteView(buf)}.decode(
+            [&](rp::stream::xr::A::b, rp::stream::xr::B bv) -> DecodeStatus {
+                return bv.decode([&](rp::stream::xr::B::a, rp::stream::xr::A av) -> DecodeStatus {
+                    return av.decode([&](rp::stream::xr::A::id, std::int32_t v) { inner_id = v; });
+                });
+            },
+            [&](rp::stream::xr::A::id, std::int32_t v) { outer_id = v; });
+        CHECK(s.ok());
+        CHECK(outer_id == 2);
+        CHECK(inner_id == 3);
+    }
+    SECTION("xref_prefixed: pfx::stream::xr::A") {
+        std::string buf;  // xr.A { id = 9 }
+        put_tag(buf, 2, 0);
+        put_varint(buf, 9);
+        std::int32_t id = 0;
+        const DecodeStatus s = pfx::stream::xr::A{ByteView(buf)}.decode(
+            [&](pfx::stream::xr::A::id, std::int32_t v) { id = v; });
+        CHECK(s.ok());
+        CHECK(id == 9);
+    }
+    SECTION("editions2024: M") {
+        std::string packed;
+        put_varint(packed, 2);
+        put_varint(packed, 3);
+        std::string buf;  // ed24.M { a = 1, b = [2, 3] }, b packed
+        put_tag(buf, 1, 0);
+        put_varint(buf, 1);
+        put_len(buf, 2, packed);
+        std::int32_t a = 0;
+        std::vector<std::int32_t> b;
+        const DecodeStatus s = rp::stream::ed24::M{ByteView(buf)}.decode(
+            [&](rp::stream::ed24::M::a, std::int32_t v) { a = v; },
+            [&](rp::stream::ed24::M::b, std::int32_t v) { b.push_back(v); });
+        CHECK(s.ok());
+        CHECK(a == 1);
+        CHECK(b == std::vector<std::int32_t>{2, 3});
+    }
+    SECTION("deep: a dotted package") {
+        std::string buf;  // Outer { inner { x = 4 }, mode = 1 }
+        sub_i32(buf, 1, 4);
+        put_tag(buf, 3, 0);
+        put_varint(buf, 1);
+        std::int32_t x = 0;
+        int mode = -1;
+        const DecodeStatus s = deep::Outer{ByteView(buf)}.decode(
+            [&](deep::Outer::inner, deep::Outer::Inner in) -> DecodeStatus {
+                return in.decode([&](deep::Outer::Inner::x, std::int32_t v) { x = v; });
+            },
+            [&](deep::Outer::mode, deep::Mode v) { mode = static_cast<int>(v); });
+        CHECK(s.ok());
+        CHECK(x == 4);
+        CHECK(mode == 1);
+    }
+    SECTION("xpkg: a reference into a dotted package") {
+        std::string outer;  // Outer { inner { x = 6 } }
+        sub_i32(outer, 1, 6);
+        std::string buf;  // other.Ref { target = outer }
+        put_len(buf, 1, outer);
+        std::int32_t x = 0;
+        const DecodeStatus s = rp::stream::other::Ref{ByteView(buf)}.decode(
+            [&](rp::stream::other::Ref::target, deep::Outer o) -> DecodeStatus {
+                return o.decode([&](deep::Outer::inner, deep::Outer::Inner in) -> DecodeStatus {
+                    return in.decode([&](deep::Outer::Inner::x, std::int32_t v) { x = v; });
+                });
+            });
+        CHECK(s.ok());
+        CHECK(x == 6);
+    }
+    SECTION("nopkg: no package") {
+        std::string buf;  // Root { sub { y = 5 } }
+        sub_i32(buf, 1, 5);
+        std::int32_t y = 0;
+        const DecodeStatus s = rp::stream::Root{ByteView(buf)}.decode(
+            [&](rp::stream::Root::sub, rp::stream::Root::Sub sub) -> DecodeStatus {
+                return sub.decode([&](rp::stream::Root::Sub::y, std::int32_t v) { y = v; });
+            });
+        CHECK(s.ok());
+        CHECK(y == 5);
+    }
+    SECTION("stdpkg: package std") {
+        std::string buf;  // std.Types { n = 7, s = "hi" }
+        put_tag(buf, 1, 0);
+        put_varint(buf, 7);
+        put_len(buf, 2, "hi");
+        std::int32_t n = 0;
+        std::string str;
+        const DecodeStatus s = rp::stream::std_::Types{ByteView(buf)}.decode(
+            [&](rp::stream::std_::Types::n, std::int32_t v) { n = v; },
+            [&](rp::stream::std_::Types::s, std::string_view v) { str = std::string(v); });
+        CHECK(s.ok());
+        CHECK(n == 7);
+        CHECK(str == "hi");
+    }
+    SECTION("rppkg: package rapidproto") {
+        std::string buf;  // rapidproto.wire { x = 8 }
+        put_tag(buf, 1, 0);
+        put_varint(buf, 8);
+        std::int32_t x = 0;
+        const DecodeStatus s = rp::stream::rapidproto::wire{ByteView(buf)}.decode(
+            [&](rp::stream::rapidproto::wire::x, std::int32_t v) { x = v; });
+        CHECK(s.ok());
+        CHECK(x == 8);
+    }
+    SECTION("gluenames and gluenames_sub: Holder -> rp_rt.Sub -> rp_rt.rp_rt") {
+        std::string sub;  // gluenames.rp_rt.Sub { inner { v = 9 } }
+        sub_i32(sub, 1, 9);
+        std::string buf;  // gluenames.Holder { sub = sub }
+        put_len(buf, 2, sub);
+        namespace gn = rp::stream::gluenames;
+        std::int32_t v = 0;
+        const DecodeStatus s = gn::Holder{ByteView(buf)}.decode(
+            [&](gn::Holder::sub, gn::rp_rt_::Sub sv) -> DecodeStatus {
+                return sv.decode([&](gn::rp_rt_::Sub::inner, gn::rp_rt_::rp_rt_ r) -> DecodeStatus {
+                    return r.decode([&](gn::rp_rt_::rp_rt_::v, std::int32_t x) { v = x; });
+                });
+            });
+        CHECK(s.ok());
+        CHECK(v == 9);
+    }
+    SECTION("collide, collide_option and collide_visitor: Holder") {
+        std::string buf;  // collide.Holder { Some = 1, opt { v = 2 }, sub { v = 3 } }
+        put_tag(buf, 1, 0);
+        put_varint(buf, 1);
+        sub_i32(buf, 21, 2);
+        sub_i32(buf, 22, 3);
+        namespace cl = rp::stream::collide;
+        std::int32_t some = 0;
+        std::int32_t opt = 0;
+        std::int32_t sub = 0;
+        const DecodeStatus s = cl::Holder{ByteView(buf)}.decode(
+            [&](cl::Holder::Some, std::int32_t v) { some = v; },
+            [&](cl::Holder::opt, cl::Option::Opt o) -> DecodeStatus {
+                return o.decode([&](cl::Option::Opt::v, std::int32_t v) { opt = v; });
+            },
+            [&](cl::Holder::sub, cl::NodeVisitor::X xv) -> DecodeStatus {
+                return xv.decode([&](cl::NodeVisitor::X::v, std::int32_t v) { sub = v; });
+            });
+        CHECK(s.ok());
+        CHECK(some == 1);
+        CHECK(opt == 2);
+        CHECK(sub == 3);
+    }
+    SECTION("usewkt: Event") {
+        std::string buf;  // uw.Event { at { seconds = 5 }, took { seconds = 6 } }
+        sub_i32(buf, 1, 5);
+        sub_i32(buf, 2, 6);
+        std::int64_t at = 0;
+        std::int64_t took = 0;
+        const DecodeStatus s = rp::stream::uw::Event{ByteView(buf)}.decode(
+            [&](rp::stream::uw::Event::at,
+                rp::stream::google::protobuf::Timestamp t) -> DecodeStatus {
+                return t.decode([&](rp::stream::google::protobuf::Timestamp::seconds,
+                                    std::int64_t v) { at = v; });
+            },
+            [&](rp::stream::uw::Event::took,
+                rp::stream::google::protobuf::Duration d) -> DecodeStatus {
+                return d.decode([&](rp::stream::google::protobuf::Duration::seconds,
+                                    std::int64_t v) { took = v; });
+            });
+        CHECK(s.ok());
+        CHECK(at == 5);
+        CHECK(took == 6);
     }
 }
 
@@ -931,32 +1118,6 @@ TEST_CASE("streamgen: colliding identifiers are de-duplicated and types bind abs
     SUCCEED("dedup + absolute-binding bindings compiled");
 }
 
-// A field whose type comes from an imported .proto resolves because the generated header
-// #includes the import's header. `main` pulls dep + forward; forward re-exports pub (public
-// import). Reaching this body means the whole include chain compiled with the right cross-file
-// bindings.
-TEST_CASE("streamgen: cross-file type references resolve through emitted includes", "[streamgen]") {
-    // dep/fwd/pub are reached transitively via main.rp.stream.hpp's emitted includes -- that chain
-    // is exactly what this test exercises, so the indirect references are intentional.
-    // NOLINTBEGIN(misc-include-cleaner)
-    static_assert(std::is_same_v<rp::stream::main::Main::d::Value,
-                                 ::rp::stream::dep::Dep>);  // standard import
-    static_assert(std::is_same_v<rp::stream::main::Main::e::Value,
-                                 ::rp::stream::dep::DepEnum>);  // imported enum
-    static_assert(
-        std::is_same_v<rp::stream::main::Main::f::Value, ::rp::stream::fwd::Fwd>);  // forward.proto
-    static_assert(std::is_same_v<rp::stream::main::Main::p::Value,
-                                 ::rp::stream::pub::Pub>);  // public re-export
-    static_assert(std::is_same_v<rp::stream::wm::WMain::d::Value,
-                                 ::rp::stream::wd::WDep>);  // weak import, type still usable
-    static_assert(std::is_same_v<rp::stream::uw::Event::at::Value,
-                                 ::rp::stream::google::protobuf::Timestamp>);  // WKT
-    static_assert(std::is_same_v<rp::stream::uw::Event::took::Value,
-                                 ::rp::stream::google::protobuf::Duration>);
-    // NOLINTEND(misc-include-cleaner)
-    SUCCEED("cross-file include chain compiled");
-}
-
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one callback per scalar field
 TEST_CASE("streamgen: a generated decoder decodes a wire fixture", "[streamgen]") {
     const std::string bin = read_file(std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/scalars.bin");
@@ -1199,6 +1360,40 @@ TEST_CASE("streamgen: non-minimal tags decode identically across fast field kind
         CHECK(xs[0] == 7);
         CHECK(xs[1] == 8);
     }
+
+    // fixed32 f32 and fixed64 f64 (Scalars fields 7 and 8, wire I32 and I64).
+    {
+        std::string buf;
+        over2(buf, 7, 5);
+        put_le(buf, 0x01020304U, 4);
+        over2(buf, 8, 1);
+        put_le(buf, 0x0102030405060708ULL, 8);
+        std::uint32_t f32 = 0;
+        std::uint64_t f64 = 0;
+        const DecodeStatus s = rp::stream::p2::Scalars{ByteView(buf)}.decode(
+            [&](rp::stream::p2::Scalars::f32, std::uint32_t v) { f32 = v; },
+            [&](rp::stream::p2::Scalars::f64, std::uint64_t v) { f64 = v; });
+        CHECK(s.ok());
+        CHECK(f32 == 0x01020304U);
+        CHECK(f64 == 0x0102030405060708ULL);
+    }
+
+    // repeated packable nums (p3 field 6): an over-long element tag (Varint) and an over-long
+    // packed run (LEN).
+    {
+        std::string buf;
+        over2(buf, 6, 0);
+        put_varint(buf, 4);
+        over2(buf, 6, 2);
+        put_varint(buf, 2);  // length
+        put_varint(buf, 5);
+        put_varint(buf, 6);
+        std::vector<std::int32_t> nums;
+        const DecodeStatus s = rp::stream::p3::Msg{ByteView(buf)}.decode(
+            [&](rp::stream::p3::Msg::nums, std::int32_t v) { nums.push_back(v); });
+        CHECK(s.ok());
+        CHECK(nums == std::vector<std::int32_t>{4, 5, 6});
+    }
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one callback per field
@@ -1355,10 +1550,15 @@ TEST_CASE("streamgen: a long sibling dependency chain is emitted in dependency o
 
     const std::string header = generate_at(dir.path("chain.proto"), dir.root());
     // Dependencies force definition order M1 < M2 < ... despite the reversed declaration order
-    // ("struct Mx {" is exact; a missing struct fails loudly because npos < npos is false).
+    // ("struct Mx {" is exact).
+    std::size_t previous = header.find("struct M1 {");
+    REQUIRE(previous != std::string::npos);
     for (int i = 2; i <= kChainLen; ++i) {
-        CHECK(header.find("struct M" + std::to_string(i - 1) + " {") <
-              header.find("struct M" + std::to_string(i) + " {"));
+        const std::size_t at = header.find("struct M" + std::to_string(i) + " {");
+        INFO("struct M" << i);
+        REQUIRE(at != std::string::npos);
+        CHECK(previous < at);
+        previous = at;
     }
 }
 

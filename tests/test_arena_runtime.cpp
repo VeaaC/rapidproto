@@ -77,6 +77,16 @@ TEST_CASE("arena: allocate_array, create", "[arena]") {
         xs[i] = i * 10;
     }
     CHECK(xs[3] == 30);
+
+    struct alignas(16) Boxed {
+        explicit Boxed(int v) : value(v) {}
+        int value;
+    };
+    REQUIRE(arena.allocate(1, 1) != nullptr);  // leaves the next allocation misaligned for Boxed
+    const Boxed* const boxed = arena.create<Boxed>(42);
+    REQUIRE(boxed != nullptr);
+    CHECK(addr(boxed) % alignof(Boxed) == 0);
+    CHECK(boxed->value == 42);
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions

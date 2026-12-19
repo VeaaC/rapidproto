@@ -9,9 +9,7 @@
 //! - `wire`: a hand-written loop over `rapidproto::wire`, feature-equivalent (dispatch on field
 //!   number and wire type, validate, skip the rest; stop at the end or an error).
 //!
-//! Not ported, having no Rust counterpart: the C++ third arm, protozero, and the two `two-tier`
-//! scenarios, which time one decode compiled in a tiny translation unit against the same decode in
-//! the bench's large one (a C++ inlining effect).
+//! Not ported, having no Rust counterpart: the C++ third arm, protozero.
 
 use rapidproto::wire::{self, Tag, WireType};
 use rapidproto::ErrorKind;
