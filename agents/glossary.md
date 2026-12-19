@@ -263,7 +263,7 @@ golden is an expected output. Introduced on: [CONTRIBUTING.md](../CONTRIBUTING.m
 downloads). Say "the test schemas" for the first and "the fetched corpus" for the second. The
 fuzzers' input sets under `build/fuzz/corpus/` are "the fuzz corpus".
 
-**sweep**. Running every schema in the fetched corpus through a check, one at a time. The
+**sweep**. Running a check over every schema in the fetched corpus, each schema separately. The
 `corpus` stage's sweep, also part of `deep`, puts each through `rapidprotoc`; the parse sweep only
 parses them. The compile sample, which `deep` runs as well, compiles only 150 of them. Avoid: scan
 (reserved for the doc rot scans). Introduced on:

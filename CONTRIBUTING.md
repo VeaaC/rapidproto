@@ -144,10 +144,11 @@ exempt. clang-format doesn't rewrap comments. Keep them within 100 columns yours
 
 Write docs, comments and messages in plain words, using the terms in the
 [glossary](agents/glossary.md). Comments hold what the code can't show, such as an invariant or the
-reason for a choice, and leave the history to the commit message. Diagnostics look like a
-compiler's, `file:line:col: error: message`, with the message in lowercase, no final period and
-the offending name in single quotes. When the user has to act on one, a `note:` line below it says
-what to do. Coding agents follow the detailed guides in [agents/](agents/), which you can read too.
+reason for a choice a reader might otherwise undo, and leave the history to the commit message.
+Diagnostics look like a compiler's, `file:line:col: error: message`, or `error: message` without a
+location, with the message in lowercase, no final period and the offending name in single quotes.
+When the user has to act on one, a `note:` line below it says what to do. Coding agents follow the
+detailed guides in [agents/](agents/), which you can read too.
 
 No input bytes may crash a decoder or the runtime or lead to undefined behavior. Schemas are
 trusted, but the schema reader still has to answer a malformed one with a diagnostic, which is

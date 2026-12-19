@@ -11,9 +11,10 @@ gets the checks under [Every change to text](#every-change-to-text). A new page 
 a fact sheet, a separate fact-check and, for pages users read, a blind read. A sweep through the
 comments or messages of an area has steps of its own.
 
-For a new page, a rewrite or a sweep, you write the fact sheet and the text, run the checklists
-and fix what the checks find. Hand the fact-check, the blind read and the review to agents that
-didn't write the text.
+For a new page, a rewrite or a sweep, you write the fact sheet, run the checklists and fix what
+the checks find. For a new page or a sweep you also write the text; a rewrite goes to a writer
+agent that hasn't read the old page. Hand the fact-check, the blind read and the review to agents
+that didn't write the text.
 
 ## Every change to text
 
@@ -67,12 +68,11 @@ above.
    source comments alike. The same pull request cuts those to a link, except where that would
    cost the reader ([one home per fact](writing-guide.md#1-the-reader)).
 2. Write. The writer gets the writing guide, the glossary and the brief, which is the fact sheet
-   plus the page's reader, its goal and a target length. The writer doesn't get the old page; if
-   you write the page yourself, close the old one first. The length is a target, and the writing
-   guide says what to do about a page that runs over. A brief for someone else asks for judgment
-   (which case matters, what a failure means, who can skip a section) rather than for varied
-   sentences. If a model writer over-applies the newest rule it was given, use the model as a
-   reader instead.
+   plus the page's reader, its goal and a target length. The writer doesn't get the old page. The
+   length is a target, and the writing guide says what to do about a page that runs over. A brief
+   asks for judgment (which case matters, what a failure means, who can skip a section) rather
+   than for varied sentences. A writer that over-applies the newest rule it was given is better
+   used as a reader.
 3. Fact-check. Someone who didn't write the page compares it with the fact sheet and the code:
    every claim true, no fact lost by accident and every dropped one listed in the pull request,
    the code examples compiling, the links working. Build the C++ and Rust snippets where you can.
@@ -81,7 +81,7 @@ above.
 4. Blind read, for pages users read: the README, `docs/`, crate docs and articles. Two readers
    who haven't seen the guide get the new page and an unlabeled control, the old page or a
    well-regarded page from another project. They rate each for readability and for how
-   machine-written it reads, and flag sentences. Model readers mix up the labels, so have them
+   machine-written it reads, and flag sentences. Readers mix up the labels, so have them
    name each document they score. To choose between two lengths, put both drafts in one packet
    rather than guessing. Fix what they flag.
 5. Edits after the fact-check. Check each edited claim against the code and against the numbers
@@ -117,7 +117,8 @@ the CLI's diagnostics.
 
    It prints nothing when the files differ or a step fails, and the failing step's error shows
    above. The `g++` must be GCC itself, because Clang rejects `-fpreprocessed` and macOS installs
-   Clang as `g++`.
+   Clang as `g++`. Whitespace inside a string literal isn't compared, so check any changed string
+   in the diff yourself.
 
    No stripper for Rust ships in the repo, and g++ takes a lifetime such as `'a` for the start of
    a character literal, so a Rust file needs a tool that knows lifetimes and raw strings. In

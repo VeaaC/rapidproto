@@ -4,9 +4,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first. It applies to you as to any contr
 links lead to the architecture notes and the threat model. On writing, it gives only the few rules
 every contributor keeps; you follow the full guides in [agents/](agents/), which are written for
 you. The [writing guide](agents/writing-guide.md), the [glossary](agents/glossary.md) and
-[comments-and-messages.md](agents/comments-and-messages.md) cover the comments and commit messages
-you write as well as the docs. The [review process](agents/review-process.md) says which checks a
-change to text needs.
+[comments-and-messages.md](agents/comments-and-messages.md) apply to the comments and commit
+messages you write as well as to the docs. The [review process](agents/review-process.md) says
+which checks a change to text needs.
 
 ## One job at a time
 
