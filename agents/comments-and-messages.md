@@ -1,5 +1,8 @@
 # Comments and messages
 
+This page is written for coding agents working in this repository, and the rules a human
+contributor needs are in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
 A companion to the [writing guide](writing-guide.md) for the text that lives in code: API
 comments, the comments the generators write, internal comments, help text, diagnostics, error
 strings and build output. The guide's rules on plain words, evenness and emphasis apply here too.
@@ -68,10 +71,11 @@ What goes:
 Shape. One idea per comment, two to four lines at most for a block comment, one line where one line
 does. The first sentence is the one the reader needs. A comment above a function says what it does
 and returns; a comment inside a function says why the next few lines are the way they are. Code font
-for identifiers; plain words otherwise. The writing guide's bans on describe-then-name and
-"X, not Y" pairs apply, dash asides stay out of comments, and the rule against evenness holds here
-too: a fragment is fine (`// stderr kept apart: a grep warning is not a hit`), a long sentence is
-fine, and a list of enumerators doesn't need the same two-sentence mold on every line.
+for identifiers; plain words otherwise. Two of the writing guide's
+[molds](writing-guide.md#molds-readers-recognize), describe-then-name and "X, not Y" where nobody
+believed Y, have no place in a comment, and neither do dash asides. Vary the shape: a fragment is
+fine (`// stderr kept apart: a grep warning is not a hit`), a long sentence is fine, and a list of
+enumerators doesn't need the same two-sentence mold on every line.
 
 The [100-column limit](../CONTRIBUTING.md#making-a-change) counts characters, not bytes; a
 box-drawing character such as `─` takes three bytes and one column. When you edit part of a
@@ -85,7 +89,7 @@ moves to a better place, or is dropped on purpose and listed in the PR. A rule a
 keeps one concrete example (`a package ending in rp, such as corp`). Don't rebut an objection the
 comment never raised.
 
-Before ([`check.sh`](../check.sh)):
+Before (an older comment in [`check.sh`](../check.sh)):
 
 > The markdown docs are split across README / docs/ / architecture.md with heavy cross-linking,
 > so a renamed heading or a moved page rots silently; validate every relative link (file +
@@ -96,7 +100,8 @@ After:
 > Check every relative link and anchor in the markdown docs; a renamed heading breaks them
 > silently.
 
-Before ([`arena_runtime.hpp`](../include/rapidproto/arena_runtime.hpp), 13 lines, abridged):
+Before (an older comment in [`arena_runtime.hpp`](../include/rapidproto/arena_runtime.hpp), 13
+lines, abridged):
 
 > The SWAR-kernel packed-varint decode for a LARGE span, pulled OUT of line -- shared across
 > every `repeated <varint-type>` field of this element type ... RP_NOINLINE is the point: the

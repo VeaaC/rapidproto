@@ -142,10 +142,12 @@ The `format` stage checks all hand-written C++ against clang-format-20: everythi
 Conan test package. Only the vendored Catch2 and the generated `src/wellknown_generated.cpp` are
 exempt. clang-format doesn't rewrap comments. Keep them within 100 columns yourself.
 
-Docs, comments, help text and messages follow the [writing guide](contributing/writing-guide.md)
-and [comments-and-messages.md](contributing/comments-and-messages.md), in the terms of the
-[glossary](contributing/glossary.md). The [review process](contributing/review-process.md) says
-which checks a change to text needs.
+Write docs, comments and messages in plain words, using the terms in the
+[glossary](agents/glossary.md). Comments hold what the code can't show, such as an invariant or the
+reason for a choice, and leave the history to the commit message. Diagnostics look like a
+compiler's, `file:line:col: error: message`, with the message in lowercase, no final period and
+the offending name in single quotes. When the user has to act on one, a `note:` line below it says
+what to do. Coding agents follow the detailed guides in [agents/](agents/), which you can read too.
 
 No input bytes may crash a decoder or the runtime or lead to undefined behavior. Schemas are
 trusted, but the schema reader still has to answer a malformed one with a diagnostic, which is
@@ -180,7 +182,7 @@ they need, and [docs/benchmark-method.md](docs/benchmark-method.md) explains wha
 measure.
 
 Keep commit messages short. A pull request's description says what the change does once it's
-merged. It leaves out how the change got there and the test results, which CI shows, and it lists
+merged. It leaves out how the change got there and the test results (CI shows those). It lists
 any fact the change removes from the docs or comments. Make it about as long as the change needs;
 even a large change rarely needs more than 40 lines.
 

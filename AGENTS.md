@@ -1,20 +1,18 @@
 # Instructions for coding agents
 
-[CONTRIBUTING.md](CONTRIBUTING.md) applies to you as to any contributor: building, the gate and
-its tiers, what a new test file, header or page has to be registered in, goldens, the Rust
-crates, fuzzing and releasing. Before you change code, read Part I of
-[architecture.md](architecture.md#part-i-overview) for the terms, rules and invariants, and
-[SECURITY.md](SECURITY.md#threat-model) for the threat model. Text you write, comments and commit
-messages included, follows the [writing guide](contributing/writing-guide.md),
-[comments-and-messages.md](contributing/comments-and-messages.md) and the
-[glossary](contributing/glossary.md). [review-process.md](contributing/review-process.md) says
-which checks it needs.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. It applies to you as to any contributor, and its
+links lead to the architecture notes and the threat model. On writing, it gives only the few rules
+every contributor keeps; you follow the full guides in [agents/](agents/), which are written for
+you. The [writing guide](agents/writing-guide.md), the [glossary](agents/glossary.md) and
+[comments-and-messages.md](agents/comments-and-messages.md) cover the comments and commit messages
+you write as well as the docs. The [review process](agents/review-process.md) says which checks a
+change to text needs.
 
 ## One job at a time
 
 Run one gate, build or benchmark at a time, and time a benchmark with nothing else running. Two
-builds at once have produced false failures, such as a clang-tidy run that read a file another
-build was rewriting, and they skew each other's timings.
+builds at once have produced false failures (a clang-tidy run read a file another build was
+rewriting), and they skew each other's timings.
 
 ## Undefined behavior
 
@@ -23,10 +21,11 @@ No input may crash a decoder or lead to undefined behavior
 since release builds leave it out. Where a real check is cheap, write one.
 
 In Rust, no safe function, `#[doc(hidden)]` macro or safe trait the runtime relies on may let safe
-code cause undefined behavior. Keep each `unsafe` block small, with a `// SAFETY:` comment that says
-what it relies on, and prefer a contract the compiler checks to an `unsafe` promise.
+code cause undefined behavior. Keep each `unsafe` block small, with a
+[`// SAFETY:` comment](agents/comments-and-messages.md#comments), and prefer a contract the
+compiler checks to an `unsafe` promise.
 
-## Code
+## Dead code and compiler macros
 
 Leave no dead code. When a change makes a function, a parameter or a branch unreachable, remove
 it whole. Prefer the simplest design, and add a guard or a cutoff for a cost you fear only once a
@@ -42,7 +41,7 @@ know.
 Mutation-check every test you add or fix: break the property it pins, make sure the build picked
 up the broken code, watch the test fail, then restore the code. Prove that an edit meant to touch
 only comments did, with the comparison in step 3 of a
-[sweep](contributing/review-process.md#a-sweep-of-comments-or-messages).
+[sweep](agents/review-process.md#a-sweep-of-comments-or-messages).
 
 ## Performance claims
 
@@ -62,7 +61,7 @@ descriptions follow the rule under Making a change and carry no tool attribution
 
 Committed files, commits and pull requests don't refer to private notes, plans or session files,
 and they leave out machine specifications, as the writing guide's
-[numbers rule](contributing/writing-guide.md#2-the-prose) says.
+[numbers rule](agents/writing-guide.md#2-the-prose) says.
 
 ## When something is off
 

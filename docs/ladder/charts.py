@@ -32,7 +32,7 @@ def change(f):
 
 STEP_KEY = (f'<tspan fill="{GAIN}" font-weight="600">&#9632; gained</tspan>&#160;&#160;'
             f'<tspan fill="{LOSS}" font-weight="600">&#9632; lost</tspan>&#160;&#160;'
-            f'Changes within a benchmark&#8217;s measurement noise stay grey.')
+            f'Changes within a benchmark&#8217;s measurement noise stay gray.')
 
 
 def render(prev_idx, idx, title, key, out):
@@ -103,6 +103,6 @@ for n in range(1, len(ARTICLE)):
     render(ri - 1, ri, f"Step {n}: {t[0].upper()}{t[1:]}", STEP_KEY,
            os.path.join(HERE, f"ladder-step{n}.svg"))
 render(0, 8, "The baseline build against the finished decoder",
-       f'Grey: the baseline build. <tspan fill="{GAIN}" font-weight="600">&#9632; gained '
+       f'Gray: the baseline build. <tspan fill="{GAIN}" font-weight="600">&#9632; gained '
        f'over all eight builds</tspan>', os.path.join(HERE, "ladder-total.svg"))
 print("wrote ladder-step0..7.svg, ladder-total.svg")

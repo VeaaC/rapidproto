@@ -107,10 +107,10 @@ figures. Every chart shows the same benchmarks, whole messages first:
 ![Bar chart of the baseline build: the arena decoder's throughput as a multiple of protoc's on each benchmark, from 2.4 on Dataset down to 0.56 on packed double(fixed).](ladder/ladder-step0.svg)
 
 Each bar is one of those figures, and the dashed line marks protoc. In the step charts, the part of
-a bar that a step changed is blue for a gain, orange for a loss and grey when the change is within
+a bar that a step changed is blue for a gain, orange for a loss and gray when the change is within
 that benchmark's noise. We take the noise to be how far protoc's own throughput on the same input
 drifted across the builds, or 3% where that's less. For `scalar records` it's about 20%, which
-keeps its gains of 18% and 16% at steps 4 and 6 grey.
+keeps its gains of 18% and 16% at steps 4 and 6 gray.
 
 ## Borrowed strings
 
@@ -124,7 +124,7 @@ pointer and length, with an accessor that returns a `std::string_view`.
 
 `Dataset` decoded 42% faster and used 1.03 MB of arena memory instead of 1.23 MB.
 
-![Bar chart of step 1, borrowed strings: Dataset gains 42% and reaches 3.5 times protoc's throughput; the other bars stay grey.](ladder/ladder-step1.svg)
+![Bar chart of step 1, borrowed strings: Dataset gains 42% and reaches 3.5 times protoc's throughput; the other bars stay gray.](ladder/ladder-step1.svg)
 
 The cost is a rule about lifetimes. Since the message points into the input, the input has to
 [stay alive](arena.md#the-arena) for as long as you read the message. When that's awkward,
@@ -222,7 +222,7 @@ if ((*p & 0x80) == 0) {
 
 The fused read made `Dataset` 11% faster and `google_message1` 10%.
 
-![Bar chart of step 4, fused tag reads: Dataset gains 11% and google_message1 10%; the other bars stay grey.](ladder/ladder-step4.svg)
+![Bar chart of step 4, fused tag reads: Dataset gains 11% and google_message1 10%; the other bars stay gray.](ladder/ladder-step4.svg)
 
 ## SWAR varint kernels
 
@@ -289,7 +289,7 @@ work around that jump, since matching the raw byte takes the place of splitting 
 checking the wire type. `Dataset` decoded 23% faster, with 9% fewer instructions per byte and more
 of them done per cycle.
 
-![Bar chart of step 6, the one-byte peek hub: Dataset gains 23% and reaches 5.8 times protoc's throughput; the other bars stay grey.](ladder/ladder-step6.svg)
+![Bar chart of step 6, the one-byte peek hub: Dataset gains 23% and reaches 5.8 times protoc's throughput; the other bars stay gray.](ladder/ladder-step6.svg)
 
 Fields numbered 16 and up take the general path as before, since their two-byte tags never match a
 case.

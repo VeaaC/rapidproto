@@ -3,7 +3,7 @@
 <style>.t{font-size:15px;font-weight:600;fill:#0b0b0b}.a{font-size:11px;fill:#52514e}.v,.c{font-size:11px;paint-order:stroke;stroke:#fcfcfb;stroke-width:4px}.v{fill:#0b0b0b}.c{font-weight:600}</style>
 <text x="46" y="24" class="t">Step 6: The one-byte peek hub</text>
 <text x="46" y="42" class="a">Arena decoder throughput as a multiple of protoc&#8217;s on the same input.</text>
-<text x="46" y="57" class="a"><tspan fill="#2a78d6" font-weight="600">&#9632; gained</tspan>&#160;&#160;<tspan fill="#eb6834" font-weight="600">&#9632; lost</tspan>&#160;&#160;Changes within a benchmark&#8217;s measurement noise stay grey.</text>
+<text x="46" y="57" class="a"><tspan fill="#2a78d6" font-weight="600">&#9632; gained</tspan>&#160;&#160;<tspan fill="#eb6834" font-weight="600">&#9632; lost</tspan>&#160;&#160;Changes within a benchmark&#8217;s measurement noise stay gray.</text>
 <line x1="46" y1="256.1" x2="744" y2="256.1" stroke="#52514e" stroke-width="1" stroke-dasharray="5 4"/>
 <text x="40" y="259.6" class="a" text-anchor="end">1&#215;</text>
 <line x1="46" y1="226.1" x2="744" y2="226.1" stroke="#e7e6e3" stroke-width="1"/>

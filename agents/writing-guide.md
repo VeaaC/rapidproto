@@ -1,5 +1,8 @@
 # RapidProto writing guide
 
+This guide is written for coding agents working in this repository; human contributors find what
+they need in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
 You're writing for a developer who opened this page for the first time. Write the way a good
 engineer explains something to a colleague at the next desk: in order, in plain words, with the
 code in front of you.
@@ -37,9 +40,9 @@ because it is a compatibility check" defends a decision nobody questioned.
 Leave out what every tool does. A reader already assumes that an unknown flag is an error and that
 a missing file fails the run. Spend the words on what RapidProto does that they couldn't guess.
 
-Give the main case the room. A page that covers every edge case reads as generated, and the case
-most readers came for gets lost among the others. Cover what this reader needs, and leave the rest
-to the reference page, with a link.
+Give the main case room. A page that covers every edge case reads as generated, and the case most
+readers came for gets lost among the others. Cover what this reader needs, and leave the rest to
+the reference page, with a link.
 
 Each fact has one home. State it in full on one page and link from the others. The glossary and
 the [fact sheet](review-process.md#a-new-page-or-a-rewrite) give you meaning, not sentences: two
@@ -93,7 +96,7 @@ a new sentence is not, and neither are two parentheticals in one sentence.
 Plain verbs and plain words. Decode, skip, fail, return, read, keep. Not materialize, leverage,
 suit. Don't give the mechanism intentions ("the length says a lot"). Don't grade your own work:
 realistic, careful, honest, simply, exactly, deliberately, by design. If a claim needs weight,
-give the number. Spelling is American throughout the repo: behavior, summarize, analyze.
+give the number. Use American spelling: behavior, summarize, analyze.
 
 Don't turn a fact into a tagline. "Copies nothing it can borrow", "Decoding is all it does, and
 it does it quickly" and "The numbers compare designs as much as code" are facts made into slogans,
@@ -105,8 +108,9 @@ evidence or the limit in the sentence: "fails with an error on malformed input; 
 fuzzed under ASan".
 
 No emphasis in body text. No bold run-in labels, no bold on the halves of a contrast, no italics
-to stress a word. If something must stand out, give it its own sentence or heading. Code font is
-for identifiers, flags, file names and literal values only.
+to stress a word. If something must stand out, give it its own sentence or heading. The one
+exception is a glossary, whose entries open on their term in bold so a reader can find them. Code
+font is for identifiers, flags, file names and literal values only.
 
 Before:
 
@@ -261,11 +265,14 @@ Read the page once as its reader. Then:
 6. Code before explanation, output shown, failure handled in the example?
 7. Any bold or italic in body text? Any sentence with two qualifications?
 8. Any grading adjective? Cut it or give the number.
-9. Each number next to its baseline, losses as "N% slower", each benchmark named?
+9. Each number next to its baseline, losses as "N% slower", each benchmark named? Any machine
+   specification?
 10. Every page, file and type a link? Any fact owned by another page? Link instead.
-11. Did a restatement change a fact's subject? Check against the code or brief.
-12. Over the length target? Fine if every sentence earns its place. Otherwise move detail to the
+11. Anything every tool does, or an edge case this reader didn't come for? Cut it or link the
+    reference.
+12. Did a restatement change a fact's subject? Check against the code or brief.
+13. Over the length target? Fine if every sentence earns its place. Otherwise move detail to the
     page that owns it, or cut facts. Never shorten sentences to fit.
-13. Rustdoc: nothing about plans, C++ or internal reasons.
-14. Is any fact, or any link, given twice on the page? Say it once, where the reader first needs
+14. Rustdoc: nothing about plans, C++ or internal reasons.
+15. Is any fact, or any link, given twice on the page? Say it once, where the reader first needs
     it.
