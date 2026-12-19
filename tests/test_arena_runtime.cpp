@@ -268,8 +268,8 @@ TEST_CASE("ArrayView: read-only contiguous view", "[arena][arrayview]") {
 
 TEST_CASE("view storage types have their pinned sizes", "[arena][arrayview][map]") {
     // ArrayView, MapView and ArenaString are 12-byte, 4-aligned cells: an 8-byte pointer stored by
-    // memcpy and a uint32 count or length. ByteView, the raw input and field type, stays 16 bytes.
-    // The arena layout planner and arena_runtime.hpp static_assert the same sizes.
+    // memcpy and a uint32 count or length. The arena layout planner and arena_runtime.hpp
+    // static_assert the same sizes. ByteView, the raw input and field type, stays 16 bytes.
     CHECK(sizeof(ArrayView<int>) == 12);
     CHECK(alignof(ArrayView<int>) == 4);
     CHECK(sizeof(MapView<ArenaString>) == 12);

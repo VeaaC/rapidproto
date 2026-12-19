@@ -58,8 +58,8 @@ message Outer {
 }
 
 // `linux` and `unix` are predefined macros under GNU extensions (`-std=gnu++17`, gcc's and clang's
-// default when no -std is given), and lowercase, so ordinary names hit them. The test suite builds
-// with -std=c++17, where neither expands, so only the golden byte-compare pins the escape.
+// default when no -std is given), and lowercase, so ordinary names hit them. Neither expands under
+// the test suite's -std=c++17, which leaves the golden byte-compare as the only pin on the escape.
 message Gnu {
   message linux {
     optional int32 a = 1;
@@ -88,16 +88,16 @@ enum StdintEnum {
   STDINT_ENUM_SIZE_MAX = 1;  // stripping would expose bare SIZE_MAX, so the enum stays unstripped
 }
 
-// An uncontested top-level escape: nothing else in this package wants `unix_`, so the escape takes
-// `sanitize(raw)`, one trailing `_`, as a nested name or a field does. A naming pass that
+// An uncontested top-level escape. With nothing else in this package wanting `unix_`, the escape
+// takes `sanitize(raw)`, one trailing `_`, as a nested name or a field does. A naming pass that
 // over-escalated an uncontested escape (`unix__`) would change this golden.
 message unix {
   optional int32 a = 1;
 }
 
 // The streaming struct holds its bytes in an `rp_`-prefixed private member, which sanitize() puts
-// out of reach of any proto name, so `m_bytes` is an ordinary identifier here, as a message name
-// and as a field name.
+// out of reach of any proto name. That leaves `m_bytes` an ordinary identifier here, as a message
+// name and as a field name.
 message m_bytes {
   optional int32 v = 1;
 }
@@ -213,9 +213,9 @@ message UsesStream {
   optional int32 stream = 1;
 }
 
-// Spellings close to the generated code's own template parameters and aliases, which carry the
-// `rp_` prefix (`rp_Callbacks` and `rp_Fs` are the callback packs, `rp_T` the decode_into friend's
-// parameter, `rp_Tag` the dumper's oneof alias), so these are ordinary identifiers.
+// Spellings close to the generated code's own template parameters and aliases. Since those carry
+// the `rp_` prefix (`rp_Callbacks` and `rp_Fs` are the callback packs, `rp_T` the decode_into
+// friend's parameter, `rp_Tag` the dumper's oneof alias), these are ordinary identifiers.
 message Freed {
   optional int32 Callbacks = 1;
   optional int32 RpFs = 2;
@@ -227,7 +227,7 @@ message Freed {
   }
 }
 
-// The arena oneof reader is named after the oneof, so an unprefixed pack would declare
+// The arena oneof reader is named after the oneof. With a pack named `RpFs`, this one would declare
 // `template <class... RpFs> void RpFs(RpFs&&...)`, a function shadowing its own template parameter.
 // A field named `RpFs` gets no such reader.
 message FreedOneof {

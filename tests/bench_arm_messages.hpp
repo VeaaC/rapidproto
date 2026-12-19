@@ -23,7 +23,7 @@
 
 // Declaration only: the generated headers this arm decodes with live in its own translation unit
 // (bench_arm_messages.cpp), for the placement reason in bench_baselines.hpp, and because a
-// translation unit includes one generated directory's runtime copy.
+// translation unit can include only one generated directory's runtime copy.
 
 namespace rpmessages {
 

@@ -13,8 +13,8 @@
 // - The arm that starts a round rotates, so first-slot bias cancels.
 // - A sample is as many calls as make arm 0's sample take about 10 ms, the same count for every
 //   arm, so the clock and counter reads don't weigh on a small payload.
-// - Rounds go on until every ratio has settled or the scenario's time budget runs out, and the
-//   budget never stops a run before its first check.
+// - Rounds go on until every ratio has settled or the scenario's time budget runs out. Until the
+//   first check, a budget under 20 s (kMaxBudgetNs) is raised to 20 s.
 // - Costs are counted in cycles where the kernel allows unprivileged perf_event counters
 //   (perf_event_paranoid <= 2), in wall time otherwise.
 // - The process pins itself to one core and spins to a steady frequency first (prepare_env).
@@ -87,8 +87,8 @@ inline long cpu_max_freq_khz(int cpu) {
 // of a hybrid CPU, which would slow the whole run. Of the CPUs the process may run on
 // (`taskset -c N` narrows them), it takes RAPIDPROTO_BENCH_CPU=N when core N is one of them,
 // otherwise the one with the highest advertised max frequency, ties to the lowest index.
-// RAPIDPROTO_BENCH_NO_PIN skips the pinning. Then it spins until the frequency is steady. Needs no
-// root; call it once.
+// RAPIDPROTO_BENCH_NO_PIN skips the pinning. Then it spins for about 300 ms to reach a steady
+// frequency. Needs no root; call it once.
 inline void prepare_env() {
     if (std::getenv("RAPIDPROTO_BENCH_NO_PIN") == nullptr) {
         cpu_set_t allowed;
@@ -192,11 +192,11 @@ inline int open_named_event(const char* name) {
     return -1;
 }
 
-// Cycles don't depend on the clock frequency, but a function's cyc/B shifts with its address and
-// alignment from one build to the next. Retired instructions per byte hardly move with placement:
-// if two arms or builds differ in ins/B, the code differs; if only cyc/B differs, suspect
-// placement. Throughput (cyc/B, GB/s) is what a change is judged on; ins/B is the signal for
-// comparing builds.
+// Cycles move much less with the clock frequency than time does, except on an arm that waits on
+// memory. A function's cyc/B does shift with its address and alignment from one build to the next.
+// Retired instructions per byte hardly move with placement: if two arms or builds differ in ins/B,
+// the code differs; if only cyc/B differs, suspect placement. Throughput (cyc/B, GB/s) is what a
+// change is judged on; ins/B is the signal for comparing builds.
 struct Counters {
     int cyc = -1;
     int instr = -1;

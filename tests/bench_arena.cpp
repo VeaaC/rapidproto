@@ -60,10 +60,10 @@
 #include "bench.pb.h"                    // protoc: bench::Dataset / WideSet / BigSet
 #include "bench.rp.hpp"                  // arenagen: rp::arena::bench::Dataset / WideSet / BigSet
 #include "bench.rp.stream.hpp"           // streamgen: rp::stream::bench::Dataset
-#include "bench_arm_messages.hpp"        // google_message1/2 scenarios (declaration only; own TU)
-#include "bench_arm_osm.hpp"             // OSM PBF scenarios (declaration only; own TU)
-#include "bench_arm_records_sparse.hpp"  // records under a drop profile (declaration only; own TU)
-#include "bench_baselines.hpp"  // third-party baselines, in their own TUs (see that header)
+#include "bench_arm_messages.hpp"        // google_message1/2 scenarios (declaration only; own file)
+#include "bench_arm_osm.hpp"             // OSM PBF scenarios (declaration only; own file)
+#include "bench_arm_records_sparse.hpp"  // drop-profile records (declaration only; own file)
+#include "bench_baselines.hpp"  // third-party baselines, in their own files (see that header)
 #include "bench_harness.hpp"    // rpbench: the measurement harness (shared with rapidproto_bench)
 #include "bench_payloads.hpp"   // the shared payload directory (RAPIDPROTO_BENCH_DIR / _DUMP_DIR)
 #include "bench_records.hpp"    // the hand-built RecordSet wire, asserted against protoc below
@@ -541,7 +541,7 @@ double best_ns(F parse_once, int reps, int inner) {
     return best;
 }
 
-// Fewer inner iterations as the payload grows, so a 32 MB row still finishes quickly.
+// Fewer inner iterations as the payload grows, so a 36 MB row still finishes quickly.
 int inner_for(std::size_t bytes) {
     const auto n = static_cast<int>(100'000'000ULL / (bytes + 1));
     return std::clamp(n, 1, 80);
@@ -945,8 +945,8 @@ int main() {
 #endif
 
 #ifdef RAPIDPROTO_BENCH_COMPUTE
-    // The large real-world schema, in its own file (bench_arm_compute.cpp; bench_baselines.hpp
-    // says why).
+    // The large real-world schema, in its own file (bench_arm_compute.cpp) for the reason in
+    // bench_baselines.hpp.
     if (!rpcompute::run_arm()) {
         return 1;
     }
@@ -1048,7 +1048,7 @@ int main() {
              }},
         };
         bad += rpbench::run("scalar records (dispatch-bound)", static_cast<double>(rbuf.size()), a);
-        // The same payload with 17 of each Record's 20 fields dropped (own TU, see the header).
+        // The same payload with 17 of each Record's 20 fields dropped (own file, see the header).
         bad += rprecords_sparse::run_arm(rbuf);
     }
 

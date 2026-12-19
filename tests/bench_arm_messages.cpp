@@ -1753,7 +1753,7 @@ int scenario(const char* name, const std::string& buf, ProtocFn protoc_sum, Aren
     };
 #ifdef RAPIDPROTO_HAVE_UPB
     if (upb_ready) {
-        // Decode and accessor-walk checksum; bench_upb.hpp describes the walk and what it costs.
+        // Decode, then the accessor walk that bench_upb.hpp describes along with its cost.
         arms.push_back({"upb", [&buf, upb_timed_sum]() { return upb_timed_sum(buf); }});
     }
 #endif

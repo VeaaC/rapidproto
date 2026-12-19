@@ -25,8 +25,8 @@ namespace google = rp::arena::google;
 namespace rpcompute {
 namespace {
 
-// Reads the repeated and map fields the payload populates, except `tags.items`, so no part of the
-// decode can be optimized away and the checksum depends on the decoded message.
+// Sums the fields the payload populates, except `tags.items`, so the checksum depends on the
+// decoded message.
 std::uint64_t checksum_compute(const google::cloud::compute::v1beta::Instance* inst) {
     if (inst == nullptr) {
         return 0;

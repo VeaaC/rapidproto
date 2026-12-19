@@ -81,8 +81,8 @@ TEST_CASE("file errors: pathologically deep nesting fails cleanly (no stack over
     }
 
     SECTION("nested option-literal aggregates far over the cap are rejected, not crashed") {
-        // As for messages, pin the reason: a bare file_rejects() passes even without
-        // parse_value's DepthGuard.
+        // Each `{ a: ... }` level goes through parse_message_literal's DepthGuard, which raises
+        // this error.
         auto lr = lex(nested_aggregate(5000));
         REQUIRE(lr.is_ok());
         const LexResult lexed = std::move(lr).value();

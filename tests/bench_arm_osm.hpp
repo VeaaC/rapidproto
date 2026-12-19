@@ -9,14 +9,15 @@
 //
 //   osm_blocks: every PrimitiveBlock inflated once, untimed; the arms decode and walk the
 //     payloads, which isolates the protobuf layer (protoc, arena-warm, arena-cold, streamgen).
-//     Each arm gets the same reuse: protoc keeps one message across blocks (its usual
-//     repeated-parse idiom, and its fastest), arena-warm resets one arena, arena-cold constructs
-//     one per block. libosmium can't take part, since its public API starts at the blob framing.
+//     protoc and arena-warm get the same reuse: protoc keeps one message across blocks (its usual
+//     repeated-parse idiom, and its fastest) and arena-warm resets one arena. arena-cold builds a
+//     new arena per block. libosmium can't take part, since its public API starts at the blob
+//     framing.
 //   osm_file: the raw file bytes in memory; the arms do everything (framing, blob decode,
 //     inflate, block decode, walk): arena-warm, streamgen and libosmium.
 //
-// Like the compute and messages arms, this lives in its own translation unit
-// (bench_baselines.hpp says why).
+// Like the compute and messages arms, this lives in its own translation unit, for the reason
+// bench_baselines.hpp gives.
 //
 // Checksum convention: the same work in every arm, checked before anything is timed. Per entity:
 // a type-weighted id; the coordinates by osmium's formula ((raw*granularity+offset)/100 as

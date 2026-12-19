@@ -7,8 +7,7 @@
 // tree and the extension registry.
 //
 // The format is stable and diff-friendly: two-space indentation, one node per line, attributes in
-// a fixed order. The symbol table's unordered containers are sorted before they're written, so the
-// output is reproducible.
+// a fixed order. The symbol map is sorted before it's written, so the output is reproducible.
 
 #include <algorithm>
 #include <array>

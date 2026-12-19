@@ -59,8 +59,8 @@ static_assert(p3::State::rp_known_max == p3::State::ON);
 
 // A profiled header's inline namespace is transparent for qualified use (fm::Holder works) and
 // makes the profile part of the type identity, so translation units with different profiles hold
-// distinct types. The namespace name carries the profile's hash, which changes with the profile;
-// update it after tests/regen_goldens.sh.
+// distinct types. When the profile's hash in the namespace name changes, tests/regen_goldens.sh
+// stops at its test-binary build until this line matches the new golden; update it and rerun.
 static_assert(std::is_same_v<fm::Holder, fm::rp_modes_lean_4ba94f51::Holder>);
 
 namespace {
@@ -1042,7 +1042,7 @@ TEST_CASE("arena-decode: nesting exactly at the depth limit is accepted, one pas
 }
 
 TEST_CASE("arena-decode: a capacity-limited arena surfaces OutOfMemory", "[arena-decode]") {
-    // A cap below the root message's storage makes the first arena allocation fail, and the parse
+    // A cap below the root message's storage makes the first arena allocation fail, and the decode
     // returns nullptr with OutOfMemory: the path a failed heap allocation takes too, which a test
     // can't reach otherwise.
     Arena arena;
@@ -1138,7 +1138,7 @@ TEST_CASE("arena-decode: single-bool-wrapper group field", "[arena-decode]") {
 }
 
 // More than 64 required fields take the multi-word transient required-presence mask: all present
-// parses, and a single omission (field 65, in the second mask word) fails.
+// decodes, and a single omission (field 65, in the second mask word) fails.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a builder lambda + two sections
 TEST_CASE("arena-decode: more than 64 required fields validate correctly", "[arena-decode]") {
     const auto build = [](int omit) {
@@ -1740,7 +1740,7 @@ TEST_CASE("arena: a MessageSet payload decodes as unknown fields, and malformed 
     CHECK(ms::Outer::Container::decode(ByteView(truncated), arena, &err2) == nullptr);
     CHECK(err2.code == ArenaDecodeError::Code::Wire);
 
-    // The ordinary field in the same file decodes normally, which is why the file isn't rejected.
+    // The ordinary field in the same file decodes normally; rejecting the file would lose it.
     std::string outer;
     put_tag(outer, 1, 0);
     put_varint(outer, 42);
@@ -1750,9 +1750,9 @@ TEST_CASE("arena: a MessageSet payload decodes as unknown fields, and malformed 
     CHECK(o->ordinary() == 42);
 }
 
-// Generated with --unknown-present, has_unknown_fields() is the only sign that a MessageSet's
-// contents arrived, since the decoder keeps none of them: the data is skipped, neither lost
-// without a trace nor rejected.
+// In a header generated with --unknown-present, has_unknown_fields() is the only sign that a
+// MessageSet's contents arrived, since the decoder keeps none of them: the data is skipped,
+// neither lost without a trace nor rejected.
 TEST_CASE("arena: --unknown-present observes that a MessageSet carried content", "[arena-decode]") {
     Arena arena;
     std::string item;  // 1 { 2: type_id, 3: "abc" }

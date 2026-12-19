@@ -256,7 +256,7 @@ TEST_CASE("driver: plan_outputs' order is the anchor contract", "[cli]") {
     CHECK(plan[1].kind == cli::OutputKind::Stream);
     CHECK(plan[2].rel == std::filesystem::path("main.rp.common.hpp"));
     CHECK(plan[2].kind == cli::OutputKind::Common);
-    // The second entry comes ahead of the imports, once although it's listed twice.
+    // The second entry comes ahead of the imports, only once, although it's listed twice.
     CHECK(plan[3].rel == std::filesystem::path("forward.rp.hpp"));
     CHECK(plan[3].entry);
     int forward_arena_count = 0;
@@ -479,8 +479,8 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
         CHECK(cli::namespace_prefix_problem(bad).has_value());
         CHECK(parse({"--namespace-prefix", bad, "a.proto"}).exit_code == 2);
     }
-    // Names reserved for proto names still work as namespaces: these clash only with a generated
-    // member, so a prefix may use them.
+    // Words the generator escapes when a proto uses them as names still work as namespaces: they
+    // clash only with a generated member, so a prefix may use them.
     for (const char* fine : {"decode", "Value", "Key", "kNumber", "kName", "arena", "override"}) {
         INFO("prefix " << fine);
         CHECK_FALSE(cli::namespace_prefix_problem(fine).has_value());

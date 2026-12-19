@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "bench.rp.hpp"         // the arena decoder under records_sparse.modes (own OUT_DIR)
-#include "bench_baselines.hpp"  // rpbaseline::protoc_record_sparse, in its own TU
+#include "bench_baselines.hpp"  // rpbaseline::protoc_record_sparse, in its own file
 #include "bench_harness.hpp"
 #include "rapidproto/arena_runtime.hpp"
 #include "rapidproto/runtime.hpp"

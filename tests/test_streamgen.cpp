@@ -1,11 +1,11 @@
-// Streaming generator tests. (1) Golden tests: each test schema's streaming header and the common
-// header beside it, regenerated and compared byte for byte with the checked-in copies. (2) Runtime
-// tests: the checked-in headers are included below, and their decoders run over the protoc wire
-// fixtures and hand-built buffers. (3) Compile-time checks of the handler dispatch rules and of
-// the generated names.
+// Streaming generator tests. (1) Golden tests: for each schema in the case lists below, the
+// streaming header and the common header beside it, regenerated and compared byte for byte with
+// the checked-in copies. (2) Runtime tests: the checked-in headers are included below, and their
+// decoders run over the protoc wire fixtures and hand-built buffers. (3) Compile-time checks of
+// the handler dispatch rules and of the generated names.
 //
-// Regenerate after an intentional generator change with tests/regen_goldens.sh; its header says
-// why the in-test RAPIDPROTO_REGEN_GOLDEN mode isn't enough here.
+// After an intentional generator change, regenerate these goldens with tests/regen_goldens.sh
+// rather than the in-test RAPIDPROTO_REGEN_GOLDEN mode; the script's header explains.
 
 #include <catch_amalgamated.hpp>
 
@@ -50,13 +50,16 @@
 #include "streamgen_golden/wire_all.rp.stream.hpp"  // group + packed coverage
 #include "streamgen_golden/packed.rp.stream.hpp"    // packed fixed-width (I32/I64) element decode
 #include "streamgen_golden/editions2023.rp.stream.hpp"  // editions DELIMITED + presence features
-#include "streamgen_golden/editions2024.rp.stream.hpp"  // IWYU pragma: keep (a decode target)
+#include "streamgen_golden/editions2024.rp.stream.hpp"  // editions 2024 defaults, a decode target
 #include "streamgen_golden/dep.rp.stream.hpp"           // cross-file decode target (also via main)
 #include "streamgen_golden/pub.rp.stream.hpp"           // re-exported cross-file decode target
 #include "streamgen_golden/forward.rp.stream.hpp"       // public-import cross-file decode target
 #include "streamgen_golden/weakdep.rp.stream.hpp"  // weak-import decode target (also via weakmain)
-#include "streamgen_golden/google/protobuf/timestamp.rp.stream.hpp"  // also via usewkt
-#include "streamgen_golden/google/protobuf/duration.rp.stream.hpp"   // also via usewkt
+#include "streamgen_golden/google/protobuf/timestamp.rp.stream.hpp"       // also via usewkt
+#include "streamgen_golden/google/protobuf/duration.rp.stream.hpp"        // also via usewkt
+#include "streamgen_golden/google/protobuf/type.rp.stream.hpp"            // also via usewkt
+#include "streamgen_golden/google/protobuf/any.rp.stream.hpp"             // also via type
+#include "streamgen_golden/google/protobuf/source_context.rp.stream.hpp"  // also via type
 #include "streamgen_golden/deep.rp.stream.hpp"             // decode target (also via xpkg)
 #include "streamgen_golden/gluenames_sub.rp.stream.hpp"    // decode target (also via gluenames)
 #include "streamgen_golden/collide_option.rp.stream.hpp"   // decode target (also via collide)
@@ -550,7 +553,7 @@ TEST_CASE("streamgen: a singular sub-message occurring twice fires per occurrenc
 }
 
 // Malformed input through a generated map decoder and a generated group decoder propagates the
-// wire error (paths apart from a scalar-field truncation).
+// wire error. Both are separate paths from a truncated scalar field.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): two independent malformed inputs
 TEST_CASE("streamgen: map and group decoders report malformed input", "[streamgen]") {
     SECTION("truncated value inside a map entry") {
@@ -833,6 +836,45 @@ TEST_CASE("streamgen: well-known-type and cross-file decoders run", "[streamgen]
         CHECK(opt == 2);
         CHECK(sub == 3);
     }
+    SECTION("naming: M, whose fields have escaped names") {
+        // nm.M { decode = 1, decode_ = 2, int_field { x = 3 }, int_ = 4, e = decode_,
+        //        decode__ = 6 }
+        std::string buf;
+        put_tag(buf, 1, 0);
+        put_varint(buf, 1);
+        put_tag(buf, 2, 0);
+        put_varint(buf, 2);
+        sub_i32(buf, 3, 3);
+        put_tag(buf, 4, 0);
+        put_varint(buf, 4);
+        put_tag(buf, 5, 0);
+        put_varint(buf, 1);
+        put_tag(buf, 6, 0);
+        put_varint(buf, 6);
+        namespace nm = rp::stream::nm;
+        std::int32_t f1 = 0;
+        std::int32_t f2 = 0;
+        std::int32_t x = 0;
+        std::int32_t f4 = 0;
+        int e = -1;
+        std::int32_t f6 = 0;
+        const DecodeStatus s = nm::M{ByteView(buf)}.decode(
+            [&](nm::M::decode_, std::int32_t v) { f1 = v; },
+            [&](nm::M::decode__, std::int32_t v) { f2 = v; },
+            [&](nm::M::int_field, nm::M::int_ in) -> DecodeStatus {
+                return in.decode([&](nm::M::int_::x, std::int32_t v) { x = v; });
+            },
+            [&](nm::M::int__, std::int32_t v) { f4 = v; },
+            [&](nm::M::e, nm::E v) { e = static_cast<int>(v); },
+            [&](nm::M::decode___, std::int32_t v) { f6 = v; });
+        CHECK(s.ok());
+        CHECK(f1 == 1);
+        CHECK(f2 == 2);
+        CHECK(x == 3);
+        CHECK(f4 == 4);
+        CHECK(e == 1);
+        CHECK(f6 == 6);
+    }
     SECTION("usewkt: Event") {
         std::string buf;  // uw.Event { at { seconds = 5 }, took { seconds = 6 } }
         sub_i32(buf, 1, 5);
@@ -853,6 +895,74 @@ TEST_CASE("streamgen: well-known-type and cross-file decoders run", "[streamgen]
         CHECK(s.ok());
         CHECK(at == 5);
         CHECK(took == 6);
+    }
+    SECTION("type, any and source_context: Event.shape") {
+        namespace gp = rp::stream::google::protobuf;
+        std::string field;  // google.protobuf.Field { kind = TYPE_INT32, number = 1, name = "f" }
+        put_tag(field, 1, 0);
+        put_varint(field, 5);
+        put_tag(field, 3, 0);
+        put_varint(field, 1);
+        put_len(field, 4, "f");
+        std::string any;  // google.protobuf.Any { type_url = "u", value = "v" }
+        put_len(any, 1, "u");
+        put_len(any, 2, "v");
+        std::string option;  // google.protobuf.Option { name = "o", value = any }
+        put_len(option, 1, "o");
+        put_len(option, 2, any);
+        std::string context;  // google.protobuf.SourceContext { file_name = "t.proto" }
+        put_len(context, 1, "t.proto");
+        // google.protobuf.Type { name = "T", fields = [field], options = [option],
+        //                        source_context = context }
+        std::string type;
+        put_len(type, 1, "T");
+        put_len(type, 2, field);
+        put_len(type, 4, option);
+        put_len(type, 5, context);
+        std::string buf;  // uw.Event { shape = type }
+        put_len(buf, 3, type);
+        std::string_view type_name;  // the views below point into buf
+        int kind = -1;
+        std::int32_t number = 0;
+        std::string_view field_name;
+        std::string_view option_name;
+        std::string_view type_url;
+        std::string_view any_value;
+        std::string_view file_name;
+        const DecodeStatus s = rp::stream::uw::Event{ByteView(buf)}.decode(
+            [&](rp::stream::uw::Event::shape, gp::Type t) -> DecodeStatus {
+                return t.decode(
+                    [&](gp::Type::name, std::string_view v) { type_name = v; },
+                    [&](gp::Type::fields, gp::Field f) -> DecodeStatus {
+                        return f.decode(
+                            [&](gp::Field::kind, gp::Field::Kind v) { kind = static_cast<int>(v); },
+                            [&](gp::Field::number, std::int32_t v) { number = v; },
+                            [&](gp::Field::name, std::string_view v) { field_name = v; });
+                    },
+                    [&](gp::Type::options, gp::Option o) -> DecodeStatus {
+                        return o.decode(
+                            [&](gp::Option::name, std::string_view v) { option_name = v; },
+                            [&](gp::Option::value, gp::Any a) -> DecodeStatus {
+                                return a.decode(
+                                    [&](gp::Any::type_url, std::string_view v) { type_url = v; },
+                                    [&](gp::Any::value, std::string_view v) { any_value = v; });
+                            });
+                    },
+                    [&](gp::Type::source_context, gp::SourceContext c) -> DecodeStatus {
+                        return c.decode([&](gp::SourceContext::file_name, std::string_view v) {
+                            file_name = v;
+                        });
+                    });
+            });
+        CHECK(s.ok());
+        CHECK(type_name == "T");
+        CHECK(kind == 5);
+        CHECK(number == 1);
+        CHECK(field_name == "f");
+        CHECK(option_name == "o");
+        CHECK(type_url == "u");
+        CHECK(any_value == "v");
+        CHECK(file_name == "t.proto");
     }
 }
 
@@ -1261,7 +1371,7 @@ TEST_CASE("streamgen: raw-byte fast path matches the general path across the 15/
 // kind below, including the string, sub-message and oneof members (field numbers up to 15) that
 // run the length, recursion and oneof-dispatch logic on the general arm. over2() re-encodes such a
 // field's one-byte tag as a 2-byte non-minimal varint.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): one independent parity block per kind
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one independent block per kind
 TEST_CASE("streamgen: non-minimal tags decode identically across fast field kinds", "[streamgen]") {
     const auto tg = [](std::uint32_t f, std::uint32_t w) {
         return (static_cast<std::uint64_t>(f) << 3U) | w;

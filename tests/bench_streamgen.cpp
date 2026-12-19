@@ -3,13 +3,14 @@
 // program rebuilds quickly.
 //
 // Each scenario decodes a large buffer that stresses one decode path, or several at once
-// (`mixed`), with up to three decoders over the same bytes:
+// (`mixed`); the repeated-varint sweep decodes pools of buffers instead. Up to three decoders run
+// over the same bytes:
 //   generated: the generated streaming decoder
 //   wire:      a hand loop on the rapidproto::wire primitives with the same dispatch and
 //              validation
 //   protozero: mapbox protozero, a minimal pull parser, as a reference. Its wire-type checks are
 //              protozero_assert()s, compiled out under NDEBUG, so it validates a little less than
-//              we do. The groups scenario has no protozero arm.
+//              we do. The groups and records scenarios have no protozero arm.
 // bench_harness.hpp does the measuring. Every arm must agree on a checksum, which checks
 // correctness and keeps the loops from being optimized away; a mismatch makes the program exit
 // non-zero. docs/running-benchmarks.md says how to run it.
@@ -90,8 +91,8 @@ template <std::size_t N>
 }
 
 // Like run(), but over a pool of distinct-seed buffers, each sample decoding the whole pool
-// (rpbench::pool_pass; bench_varint.hpp says why). `views` must outlive the call. `total_bytes` is
-// the pool's total size.
+// (rpbench::pool_pass; the reason for pools is in bench_varint.hpp). `views` must outlive the call.
+// `total_bytes` is the pool's total size.
 template <std::size_t N>
 [[nodiscard]] int run_pool(const char* scenario, const std::vector<ByteView>& views,
                            double total_bytes, const Arm (&arms)[N]) {
@@ -989,8 +990,8 @@ int scenario_mixed() {
 
 // Multi-byte tags
 //
-// Field 18 (expanded_nums) has a 2-byte tag (0x90 0x01), as every field above 15 does; the other
-// single-field scenarios have 1-byte tags.
+// Field 18 (expanded_nums) has a 2-byte tag (0x90 0x01), as fields 16 to 2047 do. In every other
+// scenario a per-value tag is 1 byte.
 int scenario_multibyte_tag() {
     const std::string buf = load_payload("multibyte-tag");
     const Arm arms[] = {

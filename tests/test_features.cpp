@@ -258,7 +258,7 @@ TEST_CASE("features: an edition with unknown defaults is rejected, not assumed")
 
 TEST_CASE("features: every known edition resolves") {
     // Catches an edition removed from features.cpp's list. This loop can't see an added one; the
-    // unknown-edition case above catches "2025" being added, the one future edition it lists.
+    // unknown-edition case above catches the next one, "2025", being added.
     for (const char* edition : {"2023", "2024"}) {
         FileNode f = parse_file_ok(R"(edition = ")" + std::string(edition) +
                                    R"("; message M { int32 a = 1; })");

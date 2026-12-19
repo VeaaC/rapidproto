@@ -10,8 +10,9 @@
 // (protoc --descriptor_set_out at build time, cmake/embed_binary.cmake); a upb_DefPool turns it
 // into a MiniTable at startup, and upb_Decode runs off that. The generator plugins would need
 // protobuf's compiler built from source, while this route needs only upb's C files and its
-// pre-generated descriptor bootstrap (upb/reflection/cmake/). The build turns fasttable on, and at
-// this pin upb builds fasttable entries for runtime MiniTables too.
+// pre-generated descriptor bootstrap (upb/reflection/cmake/). The build turns fasttable on for
+// x86-64 and arm64, where upb supports it, and at this pin upb builds fasttable entries for runtime
+// MiniTables too.
 //
 // The timed arm does the same work as every other arm: decode, then read every present field into
 // the checksum. It reads through upb's typed inline accessors with upb_MiniTableField handles

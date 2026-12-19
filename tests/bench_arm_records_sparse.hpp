@@ -8,8 +8,9 @@
 // validated. The protoc baseline parses every field and sums the same three.
 //
 // Declaration only: the profiled decoder lives in its own translation unit
-// (bench_arm_records_sparse.cpp), because a translation unit includes one generated directory's
-// runtime copy, and this directory's bench.rp.hpp has the same name as the unprofiled one.
+// (bench_arm_records_sparse.cpp), because a translation unit can include only one generated
+// directory's runtime copy, and this directory's bench.rp.hpp has the same name as the unprofiled
+// one.
 
 #include <string>
 

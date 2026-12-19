@@ -1,7 +1,7 @@
 // A package named `std`. Generated code names the `std` namespace without a leading `::`
 // (`std::int32_t` and others), so a package namespace named `std` would shadow it and the header
 // would fail to compile. The package component is sanitized like any other identifier, so the
-// namespace is `rp::arena::std_`.
+// namespace is `std_` under each model root, as in `rp::arena::std_`.
 syntax = "proto3";
 package std;
 

@@ -4,8 +4,8 @@
 // `rapidproto::dump` writes. The compile smoke below includes every dump golden, directly or
 // through another, so the generated dumpers and the arena headers they include must be valid C++.
 //
-// Regenerate after an intentional generator change with tests/regen_goldens.sh; its header says
-// why the in-test RAPIDPROTO_REGEN_GOLDEN mode isn't enough here.
+// tests/regen_goldens.sh regenerates the dump goldens after an intentional generator change. The
+// in-test RAPIDPROTO_REGEN_GOLDEN mode isn't enough for them, as the script's header says.
 
 #include <catch_amalgamated.hpp>
 
@@ -536,8 +536,8 @@ TEST_CASE("dumpgen: all_wire fixture dumps a group field (delimited sub-message)
 
 // The width picks compact or multi-line for each group. At width 20 the top object breaks, as it
 // does whenever it overflows, and so do the nested `self`, `states` and `counts` groups, while the
-// short `nums` and `unpacked` arrays stay compact. At width 40, p3::Msg renders as it does at the
-// default width, so the test uses 20.
+// short `nums` and `unpacked` arrays stay compact. Any width from 29 to 197 renders p3::Msg as the
+// default 120 does, so the test uses 20.
 TEST_CASE("dumpgen: width knob drives the adaptive nested-group layout", "[dumpgen]") {
     const std::string bin = fixture("msg.bin");
     Arena arena;
@@ -981,10 +981,10 @@ TEST_CASE("dumpgen: float/double edge values keep their exact bits", "[dumpgen]"
     CHECK(dump_of(std::numeric_limits<double>::denorm_min(),
                   std::numeric_limits<float>::denorm_min()) ==
           R"({"i32": 1, "fl": 1.4013e-45, "db": 4.94065645841247e-324})");
-    // A double max() needs all 17 digits: its 15-digit rendering rounds up past the overflow
-    // threshold, and libstdc++ then gives the parse-back a failbit with max() stored. That is the
-    // one flag state round_trip_text must reject, or the dump holds text every reader parses as
-    // Infinity.
+    // A double max() needs all 17 digits. Its 15-digit text rounds past the largest double, which
+    // libstdc++ reads back as max() with failbit set; round_trip_text must reject that state, since
+    // other readers take the text as infinity. libc++ reads infinity itself, so only a libstdc++
+    // build tests the rejection.
     CHECK(dump_of(std::numeric_limits<double>::max(), std::numeric_limits<float>::max()) ==
           R"({"i32": 1, "fl": 3.4028235e+38, "db": 1.7976931348623157e+308})");
     CHECK(dump_of(-std::numeric_limits<double>::max(), -std::numeric_limits<float>::max()) ==

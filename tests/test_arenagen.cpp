@@ -1,8 +1,8 @@
 // Arena generator tests for struct and accessor emission. (1) A golden test that regenerates each
 // *.rp.hpp and compares it byte for byte with the checked-in copy. (2) A compile smoke: the
-// goldens are #included below (arena_unknown.rp.hpp in test_arena_decode.cpp, naming.rp.hpp
-// through its identical dumpgen_golden copy), so the generated classes and accessors must be valid
-// C++. test_arena_decode.cpp covers decoding.
+// goldens are #included below (arena_unknown.rp.hpp and unknown/messageset.rp.hpp in
+// test_arena_decode.cpp, naming.rp.hpp through its identical dumpgen_golden copy), so the
+// generated classes and accessors must be valid C++. test_arena_decode.cpp covers decoding.
 //
 // Regenerate after an intentional generator change with tests/regen_goldens.sh; its header says
 // why the in-test RAPIDPROTO_REGEN_GOLDEN mode isn't enough here.
@@ -57,8 +57,8 @@
 #include "arenagen_golden/xref_prefixed/xref.rp.hpp"  // prefix pfx: namespace pfx::arena::xr
 #include "dumpgen_golden/naming.rp.hpp"  // synthesized-name escapes (see the test below)
 
-// The generated types live under one root per model. This file uses only the arena model, so it
-// aliases each package once.
+// The generated types live under one root per model. This file uses only the arena model, so each
+// package's alias names its `rp::arena` namespace.
 namespace nm = rp::arena::nm;
 namespace xr = rp::arena::xr;
 // IWYU pragma: end_keep
@@ -169,9 +169,9 @@ TEST_CASE("arenagen: generated headers match the goldens", "[arenagen]") {
         test::check_golden(common, "arena_modes.rp.common.hpp", modes.common);
     }
     // arena_unknown.proto under --unknown-present: every message gets `has_unknown_fields()`, and
-    // the flag folds into the profile identity, both the banner id and the inline `rp_modes_<id>`
-    // namespace. The golden pins them, since a mismatch between the two is the ODR hazard the fold
-    // prevents.
+    // the flag folds into the profile identity, which the golden pins in the banner id and the
+    // inline `rp_modes_<id>` namespace. Without the fold, headers generated with and without the
+    // flag would define the same classes differently.
     check_golden(
         "arena_unknown",
         generate_unknown_present(std::string(RAPIDPROTO_CORPUS_DIR) + "/arena_unknown.proto", ""));
@@ -197,8 +197,8 @@ TEST_CASE("arenagen: generated headers match the goldens", "[arenagen]") {
     // Weak import: arena filters `weak` like a standard import (parity with streamgen).
     check_golden("weakdep", generate(imports, "weakdep.proto"));
     check_golden("weakmain", generate(imports, "weakmain.proto"));
-    // --namespace-prefix with imports: the prefixed closure regenerates the same and, through the
-    // compile smoke's #include, compiles.
+    // --namespace-prefix with imports: the prefixed closure regenerates the same, and it compiles,
+    // since the compile smoke includes it.
     check_golden("prefixed/main", generate(imports, "main.proto", "pfx"));
     check_golden("prefixed/dep", generate(imports, "dep.proto", "pfx"));
     check_golden("prefixed/pub", generate(imports, "pub.proto", "pfx"));

@@ -4,7 +4,7 @@
 
 // The two parse primitives the front-end suites build on: lex and parse the whole file, requiring
 // success and full consumption for the ok path, and "rejected" meaning "errored or left tokens
-// unconsumed" for the negative one. Each suite keeps only a one-line wrapper. Two places restate
+// unconsumed" for the negative one. Each suite keeps only one-line wrappers. Two places restate
 // the pipeline inline: test_integration.cpp's corpus sweep collects every file's failure instead
 // of stopping at the first, and test_parser_errors.cpp's depth sections pin the error message,
 // which these helpers can't return.

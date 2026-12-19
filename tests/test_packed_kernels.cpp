@@ -151,7 +151,7 @@ std::vector<std::int64_t> fixed_width_values(int width, int count) {
 
 // A width-3 run of 1023 bytes, then a 10-byte varint at bytes 1023..1032, then a width-3 tail.
 // Fixed<3> stops at the outlier, and since 1023 bytes is short of the 4096 a new classification
-// needs, the byte loop decodes the rest. The malformed cases below reuse offset 1023.
+// needs, the byte loop decodes the rest. A malformed case below cuts the span inside the outlier.
 std::vector<std::int64_t> straddle_span() {
     std::vector<std::int64_t> v;
     v.reserve(842);
@@ -294,9 +294,9 @@ TEST_CASE("packed-kernels: 256-byte engagement boundary", "[packed-kernels]") {
 }
 
 TEST_CASE("packed-kernels: large spans with embedded wide varints", "[packed-kernels]") {
-    // Multi-kilobyte spans that make Fixed<3> run long stretches: width-3 values across a range of
-    // lengths, then a span with a 10-byte outlier in the run, and one where Bulk1 stops after one
-    // block and the byte loop decodes the wide values.
+    // Multi-kilobyte spans: width-3 values across a range of lengths, which make Fixed<3> run long
+    // stretches, then a span with a 10-byte outlier in such a run, and one where Bulk1 stops after
+    // one block and the byte loop decodes the wide values.
     for (const int count : {342, 400, 683, 1000, 2000}) {  // 1026..6000 bytes
         const std::vector<std::int64_t> vals = fixed_width_values(3, count);
         const std::vector<std::uint8_t> bytes = encode_packed(vals);
@@ -326,8 +326,8 @@ TEST_CASE("packed-kernels: fixed_fill must not merge a shorter varint into its r
 
 TEST_CASE("packed-kernels: Struct 9/10-byte in-place + re-classify paths", "[packed-kernels]") {
     // Paths the width and mixed cases above don't reach: the Struct kernel's in-place decode of a
-    // 9- or 10-byte outlier, and a new classification for the rest of the span after a long run of
-    // one width, once after Fixed<3> and once after Bulk1.
+    // varint over 8 bytes (10-byte outliers here), and a new classification for the rest of the
+    // span after a long run of one width, once after Fixed<3> and once after Bulk1.
     SECTION("Struct decodes a 9/10-byte outlier in place") {
         const std::vector<std::int64_t> vals = struct_wide_outlier_span();
         require_all_paths_decode(encode_packed(vals), vals);
