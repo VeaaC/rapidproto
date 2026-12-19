@@ -1,14 +1,12 @@
-# Embed a binary file into a generated C translation unit, at build time.
+# Writes a C file that holds a binary file's bytes, at build time.
 #
-# Run via:  cmake -DINPUT=<path> -DOUTPUT_C=<path> -DSYMBOL=<identifier> -P cmake/embed_binary.cmake
+# Run as:  cmake -DINPUT=<path> -DOUTPUT_C=<path> -DSYMBOL=<identifier> -P cmake/embed_binary.cmake
 #
-# The output defines `const unsigned char <SYMBOL>[]` and `const unsigned <SYMBOL>_len` with
-# external linkage. Sibling of embed_runtime.cmake, which embeds a text header as raw-string chunks
-# but wraps it in a string_view accessor; this one exposes the raw bytes + length for binary input
-# (NULs included). Pure CMake: no xxd, no Python.
+# The output defines `const unsigned char <SYMBOL>[]` and `const unsigned <SYMBOL>_len`, with
+# external linkage, and keeps every byte, NULs included. embed_runtime.cmake does the same for text,
+# as readable raw strings behind an accessor. Plain CMake, no xxd or Python.
 #
-# Every input is REQUIRED, same rationale as embed_runtime.cmake: a forgotten -D must be an
-# error, not a silently mis-named symbol.
+# Every input is required, so a forgotten -D is an error rather than a wrongly named symbol.
 foreach(_required INPUT OUTPUT_C SYMBOL)
   if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
     message(FATAL_ERROR "embed_binary.cmake: -D${_required}=... is required (and must be non-empty)")

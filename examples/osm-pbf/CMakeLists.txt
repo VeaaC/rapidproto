@@ -1,14 +1,14 @@
-# OSM PBF showcase: decode real OpenStreetMap planet-format data with both models. Two
-# executables from one generated schema batch, deliberately SEPARATE so a reader studies one
-# model at a time:
-#   osmstat-arena  -- materialize each PrimitiveBlock, walk the arrays (osmstat_arena.cpp)
-#   osmstat-stream -- callback walks, nothing materialized (osmstat_stream.cpp)
-# Both print identical statistics for the same input (a CTest holds them to that), timing to
-# stderr. Built like the consumer example: in-tree under RAPIDPROTO_BUILD_TESTS, or standalone
-# against an installed rapidproto. zlib is a dependency of THIS EXAMPLE (PBF blobs are
-# zlib-deflated), not of the library; without it the example is skipped with a notice.
+# Decodes OpenStreetMap PBF files with both decoders, one program each, so you can read one
+# decoder's code at a time:
+#   osmstat-arena   decodes each PrimitiveBlock into a message and walks its arrays
+#   osmstat-stream  walks each block with handlers and builds no message
+# Both print the same statistics for the same file; timing goes to stderr. Like
+# examples/consumer, it builds inside RapidProto's build or on its own against an installed
+# RapidProto. PBF blobs are zlib-compressed, so the example needs zlib, which RapidProto itself
+# doesn't; without zlib the example is skipped.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  cmake_minimum_required(VERSION 3.21)  # rapidproto_generate uses DEPFILE (3.20+ Makefiles, 3.21+ VS/Xcode)
+  # 3.21, so that every CMake generator regenerates the headers after an imported schema changes.
+  cmake_minimum_required(VERSION 3.21)
   project(rapidproto_osm_pbf_example CXX)
   enable_testing()
   find_package(rapidproto REQUIRED)
@@ -20,9 +20,9 @@ if(NOT ZLIB_FOUND)
   return()
 endif()
 
-# One batch, one OUT_DIR: osmformat.proto and fileformat.proto are independent schemas, but a
-# translation unit may include generated headers from only ONE output tree (each tree carries its
-# own runtime copy), so they must be generated together.
+# fileformat.proto and osmformat.proto don't import each other, but each program includes both,
+# and a source file can't include generated headers from two output directories
+# (docs/integration.md#the-output-directory). So one call generates both.
 rapidproto_generate(rapidproto_osmpbf_schema
   GENERATOR both
   PROTOS ${CMAKE_CURRENT_SOURCE_DIR}/proto/fileformat.proto
@@ -35,8 +35,8 @@ foreach(model arena stream)
   target_link_libraries(osmstat-${model} PRIVATE rapidproto_osmpbf_schema ZLIB::ZLIB)
 endforeach()
 
-# The committed fixture must reproduce from its generator (same discipline as the goldens), and
-# both models must agree byte-for-byte on the statistics they print for it.
+# testdata/check_fixture.py checks that the committed fixture matches its generator, that both
+# programs print the expected statistics for it, and that both fail on a truncated copy.
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
   add_test(NAME rapidproto_osmstat_fixture

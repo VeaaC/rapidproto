@@ -1,22 +1,21 @@
-# Consumer example, built two ways from this one file:
-#  - as part of the rapidproto build (add_subdirectory from the top-level CMakeLists under
-#    RAPIDPROTO_BUILD_TESTS) -- the in-tree mirror of a FetchContent consumer;
-#  - STANDALONE against an INSTALLED rapidproto (configure this directory directly with
-#    CMAKE_PREFIX_PATH at the install prefix) -- the find_package consumer, which CI builds so the
-#    installed packaging surface (Config file, imported tool, helper) can't regress silently.
-# Either way it exercises rapidproto_generate() end to end: a cross-file schema is code-generated,
-# compiled into an executable, and run as a CTest that decodes a buffer.
+# A project that uses RapidProto through rapidproto_generate(). It generates decoders for a schema
+# that imports another, compiles a program against them, and runs it as a test that decodes a
+# message.
+#
+# Configured on its own, it finds an installed RapidProto; point CMAKE_PREFIX_PATH at the install
+# prefix. RapidProto's own build also adds it when its tests are on, and there it uses the
+# generator built alongside, as a project that fetches RapidProto with FetchContent does.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  cmake_minimum_required(VERSION 3.21)  # rapidproto_generate uses DEPFILE (3.20+ Makefiles, 3.21+ VS/Xcode)
+  # 3.21, so that every CMake generator regenerates the headers after an imported schema changes.
+  cmake_minimum_required(VERSION 3.21)
   project(rapidproto_consumer_example CXX)
   enable_testing()
   find_package(rapidproto REQUIRED)
 endif()
 
-# One call turns the schema into a linkable, header-only target. GENERATOR both emits the arena AND the
-# streaming decoder (+ the shared common header) from a SINGLE rapidprotoc invocation -- one custom
-# command with both headers as OUTPUT and one multi-target depfile. message.proto imports types.proto,
-# so the generated closure (and the depfile that tracks it) is exercised too.
+# One call turns the schema into a header-only target. GENERATOR both writes the arena and the
+# streaming decoder, which share the enums in the common header. message.proto imports
+# types.proto, so types.proto's headers are generated too, and an edit to it regenerates them.
 rapidproto_generate(rapidproto_example_schema
   GENERATOR both
   PROTOS ${CMAKE_CURRENT_SOURCE_DIR}/proto/message.proto
@@ -24,16 +23,17 @@ rapidproto_generate(rapidproto_example_schema
 
 add_executable(rapidproto_example_consumer main.cpp)
 target_compile_features(rapidproto_example_consumer PRIVATE cxx_std_17)
-# Linking the generated target both triggers codegen before this compiles and adds its OUT_DIR to the
-# include path -- the output is self-contained (the CLI drops the runtime there), so nothing else needed.
+# Linking the schema target generates the headers before main.cpp compiles and puts their directory
+# on the include path. The runtime is in that directory too, so the program needs no other
+# RapidProto target.
 target_link_libraries(rapidproto_example_consumer PRIVATE rapidproto_example_schema)
 
 add_test(NAME rapidproto_example_decode COMMAND rapidproto_example_consumer)
 
-# The same schema under a decode profile (FIELD_MODES): sides dropped, origin kept raw. A separate
-# target/out-dir because the profile CHANGES the generated arena types -- they live in an inline
-# rp_modes_* namespace, so lean_main.cpp's trees could not be exchanged with main.cpp's (that
-# mismatch is a link error by design).
+# The same schema under the decode profile in lean.modes, which drops `sides` and keeps `origin`
+# raw. Generated headers have the same names under every profile, so the profiled copy needs a
+# target and output directory of its own. Its types live in an inline `rp_modes_lean_<hash>`
+# namespace; don't pass them to code built without the profile (docs/profiles.md says why).
 rapidproto_generate(rapidproto_example_schema_lean
   PROTOS ${CMAKE_CURRENT_SOURCE_DIR}/proto/message.proto
   IMPORT_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/proto

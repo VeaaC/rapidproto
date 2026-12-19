@@ -4,7 +4,7 @@
 """Encode a synthetic google.cloud.compute.v1beta.Instance with protoc, as the payload for the
 arena benchmark's compute scenario."""
 
-# The other arena scenarios decode tests/bench/bench.proto, which can't show what a large
+# The synthetic arena scenarios decode tests/bench/bench.proto, which can't show what a large
 # real-world schema costs. compute.proto is the largest schema in the fetched corpus, and the
 # scenario asks whether its flattened decoder's size costs throughput as well as build time.
 # compute.proto has no natural payload, so this builds a plausible one: an instance with many
