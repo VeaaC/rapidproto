@@ -142,6 +142,11 @@ The `format` stage checks all hand-written C++ against clang-format-20: everythi
 Conan test package. Only the vendored Catch2 and the generated `src/wellknown_generated.cpp` are
 exempt. clang-format doesn't rewrap comments. Keep them within 100 columns yourself.
 
+Docs, comments, help text and messages follow the [writing guide](contributing/writing-guide.md)
+and [comments-and-messages.md](contributing/comments-and-messages.md), in the terms of the
+[glossary](contributing/glossary.md). The [review process](contributing/review-process.md) says
+which checks a change to text needs.
+
 No input bytes may crash a decoder or the runtime or lead to undefined behavior. Schemas are
 trusted, but the schema reader still has to answer a malformed one with a diagnostic, which is
 what [`fuzz_parser`](#fuzzing) checks. [SECURITY.md](SECURITY.md#threat-model) has the threat
@@ -173,6 +178,11 @@ after. [docs/running-benchmarks.md](docs/running-benchmarks.md) shows how to run
 benchmarks, the benchmark page's [Reproducing](docs/benchmarks.md#reproducing) section lists what
 they need, and [docs/benchmark-method.md](docs/benchmark-method.md) explains what the numbers
 measure.
+
+Keep commit messages short. A pull request's description says what the change does once it's
+merged. It leaves out how the change got there and the test results, which CI shows, and it lists
+any fact the change removes from the docs or comments. Make it about as long as the change needs;
+even a large change rarely needs more than 40 lines.
 
 ## Goldens
 

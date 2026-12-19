@@ -353,6 +353,8 @@ the generator and runs it in a smoke test.
 
 - [CONTRIBUTING.md](https://github.com/VeaaC/rapidproto/blob/main/CONTRIBUTING.md): building
   RapidProto, running the gate (`./check.sh`) and updating the golden files
+- [writing-guide.md](https://github.com/VeaaC/rapidproto/blob/main/contributing/writing-guide.md):
+  how the docs, comments and messages are written
 - [architecture.md](https://github.com/VeaaC/rapidproto/blob/main/architecture.md): the internals
   and the invariants a change must keep
 - [rust/README.md](https://github.com/VeaaC/rapidproto/blob/main/rust/README.md): the Cargo
