@@ -10,6 +10,7 @@
 #include "rapidproto/resolve.hpp"
 #include "rapidproto/resolver.hpp"
 #include "rapidproto/result.hpp"
+#include "rapidproto/source.hpp"
 
 using namespace rapidproto;  // NOLINT(google-build-using-namespace): test convenience
 
@@ -167,7 +168,7 @@ TEST_CASE("types: an unknown extendee, or extension field type, fails") {
     CHECK(field_table.error().message == "unknown type 'Nope' in extension 'pkg.x'");
 }
 
-// --- imports / visibility ---------------------------------------------------
+// Imports and visibility
 
 TEST_CASE("types: a reference into a directly imported file") {
     ResolvedFileSet set = make_set({
@@ -184,12 +185,16 @@ TEST_CASE("types: a reference into a non-imported file fails") {
         {"a.proto", R"(syntax = "proto3"; package a; message A { b.B field = 1; })"},  // no import
         {"b.proto", R"(syntax = "proto3"; package b; message B {})"},
     });
+    SourceRegistry registry;
+    set.files[0].source = registry.add("a.proto", std::string());
+    set.files[1].source = registry.add("b.proto", std::string());
     auto table = resolve_types(set);
     REQUIRE(table.is_err());  // B exists but is not visible to a.proto
     CHECK(table.error().message == "'b.B' is in a file that isn't imported here");
-    // The note points at the definition, so it names the file the way diagnostics do.
+    // The note points at B's definition and names its file.
     REQUIRE(table.error().note.has_value());
     // NOLINTBEGIN(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(registry.filename(table.error().note->source) == "b.proto");
     CHECK(table.error().note->byte_offset ==
           std::string(R"(syntax = "proto3"; package b; message B {})").find("B {}"));
     CHECK(table.error().note->message == "import this file to use it");
@@ -233,7 +238,7 @@ TEST_CASE("types: a NON-public transitive import is not visible") {
     REQUIRE(table.is_err());  // c is imported by b but not re-exported, so invisible to a
 }
 
-// --- post-resolution fixup --------------------------------------------------
+// Post-resolution fixup
 
 TEST_CASE("types: proto3 message-typed field without optional gets explicit presence") {
     ResolvedFileSet set = one(R"(syntax = "proto3"; package pkg; message M { M self = 1; })");
@@ -291,7 +296,7 @@ TEST_CASE("types: the editions feature sets a repeated enum's encoding") {
                                     })") == RepeatedEncoding::Expanded);
 }
 
-// --- symbol table + extension registry --------------------------------------
+// Symbol table and extension registry
 
 TEST_CASE("types: analyze() composes resolution + interpretation and returns the symbol table") {
     ResolvedFileSet set = make_set({{"a.proto", R"(
@@ -411,8 +416,8 @@ TEST_CASE("types: the extension registry keys on (extendee FQN, number)") {
 }
 
 TEST_CASE("types: a duplicate extension number is rejected") {
-    // Two extensions of the same message at the same number collide; protoc rejects this, so analysis
-    // does too rather than silently last-winning.
+    // Two extensions of the same message at the same number collide; protoc rejects them, and so
+    // does analysis rather than keep the last one.
     ResolvedFileSet set = one(R"(
         syntax = "proto2"; package pkg;
         message Target { extensions 100 to 200; }
@@ -426,9 +431,8 @@ TEST_CASE("types: a duplicate extension number is rejected") {
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of CHECKs
 TEST_CASE("types: a duplicate type FQN is rejected") {
-    // Two definitions of one FQN (invalid input protoc rejects) would otherwise split the truth
-    // between the last-wins symbol map and the first-wins node index, surfacing later as a baffling
-    // duplicate-class error in generated code -- so analysis fails with a clear schema error.
+    // protoc rejects two definitions of one FQN, and so does analysis; otherwise the last-wins
+    // symbol map and the first-wins node index would name different definitions.
     const std::string src = R"(
         syntax = "proto3"; package pkg;
         message M { int32 a = 1; }
@@ -446,7 +450,8 @@ TEST_CASE("types: a duplicate type FQN is rejected") {
     CHECK(table.error().note->message == "the first definition is here");
     // NOLINTEND(bugprone-unchecked-optional-access)
 
-    // The same in source order when the enum comes first: messages are collected before enums.
+    // The positions follow source order when the enum comes first, although messages are
+    // collected before enums.
     const std::string enum_first = R"(
         syntax = "proto3"; package pkg;
         enum E { Z = 0; }

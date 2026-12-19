@@ -1,7 +1,9 @@
-// Realistic benchmark schema: a dataset of records that mixes the decode paths a real payload
-// exercises -- scalars (varint/fixed/double/bool), strings, a nested message, repeated scalars
-// (packed), repeated strings, repeated sub-messages (the bulk), and a map. Decoded three ways
-// (the arena decoder, protoc + google::protobuf::Arena, the streaming decoder) over identical bytes.
+// Benchmark schema. Dataset is a set of records that mixes the decode paths a real payload takes:
+// scalars (varint, fixed, double, bool), strings, a nested message, repeated scalars (packed),
+// repeated strings, repeated sub-messages (the bulk) and a map. The other messages are the shapes
+// the arena benchmark and the packed-varint sweeps need. The C++ benches decode these with the
+// arena and streaming decoders, protoc, protozero and upb, and the Rust bench decodes the same
+// bytes.
 syntax = "proto3";
 
 package bench;
@@ -25,10 +27,10 @@ message Person {
   double score = 5;
   fixed64 created = 6;
   Address address = 7;               // nested message (pointer)
-  repeated string tags = 8;          // repeated string
-  repeated int32 history = 9;        // repeated scalar (packed)
-  repeated Attribute attributes = 10;  // repeated sub-message
-  map<string, int32> counters = 11;  // map<string,int32>
+  repeated string tags = 8;
+  repeated int32 history = 9;        // packed
+  repeated Attribute attributes = 10;
+  map<string, int32> counters = 11;
 }
 
 message Dataset {
@@ -38,7 +40,7 @@ message Dataset {
 }
 
 // "Many small repeated fields" shape: every record carries several short repeated arrays, so the
-// arena fills with a large number of tiny allocations (stresses chunk packing / per-array overhead).
+// arena fills with many tiny allocations (stressing chunk packing and per-array overhead).
 message Wide {
   repeated int32 a = 1;
   repeated int32 b = 2;
@@ -52,17 +54,17 @@ message WideSet {
   repeated Wide items = 1;
 }
 
-// A small open enum for the packed-enum decode bench (below). Any int32 is a valid value (proto3 open
-// enum), so the decode is just a cast; the named values are only for a well-formed schema.
+// A small open enum for the packed-enum decode bench (below). Any int32 is a valid value (proto3
+// open enum), so the decode is a cast; the named values only make the schema well-formed.
 enum Kind {
   KIND_UNSPECIFIED = 0;
   KIND_ONE = 1;
 }
 
 // "Few big repeated fields" shape: a record is dominated by a couple of large scalar arrays, so the
-// arena makes a few big contiguous allocations (some exceeding the chunk cap, taking their own chunk).
-// `zz` (packed sint64) and `kinds` (packed enum) carry the SAME packed-varint wire as `numbers`, so the
-// repeated-varint sweep can measure whether the zigzag / enum-cast conversion costs more than int64.
+// arena makes a few big contiguous allocations, some larger than the chunk cap and taking a chunk
+// of their own. `zz` (packed sint64) and `kinds` (packed enum) carry the same packed-varint wire
+// as `numbers`, so the per-type sweep can measure what the zigzag or enum-cast conversion adds.
 message Big {
   repeated int64 numbers = 1;
   repeated double reals = 2;
@@ -74,9 +76,8 @@ message BigSet {
   repeated Big items = 1;
 }
 
-// Fixed-size sub-message shape: an all-scalar nested message, always present. A fixed-size sub-message
-// <= the inline cutoff is inlined by value, else boxed behind a pointer; Vec3 is 24 bytes, so it is
-// the payload used to sweep that cutoff (boxed at the default 16, inlined once the cutoff reaches 24).
+// Fixed-size sub-message shape: an all-scalar nested message, always present. Vec3 is 24 bytes,
+// so it's boxed at the default inline cutoff of 16; bench_arena.cpp has the cutoff sweep.
 message Vec3 {
   double x = 1;
   double y = 2;
@@ -94,12 +95,11 @@ message ParticleSet {
   repeated Particle items = 1;
 }
 
-// "Scalar-heavy record" shape: many singular scalar fields + nested all-scalar sub-messages, and NO
-// strings / packed / repeated-scalar / map fields -- so decode time is dominated by per-field TAG
-// DISPATCH, not by string copying or array growth. The Dataset/Wide/Big shapes are all dominated by
-// strings/arrays/recursion, so none of them isolates dispatch cost (e.g. the field-order speculation
-// experiment); this one does. Fields span the 1-byte (1..15) and 2-byte (16..20) tag widths, including
-// two singular sub-messages at 2-byte tags.
+// "Scalar-heavy record" shape: many singular scalar fields and nested all-scalar sub-messages, and
+// no string, packed, repeated or map fields, so decode time is dominated by per-field tag dispatch.
+// The Dataset, Wide and Big shapes are dominated by strings, arrays or nesting, so none of them
+// isolates dispatch cost; this one does. Fields span the 1-byte (1..15) and 2-byte (16..20) tag
+// widths, including two singular sub-messages at 2-byte tags.
 message Sample {
   int32 a = 1;
   int32 b = 2;

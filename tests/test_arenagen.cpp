@@ -1,14 +1,15 @@
-// Generated arena-decoder tests for struct + accessor emission. (1) A golden test that regenerates
-// each *.rp.hpp and compares byte-for-byte to the checked-in copy. (2) A compile-smoke: every
-// checked-in golden is #included below, so the generated structs/accessors must be valid C++.
-// Runtime decode behavior is covered separately in test_arena_decode.cpp.
+// Arena generator tests for struct and accessor emission. (1) A golden test that regenerates each
+// *.rp.hpp and compares it byte for byte with the checked-in copy. (2) A compile smoke: the
+// goldens are #included below (arena_unknown.rp.hpp and unknown/messageset.rp.hpp in
+// test_arena_decode.cpp, naming.rp.hpp through its identical dumpgen_golden copy), so the
+// generated classes and accessors must be valid C++. test_arena_decode.cpp covers decoding.
 //
-// Regenerate after an intentional generator change with: tests/regen_goldens.sh (the in-test
-// RAPIDPROTO_REGEN_GOLDEN mode can't rebuild this binary when a change breaks the headers it
-// #includes).
+// Regenerate after an intentional generator change with tests/regen_goldens.sh; its header says
+// why the in-test RAPIDPROTO_REGEN_GOLDEN mode isn't enough here.
 
 #include <catch_amalgamated.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -29,35 +30,35 @@
 #include "rapidproto/resolve.hpp"
 #include "rapidproto/resolver.hpp"
 #include "temp_dir.hpp"
-// Checked-in generated headers (compile-smoke: they must be valid C++).
+// The goldens, for the compile smoke.
 // IWYU pragma: begin_keep
 #include "arenagen_golden/arena_layout.rp.hpp"
 #include "arenagen_golden/arena_manyreq.rp.hpp"  // >64 required: multi-word rp_req
-#include "arenagen_golden/arena_modes.rp.hpp"    // field modes: raw payloads + dropped fields
+#include "arenagen_golden/arena_modes.rp.hpp"    // decode profile: raw payloads, dropped fields
 #include "arenagen_golden/arena_naming.rp.hpp"   // identifier dedup: must compile
 #include "arenagen_golden/collide.rp.hpp"        // Rust-collision-shaped names (pulls collide_*)
 #include "arenagen_golden/editions2023.rp.hpp"
 #include "arenagen_golden/editions2024.rp.hpp"  // 2024: decode-relevant defaults match 2023
 #include "arenagen_golden/escdedup_a.rp.hpp"    // same-package escape collision (pulls escdedup_b)
-#include "arenagen_golden/gluenames.rp.hpp"     // `rp_`-glue-shaped names (pulls gluenames_sub)
+#include "arenagen_golden/gluenames.rp.hpp"     // Rust-glue-shaped names (pulls gluenames_sub)
 #include "arenagen_golden/main.rp.hpp"  // cross-file imports: transitively pulls dep/forward/pub
-#include "arenagen_golden/messageset.rp.hpp"  // MessageSet: accepted, decodes as unknown
-#include "arenagen_golden/nopkg.rp.hpp"       // NO package: types land directly under rp::arena
-#include "arenagen_golden/prefixed/main.rp.hpp"  // --namespace-prefix + imports (pulls prefixed dep/...)
+#include "arenagen_golden/messageset.rp.hpp"     // MessageSet: accepted, decodes as unknown
+#include "arenagen_golden/nopkg.rp.hpp"          // no package: types land directly under rp::arena
+#include "arenagen_golden/prefixed/main.rp.hpp"  // --namespace-prefix and imports (pulls dep, ...)
 #include "arenagen_golden/proto2.rp.hpp"
 #include "arenagen_golden/proto3.rp.hpp"
 #include "arenagen_golden/rppkg.rp.hpp"      // package `rapidproto`: keeps its name under the roots
 #include "arenagen_golden/samepkg_a.rp.hpp"  // same-package multi-file (pulls samepkg_b): ODR guard
 #include "arenagen_golden/stdpkg.rp.hpp"     // package `std` -> namespace std_, not namespace std
-#include "arenagen_golden/weakmain.rp.hpp"  // weak import (pulls weakdep): filtered like a normal one
+#include "arenagen_golden/weakmain.rp.hpp"  // weak import (pulls weakdep): filtered like any import
 #include "arenagen_golden/wire_all.rp.hpp"  // group + packed (generated from the fixtures dir)
-#include "arenagen_golden/xpkg.rp.hpp"  // dotted package (pulls deep): namespace com::example::deep
+#include "arenagen_golden/xpkg.rp.hpp"      // pulls the dotted rp::arena::com::example::deep
 #include "arenagen_golden/xref.rp.hpp"
-#include "arenagen_golden/xref_prefixed/xref.rp.hpp"  // --namespace-prefix=pfx -> namespace pfx::arena::xr
+#include "arenagen_golden/xref_prefixed/xref.rp.hpp"  // prefix pfx: namespace pfx::arena::xr
 #include "dumpgen_golden/naming.rp.hpp"  // synthesized-name escapes (see the test below)
 
-// The generated types live under one root per model; alias each package once so the
-// bodies below read as they did before the roots existed. This file uses the arena model only.
+// The generated types live under one root per model. This file uses only the arena model, so each
+// package's alias names its `rp::arena` namespace.
 namespace nm = rp::arena::nm;
 namespace xr = rp::arena::xr;
 // IWYU pragma: end_keep
@@ -83,10 +84,8 @@ std::string generate_corpus(const std::string& entry, const std::string& prefix 
     return generate(RAPIDPROTO_CORPUS_DIR, entry, prefix);
 }
 
-// Generate arena_modes.rp.hpp + its sibling common header under the shared test profile. The
-// regen script produces the same pair through the CLI and tests/corpus/arena_modes.modes; this
-// in-process generation is the DRIFT CHECK between the two profile spellings (the golden
-// comparison fails if the .modes file and arena_modes_profile.hpp ever disagree).
+// Generates arena_modes.rp.hpp and its common header under the shared test profile: the
+// in-process half of the lockstep check tests/arena_modes_profile.hpp describes.
 struct ModesOutput {
     std::string header;
     std::string common;
@@ -111,7 +110,7 @@ ModesOutput generate_modes_golden() {
             codegen::emit_common_header(set.files.back(), names)};
 }
 
-// Generate any corpus entry under --unknown-present (unknown_all), with an optional namespace
+// Generates any corpus entry under --unknown-present (unknown_all), with an optional namespace
 // prefix.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): entry path vs namespace prefix, distinct
 std::string generate_unknown_present(const std::string& entry, const std::string& ns_prefix) {
@@ -149,13 +148,11 @@ TEST_CASE("arenagen: generated headers match the goldens", "[arenagen]") {
     check_golden("arena_layout", generate_corpus("arena_layout.proto"));
     check_golden("arena_manyreq", generate_corpus("arena_manyreq.proto"));
     check_golden("arena_naming", generate_corpus("arena_naming.proto"));
-    // naming.proto's ARENA model was byte-compared nowhere: dumpgen_golden's copy of naming.rp.hpp
-    // is compile-smoked only, so an arenagen-local divergence on the escape fixtures (linux/unix,
-    // the cstdint macros, the escaped mirror) surfaced only at the next manual regen.
+    // naming.proto's arena header gets its own golden; dumpgen_golden's copy is only compiled.
     check_golden("naming", generate_corpus("naming.proto"));
     check_golden("messageset", generate_corpus("messageset.proto"));
-    // The same schema under --unknown-present + a namespace prefix: pins the modes inline
-    // namespace (the ODR guard) as well as the unknown bit the decode test asserts on.
+    // The same schema under --unknown-present and a namespace prefix: pins the profile's inline
+    // namespace (the ODR guard) and the `has_unknown_fields()` bit the decode test checks.
     check_golden(
         "unknown/messageset",
         generate_unknown_present(std::string(RAPIDPROTO_CORPUS_DIR) + "/messageset.proto", "unk"));
@@ -163,8 +160,7 @@ TEST_CASE("arenagen: generated headers match the goldens", "[arenagen]") {
     check_golden("proto3", generate_corpus("proto3.proto"));
     check_golden("editions2023", generate_corpus("editions2023.proto"));
     check_golden("editions2024", generate_corpus("editions2024.proto"));
-    // drop/raw under the shared profile; the sibling common is golden-checked too, so it cannot
-    // drift from emit_common_header output between regens.
+    // Drop and raw under the shared profile; the common header beside it is compared too.
     const ModesOutput modes = generate_modes_golden();
     check_golden("arena_modes", modes.header);
     {
@@ -172,58 +168,55 @@ TEST_CASE("arenagen: generated headers match the goldens", "[arenagen]") {
             std::string(RAPIDPROTO_ARENAGEN_GOLDEN_DIR) + "/arena_modes.rp.common.hpp";
         test::check_golden(common, "arena_modes.rp.common.hpp", modes.common);
     }
-    // --unknown-present: every message gets has_unknown_fields(), and the flag folds into the
-    // profile identity (inline rp_modes_<id>). Byte-pinned so that fold cannot drift silently.
-    // arena_unknown.rp.hpp under --unknown-present: every message reserves its
-    // has_unknown_fields() bit, and the flag folds into the profile identity (an inline
-    // rp_modes_<id> namespace). Byte-pinning guards the fold -- the banner id and the inline
-    // namespace must not drift silently; a mismatch is exactly the ODR hazard the fold closes.
+    // arena_unknown.proto under --unknown-present: every message gets `has_unknown_fields()`, and
+    // the flag folds into the profile identity, which the golden pins in the banner id and the
+    // inline `rp_modes_<id>` namespace. Without the fold, headers generated with and without the
+    // flag would define the same classes differently.
     check_golden(
         "arena_unknown",
         generate_unknown_present(std::string(RAPIDPROTO_CORPUS_DIR) + "/arena_unknown.proto", ""));
     check_golden("xref", generate_corpus("xref.proto"));
     check_golden("xref_prefixed/xref", generate_corpus("xref.proto", "pfx"));
     check_golden("wire_all", generate(RAPIDPROTO_WIRE_FIXTURE_DIR, "wire_all.proto"));
-    // Cross-file imports (distinct packages): the closure regenerates stably and (via the compile-smoke
-    // #include above) compiles -- guarding cross-file message-field decoding through the decoder.
+    // Cross-file imports (distinct packages): the closure regenerates the same and, through the
+    // compile smoke's #include, compiles.
     const std::string imports = std::string(RAPIDPROTO_CORPUS_DIR) + "/imports";
     check_golden("dep", generate(imports, "dep.proto"));
     check_golden("pub", generate(imports, "pub.proto"));
     check_golden("forward", generate(imports, "forward.proto"));
     check_golden("main", generate(imports, "main.proto"));
-    // Same package, two files in one TU (the compile-smoke #includes both): guards against the decoder
-    // becoming a single per-package entity that redefines across files.
+    // Same package, two files in one translation unit (the compile smoke includes both): a
+    // per-package entity in the generated code would be defined twice.
     check_golden("samepkg_b", generate(imports, "samepkg_b.proto"));
     check_golden("samepkg_a", generate(imports, "samepkg_a.proto"));
-    // Same package again, but here one file's ESCAPE takes a name the other legitimately declares:
-    // `enum decode` sanitizes to `decode_`, which escdedup_b already uses for a message. Deduping
-    // per file gave both the same id and the #include above stopped compiling; the dedup scope is
-    // the package across the resolved set, so the real name keeps it and the escape moves on.
+    // Same package again, but one file's escape takes a name the other declares: `enum decode`
+    // sanitizes to `decode_`, which escdedup_b uses for a message. The dedup scope is the package
+    // across the resolved set, so the real name keeps `decode_` and the escape moves on.
     check_golden("escdedup_b", generate(imports, "escdedup_b.proto"));
     check_golden("escdedup_a", generate(imports, "escdedup_a.proto"));
     // Weak import: arena filters `weak` like a standard import (parity with streamgen).
     check_golden("weakdep", generate(imports, "weakdep.proto"));
     check_golden("weakmain", generate(imports, "weakmain.proto"));
-    // --namespace-prefix + imports: the prefixed cross-file closure regenerates stably and (via the
-    // compile-smoke #include) compiles -- guarding prefixed cross-file emission, not just substring checks.
+    // --namespace-prefix with imports: the prefixed closure regenerates the same, and it compiles,
+    // since the compile smoke includes it.
     check_golden("prefixed/main", generate(imports, "main.proto", "pfx"));
     check_golden("prefixed/dep", generate(imports, "dep.proto", "pfx"));
     check_golden("prefixed/pub", generate(imports, "pub.proto", "pfx"));
     check_golden("prefixed/forward", generate(imports, "forward.proto", "pfx"));
-    // Package SHAPES no other entry has: every other corpus file declares a single-component package.
-    // deep -> `namespace com::example::deep`, nopkg -> types at GLOBAL scope, and xpkg -> a cross-file
-    // reference INTO a dotted package. A namespace derived from a type FQN rather than looked up
-    // breaks exactly here, so these pin the emitted namespaces.
+    // Package shapes: deep -> `rp::arena::com::example::deep`, nopkg -> types directly under
+    // `rp::arena`, and xpkg -> a cross-file reference into a dotted package. A namespace derived
+    // from a type's full name instead of looked up breaks here, so these pin the emitted
+    // namespaces.
     const std::string nsedge = std::string(RAPIDPROTO_CORPUS_DIR) + "/nsedge";
     check_golden("deep", generate(nsedge, "deep.proto"));
     check_golden("nopkg", generate(nsedge, "nopkg.proto"));
     check_golden("xpkg", generate(nsedge, "xpkg.proto"));
-    // A package named `std` -> `namespace std_`. Unlike every other shape here, getting this wrong
-    // emits `namespace std`, which is undefined behaviour that COMPILES -- so the golden, not the
-    // compile smoke, is what catches a regression.
+    // A package named `std` becomes `std_`. Left as `rp::arena::std`, it would hide `::std` from
+    // the generated code's own `std::` names, and the header wouldn't compile.
     check_golden("stdpkg", generate(nsedge, "stdpkg.proto"));
-    // A package named `rapidproto` keeps its spelling: under the roots it sits three levels
-    // below the runtime's own namespace, and the compile smoke proves the two stay apart.
+    // A package named `rapidproto` keeps its spelling: under the roots it is
+    // `rp::arena::rapidproto`, not the runtime's `::rapidproto`, and the compile smoke shows the
+    // two don't collide.
     check_golden("rppkg", generate(nsedge, "rppkg.proto"));
     // Names shaped like the Rust stream glue (`rp_rt`, `Sized`, ...): a Rust concern, but
     // the corpus is shared, so every generator compiles them too.
@@ -245,12 +238,11 @@ TEST_CASE("arenagen: the common headers beside the goldens match too", "[arenage
          std::string(RAPIDPROTO_CORPUS_DIR) + "/nsedge", RAPIDPROTO_WIRE_FIXTURE_DIR});
 }
 
-// claim_toplevel_ids claims package components globally and escalates the literals they block
-// in FQN order -- so the ids a schema gets cannot depend on the order its files arrive in. The
-// two wrappers import the same trio (a package seeding `linux_`, the literal of that id, an
-// escape contesting it) in OPPOSITE orders; every shared file must generate byte-identically
-// from both closures. A blocked literal escalated in file order instead swaps ids with the
-// escape between the two orders.
+// `claim_toplevel_ids` claims package components globally and escalates the literals they block
+// in FQN order, so the ids a schema gets don't depend on the order its files arrive in. The two
+// wrappers import the same three files (a package seeding `linux_`, the literal of that id, an
+// escape contesting it) in opposite orders; every shared file must generate byte-identically
+// from both closures.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one helper, two closures, a diff
 TEST_CASE("arenagen: generated ids do not depend on file-set order", "[arenagen]") {
     const std::string imports = std::string(RAPIDPROTO_CORPUS_DIR) + "/imports";
@@ -267,7 +259,7 @@ TEST_CASE("arenagen: generated ids do not depend on file-set order", "[arenagen]
         for (const FileNode& file : set.files) {
             if (file.filename.find("pkgorder_a") != std::string::npos ||
                 file.filename.find("pkgorder_b") != std::string::npos) {
-                continue;  // the wrappers differ by design; the SHARED files must not
+                continue;  // the wrappers differ; the shared files must not
             }
             by_file[file.filename] = arenagen::generate_header(file, set, symbols);
         }
@@ -284,29 +276,28 @@ TEST_CASE("arenagen: generated ids do not depend on file-set order", "[arenagen]
     CHECK(t2.find("class linux___ ") != std::string::npos);
 }
 
-// --namespace-prefix names the root every generated namespace sits under. Coexistence with protoc's
-// headers no longer depends on it -- the model roots deliver that on their own -- so what this pins
-// is the flag itself: xref_prefixed (also #included above) proves the prefixed output is valid C++
-// and is a distinct type from the unprefixed one.
-// The two names arenagen SYNTHESIZES from a proto name, rather than taking from the name table.
-// Both re-check for macro expansion: the oneof visit tag because sanitize() never saw the raw name,
-// the map entry because capitalize() can MANUFACTURE a reserved prefix out of a sanitized id
-// (`rP_x` passes sanitize, which tests `rp_`/`RP_`, then capitalizes into `RP_x`). Compile-time
-// bindings -- reaching this body means the escapes held.
+// The two names arenagen builds from a proto name instead of taking them from the name table.
+// Both are checked again for macro expansion: the oneof visit tag because sanitize() never saw the
+// raw name, the map entry because capitalize() can turn a sanitized id into a reserved prefix
+// (`rP_x` passes sanitize, which tests `rp_` and `RP_`, then capitalizes into `RP_x`). The
+// bindings are compile-time, so compiling this body is the test.
 TEST_CASE("arenagen: synthesized type names escape what would macro-expand", "[arenagen]") {
-    // Map entry: `rP_x` -> `RP_xEntry` -> escaped. Without the escape the name sits in the runtime's
-    // reserved `RP_` prefix, which nothing else in the suite would notice.
+    // Map entry: `rP_x` -> `RP_xEntry` -> escaped; unescaped, the name would sit in the runtime's
+    // reserved `RP_` prefix.
     static_assert(std::is_same_v<decltype(std::declval<const nm::Macros&>().rP_x()),
                                  ::rapidproto::MapView<nm::Macros::RP_xEntry_>>);
     // Oneof visit tag: `EOF` -> `struct EOF` would expand to `(-1)`. `value` -> `Value` is left
-    // alone, which is the narrow half of the rule. (An arena visit tag carries only its members'
-    // Value types, so naming one at all is the assertion.)
+    // alone, the narrow half of the rule. An arena visit tag carries only its members' Value
+    // types, so naming one is the assertion.
     static_assert(std::is_same_v<nm::OneofTags::EOF__::a::Value, std::int32_t>);
     static_assert(std::is_same_v<nm::OneofTags::Value::b::Value, std::int32_t>);
     static_assert(std::is_same_v<nm::OneofTags::RP_FLATTEN__::c::Value, std::int32_t>);
     SUCCEED("synthesized-name escapes compiled");
 }
 
+// `--namespace-prefix` names the root every generated namespace sits under. xref_prefixed (also
+// #included above) shows the prefixed output is valid C++ and a distinct type from the unprefixed
+// one.
 TEST_CASE("arenagen: namespace prefix nests the generated namespace", "[arenagen]") {
     const std::string prefixed = generate_corpus("xref.proto", "pfx");
     CHECK(prefixed.find("namespace pfx::arena::xr {") != std::string::npos);
@@ -316,23 +307,21 @@ TEST_CASE("arenagen: namespace prefix nests the generated namespace", "[arenagen
     CHECK(plain.find("pfx::arena::xr") == std::string::npos);
     static_assert(!std::is_same_v<pfx::arena::xr::A, xr::A>);  // distinct, coexisting types
 
-    // A MULTI-component prefix through this generator (every prefixed golden is single-component):
-    // the dotted spelling must split into nested namespaces, in the opening and in every
-    // absolute reference. streamgen has the twin of this check; without one here a dotted-prefix
-    // bug in the arena path would pass the whole suite.
+    // A multi-component prefix (every prefixed golden has a single component): the dotted
+    // spelling must split into nested namespaces, in the opening and in every absolute reference.
+    // test_streamgen.cpp has the twin of this check.
     const std::string dotted = generate_corpus("xref.proto", "rp.dec");
     CHECK(dotted.find("namespace rp::dec::arena::xr {") != std::string::npos);
     CHECK(dotted.find("const ::rp::dec::arena::xr::B*") != std::string::npos);
-    // An EMPTY prefix at the library entry point substitutes the default rather than putting the
-    // roots at global scope -- the layout the CLI and the CMake helper refuse must be unreachable
-    // from here too.
+    // An empty prefix at the library entry point substitutes the default instead of putting the
+    // roots at global scope, a layout the CLI and the CMake helper refuse.
     const FileNode no_file{};
     CHECK(codegen::build_cpp_names(no_file, {}, "", std::string(codegen::kArenaRoot)).ns_prefix ==
           "rp");
 
-    // --namespace-prefix combined with imports: user types nest under rp::, but the cross-file
-    // decoder call stays the absolute ::rapidproto::arena_detail::decode_into, so the prefix can't
-    // break it (the forwarder lives in the runtime, not under the prefixed namespace).
+    // --namespace-prefix with imports: user types nest under `pfx::`, but the cross-file decoder
+    // call stays the absolute `::rapidproto::arena_detail::decode_into`, so the prefix can't break
+    // it (the forwarder lives in the runtime, not under the prefixed namespace).
     const std::string main_rp =
         generate(std::string(RAPIDPROTO_CORPUS_DIR) + "/imports", "main.proto", "pfx");
     CHECK(main_rp.find("namespace pfx::arena::main {") != std::string::npos);
@@ -343,11 +332,11 @@ TEST_CASE("arenagen: namespace prefix nests the generated namespace", "[arenagen
 
 TEST_CASE("arenagen: a long sibling dependency chain is emitted in dependency order",
           "[arenagen]") {
-    // Each M(k) holds a field of M(k-1).Inner: naming a type NESTED under a sibling requires that
-    // sibling's definition first (a forward declaration is not enough), so the chain is one long
-    // must-precede dependency path, whose length is unbounded in a protoc-valid schema (why
-    // ordered_siblings walks it iteratively -- an overflow-provoking length is not reproducible
-    // at test-friendly sizes, so this pins the ordering contract under a long chain).
+    // Each M(k) holds a field of M(k-1).Inner. Naming a type nested in a sibling needs that
+    // sibling's definition first (a forward declaration isn't enough), so the chain is one long
+    // must-precede path, unbounded in a protoc-valid schema; `ordered_siblings` walks it
+    // iteratively through `topo_order_siblings`. A chain long enough to overflow a recursive walk
+    // is too big for a test, so this pins the order on a long one.
     constexpr int kChainLen = 300;
     std::string schema = "syntax = \"proto3\";\npackage chain;\n";
     for (int i = kChainLen; i >= 2; --i) {
@@ -359,11 +348,15 @@ TEST_CASE("arenagen: a long sibling dependency chain is emitted in dependency or
     dir.write("chain.proto", schema);
 
     const std::string header = generate(dir.root(), "chain.proto");
-    // Dependencies force definition order M1 < M2 < ... despite the reversed declaration order
-    // ("class Mx {" is exact: the trailing " {" keeps M1 from matching M19 etc.; a missing class
-    // fails loudly because npos < npos is false).
+    // Dependencies force the definition order M1 < M2 < ... against the reversed declaration
+    // order. The trailing " {" keeps "class M1" from matching M19 and the like.
+    std::size_t previous = header.find("class M1 {");
+    REQUIRE(previous != std::string::npos);
     for (int i = 2; i <= kChainLen; ++i) {
-        CHECK(header.find("class M" + std::to_string(i - 1) + " {") <
-              header.find("class M" + std::to_string(i) + " {"));
+        const std::size_t at = header.find("class M" + std::to_string(i) + " {");
+        INFO("class M" << i);
+        REQUIRE(at != std::string::npos);
+        CHECK(previous < at);
+        previous = at;
     }
 }

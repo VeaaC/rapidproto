@@ -2,37 +2,25 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// Shared measurement harness for the standalone decode benchmarks (rapidproto_bench,
-// rapidproto_arena_bench). Header-only so each bench links its own copy; decoder-agnostic (an arm is
-// a nullary closure returning a checksum, so it can carry any state -- a fresh Arena, a protoc
-// message, whatever). The methodology, and why it is built this way:
+// Measurement harness shared by the standalone decode benchmarks (rapidproto_bench and
+// rapidproto_arena_bench). It's header-only; each bench links its own copy. An arm is a nullary
+// closure returning a checksum, so it can carry any state, such as a fresh Arena or a protoc
+// message.
 //
-// The candidates differ by a few percent, but two environmental effects swamp that in naive
-// wall-clock timing: code PLACEMENT (a rebuild relayouts everything, +-20-30%) and CPU FREQUENCY
-// (governor / turbo / thermal, unfixable without root). We defeat both:
-//   * All candidates run in ONE binary, and each round measures every arm back-to-back, so arm k's
-//     cost RATIO to the baseline (arm 0) is taken at one instantaneous frequency -- turbo drift
-//     cancels in the ratio (verified: a real -57% delta reads identically idle and under 3 saturated
-//     cores). The ratio + its significance, not the absolute rate, is the trustworthy verdict.
-//   * Measurement order rotates each round, so first-/second-slot bias cancels (else a null A-vs-A
-//     comparison falsely reads ~0.3% "significant").
-//   * A sample is as many back-to-back calls of an arm as make the baseline's sample take ~10 ms,
-//     the same count for every arm, so the per-sample clock and counter costs vanish even on a
-//     228-byte payload.
-//   * Sampling is ADAPTIVE: rounds accumulate until every ratio's verdict is confident -- the effect
-//     is clearly non-zero, or its CI is tight enough to call it a wash -- or a wall-time budget
-//     elapses (then it warns that a ratio stayed ambiguous). The budget never stops a run before its
-//     first convergence check, within a cap. The verdict is three-way: noise (CI spans zero) / flat
-//     (real but < 0.5%) / SIG (real and meaningful).
-//   * Where the kernel permits unprivileged self-monitoring (perf_event_paranoid <= 2) we count CPU
-//     cycles and report frequency-invariant cycles/byte; otherwise we fall back to wall time.
-//   * We pin to the fastest allowed core -- on a hybrid P/E-core CPU this avoids an efficiency core,
-//     which runs ~2x slower and would halve a whole run at random (RAPIDPROTO_BENCH_NO_PIN opts out,
-//     RAPIDPROTO_BENCH_CPU=N forces a core) -- then spin to steady-state frequency before measuring.
-//     The chosen core is printed so a surprising number can be traced back to it.
+// What a change to the harness must keep:
+// - Every arm of a scenario runs in one binary, and a round samples each arm back to back. Arm k is
+//   reported as its cost ratio to arm 0, taken at one CPU frequency, so frequency drift cancels.
+// - The arm that starts a round rotates, which cancels first-slot bias.
+// - A sample is as many calls as make arm 0's sample take about 10 ms, the same count for every
+//   arm, so the clock and counter reads don't weigh on a small payload.
+// - Rounds go on until every ratio has settled or the scenario's time budget runs out. Until the
+//   first check, a budget under 20 s (kMaxBudgetNs) is raised to 20 s.
+// - Costs are counted in cycles where the kernel allows unprivileged perf_event counters
+//   (perf_event_paranoid <= 2), in wall time otherwise.
+// - Before measuring, prepare_env pins the calling thread to one core and spins that core to a
+//   steady frequency.
 //
-// `taskset -c N` still works and simply narrows the choice to core N (e.g. to compare two builds on
-// the exact same core); without it the harness already prefers a performance core on its own.
+// docs/benchmark-method.md describes the method and the studies behind it.
 
 #include <algorithm>
 #include <cerrno>
@@ -54,21 +42,18 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #else
-// Say so instead of half-porting: the perf_event macros are used UNGUARDED below (a default
-// argument, metric_fds' configs), so the old per-function #else fallbacks never made a non-Linux
-// build possible -- they only looked like they did. The benches are Linux measurement tools;
-// the shipped runtime has no such restriction.
+// The harness uses the perf_event macros unguarded, so the benches build only on Linux. The
+// runtime has no such restriction.
 #error "bench_harness.hpp is Linux-only (perf_event self-monitoring)"
 #endif
 
 namespace rpbench {
 
-// One benchmark arm: a label and a nullary closure that decodes and returns a checksum (which both
-// stops the loop being optimized away and cross-checks correctness against arm 0).
-// `threaded` marks an arm that does its work on threads it spawns (libosmium's reader): the
-// harness's per-thread cycle/instruction counters see only the calling thread, so for a scenario
-// containing such an arm the drift-invariant primary cost falls back to wall time for EVERY arm
-// (ratios must compare one metric), and the arm's meaningless cyc/B / ins/B are not printed.
+// One benchmark arm: a label and a nullary closure that decodes and returns a checksum. The
+// checksum keeps the work from being optimized away and is compared with arm 0's.
+// `threaded` marks an arm that works on threads it spawns (libosmium's reader). The counters see
+// only the calling thread, so a scenario with such an arm compares every arm by wall time (a ratio
+// compares one metric), and the threaded arm prints no cyc/B or ins/B.
 using Work = std::function<std::uint64_t()>;
 struct Arm {
     const char* label;
@@ -83,7 +68,6 @@ inline double ns_since(Clock::time_point t) {
 
 inline bool json_mode();  // defined below; prepare_env announces the pinned core unless JSON output
 
-#if defined(__linux__)
 // A CPU's advertised max frequency in kHz, or -1 if sysfs cannot answer. Used only to rank cores.
 inline long cpu_max_freq_khz(int cpu) {
     char path[128];
@@ -99,17 +83,14 @@ inline long cpu_max_freq_khz(int cpu) {
     std::fclose(f);
     return khz;
 }
-#endif
 
-// One-time (no root): pin to a FIXED, FAST core so we neither migrate mid-measurement nor -- on a
-// hybrid P/E-core CPU -- get stuck on an efficiency core, which runs these decode benchmarks ~2x
-// slower and would masquerade as a code regression (this bit us: whole runs silently halved depending
-// on where the scheduler happened to start us). Among the CPUs this process is ALLOWED to run on --
-// so `taskset -c N` and the RAPIDPROTO_BENCH_CPU override both narrow the choice -- we pick the
-// highest advertised max frequency, ties to the lowest index. Then spin to steady-state frequency so
-// we do not measure the turbo ramp. RAPIDPROTO_BENCH_NO_PIN opts out of pinning entirely.
+// Pins the calling thread to one core, so it doesn't migrate mid-measurement or run on the
+// efficiency core of a hybrid CPU, which would slow the whole run. Threads it starts later inherit
+// the pin. Of the CPUs the thread may run on (`taskset -c N` narrows them), it takes
+// RAPIDPROTO_BENCH_CPU=N when core N is one of them, otherwise the one with the highest advertised
+// max frequency, ties to the lowest index. RAPIDPROTO_BENCH_NO_PIN skips the pinning. Then it spins
+// for about 300 ms to reach a steady frequency. Needs no root; call it once.
 inline void prepare_env() {
-#if defined(__linux__)
     if (std::getenv("RAPIDPROTO_BENCH_NO_PIN") == nullptr) {
         cpu_set_t allowed;
         CPU_ZERO(&allowed);
@@ -156,16 +137,16 @@ inline void prepare_env() {
             }
         }
     }
-#endif
     const auto t0 = Clock::now();
     volatile std::uint64_t x = 0;
     while (ns_since(t0) < 300e6) {
-        ++x;  // ~300 ms: reach sustained frequency before timing anything
+        ++x;  // ~300 ms: reach a sustained frequency before timing anything
     }
 }
 
-// Opportunistic per-process hardware counter (cycles or instructions), if the kernel allows
-// unprivileged self-monitoring. Returns a perf fd, or -1 to fall back / omit.
+// A hardware counter (cycles or instructions) for the calling thread, if the kernel allows
+// unprivileged self-monitoring. Returns a perf fd, or -1, and the caller falls back or omits the
+// figure.
 inline int open_counter(std::uint64_t config, std::uint32_t type = PERF_TYPE_HARDWARE) {
     perf_event_attr attr;
     std::memset(&attr, 0, sizeof attr);
@@ -178,14 +159,9 @@ inline int open_counter(std::uint64_t config, std::uint32_t type = PERF_TYPE_HAR
     return static_cast<int>(syscall(SYS_perf_event_open, &attr, 0, -1, -1, 0UL));
 }
 
-// RAPIDPROTO_BENCH_EVENT=<name> adds ONE extra counter, measured over exactly the region the
-// harness already times, and reports it per arm as `xtra/B`.
-//
-// Why per-arm rather than `perf stat`: perf stat counts the whole process -- payload generation,
-// every arm, setup -- so the measured region is a small slice of it and any effect is diluted
-// beyond recognition. Attributing a stall to a specific arm needs the counter scoped to that arm.
-//
-// Names map to the portable PERF_TYPE_HW_CACHE encoding (cache id | op << 8 | result << 16).
+// RAPIDPROTO_BENCH_EVENT=<name> adds one more counter over the region the harness times and
+// reports it per arm as `xtra/B`. The cache events use the PERF_TYPE_HW_CACHE encoding (cache id |
+// op << 8 | result << 16); branch-miss is a PERF_TYPE_HARDWARE event.
 inline int open_named_event(const char* name) {
     const auto cache = [](std::uint64_t id, std::uint64_t op, std::uint64_t result) {
         return id | (op << 8) | (result << 16);
@@ -217,19 +193,17 @@ inline int open_named_event(const char* name) {
     return -1;
 }
 
-// Cycles are frequency-invariant but NOT placement-invariant (a function's cyc/B shifts with its
-// address/alignment across builds). Retired INSTRUCTIONS are deterministic and placement-invariant:
-// if two arms differ in ins/B the code genuinely differs; if only cyc/B differs, suspect placement.
+// Cycles move much less with the clock frequency than time does, except on an arm that waits on
+// memory. A function's cyc/B does shift with its address and alignment from one build to the next.
+// Retired instructions per byte hardly move with placement: if two arms or builds differ in ins/B,
+// the code differs; if only cyc/B differs, suspect placement. Throughput (cyc/B, GB/s) is what a
+// change is judged on; ins/B is the signal for comparing builds.
 struct Counters {
     int cyc = -1;
     int instr = -1;
     int xtra = -1;  // optional, RAPIDPROTO_BENCH_EVENT
 };
 // Prepared once (function-local static), shared by every run() call in the process.
-//
-// A failure here is silent otherwise: cyc/B and ins/B just read "n/a", and the sampling loop's
-// convergence test falls back from cycles to wall-nanoseconds, so the numbers get quietly worse
-// rather than absent -- and the setting does not survive a reboot, so it comes back silently.
 inline Counters metric_fds() {
     static const Counters c = [] {
         prepare_env();
@@ -237,7 +211,6 @@ inline Counters metric_fds() {
         const Counters got{open_counter(PERF_COUNT_HW_CPU_CYCLES),
                            open_counter(PERF_COUNT_HW_INSTRUCTIONS),
                            extra ? open_named_event(extra) : -1};
-#if defined(__linux__)
         // sample() reads the counters only when the cycle counter works, and run() takes the
         // ratios from cycles, so losing that one costs both figures and the cycle-based ratios.
         if (got.cyc < 0) {
@@ -255,22 +228,20 @@ inline Counters metric_fds() {
                          "warning: the instruction counter is unavailable, so there are no ins/B "
                          "figures\n");
         }
-#endif
         return got;
     }();
     return c;
 }
 
-// RAPIDPROTO_BENCH_JSON=1 makes run() emit one NDJSON record per (scenario, arm) instead of the pretty
-// table (for tooling: tests/bench.py). The bench mains suppress their human legend in this mode.
+// RAPIDPROTO_BENCH_JSON=1 makes run() emit one NDJSON record per (scenario, arm) instead of the
+// table, for tests/bench.py. The bench mains leave out their legend in this mode.
 inline bool json_mode() {
     static const bool on = std::getenv("RAPIDPROTO_BENCH_JSON") != nullptr;
     return on;
 }
 
-// RAPIDPROTO_BENCH_ONLY=<substring> runs only the scenarios whose name contains it. A full suite takes
-// minutes per bench, which makes investigating ONE scenario over many repetitions impractical. Unset
-// (the default) runs everything.
+// RAPIDPROTO_BENCH_ONLY=<substring> runs only the scenarios whose name contains it; unset or empty
+// runs everything.
 inline bool scenario_selected(const char* scenario) {
     static const char* only = std::getenv("RAPIDPROTO_BENCH_ONLY");
     return only == nullptr || *only == '\0' ||
@@ -294,7 +265,6 @@ inline std::uint64_t call_n(const Work& f, std::size_t calls) {
 
 // One timed sample of `calls` calls.
 inline Cost sample(Counters cnt, const Work& f, std::uint64_t& out, std::size_t calls) {
-#if defined(__linux__)
     if (cnt.cyc >= 0) {
         ioctl(cnt.cyc, PERF_EVENT_IOC_RESET, 0);
         ioctl(cnt.instr, PERF_EVENT_IOC_RESET, 0);  // ioctl on -1 is a harmless no-op (EBADF)
@@ -323,17 +293,15 @@ inline Cost sample(Counters cnt, const Work& f, std::uint64_t& out, std::size_t 
         }
         return {ns, static_cast<double>(c), static_cast<double>(ins), static_cast<double>(xt)};
     }
-#endif
-    (void)cnt;
     const auto t0 = Clock::now();
     out = call_n(f, calls);
     return {ns_since(t0), -1.0, -1.0, -1.0};
 }
 
-// An arm over a POOL of buffers: each call decodes the whole pool once and sums the checksums. run()
-// reports the median sample, which only means something when every sample is the same workload; one
-// buffer per sample from a pool whose buffers differ in cost would report its most common buffer, not
-// the pool. Pass the pool's total size as run()'s `byte_size`. `pool` must outlive the arm.
+// An arm over a pool of buffers: each call decodes the whole pool once and sums the checksums, so
+// every sample is the same workload, as run()'s median sample needs. (With one buffer per sample,
+// the median would report the pool's most common buffer.) Pass the pool's total size as run()'s
+// `byte_size`. `pool` must outlive the arm.
 template <class Buffer, class Decode>
 Work pool_pass(const std::vector<Buffer>& pool, Decode decode) {
     return [&pool, decode]() mutable {
@@ -369,15 +337,13 @@ inline Stat stat(std::vector<double> v) {
     return {mean, v[v.size() / 2], 1.96 * std::sqrt(var / n)};
 }
 
-// Measure every arm over one op of `byte_size` bytes and print a table. Arm 0 is the BASELINE; each
-// other arm is reported as an absolute rate AND as a drift-invariant cost ratio to the baseline with
-// a significance verdict. Returns the count of arms whose checksum disagreed with arm 0.
-// [[nodiscard]]: a silently dropped verdict is exactly how the arena bench's cross-check claim once
-// went false -- make the next dropped one a warning, which the gate's build-output check fails on
-// (the benches are not -Werror builds).
-// A scenario whose single round costs seconds (the OSM passes) widens `budget_ns` and lowers
-// `min_rounds`, so it still gets more than one convergence check within its budget. The budget never
-// stops a run before its first check (up to 20 s).
+// Measures every arm over one op of `byte_size` bytes and prints a table, or NDJSON in JSON mode.
+// Arm 0 is the baseline; every other arm gets an absolute rate and a cost ratio to arm 0 with a
+// verdict. Returns the number of arms whose checksum disagreed with arm 0's.
+// [[nodiscard]] makes a dropped result a warning, which fails the gate's build-output check (the
+// benches aren't -Werror builds).
+// A scenario whose single round takes seconds (the OSM passes) widens `budget_ns` and lowers
+// `min_rounds`, so it still gets more than one convergence check within its budget.
 [[nodiscard]] inline int run(const char* scenario, double byte_size, const std::vector<Arm>& arms,
                              double budget_ns = 3.0e9, std::size_t min_rounds = 17) {
     if (!scenario_selected(scenario)) {
@@ -387,11 +353,9 @@ inline Stat stat(std::vector<double> v) {
     const Counters cnt = metric_fds();
     const bool cyc = cnt.cyc >= 0;
     const bool ins = cnt.instr >= 0;
-    // A ratio's verdict is CONFIDENT once the effect is clearly non-zero (|mean-1| > 3 CI, so the
-    // sign and rough size are settled) OR the CI is tight enough to confidently call it a wash. We
-    // sample until every arm is confident, then stop; we only warn "noisy" if the budget runs out
-    // while some arm is still ambiguous. (Chasing an absolute CI floor over-samples clear wins and
-    // false-flags them as noisy.)
+    // A ratio has settled once the effect is clearly non-zero (|mean-1| > 3 CI, so its sign and
+    // rough size are known) or the CI is tight enough to call it a wash. Sampling stops when every
+    // arm has settled; "noisy" is printed only when the budget runs out first.
     constexpr double kNullTol = 0.003;  // CI half-width under 0.3% => confidently a wash
     const auto confident = [](const Stat& sr) {
         return std::fabs(sr.mean - 1.0) > 3.0 * sr.ci_half || sr.ci_half / sr.mean < kNullTol;
@@ -405,12 +369,11 @@ inline Stat stat(std::vector<double> v) {
     for (const auto& a : arms) {
         sample(cnt, a.fn, junk, 1);
     }
-    // A sample is as many back-to-back calls as make the baseline's sample take about kMinSampleNs,
-    // the same count for every arm and the same target as the Rust runner. One call on a small
-    // payload (google_message1 is 228 bytes) is too short to time alone: the clock reads, the counter
+    // A sample is as many back-to-back calls as make arm 0's sample take about kMinSampleNs, the
+    // same count for every arm and the same target as the Rust runner. One call on a small payload
+    // (google_message1 is 228 bytes) is too short to time alone: the clock reads, the counter
     // ioctls and a cold start would weigh on it. The count still comes from timing single calls,
-    // which carry that overhead, so a tiny payload's sample comes out shorter (google_message1's is
-    // about 7 ms).
+    // which carry that overhead, so a tiny payload's sample comes out shorter than the target.
     constexpr double kMinSampleNs = 10.0e6;
     double base_ns = sample(cnt, arms[0].fn, junk, 1).ns;
     if (base_ns < kMinSampleNs) {
@@ -456,10 +419,9 @@ inline Stat stat(std::vector<double> v) {
                 xtra_s[k].push_back(costs[k].xtra);
             }
         }
-        // A counter can OPEN and still never count (VMs without an exposed PMU read 0); all-zero
-        // cycles otherwise left every ratio vector empty and the median of an empty vector is
-        // out-of-bounds. The fallback to wall time is WHOLE-round: one arm reading 0 cycles while
-        // another reads real ones must not put ns over cycles in the same ratio.
+        // A counter can open and still never count (a VM without an exposed PMU reads 0), and
+        // zero cycles would record no ratio at all, leaving stat() an empty vector. The fallback to
+        // wall time covers the whole round, so no ratio puts one arm's ns over another's cycles.
         bool cyc_ok = cyc;
         for (std::size_t k = 0; cyc_ok && k < n; ++k) {
             cyc_ok = costs[k].cyc > 0;
@@ -512,7 +474,7 @@ inline Stat stat(std::vector<double> v) {
         const double cyc_b = cyc && counters_valid ? stat(cyc_s[k]).median / sample_bytes : -1.0;
         const double ins_b = ins && counters_valid ? stat(instr_s[k]).median / sample_bytes : -1.0;
         const double xtra_b = xtra_s[k].empty() ? -1.0 : stat(xtra_s[k]).median / sample_bytes;
-        // For arm 0 (baseline) there is no ratio; for k>0, `vs_base` is the throughput gain over it.
+        // Arm 0 has no ratio; for k > 0, `vs_base` is the throughput gain over arm 0.
         double vs_base = 0.0;
         double band = 0.0;
         const char* verdict = "baseline";
@@ -521,9 +483,8 @@ inline Stat stat(std::vector<double> v) {
             vs_base = (1.0 / sr.mean - 1.0) * 100.0;  // + => arm k out-throughputs the baseline
             band = (sr.ci_half / sr.mean) * 100.0;
             ambiguous = ambiguous || !confident(sr);
-            // Three-way verdict: "noise" = CI spans zero (indistinguishable); "flat" = real but under
-            // 0.5% (settled, practically nil); "SIG" = real and meaningful. A bare statistical test
-            // would stamp a 0.1% delta "SIG".
+            // "noise": the CI spans zero; "flat": real but under 0.5%; "SIG": real and larger. A
+            // bare significance test would call a 0.1% delta "SIG".
             verdict =
                 std::fabs(vs_base) <= band ? "noise" : (std::fabs(vs_base) < 0.5 ? "flat" : "SIG");
         }
@@ -552,7 +513,7 @@ inline Stat stat(std::vector<double> v) {
         }
         char rate[112];
         std::size_t at = 0;
-        // snprintf returns the length it WOULD have written, so advancing by it unclamped can run
+        // snprintf returns the length it would have written, so advancing by it unclamped can run
         // past the buffer and hand the next call a wrapped size_t. Clamp after every write.
         const auto advance = [&](int written) {
             const std::size_t n = written < 0 ? 0U : static_cast<std::size_t>(written);
@@ -562,7 +523,7 @@ inline Stat stat(std::vector<double> v) {
         if (cyc_b >= 0) {
             advance(std::snprintf(rate + at, sizeof rate - at, " %5.2f cyc/B", cyc_b));
         } else if (cyc && arms[k].threaded) {
-            // counters exist but see only the calling thread -- say why the column is absent
+            // the counters see only the calling thread; say why the column is absent
             advance(std::snprintf(rate + at, sizeof rate - at, " (multi-thread)"));
         }
         if (ins_b >= 0) {

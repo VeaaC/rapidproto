@@ -1,4 +1,5 @@
-// The parent package of sibpkg.proto, declaring the type that used to collide with it.
+// The parent package of sibpkg.proto. It declares `logging`, the sub-package's component after
+// `stream`.
 syntax = "proto3";
 package sib;
 

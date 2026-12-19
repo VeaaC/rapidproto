@@ -2,24 +2,25 @@
 // Copyright 2026 Christian Vetter
 //
 // Emits the C++ half of the randomized differential test (tests/differential.py): a program that
-// decodes payloads with the generated arena decoder and prints each decoded tree through the debug
-// dumper, one compact dump per line. The Python half generates the payloads with protobuf, and
-// compares those dumps against protobuf's own JSON for the same bytes.
+// decodes payloads with the generated arena decoder and prints each decoded message through the
+// debug dumper, one compact dump per line. With --rust-out it also writes the generated Rust
+// decoders, with the `Serialize` impls the Rust harness prints through. The Python side generates
+// the payloads with protobuf and compares the dumps with protobuf's own JSON for the same bytes.
 //
-// TEST-ONLY -- deliberately not part of rapidprotoc. Its whole job is to know, for every message in
-// a schema, the exact C++ type name the arena header declared. It gets that from the SAME
-// CppNameTable the generators use rather than re-deriving it from the proto name, which is where a
-// hand-rolled harness would break: `sanitize()` escapes keywords, and a name colliding with its
-// own class or a sibling picks up `_` suffixes that no naming convention predicts.
+// A test tool, not part of rapidprotoc. It needs the C++ type name the arena header declared for
+// every message in a schema, and takes it from the CppNameTable the generators use rather than
+// re-deriving it from the proto name: `sanitize()` escapes keywords, and a name colliding with its
+// own class or a sibling picks up `_` suffixes no naming convention predicts.
 //
-// It also writes a small JSON sidecar (--meta) telling the Python side two things it cannot derive
-// on its own: which message FQNs the harness can decode, and -- for every enum in the resolved set
-// -- the exact text the dumper prints per value. That text is the C++ ENUMERATOR the generated enum
-// class declares (the proto value name prefix-stripped where the enum allows it, sanitized, then
-// deduped within the enum), computed HERE by the same codegen helper the dumper's own table uses, so
-// the comparison never re-derives those names and cannot drift from them.
+// It also writes a JSON sidecar (--meta) with what the Python side can't derive itself: the message
+// FQNs the harness can decode, the text the dumper prints for each value of every enum in the
+// resolved set, and each message's Rust type path. The enum text is the C++ enumerator the
+// generated enum class declares (the proto value name, prefix-stripped where the enum allows it,
+// sanitized, then deduped within the enum), computed by the codegen helper the dumper's own table
+// uses, so the comparison never re-derives those names.
 //
-// Usage: rapidproto_diffgen -I<dir> --out <harness.cpp> --meta <meta.json> <schema.proto>
+// Usage: rapidproto_diffgen -I<dir> --out <harness.cpp> --meta <meta.json>
+//        [--rust-out <schema.rs>] <schema.proto>
 
 #include <cstdint>
 #include <fstream>
@@ -35,13 +36,13 @@
 #include "rapidproto/codegen/naming.hpp"
 #include "rapidproto/resolve.hpp"
 #include "rapidproto/resolver.hpp"
-#include "rapidproto/rustgen/generator.hpp"  // arena_type_paths: FQN -> Rust type path (the dispatch)
-#include "rapidproto/rustgen/pipeline.hpp"  // generate_rust: the Rust side's generated decoders
+#include "rapidproto/rustgen/generator.hpp"  // arena_type_paths: FQN -> Rust type path
+#include "rapidproto/rustgen/pipeline.hpp"   // generate_rust: the generated Rust decoders
 
 namespace {
 
-// Every message in `file`, nested ones included, paired with its resolved FQN. The FQN is what the
-// Python side names a message by, since that is what protobuf's descriptors use.
+// Appends `message` and its nested messages, recursively. The Python side names each by its
+// resolved FQN, as protobuf's descriptors do.
 void collect(const rapidproto::MessageNode& message,
              std::vector<const rapidproto::MessageNode*>& out) {
     out.push_back(&message);
@@ -50,7 +51,7 @@ void collect(const rapidproto::MessageNode& message,
     }
 }
 
-// Every enum defined in `file`, including those nested inside messages.
+// Appends every enum declared in `message` or in a message nested in it.
 void collect_enums(const rapidproto::MessageNode& message,
                    std::vector<const rapidproto::EnumNode*>& out) {
     for (const rapidproto::EnumNode& node : message.enums) {
@@ -146,7 +147,7 @@ int main(int argc, char** argv) {
         set.files.front(), set.files, rapidproto::codegen::effective_ns_prefix({}),
         std::string(rapidproto::codegen::kArenaRoot));
 
-    // The ENTRY file is the last in the resolved set (imports come first), matching how the CLI
+    // The entry file is the last in the resolved set (imports come first), matching how the CLI
     // picks the file to emit for.
     const rapidproto::FileNode& file = set.files.back();
     std::vector<const rapidproto::MessageNode*> messages;
@@ -233,10 +234,9 @@ int main(int argc, char** argv) {
     out += "    std::cerr << \"harness: no decoder for \" << which << '\\n';\n";
     out += "    return 2;\n}\n";
 
-    // Enums from EVERY resolved file, not just the entry: a field can reference an enum declared in
-    // an import, and the dumper renders it by name there too. Collecting only the entry's would
-    // leave the Python side unable to resolve that name -- reported as a field mismatch, when
-    // nothing about the decode is wrong.
+    // Enums from every resolved file, not just the entry: a field can reference an enum declared in
+    // an import, and the dumper prints its values by name. Without them the Python side would
+    // report a field mismatch where the decode is right.
     std::vector<const rapidproto::EnumNode*> enums;
     for (const rapidproto::FileNode& each : set.files) {
         for (const rapidproto::EnumNode& node : each.enums) {
@@ -247,8 +247,8 @@ int main(int argc, char** argv) {
         }
     }
 
-    // The Rust type path for each message (the Rust arm's dispatch: FQN -> its path), from rustgen's
-    // own naming. Covers every file in the set, so an imported message resolves too.
+    // The Rust type path for each message (the Rust arm's dispatch: FQN -> its path), from
+    // rustgen's own naming. Covers every file in the set, so an imported message resolves too.
     std::vector<const rapidproto::FileNode*> rust_files;
     rust_files.reserve(set.files.size());
     for (const rapidproto::FileNode& each : set.files) {
@@ -257,8 +257,8 @@ int main(int argc, char** argv) {
     const std::vector<std::pair<std::string, std::string>> rust_paths =
         rapidproto::rustgen::arena_type_paths(rust_files, kRustModulePath);
 
-    // The dumper prints the C++ enumerator name, which codegen::enum_value_names computes -- the
-    // same call the enum and the dumper's own table make, so this table is what a dump contains.
+    // The dumper prints the C++ enumerator name, which codegen::enum_value_names computes; the enum
+    // and the dumper's own table make the same call, so this table holds what a dump contains.
     std::string meta = "{\n  \"messages\": [";
     std::string sep;
     for (const rapidproto::MessageNode* message : messages) {
@@ -271,8 +271,8 @@ int main(int argc, char** argv) {
         const std::vector<std::string> value_names = rapidproto::codegen::enum_value_names(*node);
         meta += sep + "    \"" + json_escaped(node->fqn) + "\": {";
         std::string value_sep;
-        // Keyed by NUMBER, so an `allow_alias` enum records only the FIRST name for a number --
-        // which is the one the dumper's switch returns, since its cases are emitted in this order.
+        // Keyed by number, so an `allow_alias` enum records only the first name for a number, the
+        // one the dumper's switch returns (its cases are emitted in this order).
         std::unordered_set<std::int32_t> seen;
         for (std::size_t i = 0; i < node->values.size(); ++i) {
             if (!seen.insert(node->values[i].number).second) {
@@ -309,8 +309,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // The Rust decoders (one merged module tree for the whole closure), under the default profile, with
-    // the `Serialize` impls the Rust harness prints through. Only when --rust-out set.
+    // The Rust decoders (one merged module tree for the whole closure) under the default profile,
+    // with the `Serialize` impls the Rust harness prints through; only with --rust-out.
     if (!rust_out_path.empty()) {
         rapidproto::rustgen::RustOptions rust_options;
         rust_options.serde = true;

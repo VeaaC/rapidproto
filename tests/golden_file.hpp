@@ -2,13 +2,10 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// The one home for the golden-file protocol the golden suites share: read the pinned bytes,
-// compare with a line-level diagnostic, and honor RAPIDPROTO_REGEN_GOLDEN. Before this header the
-// suites carried nine copies of read_file, five of first_difference, and six open-codings of the
-// regen-or-compare dance -- and the copies had drifted (two suites compared multi-hundred-line
-// headers with no diagnostic at all). Two readers deliberately stay outside it: test_wire and
-// test_integration return std::optional to tell a MISSING fixture from an empty one, which
-// read_file's returns-empty contract cannot.
+// The golden-file protocol the golden suites share: read the pinned bytes, compare with a
+// line-level diagnostic, and honor RAPIDPROTO_REGEN_GOLDEN. Two readers stay outside it:
+// test_wire.cpp and test_integration.cpp return std::optional to tell a missing fixture from an
+// empty one, which read_file's returns-empty contract can't.
 
 #include <cstdlib>
 #include <fstream>
@@ -49,18 +46,16 @@ inline std::string first_difference(const std::string& expected, const std::stri
     }
 }
 
-// Opt-in regeneration: deliberately re-read per call, not cached -- a check run must never turn
-// into a rewrite because the variable leaked in from an earlier regen in the same environment
-// (check.sh's deep tier red-tested exactly that inheritance hazard).
+// Opt-in regeneration. check.sh unsets RAPIDPROTO_REGEN_GOLDEN above its mode branches, so a
+// variable left over from a regen can't turn a gate run into a rewrite.
 inline bool regen_goldens() {
     // NOLINTNEXTLINE(concurrency-mt-unsafe): single-threaded test binary, opt-in regeneration only
     return std::getenv("RAPIDPROTO_REGEN_GOLDEN") != nullptr;
 }
 
-// The compare half alone: byte-compare with the line diagnostic, NO regen path. For goldens whose
-// author is someone else (the coexistence set is written by the rapidprotoc CLI via
-// regen_goldens.sh): letting the test overwrite them would replace the CLI-vs-library cross-check
-// with the library agreeing with itself.
+// The compare half alone: byte-compare with the line diagnostic and no regen path. For goldens
+// something else writes (rapidprotoc writes the coexistence set through regen_goldens.sh); a test
+// that overwrote them would compare the library with itself instead of with the CLI.
 inline void compare_golden(const std::string& golden_path, const std::string& label,
                            const std::string& actual) {
     const std::string expected = read_file(golden_path);

@@ -1,12 +1,11 @@
-// Generated debug-dumper tests. Two kinds of oracle: (1) a golden test that regenerates each
-// *.rp.dump.hpp and compares byte-for-byte to the checked-in copy; (2) runtime-output tests that
-// decode real wire fixtures through the arena decoder and assert the EXACT dumped string from
-// rapidproto::dump. The compile-smoke below (#including every generated debug golden) also makes the
-// generated dumpers -- and, transitively, the arena headers they include -- valid C++.
+// Debug dumper tests, with two kinds of oracle: (1) a golden test that regenerates each
+// *.rp.dump.hpp and compares it byte for byte with the checked-in copy; (2) runtime tests that
+// decode wire fixtures or hand-built buffers through the arena decoder and check the text
+// `rapidproto::dump` writes. The compile smoke below includes every dump golden, directly or
+// through another, so the generated dumpers and the arena headers they include must be valid C++.
 //
-// Regenerate after an intentional generator change with: tests/regen_goldens.sh (the in-test
-// RAPIDPROTO_REGEN_GOLDEN mode can't rebuild this binary when a change breaks the headers it
-// #includes).
+// tests/regen_goldens.sh regenerates the dump goldens after an intentional generator change. The
+// in-test RAPIDPROTO_REGEN_GOLDEN mode isn't enough for them, as the script's header says.
 
 #include <catch_amalgamated.hpp>
 
@@ -38,21 +37,21 @@
 #include "rapidproto/resolve.hpp"
 #include "rapidproto/resolver.hpp"
 #include "rapidproto/runtime.hpp"  // ByteView
-// Checked-in generated debug headers (compile-smoke: they -- and the arena headers they #include --
-// must be valid C++). These also supply the dumper<T> hooks the runtime tests dump through.
+// The goldens, for the compile smoke; they also supply the dumper<T> hooks the runtime tests dump
+// through.
 // IWYU pragma: begin_keep
 #include "dumpgen_golden/arena_layout.rp.dump.hpp"
 #include "dumpgen_golden/arena_manyreq.rp.dump.hpp"  // >64 required
-#include "dumpgen_golden/arena_modes.rp.dump.hpp"    // field modes: dropped fields gone, raw as hex
+#include "dumpgen_golden/arena_modes.rp.dump.hpp"    // decode profile: no dropped fields, raw hex
 #include "dumpgen_golden/arena_naming.rp.dump.hpp"   // identifier dedup: must compile
 #include "dumpgen_golden/arena_unknown.rp.dump.hpp"  // --unknown-present: has_unknown_fields marker
 #include "dumpgen_golden/editions2023.rp.dump.hpp"
 #include "dumpgen_golden/editions2024.rp.dump.hpp"
-#include "dumpgen_golden/main.rp.dump.hpp"  // cross-file imports + shared-enum dumper guard (see dep.proto)
+#include "dumpgen_golden/main.rp.dump.hpp"  // cross-file imports, shared-enum guard (dep.proto)
 // Enum values that sanitize alike stay distinct; also pulls in naming.rp.hpp, whose shadowing
 // fixtures only compile if the out-of-line definitions name themselves absolutely.
 #include "dumpgen_golden/naming.rp.dump.hpp"
-#include "dumpgen_golden/prefixed/main.rp.dump.hpp"  // --namespace-prefix + imports
+#include "dumpgen_golden/prefixed/main.rp.dump.hpp"  // --namespace-prefix and imports
 #include "dumpgen_golden/proto2.rp.dump.hpp"
 #include "dumpgen_golden/proto3.rp.dump.hpp"
 #include "dumpgen_golden/rppkg.rp.dump.hpp"  // package `rapidproto`: keeps its name under the roots
@@ -61,10 +60,9 @@
 #include "dumpgen_golden/weakmain.rp.dump.hpp"  // weak import (pulls weakdep)
 #include "dumpgen_golden/wire_all.rp.dump.hpp"  // group + packed (dumped as a group)
 #include "dumpgen_golden/xref.rp.dump.hpp"
-#include "dumpgen_golden/xref_prefixed/xref.rp.dump.hpp"  // --namespace-prefix=pfx -> namespace pfx::arena::xr
+#include "dumpgen_golden/xref_prefixed/xref.rp.dump.hpp"  // prefix pfx: namespace pfx::arena::xr
 
-// The generated types live under one root per model; alias each package once so the
-// bodies below read as they did before the roots existed. This file uses the arena model only.
+// Short names for the packages under the arena root, the only model this file uses.
 namespace au = rp::arena::au;
 namespace fm = rp::arena::fm;
 namespace nm = rp::arena::nm;
@@ -82,8 +80,8 @@ std::string fixture(const std::string& name) {
     return read_file(std::string(RAPIDPROTO_WIRE_FIXTURE_DIR) + "/" + name);
 }
 
-// Build the arena LayoutSet the same way the CLI does (and test_arenagen.cpp does), then emit the
-// debug header the dumpgen way. `modes` is inactive unless the caller resolved a selection.
+// Builds the arena LayoutSet as the CLI and test_arenagen.cpp do, with no decode profile, then
+// emits the dump header.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): include dir, entry file, namespace prefix
 std::string generate(const std::string& dir, const std::string& entry,
                      const std::string& prefix = {}) {
@@ -98,7 +96,7 @@ std::string generate(const std::string& dir, const std::string& entry,
     const codegen::CppNameTable names =
         codegen::build_cpp_names(set.files.front(), set.files, codegen::effective_ns_prefix(prefix),
                                  std::string(codegen::kArenaRoot));
-    const arenagen::FieldModes modes;  // inactive: every field materializes
+    const arenagen::FieldModes modes;  // inactive: every field is decoded
     arenagen::LayoutOptions options;
     options.modes = &modes;
     const arenagen::LayoutSet layouts = arenagen::plan_layouts(set, symbols, options);
@@ -108,8 +106,8 @@ std::string generate_corpus(const std::string& entry, const std::string& prefix 
     return generate(RAPIDPROTO_CORPUS_DIR, entry, prefix);
 }
 
-// arena_modes under the shared `lean` profile (same selection the arena golden uses): the dumper
-// walks the resulting accessors (dropped fields gone, raw payloads rendered as bytes).
+// arena_modes under the shared `lean` profile, the arena golden's selection: the dumper walks the
+// resulting accessors, without the dropped fields and with raw payloads written as bytes.
 std::string generate_modes_golden() {
     ResolverConfig config;
     config.include_paths = {RAPIDPROTO_CORPUS_DIR};
@@ -129,8 +127,8 @@ std::string generate_modes_golden() {
     return dumpgen::generate_header(set.files.back(), names, layouts);
 }
 
-// arena_unknown under --unknown-present: every message reserves its has_unknown_fields() bit, so the
-// dumper emits the "has_unknown_fields": true marker (bit-only -- no unknown data is retained).
+// arena_unknown under --unknown-present: every message has `has_unknown_fields()`, so the dumper
+// writes the "has_unknown_fields": true marker (only the bit; no unknown data is kept).
 std::string generate_unknown_present_golden() {
     ResolverConfig config;
     config.include_paths = {RAPIDPROTO_CORPUS_DIR};
@@ -160,10 +158,9 @@ void check_golden(const std::string& name, const std::string& actual) {
                        name, actual);
 }
 
-// Drive the runtime Writer the way generated array code does (group + entry_sep + a raw value), so
-// the grid layout can be exercised over shapes no wire fixture supplies. `open`/`close` pick array
-// vs object framing.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the bracket pair is written as a literal pair
+// Drives the runtime Writer as generated array code does (group, entry_sep, a raw value), to test
+// the grid layout on shapes no wire fixture has. `open` and `close` pick array or object framing.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the brackets are passed as a pair
 std::string dump_entries(const std::vector<std::string>& cells, std::size_t width, char open = '[',
                          char close = ']') {
     std::ostringstream os;
@@ -181,7 +178,7 @@ std::string dump_entries(const std::vector<std::string>& cells, std::size_t widt
     return os.str();
 }
 
-// True if any line ends in a space -- grid padding must never leave trailing whitespace.
+// True if any line ends in a space; grid padding must not leave trailing whitespace.
 bool has_trailing_space(const std::string& s) {
     std::istringstream in(s);
     std::string line;
@@ -204,9 +201,9 @@ void put_tag(std::string& b, std::uint32_t field, std::uint32_t wire) {
     put_varint(b, (static_cast<std::uint64_t>(field) << 3U) | wire);
 }
 
-// A float/double field body: the IEEE bits, little-endian (wire types I32 / I64). Assembled by
-// shifting the bit pattern rather than memcpy-ing the object, so the bytes land in wire order on a
-// big-endian host too.
+// A float or double field body: the IEEE bits, little-endian (wire types I32 and I64). The bytes
+// come from shifting the bit pattern, not from the object's memory, so they land in wire order on
+// a big-endian host too.
 template <class T>
 void put_ieee(std::string& b, T value) {
     using Bits =
@@ -218,10 +215,10 @@ void put_ieee(std::string& b, T value) {
     }
 }
 
-// Dump a p2::Scalars through a stream deliberately carrying a digit-grouping locale and
-// hex/showpos/uppercase/showbase flags -- the state a dump must neither read nor disturb -- and
-// return the text. The locale is built from a facet rather than a named system one, so the test
-// needs nothing installed. Asserts here that the stream came back exactly as it was handed over.
+// Dumps a p2::Scalars through a stream carrying a digit-grouping locale and the hex, showpos,
+// uppercase and showbase flags, state a dump must neither read nor change, and returns the text.
+// The locale is built from a facet rather than a named system one, so the test needs nothing
+// installed. Checks here that the stream comes back as it was handed over.
 std::string dump_through_hostile_stream(std::size_t width) {
     struct Grouping : std::numpunct<char> {
         char do_thousands_sep() const override { return '.'; }
@@ -233,7 +230,7 @@ std::string dump_through_hostile_stream(std::size_t width) {
     std::string wire;
     put_tag(wire, 1, 0);  // i32 (required): Varint
     put_varint(wire, 1);
-    put_tag(wire, 4, 0);  // u64: Varint -- large enough for grouping to show
+    put_tag(wire, 4, 0);  // u64: Varint, large enough for grouping to show
     put_varint(wire, 1234567890);
     put_tag(wire, 15, 1);  // db: I64
     put_ieee(wire, 1234567.25);
@@ -340,9 +337,8 @@ TEST_CASE("dumpgen: generated headers match the goldens", "[dumpgen]") {
     check_golden("arena_manyreq", generate_corpus("arena_manyreq.proto"));
     check_golden("arena_naming", generate_corpus("arena_naming.proto"));
     check_golden("naming", generate_corpus("naming.proto"));
-    // Package shapes: `namespace std` would be UB that compiles silently, so the byte-compare
-    // is the only thing that catches a regression; a package named `rapidproto` keeps its
-    // spelling under the roots, clear of the runtime's own namespace.
+    // Package shapes: `std` becomes `std_`, and a package named `rapidproto` keeps its spelling
+    // under the roots, separate from the runtime's own namespace.
     const std::string nsedge_dir = std::string(RAPIDPROTO_CORPUS_DIR) + "/nsedge";
     check_golden("stdpkg", generate(nsedge_dir, "stdpkg.proto"));
     check_golden("rppkg", generate(nsedge_dir, "rppkg.proto"));
@@ -350,15 +346,15 @@ TEST_CASE("dumpgen: generated headers match the goldens", "[dumpgen]") {
     check_golden("proto3", generate_corpus("proto3.proto"));
     check_golden("editions2023", generate_corpus("editions2023.proto"));
     check_golden("editions2024", generate_corpus("editions2024.proto"));
-    // field modes under the shared `lean` profile: dropped fields gone, raw payloads as bytes.
+    // The shared `lean` decode profile: no dropped fields, raw payloads as bytes.
     check_golden("arena_modes", generate_modes_golden());
     // --unknown-present: the "has_unknown_fields": true marker is emitted per message.
     check_golden("arena_unknown", generate_unknown_present_golden());
     check_golden("xref", generate_corpus("xref.proto"));
     check_golden("xref_prefixed/xref", generate_corpus("xref.proto", "pfx"));
     check_golden("wire_all", generate(RAPIDPROTO_WIRE_FIXTURE_DIR, "wire_all.proto"));
-    // Cross-file imports (distinct packages): a debug header #includes only its own arena header
-    // (which transitively pulls the deps' arena headers), so each file gets its own dumper.
+    // Cross-file imports (distinct packages): a dump header #includes only its own arena header
+    // (which pulls in the dependencies' arena headers), so each file gets its own dumper.
     const std::string imports = std::string(RAPIDPROTO_CORPUS_DIR) + "/imports";
     check_golden("dep", generate(imports, "dep.proto"));
     check_golden("pub", generate(imports, "pub.proto"));
@@ -368,8 +364,8 @@ TEST_CASE("dumpgen: generated headers match the goldens", "[dumpgen]") {
     check_golden("samepkg_a", generate(imports, "samepkg_a.proto"));
     check_golden("weakdep", generate(imports, "weakdep.proto"));
     check_golden("weakmain", generate(imports, "weakmain.proto"));
-    // --namespace-prefix + imports: the oneof visit-tag structs the dumper references come from the
-    // same deduped SynthNames the arena header declared, so the prefixed closure compiles.
+    // --namespace-prefix with imports: the oneof visit-tag structs the dumper references come from
+    // the same deduped SynthNames the arena header declared, so the prefixed closure compiles.
     check_golden("prefixed/main", generate(imports, "main.proto", "pfx"));
     check_golden("prefixed/dep", generate(imports, "dep.proto", "pfx"));
     check_golden("prefixed/pub", generate(imports, "pub.proto", "pfx"));
@@ -385,23 +381,23 @@ TEST_CASE("dumpgen: the common headers beside the goldens match too", "[dumpgen]
          std::string(RAPIDPROTO_CORPUS_DIR) + "/nsedge", RAPIDPROTO_WIRE_FIXTURE_DIR});
 }
 
-// A MULTI-component prefix through the dump generator (every prefixed golden is
-// single-component): the dotted spelling must split in the opening namespace and in the fully
-// qualified core calls. streamgen and arenagen carry the twins of this check.
+// A multi-component prefix (every prefixed golden has a single component): the dotted spelling
+// must split in the opening namespace and in the fully qualified core calls. test_streamgen.cpp
+// and test_arenagen.cpp have the twins of this check.
 TEST_CASE("dumpgen: a dotted namespace prefix splits into nested namespaces", "[dumpgen]") {
     const std::string dotted = generate_corpus("xref.proto", "rp.dec");
     CHECK(dotted.find("namespace rp::dec::arena::xr {") != std::string::npos);
     CHECK(dotted.find("::rp::dec::arena::xr::rp_dump_detail::rp_dump_write") != std::string::npos);
 }
 
-// ── generated namespace layout ───────────────────────────────────────────────────────────────────
+// Generated namespace layout
 
-// Only the two PUBLIC entry points may sit in the message's namespace; the Writer-threaded core lives
-// in <pkg>::rp_dump_detail and is reached by a FULLY QUALIFIED call (ADL cannot see into a
-// sub-namespace). The namespace is read from CppNameTable::type_ns rather than reconstructed from the
-// type FQN, so these assertions pin the shapes an FQN cannot express: a dotted package, and no package
-// at all. No corpus file outside tests/corpus/nsedge/ has either, and these have no golden -- they
-// assert on the generated TEXT, so they add no cross-generator golden churn.
+// The generated header puts nothing public in the message's namespace. The Writer-threaded core
+// lives in `<pkg>::rp_dump_detail` and is reached by a fully qualified call (ADL can't see into a
+// sub-namespace); the `dumper<T>` hooks live in `rapidproto::dump_detail`. The namespace comes
+// from `CppNameTable::type_ns` rather than from the type's full name, so these checks pin the
+// shapes a full name can't express: a dotted package, and no package at all. They check the
+// generated text, since deep, nopkg and xpkg have no dump golden.
 TEST_CASE("dumpgen: generated internals live in sub-namespaces, not the public ones", "[dumpgen]") {
     const std::string nsedge = std::string(RAPIDPROTO_CORPUS_DIR) + "/nsedge";
 
@@ -409,17 +405,15 @@ TEST_CASE("dumpgen: generated internals live in sub-namespaces, not the public o
         const std::string out = generate(nsedge, "deep.proto");
         CHECK(out.find("namespace rp::arena::com::example::deep {") != std::string::npos);
         CHECK(out.find("namespace rp_dump_detail {") != std::string::npos);
-        // The nested Inner is a CLASS member, so its dumper is still qualified with the PACKAGE
-        // namespace -- never `rp::arena::com::example::deep::Outer::rp_dump_detail`.
+        // The nested Inner is a class member, so its dumper is qualified with the package
+        // namespace, never `rp::arena::com::example::deep::Outer::rp_dump_detail`.
         CHECK(out.find("::rp::arena::com::example::deep::rp_dump_detail::rp_dump_write") !=
               std::string::npos);
         CHECK(out.find("Outer::rp_dump_detail") == std::string::npos);
     }
     SECTION("a file with NO package still opens the model root, and qualifies against it") {
-        // The FULLY QUALIFIED spellings, both of them: the bare-substring checks this section used
-        // to make (`namespace rp_dump_detail {`, `::rp_dump_detail::rp_dump_write`) are contained
-        // in every dump header's `...arena::rp_dump_detail::...` and matched the pre-roots
-        // global-scope layout exactly as well -- a section that could not fail.
+        // Both fully qualified spellings: the bare `namespace rp_dump_detail {` and
+        // `::rp_dump_detail::rp_dump_write` match every dump header.
         const std::string out = generate(nsedge, "nopkg.proto");
         CHECK(out.find("namespace rp::arena {") != std::string::npos);
         CHECK(out.find("::rp::arena::rp_dump_detail::rp_dump_write") != std::string::npos);
@@ -431,8 +425,8 @@ TEST_CASE("dumpgen: generated internals live in sub-namespaces, not the public o
               std::string::npos);
     }
     SECTION("--namespace-prefix is carried into the qualified call") {
-        // A NON-DEFAULT prefix, or this asserts the same string the unprefixed sections above do
-        // and says nothing about the flag.
+        // A non-default prefix; with the default, this would check the same string the sections
+        // above do and say nothing about the flag.
         const std::string out = generate(nsedge, "xpkg.proto", "pfx");
         CHECK(out.find("::pfx::arena::com::example::deep::rp_dump_detail::rp_dump_write") !=
               std::string::npos);
@@ -444,18 +438,18 @@ TEST_CASE("dumpgen: generated internals live in sub-namespaces, not the public o
         const auto hook = out.find("struct dumper<");
         REQUIRE(detail_close != std::string::npos);
         REQUIRE(hook != std::string::npos);
-        // Order is the whole reason this is a class template rather than an overload set: the hook
-        // names the core in a qualified call, so the core must already be declared.
+        // This order is why the hook is a class template rather than an overload set: it names the
+        // core in a qualified call, so the core must already be declared.
         CHECK(detail_close < hook);
-        // deep.proto defines an enum, so a name table IS emitted -- into the runtime's internals
-        // namespace. Generated code never opens `rapidproto` itself: that is the public surface.
+        // deep.proto defines an enum, so a name table is emitted, into the runtime's `dump_detail`
+        // namespace. Generated code never opens `rapidproto` itself, which holds the public API.
         CHECK(out.find("namespace rapidproto::dump_detail {") != std::string::npos);
         CHECK(out.find("namespace rapidproto {") == std::string::npos);
         CHECK(out.find("::rapidproto::dump_detail::rp_dump_enum_name") != std::string::npos);
     }
 }
 
-// ── runtime output: decode a real fixture through the arena decoder, dump, assert the EXACT text ──
+// Runtime output: decode through the arena decoder, dump, and check the text
 
 TEST_CASE("dumpgen: scalars fixture dumps every scalar kind (bytes->hex, enum by name)",
           "[dumpgen]") {
@@ -525,7 +519,7 @@ TEST_CASE("dumpgen: all_wire fixture dumps a group field (delimited sub-message)
     Arena arena;
     const ::rp::arena::wire::AllWire* m = ::rp::arena::wire::AllWire::decode(ByteView(bin), arena);
     REQUIRE(m != nullptr);
-    // `g` is a group -- decoded through the identical nested-message accessor, dumped like any msg.
+    // `g` is a group, read through the same accessor as a nested message and dumped like one.
     const std::string expected = R"({
   "zz": -1234567890123,
   "db": 3.14159,
@@ -540,11 +534,10 @@ TEST_CASE("dumpgen: all_wire fixture dumps a group field (delimited sub-message)
     CHECK(rapidproto::dump(*m) == expected);
 }
 
-// The width knob drives the adaptive compact/multi-line choice PER group. At width 20 the top object
-// breaks (as always when it overflows), and the nested `self`/`states`/`counts` groups also break to
-// multi-line, while the short `nums`/`unpacked` arrays stay compact. (The plan's width-40 renders
-// identical to the default for p3::Msg -- nothing adaptive is exercised there -- so width 20 is used
-// to actually pin the nested-breaking behavior.)
+// The width picks compact or multi-line for each group. At width 20 the top object breaks, as it
+// does whenever it overflows, and so do the nested `self`, `states` and `counts` groups, while the
+// short `nums` and `unpacked` arrays stay compact. Any width from 29 to 197 renders p3::Msg as the
+// default 120 does, so the test uses 20.
 TEST_CASE("dumpgen: width knob drives the adaptive nested-group layout", "[dumpgen]") {
     const std::string bin = fixture("msg.bin");
     Arena arena;
@@ -602,9 +595,10 @@ TEST_CASE("dumpgen: DumpOptions.indent starts the dump at a nesting level", "[du
     Arena arena;
     const p3::Msg* m = p3::Msg::decode(ByteView(bin), arena);
     REQUIRE(m != nullptr);
-    // Force multi-line (width 20) and start two levels deep: the opening brace sits at the caller's
-    // cursor, every continuation line indents two extra levels (4 spaces), and the closing brace aligns
-    // to the start level -- so the block drops cleanly under a surrounding `"key": ` at that indent.
+    // Forces multi-line (width 20) and starts two levels deep: the opening brace sits at the
+    // caller's cursor, every continuation line indents two extra levels (4 spaces), and the closing
+    // brace aligns to the start level, so the block fits under a surrounding `"key": ` at that
+    // indent.
     rapidproto::DumpOptions opt;
     opt.width = 20;
     opt.indent = 2;
@@ -635,9 +629,9 @@ TEST_CASE("dumpgen: DumpOptions.indent starts the dump at a nesting level", "[du
     CHECK(rapidproto::dump(*m, opt) == expected);
 }
 
-// An array too wide for one line is laid out in as many aligned COLUMNS as fit, rather than one entry
-// per line. Columns are sized independently (each to its own widest cell), row-major so index order
-// still reads left-to-right; numeric cells right-align, everything else left-aligns.
+// An array too wide for one line is laid out in as many aligned columns as fit, rather than one
+// entry per line. Each column is as wide as its own widest cell, and cells fill row by row so the
+// index order still reads left to right; numeric cells right-align, everything else left-aligns.
 TEST_CASE("dumpgen: a too-wide array is laid out in aligned columns", "[dumpgen]") {
     SECTION("numeric cells right-align, so digits line up under each other") {
         const std::string expected = R"([
@@ -669,8 +663,8 @@ TEST_CASE("dumpgen: a too-wide array is laid out in aligned columns", "[dumpgen]
     }
 }
 
-// The grid is only ever an improvement on one-entry-per-line: everything it cannot lay out cleanly
-// falls back to the previous behaviour, and a group that still fits on one line never reaches it.
+// The grid only replaces one entry per line: anything it can't lay out cleanly falls back to one
+// entry per line, and a group that still fits on one line never reaches it.
 TEST_CASE("dumpgen: a group the column grid can't handle falls back unchanged", "[dumpgen]") {
     SECTION("when not even two columns fit, fall back to one entry per line") {
         const std::string expected = R"([
@@ -698,9 +692,9 @@ TEST_CASE("dumpgen: a group the column grid can't handle falls back unchanged", 
     }
 }
 
-// Paths the flat cell-list helper can't express: a cell that is itself a group (which is what
-// exercises suspending cell collection inside a nested group), a field following a grid, and the
-// collection cap that guards against materializing an enormous array.
+// Paths the flat cell-list helper can't express: a cell that is itself a group (which suspends
+// cell collection inside the nested group), a field following a grid, and the collection cap that
+// keeps an enormous array's cells from piling up.
 TEST_CASE("dumpgen: an array of objects grids them as whole cells", "[dumpgen]") {
     {
         std::ostringstream os;
@@ -757,8 +751,8 @@ TEST_CASE("dumpgen: a field after a column grid resumes at the enclosing indent"
 
 TEST_CASE("dumpgen: an array past the cell cap falls back without dropping elements", "[dumpgen]") {
     {
-        // The cap stops collection mid-array, so those cells are incomplete -- rendering them as a
-        // grid would silently swallow entries. It must fall back to one per line instead.
+        // The cap stops collection mid-array, so those cells are incomplete, and a grid of them
+        // would drop entries; it falls back to one per line instead.
         constexpr int kCount = 5000;
         std::ostringstream os;
         rapidproto::dump_detail::Writer w(os, 200);
@@ -822,10 +816,9 @@ TEST_CASE("dumpgen: a message with no set fields dumps as an empty object", "[du
 }
 
 TEST_CASE("dumpgen: two enum values that sanitize alike still dump differently", "[dumpgen]") {
-    // `enum E { decode = 0; decode_ = 1; }` -- protoc-valid. `decode` is reserved, so BOTH names
-    // sanitize to `decode_`; the generated enum breaks the tie by suffixing, and the dumper prints
-    // the enumerator it actually declared. Rendering the two values identically would make the dump
-    // ambiguous about which one the wire carried.
+    // `enum E { decode = 0; decode_ = 1; }` is protoc-valid. `decode` is reserved, so both names
+    // sanitize to `decode_`; the generated enum breaks the tie with a suffix, and the dumper prints
+    // the enumerator the enum declares, so the dump shows which of the two values the input held.
     const auto dump_of = [](std::uint64_t value) {
         std::string buf;
         put_tag(buf, 5, 0);  // nm::M::e: Varint
@@ -881,7 +874,7 @@ TEST_CASE("dumpgen: a bool renders true/false inside a COMPACT group", "[dumpgen
 
 TEST_CASE("dumpgen: a bool map KEY renders as true/false, not 1/0", "[dumpgen]") {
     // A map key is rendered inside the JSON object's quotes, on a path separate from the value's.
-    // proto allows `bool` there, so that path needs the same true/false literal the value side gets.
+    // Protobuf allows a `bool` key, so that path needs the true/false literal the value side gets.
     const auto entry = [](bool key, std::string_view value) {
         std::string body;
         put_tag(body, 1, 0);  // MapEntry.key: Varint
@@ -909,8 +902,8 @@ TEST_CASE("dumpgen: a bool map KEY renders as true/false, not 1/0", "[dumpgen]")
 TEST_CASE("dumpgen: bools and floats render through their writers in every container",
           "[dumpgen]") {
     // Repeated elements, map values and oneof members each reach the value writers by their own
-    // emission path, so each needs its own coverage -- a bool or double is not rendered by the
-    // singular-field path in any of them.
+    // emission path, none of them through the singular-field path, so each needs its own bool and
+    // double coverage.
     std::string buf;
     {  // bools = [true, false] (field 17, packed by default in proto3)
         std::string packed;
@@ -988,11 +981,10 @@ TEST_CASE("dumpgen: float/double edge values keep their exact bits", "[dumpgen]"
     CHECK(dump_of(std::numeric_limits<double>::denorm_min(),
                   std::numeric_limits<float>::denorm_min()) ==
           R"({"i32": 1, "fl": 1.4013e-45, "db": 4.94065645841247e-324})");
-    // A double max() needs all 17 digits: its 15-digit rendering rounds UP past the overflow
-    // threshold,
-    // and libstdc++ then hands the parse-back a failbit with max() STORED -- the one flag state
-    // round_trip_text must veto, or this dumps text every reader parses as Infinity (a bug this
-    // pin caught on Linux while macOS was green: libc++ stores inf there, whose bits never match).
+    // A double max() needs all 17 digits. Its 15-digit text rounds past the largest double, which
+    // libstdc++ reads back as max() with failbit set; round_trip_text must reject that state, since
+    // other readers take the text as infinity. libc++ reads infinity itself, so only a libstdc++
+    // build tests the rejection.
     CHECK(dump_of(std::numeric_limits<double>::max(), std::numeric_limits<float>::max()) ==
           R"({"i32": 1, "fl": 3.4028235e+38, "db": 1.7976931348623157e+308})");
     CHECK(dump_of(-std::numeric_limits<double>::max(), -std::numeric_limits<float>::max()) ==
@@ -1019,7 +1011,7 @@ TEST_CASE("dumpgen: a double keeps its precision on the multi-line path too", "[
 }
 
 TEST_CASE("dumpgen: a double keeps every digit it needs to read back", "[dumpgen]") {
-    // The stream default of 6 significant digits would render this as 3.14159 -- a DIFFERENT value.
+    // The stream default of 6 significant digits would render this as 3.14159, a different value.
     // write_float widens the precision until the text parses back to the identical double.
     std::string buf;
     put_tag(buf, 15, 1);  // Scalars.db: I64
@@ -1049,10 +1041,9 @@ TEST_CASE("dumpgen: a float/double renders no more digits than it carries", "[du
 }
 
 TEST_CASE("dumpgen: an implicit-presence -0.0 is printed, not omitted as a default", "[dumpgen]") {
-    // Implicit presence omits a field equal to its zero default. For a float that test must read the
-    // BIT PATTERN: -0.0 compares equal to 0.0, so a plain comparison drops it -- but protobuf sends
-    // it (it serializes the field, and its JSON prints -0.0), so omitting it reports a value the
-    // sender never wrote and loses the sign the dumper otherwise takes care to render.
+    // Implicit presence omits a field equal to its zero default, and for a float that check reads
+    // the bit pattern. -0.0 compares equal to 0.0, but protobuf serializes it (and its JSON prints
+    // -0.0), so dropping it would show a value the sender never wrote and lose the sign.
     const auto dump_of = [](double ratio, float scale) {
         std::string buf;
         put_tag(buf, 20, 1);  // p3.Msg.ratio: I64
@@ -1065,13 +1056,13 @@ TEST_CASE("dumpgen: an implicit-presence -0.0 is printed, not omitted as a defau
         return rapidproto::dump(*m);
     };
     CHECK(dump_of(-0.0, -0.0F) == R"({"ratio": -0, "scale": -0})");
-    CHECK(dump_of(0.0, 0.0F) == "{}");  // positive zero IS the default -- still omitted
+    CHECK(dump_of(0.0, 0.0F) == "{}");  // positive zero is the default and is omitted
     CHECK(dump_of(1.5, -2.5F) == R"({"ratio": 1.5, "scale": -2.5})");
 }
 
 TEST_CASE("dumpgen: non-finite floats render as JSON strings, not bare nan/inf", "[dumpgen]") {
-    // NaN and the infinities have no JSON number form -- streaming them raw emits `nan` / `-inf`,
-    // which no JSON parser accepts. They take protobuf's JSON convention instead.
+    // NaN and the infinities have no JSON number form: written raw they come out as `nan` or
+    // `-inf`, which no JSON parser accepts, so they follow protobuf's JSON convention.
     const auto dump_of = [](double db, float fl) {
         std::string buf;
         put_tag(buf, 1, 0);  // i32 (required)
@@ -1101,8 +1092,8 @@ TEST_CASE("dumpgen: the sink's locale and format flags do not reach the dump", "
 }
 
 TEST_CASE("dumpgen: dumping does not change the caller's stream formatting", "[dumpgen]") {
-    // Dumping sets no stream flags, so a caller's ostream keeps whatever formatting it carried --
-    // a dump is not allowed to change how that stream prints anything afterwards.
+    // Dumping sets no stream flags, so a caller's ostream keeps whatever formatting it carried and
+    // prints everything afterwards as it did before.
     std::string buf;
     put_tag(buf, 1, 0);  // i32 (required)
     put_varint(buf, 1);
@@ -1120,8 +1111,8 @@ TEST_CASE("dumpgen: dumping does not change the caller's stream formatting", "[d
 
 TEST_CASE("dumpgen: a string field escapes JSON control/quote/backslash characters", "[dumpgen]") {
     // A hand-built p3::Msg whose `name` (field 3) carries a quote, backslash, newline, tab, and a
-    // raw 0x01 control byte: the dumper escapes each per JSON -- the named escapes, and \u0001 for
-    // the otherwise-unnamed control byte -- passing nothing through raw.
+    // raw 0x01 control byte: the dumper escapes each as JSON does, with the named escapes and
+    // \u0001 for the control byte, and passes nothing through raw.
     std::string raw = "q\"b\\";  // q, quote, b, backslash
     raw += '\n';                 // newline -> \n
     raw += '\t';                 // tab -> \t
@@ -1140,8 +1131,8 @@ TEST_CASE("dumpgen: a string field escapes JSON control/quote/backslash characte
 TEST_CASE("dumpgen: field-modes dump omits dropped fields and renders raw payloads as hex",
           "[dumpgen]") {
     // A hand-built fm::Holder decoded under the `lean` profile: the dropped field `debug` (field 2)
-    // must not appear, and the raw message fields `blob` (7) / `req_blob` (13) surface as the hex of
-    // their borrowed payloads (the sub-message body bytes), never as nested objects.
+    // must not appear, and the raw message fields `blob` (7) and `req_blob` (13) appear as the hex
+    // of their borrowed payloads (the sub-message body bytes), never as nested objects.
     const std::string body = [] {
         std::string b;
         put_tag(b, 1, 2);  // Blob.payload: Len
@@ -1153,7 +1144,7 @@ TEST_CASE("dumpgen: field-modes dump omits dropped fields and renders raw payloa
     std::string buf;
     put_tag(buf, 1, 0);  // keep
     put_varint(buf, 7);
-    put_tag(buf, 2, 0);  // debug: DROPPED by the profile
+    put_tag(buf, 2, 0);  // debug: dropped by the profile
     put_varint(buf, 123);
     put_tag(buf, 5, 0);  // must (required)
     put_varint(buf, 9);
@@ -1167,15 +1158,15 @@ TEST_CASE("dumpgen: field-modes dump omits dropped fields and renders raw payloa
     const fm::Holder* h = fm::Holder::decode(ByteView(buf), arena);
     REQUIRE(h != nullptr);
     const std::string dump = rapidproto::dump(*h);
-    // The dropped field is absent; keep/must are materialized; raw payloads are the body's hex
+    // The dropped field is absent; keep and must are decoded; raw payloads are the body's hex
     // (0a 03 01 02 ff = tag(1,Len) len=3 <01 02 ff>).
     CHECK(dump.find("\"debug\"") == std::string::npos);
     CHECK(dump == R"({"keep": 7, "must": 9, "blob": "0a030102ff", "req_blob": "0a030102ff"})");
 }
 
 TEST_CASE("dumpgen: --unknown-present message reports has_unknown_fields", "[dumpgen]") {
-    // au::Holder built under --unknown-present, decoded from a buffer with a field unknown to it: the
-    // dumper surfaces the reserved marker (bit-only; no unknown data is retained).
+    // au::Holder built under --unknown-present, decoded from a buffer with a field unknown to it:
+    // the dumper writes the marker (only the bit; no unknown data is kept).
     std::string buf;
     put_tag(buf, 9, 0);  // field 9: unknown to Holder
     put_varint(buf, 1);

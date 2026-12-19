@@ -72,11 +72,6 @@ lower; above that the programs leave them out and `table` prints `n/a`.
 sampling stops. We don't publish it. Its cycle counts leave out time spent in the kernel, and its
 arm 0 is `protoc` even where the published tables divide by `protoc-warm`.
 
-Besides the scenarios that [Payloads](benchmark-method.md#payloads) lists, the streaming program
-runs `two-tier` and `two-tier-mbtag`. Each times one decoder compiled in a file of its own, arm 0
-`micro (own TU)`, against the same decoder compiled inside a large file, `large TU`. No published
-table uses them.
-
 `run --compile` and `experiment --compile` add the
 [compile-cost sweep](benchmark-method.md#the-compile-cost-sweep) to the snapshot, which takes under
 two minutes. Both rebuild `rapidprotoc` first, so `experiment` measures each commit's own generator.

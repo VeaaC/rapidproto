@@ -1,15 +1,13 @@
 #pragma once
 
-// Test-support: serialize a fully-analyzed AST (a ResolvedFileSet after analyze(), plus
-// its SymbolTable) to a deterministic, human-readable text format. This is NOT protobuf
-// serialization (the library is decode-only and never serializes wire/JSON) -- it is a
-// debug dump used only by the golden tests to pin the exact shape of the syntax tree,
-// including every decode-relevant resolved attribute (FQNs, resolved types, presence,
-// encoding, openness, defaults, the full option-value tree, and the extension registry).
+// Test support: writes a fully analyzed AST (a ResolvedFileSet after analyze(), plus its
+// SymbolTable) as deterministic, readable text. It is a debug dump for the golden tests, not a
+// protobuf encoding, and pins the shape of the syntax tree with every decode-relevant resolved
+// attribute: FQNs, resolved types, presence, encoding, openness, defaults, the full option-value
+// tree and the extension registry.
 //
-// The format is intentionally stable and diff-friendly: two-space indentation, one node
-// per line, attributes in a fixed order. unordered containers (the symbol table) are
-// sorted before emission so the output is reproducible.
+// The format is stable and diff-friendly: two-space indentation, one node per line, attributes in
+// a fixed order. The symbol map is sorted before it's written, so the output is reproducible.
 
 #include <algorithm>
 #include <array>
@@ -59,7 +57,7 @@ private:
         Dumper& m_dumper;
     };
 
-    // --- scalars / leaf formatting ---------------------------------------
+    // Scalars and leaf formatting
 
     static std::string escape(const std::string& str) {
         std::string out;
@@ -130,7 +128,7 @@ private:
         return "";
     }
 
-    // --- option value tree -----------------------------------------------
+    // Option value tree
 
     static std::string value_str(const OptionValue& value) {
         return std::visit(
@@ -215,7 +213,7 @@ private:
         }
     }
 
-    // --- ranges / reserved -----------------------------------------------
+    // Ranges and reserved
 
     static std::string range_str(const NumberRange& range) {
         if (range.start == range.end) {
@@ -246,7 +244,7 @@ private:
         }
     }
 
-    // --- fields ----------------------------------------------------------
+    // Fields
 
     void dump_field(const FieldNode& field, const char* tag) {
         std::string head = tag;
@@ -299,7 +297,7 @@ private:
         }
     }
 
-    // --- enums -----------------------------------------------------------
+    // Enums
 
     void dump_enum(const EnumNode& node) {
         line("enum " + node.name + " [fqn=" + node.fqn +
@@ -316,7 +314,7 @@ private:
         }
     }
 
-    // --- extend ----------------------------------------------------------
+    // Extend
 
     void dump_extend(const ExtendNode& node) {
         line("extend " + node.extendee_type_name);
@@ -327,7 +325,7 @@ private:
         }
     }
 
-    // --- messages --------------------------------------------------------
+    // Messages
 
     void dump_message(const MessageNode& node) {
         line("message " + node.name + " [fqn=" + node.fqn + "]" + visibility_str(node.visibility));
@@ -363,7 +361,7 @@ private:
         }
     }
 
-    // --- file ------------------------------------------------------------
+    // File
 
     static std::string syntax_str(const FileNode& file) {
         switch (file.syntax_level) {
@@ -413,7 +411,7 @@ private:
         }
     }
 
-    // --- symbol table + extension registry -------------------------------
+    // Symbol table and extension registry
 
     void dump_symbols(const SymbolTable& symbols) {
         line("symbols");

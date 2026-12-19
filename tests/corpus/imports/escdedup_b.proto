@@ -1,7 +1,7 @@
-// Same package as escdedup_a, and holds the name that file's ESCAPE lands on: `decode` is reserved
-// (the generated decoders declare a static decode()), so `enum decode` becomes `decode_` -- which is
-// a name a sibling file may legitimately use. Deduping per file instead of per package emitted both
-// as `escdedup::decode_`, and any TU including the two headers failed to compile.
+// Same package as escdedup_a, and holds the name that file's escape lands on: `decode` is reserved
+// (the generated decoders declare a static decode()), so `enum decode` becomes `decode_`, a name a
+// sibling file may use. Dedup runs per package, so escdedup_a's enum gets `decode__`; deduped per
+// file, both would be `escdedup::decode_` and no translation unit could include both headers.
 syntax = "proto3";
 package escdedup;
 

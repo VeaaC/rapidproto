@@ -1,9 +1,9 @@
 #pragma once
 
-// Test-support: a unique scratch directory that writes fixtures under a per-(PID, tag, counter) path
-// and removes the tree on destruction. The PID in the path matters because check.sh runs the gcc and
-// clang test binaries in parallel -- a PID-less path would let one binary's remove_all wipe the
-// other's files mid-test. Shared by the tests that drive the on-disk resolve()/pipeline entry points.
+// Test support: a scratch directory under a per-(PID, tag, counter) path, removed with its tree on
+// destruction, for the tests that drive the on-disk resolve() and pipeline entry points. The PID
+// matters because check.sh runs the gcc and clang test binaries in parallel; without it, one
+// binary's remove_all could wipe the other's files mid-test.
 
 #ifdef _WIN32
 #include <process.h>  // _getpid
@@ -18,8 +18,7 @@
 
 namespace rapidproto::test {
 
-// The current process id, for a per-process scratch path (see the header note). getpid on POSIX,
-// _getpid on Windows -- same value, different header.
+// The current process id, for the per-process scratch path: getpid on POSIX, _getpid on Windows.
 inline long test_pid() {
 #ifdef _WIN32
     return static_cast<long>(_getpid());

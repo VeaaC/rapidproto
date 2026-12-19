@@ -25,24 +25,24 @@ message Msg {
     string b = 11;
     bool c = 15;    // bool/double reach the dumper through their own oneof-member path
     double d = 16;
-    bytes e = 23;   // the corpus's only `bytes` oneof member
+    bytes e = 23;   // the only `bytes` oneof member in the test schemas
   }
   repeated double reals = 12;   // packed fixed-width (I64): exercises the bulk-copy path
   repeated fixed32 codes = 13;  // packed fixed-width (I32): exercises the bulk-copy path
   // bool and float/double render through dedicated writers rather than the stream's default
   // formatting, and each container below reaches those writers by a separate path.
-  map<bool, string> flags = 14;  // bool KEY (rendered as true/false, not 1/0)
+  map<bool, string> flags = 14;  // bool key (rendered as true/false, not 1/0)
   repeated bool bools = 17;
   map<string, bool> toggles = 18;
   map<string, double> ratios = 19;
-  // Singular implicit-presence float/double. The omission rule ("absent == the zero default") has to
-  // read the BIT PATTERN here: -0.0 compares equal to 0.0 but is a value protobuf sends, so a naive
-  // comparison drops it. Nothing else in the corpus has one, so nothing else covers that.
+  // Singular implicit-presence float and double. The omission rule ("absent == the zero default")
+  // has to read the bit pattern here: -0.0 compares equal to 0.0 but is a value protobuf sends, so
+  // a naive comparison drops it.
   double ratio = 20;
   float scale = 21;
-  // A map with `bytes` VALUES: these render as opaque bytes (hex), not a seq of u8 -- the one
-  // map-value type a generic serializer gets wrong. Nothing else in the corpus has one.
+  // A map with `bytes` values: these render as opaque bytes (hex), not a sequence of u8, the one
+  // map-value type a generic serializer gets wrong. No other test schema has one.
   map<string, bytes> blobs = 22;
-  // A repeated `bytes` field (not a raw payload). Nothing else in the corpus has one.
+  // A repeated `bytes` field (not a raw payload). No other test schema has one.
   repeated bytes chunks = 24;
 }

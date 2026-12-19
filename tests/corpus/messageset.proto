@@ -1,8 +1,8 @@
-// A MessageSet is a proto1-era container that holds ONLY extensions, encoded as repeated groups in
-// field 1 rather than as ordinary tagged fields. RapidProto does not materialize extensions (see the
-// `extend` non-goal), so a MessageSet decodes as unknown fields -- but it is accepted rather than
-// rejected, because rejecting it would fail the whole FILE and take every unrelated message with it.
-// Generation emits a warning naming the message.
+// A MessageSet is a proto1-era container that holds only extensions, encoded as repeated groups in
+// field 1 rather than as ordinary tagged fields. RapidProto doesn't decode extensions (see
+// docs/semantics.md), so a MessageSet decodes as unknown fields. It's accepted rather than
+// rejected, because rejecting it would fail the whole file and every unrelated message in it.
+// Generation prints a warning naming the message.
 syntax = "proto2";
 
 package ms;

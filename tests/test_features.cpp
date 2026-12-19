@@ -17,9 +17,8 @@ FileNode parse_file_ok(std::string src) {
     return test::parse_file_ok(std::move(src));
 }
 
-// resolve_features returns a Result because it refuses an edition whose feature defaults it does not
-// know. Every fixture below names a known one, so a failure here is a broken test rather than an
-// expected outcome -- the rejection itself is exercised by its own case at the end of this file.
+// resolve_features refuses an edition whose feature defaults it doesn't know. Every fixture below
+// names a known one, so a failure here is a broken test; the refusal has its own case.
 void resolve_ok(FileNode& file) {
     auto resolved = resolve_features(file);
     REQUIRE(resolved.is_ok());
@@ -177,8 +176,7 @@ TEST_CASE("features: LEGACY_REQUIRED resolves to Required") {
 }
 
 TEST_CASE("features: edition 2024 uses the same decode defaults as 2023") {
-    // All four decode-relevant defaults, so the case is the parity pin its name promises --
-    // asserting presence alone left the other three free to drift between the two editions.
+    // All four decode-relevant defaults, so none can drift between the two editions.
     FileNode f = parse_file_ok(R"(edition = "2024"; message M {
         int32 a = 1;
         repeated int32 r = 2;
@@ -240,31 +238,27 @@ TEST_CASE("features: file-level message_encoding reaches a field") {
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one assertion set over five editions
 TEST_CASE("features: an edition with unknown defaults is rejected, not assumed") {
-    // Every known edition happens to share one set of decode-relevant defaults, so assuming them
-    // for an unrecognized edition would "work" until the edition that changes one -- and then
-    // decode by the wrong rules with no diagnostic. protoc rejects an unknown edition too, so no
-    // protoc-valid schema reaches this.
+    // The known editions share their decode-relevant defaults, but a later edition may change
+    // them, so an unknown edition is refused rather than assumed to match. protoc refuses it too.
     for (const char* edition : {"2022", "2025", "9999", "", "202x"}) {
         FileNode f = parse_file_ok(R"(edition = ")" + std::string(edition) +
                                    R"("; message M { int32 a = 1; })");
         auto resolved = resolve_features(f);
         REQUIRE(resolved.is_err());
         CHECK(resolved.error().message == "unknown edition '" + std::string(edition) + "'");
-        // The note names the editions that ARE known, so the reader learns what to do next.
+        // The note names the known editions.
         REQUIRE(resolved.error().note.has_value());
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
         CHECK(resolved.error().note->message == "use edition '2023' or '2024'");
-        // Anchored where FileNode recorded the edition string (the two reads of one value can
-        // only diverge if resolve_features stops reading file.edition_offset).
+        // Anchored where FileNode recorded the edition string.
         CHECK(resolved.error().byte_offset == f.edition_offset);
         CHECK(f.edition_offset > 0);
     }
 }
 
 TEST_CASE("features: every known edition resolves") {
-    // Catches a REMOVAL from features.cpp's list (an edition the fixtures assume going dark).
-    // An ADDITION is caught by the unknown-edition case below, whose rejection list includes
-    // "2025" -- this loop iterates its own hardcoded editions and cannot see a new one.
+    // Catches an edition removed from features.cpp's list. This loop can't see an added one; the
+    // unknown-edition case above catches the next one, "2025", being added.
     for (const char* edition : {"2023", "2024"}) {
         FileNode f = parse_file_ok(R"(edition = ")" + std::string(edition) +
                                    R"("; message M { int32 a = 1; })");

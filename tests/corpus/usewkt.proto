@@ -1,8 +1,8 @@
-// Cross-file with well-known types: fields whose type is a google.protobuf WKT. The CLI generates
-// the whole resolved closure (this file plus the embedded WKT sources it imports), so the emitted
-// includes point at headers that are also produced -- the output compiles standalone. type.proto
-// (pulling any.proto and source_context.proto) declares a message named `Option`, which generated
-// code must not mistake for the language's own.
+// Cross-file with well-known types: fields whose type is a google.protobuf well-known type. The CLI
+// generates the whole resolved closure (this file and the embedded sources it imports), so every
+// generated include names a header that is also generated, and the output compiles on its own.
+// type.proto (which pulls in any.proto and source_context.proto) declares a message named
+// `Option`, which generated code must not mistake for the language's own.
 syntax = "proto3";
 
 package uw;

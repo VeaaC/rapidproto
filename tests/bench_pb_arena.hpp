@@ -2,7 +2,7 @@
 // Copyright 2026 Christian Vetter
 #pragma once
 
-// A protoc message created IN a google::protobuf::Arena, on every protobuf release the benchmarks
+// A protoc message created in a google::protobuf::Arena, on every protobuf release the benchmarks
 // build against. Before v26, Arena::Create default-constructs a message without the arena: only the
 // object lands in it, its strings and sub-messages go to the heap, and CreateMessage is the
 // arena-aware call. From v26 Create is arena-aware too; v27 to v29 mark CreateMessage deprecated,

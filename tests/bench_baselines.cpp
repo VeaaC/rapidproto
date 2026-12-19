@@ -16,18 +16,19 @@
 namespace rpbaseline {
 namespace {
 
-// A local copy, deliberately: sharing it with bench_arena.cpp through a header would put an
-// inline function in both TUs and reintroduce exactly the coupling this separation removes.
+// A local copy, so this file shares no inline code with bench_arena.cpp (see
+// bench_baselines.hpp).
 std::uint64_t bits(double d) {
     std::uint64_t b = 0;
     std::memcpy(&b, &d, sizeof b);
     return b;
 }
 
-// protozero (mapbox pbf_reader) yardstick: a zero-materialization pull parse of the SAME Dataset,
-// summed identically to checksum_stream so the cross-check holds. get_view() is the zero-copy
-// string path (matches the streaming decoder's string_view). protozero's wire-type checks are
-// protozero_assert()s compiled out under NDEBUG, so it validates marginally less than we do.
+// The protozero (mapbox pbf_reader) reference: a pull parse of the same Dataset that builds
+// nothing, summed as checksum_stream sums it so the cross-check holds. get_view() returns strings
+// that borrow from the input, like the streaming decoder's string_view. protozero's wire-type
+// checks are protozero_assert()s, compiled out under NDEBUG, so it validates a little less than
+// we do.
 std::uint64_t checksum_protozero(rapidproto::ByteView buf) {
     std::uint64_t s = 0;
     protozero::pbf_reader ds{buf.data(), buf.size()};

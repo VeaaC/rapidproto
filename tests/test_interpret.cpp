@@ -60,10 +60,9 @@ TEST_CASE("interpret: no packed option leaves the syntax default in place") {
 }
 
 TEST_CASE("interpret: [packed = true] on a non-packable field is ignored") {
-    // string/bytes are repeated-but-not-packable: the wire format has no packed form for
+    // Repeated string and bytes fields can't be packed: the wire format has no packed form for
     // length-delimited elements, and the feature pass refuses the equivalent feature. The
-    // interpreter must gate on the same is_packable_scalar predicate -- before it did, this
-    // exact shape flipped repeated_encoding to Packed while resolve_features said Expanded.
+    // interpreter gates on the same `is_packable_scalar` predicate, so both passes agree.
     FileNode f =
         interpret_ok(R"(syntax = "proto3"; message M { repeated string s = 1 [packed = true]; })");
     CHECK(f.messages[0].fields[0].repeated_encoding == RepeatedEncoding::Expanded);
@@ -88,7 +87,6 @@ TEST_CASE("interpret: proto2 [default] is captured as the typed default_value") 
 TEST_CASE("interpret: a custom (pkg.packed) extension option does not trigger builtin packed") {
     FileNode f = interpret_ok(
         R"(syntax = "proto2"; message M { repeated int32 a = 1 [(pkg.packed) = true]; })");
-    // The extension option must NOT be mistaken for the builtin `packed`.
     CHECK(f.messages[0].fields[0].repeated_encoding == RepeatedEncoding::Expanded);
 }
 
@@ -126,9 +124,9 @@ TEST_CASE("interpret: custom and unknown options pass through raw, unmodified") 
     CHECK(field.options[2].name[0].name == "deprecated");
 }
 
-// A MessageSet holds only extensions, which no emitter materializes, so its contents are
-// unreadable either way -- but the encoding is well-formed and skips cleanly as unknown fields.
-// Rejecting the option would fail the whole FILE, taking every unrelated message with it.
+// A MessageSet holds only extensions, so all of it decodes as unknown fields
+// (docs/semantics.md#unknown-fields). Rejecting the option would fail the whole file, every
+// unrelated message with it.
 TEST_CASE("interpret: message_set_wire_format = true warns, and does not reject") {
     const std::string src = R"(
         syntax = "proto2";

@@ -239,13 +239,15 @@ comparison have a `protoc-warm` arm too, but no published table compares them wi
 packed-varint pools and `records sparse (dropped)` have only `protoc`.
 
 In protobuf v35.1, `Reset()` frees all of an Arena's memory except a first block handed to its
-constructor. So `protoc-warm` builds its Arena over a buffer the program owns
-([bench_protoc.cpp](https://github.com/VeaaC/rapidproto/blob/main/tests/bench_protoc.cpp)): 32 MiB
-for `Dataset` and the six shared payloads, 8 MiB for Google's. Outside that block, in heap chunks,
-the Arena keeps a list of the destructors `Reset()` will run. For the map entries of `Dataset` that
-list takes roughly 64 KB on every parse. We checked every `protoc-warm` parse, and apart from that
-list each one fits in its block. Without the reuse protoc is about 1% slower on `Dataset`, at most
-1.2% slower on `google_message2` and 15% to 17% slower on `google_message1`.
+constructor. So `protoc-warm` builds its Arena over a buffer the program owns: 32 MiB for `Dataset`
+and the six shared payloads, 8 MiB for Google's
+([bench_protoc.cpp](https://github.com/VeaaC/rapidproto/blob/main/tests/bench_protoc.cpp) and
+[bench_arm_messages.cpp](https://github.com/VeaaC/rapidproto/blob/main/tests/bench_arm_messages.cpp)).
+Outside that block, in heap chunks, the Arena keeps a list of the destructors `Reset()` will run.
+For the map entries of `Dataset` that list takes roughly 64 KB on every parse. We checked every
+`protoc-warm` parse, and apart from that list each one fits in its block. Without the reuse protoc
+is about 1% slower on `Dataset`, at most 1.2% slower on `google_message2` and 15% to 17% slower on
+`google_message1`.
 
 Both compilers' builds link one copy of libprotobuf, compiled by GCC 13 in Release mode. clang++-20
 compiles only the `.pb.cc` files that protoc generates, so in the clang++-20 build most of protoc's

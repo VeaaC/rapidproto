@@ -1,5 +1,5 @@
-// Unit tests for the code emitter (Printer) and a smoke test of the generator pipeline
-// (analyze -> emit).
+// Unit tests for codegen::Printer, and smoke tests of the streaming generator: lex and parse, then
+// generate_header (no analyze).
 
 #include <catch_amalgamated.hpp>
 
@@ -100,24 +100,23 @@ TEST_CASE("generator: header carries the namespace and a decoder per message", "
 TEST_CASE("generator: a package-less file still nests under the model namespace", "[printer]") {
     const FileNode file = parse_file_text(R"(syntax = "proto3"; message Solo {})");
     const std::string header = rapidproto::streamgen::generate_header(file);
-    // Streaming always sits under its own root (so it coexists with the arena model's `Solo`),
-    // even with no package: the namespace is just prefix + root.
+    // The streaming decoder sits under its own root even with no package, so it coexists with the
+    // arena decoder's `Solo`; the namespace is the prefix and the root.
     CHECK(header.find("namespace rp::stream {") != std::string::npos);
     CHECK(header.find("struct Solo {") != std::string::npos);
 }
 
 TEST_CASE("generator: field names colliding with generated identifiers are sanitized",
           "[printer]") {
-    // `decode` is the generated method; `rp_value` matches the reserved generator prefix (any
-    // `rp_`-prefixed name is escaped by the single sanitize rule). `value` is NOT reserved -- decode()
-    // locals are `rp_`-prefixed and each tag is referenced by its message-qualified name -- so it keeps
-    // its name; this guards against re-introducing an over-broad reservation.
+    // `decode` is the generated method, and `rp_value` has the generator's reserved prefix
+    // (sanitize escapes every `rp_` name). `value` isn't reserved: decode()'s locals are
+    // `rp_`-prefixed and each tag is referenced by its message-qualified name.
     const FileNode file = parse_file_text(
         R"(syntax = "proto3"; message M { int32 decode = 1; int32 rp_value = 2; int32 value = 3; })");
     const std::string header = rapidproto::streamgen::generate_header(file);
     CHECK(header.find("struct decode_ {") != std::string::npos);
     CHECK(header.find("struct rp_value_ {") != std::string::npos);  // the `rp_` prefix rule
-    CHECK(header.find("struct value {") != std::string::npos);      // formerly reserved, now free
+    CHECK(header.find("struct value {") != std::string::npos);      // not reserved
     CHECK(header.find("kName = \"decode\"") != std::string::npos);  // the wire name is preserved
     CHECK(header.find("kName = \"rp_value\"") != std::string::npos);
     CHECK(header.find("kName = \"value\"") != std::string::npos);

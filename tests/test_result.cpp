@@ -60,8 +60,8 @@ TEST_CASE("Result supports move-only payloads") {
 
 namespace {
 
-// Returns 2*x on success, forwarding the error otherwise — exercises RP_TRY's
-// error-forwarding and success-binding paths.
+// Returns 2*x on success and forwards the error otherwise, exercising RP_TRY's error-forwarding
+// and success-binding paths.
 Result<int> doubled(Result<int> in) {
     RP_TRY(x, std::move(in));
     return x * 2;
@@ -74,17 +74,16 @@ Result<int> sum_of(Result<int> a, Result<int> b) {
     return x + y;
 }
 
-// Two RP_TRYs on the SAME physical line: __COUNTER__ keeps the temporaries
-// distinct (this would fail to compile with a __LINE__-based suffix). The
-// clang-format guard preserves the single line this regression test depends on.
+// Two RP_TRYs on the same physical line: __COUNTER__ keeps the temporaries distinct, where a
+// __LINE__-based suffix would fail to compile. The clang-format guard keeps the line whole.
 // clang-format off
 Result<int> sum_same_line(Result<int> a, Result<int> b) {
     RP_TRY(x, std::move(a)); RP_TRY(y, std::move(b)); return x + y;
 }
 // clang-format on
 
-// Enclosing function returns a DIFFERENT Result<T> than the unwrapped value:
-// the error is forwarded via the implicit Result(Error) conversion.
+// The enclosing function returns a different Result<T> than the unwrapped value; the error is
+// forwarded through the implicit Result(Error) conversion.
 Result<std::string> describe(Result<int> in) {
     RP_TRY(x, std::move(in));
     return std::to_string(x);

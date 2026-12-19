@@ -1,9 +1,8 @@
-// EXPANDED repeated scalars (proto2's default packing) across the encoding classes: material for
-// the differential's expanded -> packed wire re-encoding, which the rest of the corpus only ever
-// feeds int32 (proto3 serializes packable fields packed, so expanded records are rare there).
-// Corpus-only on purpose -- packed.proto is golden-pinned, so growing IT would churn its
-// streamgen golden and its arena-layout golden for fields whose value is the wire shape, not
-// the generated code.
+// Expanded repeated scalars (proto2's default encoding) across the encoding classes, as input for
+// the differential test's expanded -> packed re-encoding, which the other test schemas give only
+// int32 (proto3 encodes packable fields packed, so expanded records are rare there). No golden
+// pins it: these fields matter for their wire shape rather than their generated code, and adding
+// them to the golden-pinned packed.proto would churn its goldens.
 syntax = "proto2";
 
 package xp;

@@ -10,21 +10,20 @@
 
 using rapidproto::Range;
 
-// The char-only string/string_view constructors must gate on the class
-// parameter T, not on a deduced argument type. (NB: is_constructible<_, std::string>
-// passes an *rvalue*, which the dangling-temporary delete below rejects — so the
-// realistic "from an lvalue" check uses std::string&.)
+// The char-only string and string_view constructors must gate on the class parameter T, not on a
+// deduced argument type. is_constructible<_, std::string> passes an rvalue, which the
+// dangling-temporary delete below rejects, so the lvalue check uses std::string&.
 static_assert(std::is_constructible_v<Range<char>, std::string&>,
               "Range<char> should be constructible from a std::string lvalue");
 static_assert(std::is_constructible_v<Range<char>, std::string_view>,
               "Range<char> should be constructible from std::string_view");
-// Range<NonChar> must NOT advertise a std::string constructor (otherwise
-// is_constructible lies and the ctor body hard-errors when selected).
+// Range<NonChar> must not advertise a std::string constructor; otherwise is_constructible lies and
+// the constructor body fails to compile when selected.
 static_assert(!std::is_constructible_v<Range<int>, std::string&>,
               "Range<int> must NOT advertise a std::string constructor");
 
-// Owning temporaries are rejected (they would dangle immediately) — both the
-// explicit rvalue form and the bare type (is_constructible uses an rvalue).
+// Owning temporaries are rejected (they would dangle at once): the explicit rvalue form and the
+// bare type, which is_constructible passes as an rvalue.
 static_assert(!std::is_constructible_v<Range<char>, std::string&&>,
               "Range<char> must reject owning std::string temporaries");
 static_assert(!std::is_constructible_v<Range<char>, std::string>,
@@ -155,7 +154,7 @@ TEST_CASE("Range equality is element-wise") {
     CHECK(Range<int>(a) == Range<int>(b));
     CHECK(Range<int>(a) != Range<int>(c));  // different size
     CHECK(Range<int>(a) != Range<int>(d));  // same size, different element
-    // empty ranges compare equal (deliberately exercising operator==, not emptiness)
+    // Empty ranges compare equal; this exercises operator==, not emptiness.
     // NOLINTNEXTLINE(readability-container-size-empty)
     CHECK(Range<int>() == Range<int>());
 }

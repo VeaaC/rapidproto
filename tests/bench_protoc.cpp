@@ -2,11 +2,8 @@
 // Copyright 2026 Christian Vetter
 //
 // The protoc baseline arms. See bench_baselines.hpp for why these live in their own translation
-// unit rather than beside the decoders they are a baseline for.
-//
-// Each entry point PARSES AND CHECKSUMS in this TU: exporting only the checksum would leave the
-// ParseFromString call -- the measured work -- back in the caller's TU, which is exactly the
-// coupling this separation exists to remove.
+// unit rather than beside the decoders they are a baseline for, and why each entry point both
+// parses and checksums.
 #include "bench_baselines.hpp"
 
 #include <algorithm>
@@ -56,8 +53,9 @@ std::uint64_t checksum_protoc(const bench::Dataset& d) {
     return s;
 }
 
-// protoc-side mirrors of checksum_arena_big / checksum_arena_wide, for the repeated-shape runs' protoc
-// arm (each run's arena and protoc arms decode the same bytes, so their checksums must agree).
+// protoc's counterparts of checksum_arena_big and checksum_arena_wide, for the repeated-shape runs'
+// protoc arms (each run's arena and protoc arms decode the same bytes, so their checksums must
+// agree).
 std::uint64_t checksum_protoc_big(const bench::BigSet& b) {
     std::uint64_t s = 0;
     for (const bench::Big& it : b.items()) {
@@ -128,8 +126,8 @@ std::uint64_t checksum_protoc_record(const bench::RecordSet& d) {
     return s;
 }
 
-// The fields `records sparse (dropped)` keeps (tests/bench/records_sparse.modes). protoc parses every
-// field regardless.
+// The fields `records sparse (dropped)` keeps (tests/bench/records_sparse.modes). protoc parses
+// every field regardless.
 std::uint64_t checksum_protoc_record_sparse(const bench::RecordSet& d) {
     std::uint64_t s = 0;
     for (const bench::Record& r : d.records()) {
@@ -163,8 +161,8 @@ std::uint64_t checksum_big_protoc_kinds(const bench::Big& b) {
     return s;
 }
 
-// Parse into a fresh protoc Arena and checksum: the whole measured operation, in one place. A failed
-// parse returns a checksum no RapidProto arm produces, so the run fails on it.
+// Parse into a fresh protoc Arena and checksum: the whole measured operation, in one place. A
+// failed parse returns a checksum no RapidProto arm produces, so the run fails on it.
 template <class Message, class Fn>
 std::uint64_t parse_and_sum(const std::string& buf, Fn&& sum) {
     google::protobuf::Arena arena;

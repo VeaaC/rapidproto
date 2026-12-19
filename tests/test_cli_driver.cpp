@@ -1,8 +1,8 @@
-// Tests for the shared CLI driver (rapidproto/cli/driver.hpp): flag parsing and its refusals,
-// the output PLAN and its ordering contract (plan_outputs), the on-disk .proto closure
-// (disk_proto_paths, embedded well-known types excluded), the writers' failure reporting, and the
-// `outputs : prereqs` depfile (write_depfile). The CLIs' end-to-end depfile + incremental
-// regeneration is exercised by the consumer example the gate builds.
+// Tests for the shared CLI driver (rapidproto/cli/driver.hpp): flag parsing and its refusals, the
+// output plan and its order (plan_outputs), the on-disk .proto closure (disk_proto_paths, embedded
+// well-known types excluded), the writers' failure reporting, and the `outputs : prereqs` depfile
+// (write_depfile). tests/check_generate_names.sh, the gate's `names` stage, checks the depfile's
+// first target and incremental regeneration through a CMake build.
 
 #include <catch_amalgamated.hpp>
 
@@ -61,8 +61,7 @@ std::string read_text(const std::filesystem::path& path) {
 TEST_CASE("driver: disk_proto_paths lists the entry + transitive imports", "[cli]") {
     const std::string imports = std::string(RAPIDPROTO_CORPUS_DIR) + "/imports";
     const auto deps = deps_of(imports, "main.proto");
-    // main -> {dep, forward -> pub}: the whole on-disk closure, so touching any of them re-triggers
-    // codegen (the point of the depfile -- a plain output-only DEPENDS would miss the imports).
+    // main -> {dep, forward -> pub}: the whole on-disk closure, so editing an import regenerates.
     CHECK(has_filename(deps, "main.proto"));
     CHECK(has_filename(deps, "dep.proto"));
     CHECK(has_filename(deps, "forward.proto"));
@@ -72,8 +71,8 @@ TEST_CASE("driver: disk_proto_paths lists the entry + transitive imports", "[cli
 TEST_CASE("driver: disk_proto_paths excludes embedded well-known types", "[cli]") {
     const auto deps = deps_of(RAPIDPROTO_CORPUS_DIR, "usewkt.proto");
     CHECK(has_filename(deps, "usewkt.proto"));
-    // The WKT resolves from the embedded definitions, not a file on an include path, so it is not a
-    // build dependency and must not appear -- else CMake would stat a path that does not exist.
+    // The well-known type comes from the embedded definitions, not an include path, so it isn't a
+    // build dependency; listed, it would send the build tool looking for a file that doesn't exist.
     CHECK_FALSE(mentions(deps, "google/protobuf"));
 }
 
@@ -94,20 +93,17 @@ TEST_CASE("driver: disk_proto_paths lists the file the resolver read", "[cli]") 
 }
 
 TEST_CASE("driver: write_depfile emits `outputs : prereqs`", "[cli]") {
-    const std::filesystem::path tmp = std::filesystem::temp_directory_path() / "rp_cli_driver_test";
-    std::filesystem::create_directories(tmp);
+    const test::TempDir dir("cli_depfile");
+    const std::filesystem::path tmp(dir.root());
     const std::filesystem::path depfile = tmp / "out.d";
     CHECK(cli::write_depfile(depfile, {tmp / "a.rp.stream.hpp", tmp / "b.rp.stream.hpp"},
                              {tmp / "a.proto", tmp / "b.proto"}));
     const std::string text = read_text(depfile);
     INFO("depfile: " << text);
-    // The separator colon is followed by a space here because there is always at least one
-    // prerequisite (the entry .proto); a Windows drive letter (C:/...) is a colon followed by a
-    // slash, and a path space is escaped to backslash-space, so find(": ") lands on the separator
-    // on every platform.
+    // find(": ") finds the separator on every platform: a prerequisite (the entry .proto) always
+    // follows it, a drive letter's colon is followed by a slash, and a space in a path is escaped.
     const auto colon = text.find(": ");
     REQUIRE(colon != std::string::npos);
-    // Generated headers are targets (before the colon); the .proto inputs are prerequisites (after it).
     CHECK(text.find("a.rp.stream.hpp") < colon);
     CHECK(text.find("b.rp.stream.hpp") < colon);
     CHECK(text.find("a.proto") > colon);
@@ -118,16 +114,14 @@ TEST_CASE("driver: write_depfile emits `outputs : prereqs`", "[cli]") {
 TEST_CASE("driver: write_file reports an unwritable path instead of crashing", "[cli]") {
     const test::TempDir tmp("cli_write_fail");
     tmp.write("blocker", "not a directory");
-    // The target's parent "directory" is a regular file: create_directories must fail cleanly
-    // (this used to escape as an uncaught std::filesystem_error and abort the CLI).
+    // The target's parent "directory" is a regular file, so create_directories fails; write_file
+    // returns no path instead of throwing std::filesystem_error.
     const auto under_file =
         cli::write_file(std::filesystem::path(tmp.path("blocker")) / "sub" / "out.hpp", "content");
     CHECK_FALSE(under_file.has_value());
-    // The target path itself is an existing directory: the stream open fails, and it must be
-    // REPORTED (this used to print "wrote ..." and succeed with nothing written).
+    // The target is an existing directory, so opening the stream fails, and that is reported too.
     std::filesystem::create_directories(tmp.path("adir"));
     CHECK_FALSE(cli::write_file(tmp.path("adir"), "content").has_value());
-    // Success still returns the path and writes the content.
     const auto ok = cli::write_file(tmp.path("ok/out.hpp"), "content");
     REQUIRE(ok.has_value());
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
@@ -136,35 +130,28 @@ TEST_CASE("driver: write_file reports an unwritable path instead of crashing", "
 
 TEST_CASE("driver: a header path that would leave the out-dir is detected", "[cli]") {
     FileNode file;
-    // Names reach here from two places. An ENTRY's is absolute under no -I (canonical_entry_name),
-    // so header_path reduces it to a basename and it cannot escape. An IMPORT's is the
-    // import string itself -- canonical_import_path normalizes it but never rebases it on an
-    // include dir -- so `import "../up/u.proto"` still names a path outside the out-dir, which the
-    // CLI refuses (as protoc does).
+    // Only an import's name can escape: it is the import string, normalized but never rebased on
+    // an include dir (an entry's name is rebased or absolute). The CLI refuses it, as protoc does.
     file.filename = "../up/u.proto";
     CHECK(cli::header_escapes_out_dir(file));
     file.filename = "a/../../b/c.proto";  // normalizes to ../b/c, so the test is not textual
     CHECK(cli::header_escapes_out_dir(file));
 
-    // Everything that stays inside is accepted, and header_path is unchanged for all of it: an
-    // import-relative subpath (what the CMake helper declares as its custom command's OUTPUT), a
-    // `.` component, and an absolute name reduced to its basename -- which is what an entry under
-    // no -I is by the time it gets here, and the rule the CMake helper documents.
+    // Names that stay inside are accepted: an import-relative subpath (what the CMake helper
+    // declares as its custom command's OUTPUT) and a `.` component, which header_path drops.
     file.filename = "sub/deep.proto";
     CHECK_FALSE(cli::header_escapes_out_dir(file));
     CHECK(cli::header_path("gen", file, ".rp.hpp") == std::filesystem::path("gen/sub/deep.rp.hpp"));
     file.filename = "a/./b.proto";
     CHECK_FALSE(cli::header_escapes_out_dir(file));
     CHECK(cli::header_path("gen", file, ".rp.hpp") == std::filesystem::path("gen/a/b.rp.hpp"));
-    // Normalizes CLEAN, so the check accepts it -- and header_path must therefore write the
-    // normalized path. Written literally, it creates the intermediate directories and traverses
-    // any symlink among them, so the header could land outside the out-dir the check just cleared.
+    // Normalizes clean, so the check accepts it; header_path must then write the normalized path,
+    // the one the check tested.
     file.filename = "a/b/../../d/e/f.proto";
     CHECK_FALSE(cli::header_escapes_out_dir(file));
     CHECK(cli::header_path("gen", file, ".rp.hpp") == std::filesystem::path("gen/d/e/f.rp.hpp"));
-    // An absolute name (an entry under no -I) reduces to its basename. Derived from
-    // temp_directory_path so it is genuinely absolute on every platform -- a bare
-    // "/abs/dir/x.proto" is root-relative, not absolute, on Windows.
+    // An absolute name (an entry under no -I) reduces to its basename. Built from
+    // temp_directory_path because a bare "/abs/dir/x.proto" isn't absolute on Windows.
     file.filename = (std::filesystem::temp_directory_path() / "abs" / "dir" / "x.proto").string();
     CHECK_FALSE(cli::header_escapes_out_dir(file));
     CHECK(cli::header_path("gen", file, ".rp.hpp") == std::filesystem::path("gen/x.rp.hpp"));
@@ -172,10 +159,9 @@ TEST_CASE("driver: a header path that would leave the out-dir is detected", "[cl
 
 TEST_CASE("driver: write_depfile keeps the caller's output order", "[cli]") {
     const test::TempDir tmp("cli_depfile_order");
-    // Ninja accepts a depfile only when its FIRST target is the rule's FIRST output; anything else
-    // leaves the outputs dirty and re-runs the command on every build. Sorting the outputs broke
-    // exactly this: `.rp.dump.hpp` sorts ahead of the `.rp.hpp` anchor the CMake helper lists
-    // first, so every DUMP consumer regenerated its whole closure every time.
+    // Ninja accepts a depfile only when its first target is the rule's first output, and re-runs
+    // the command on every build otherwise. `.rp.dump.hpp` sorts ahead of the `.rp.hpp` anchor the
+    // CMake helper lists first, so the writer keeps the caller's order.
     const std::filesystem::path depfile = tmp.path("order.d");
     CHECK(cli::write_depfile(depfile, {tmp.path("m.rp.hpp"), tmp.path("m.rp.dump.hpp")},
                              {tmp.path("m.proto")}));
@@ -191,7 +177,7 @@ TEST_CASE("driver: write_depfile keeps the caller's output order", "[cli]") {
     INFO("depfile: " << multi_text);
     CHECK(multi_text.find("b.rp.hpp") < multi_text.find("a.rp.hpp"));
 
-    // Duplicates still collapse, and the FIRST occurrence is the one that survives.
+    // Duplicates still collapse, keeping the first occurrence.
     const std::filesystem::path dup = tmp.path("dup.d");
     CHECK(cli::write_depfile(dup,
                              {tmp.path("x.rp.hpp"), tmp.path("w.rp.hpp"), tmp.path("x.rp.hpp")},
@@ -241,16 +227,16 @@ cli::ParseResult parse(std::vector<const char*> args, const std::vector<cli::Fla
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a dozen positional CHECKs, one loop
 TEST_CASE("driver: plan_outputs' order is the anchor contract", "[cli]") {
-    // The CMake helper anchors its custom command on the FIRST planned path, and the depfile's
-    // target list is derived from the same plan (entry rows of decoder kind) -- so both the ORDER
-    // and the kind/entry tags are contracts. The shell guard pins them end-to-end only where
-    // Ninja exists; this pins them everywhere.
+    // The CMake helper anchors its custom command on the first planned path, and rapidprotoc takes
+    // the depfile's targets from the same plan (entry rows of a decoder kind), so the order and the
+    // kind and entry tags are all contracts. tests/check_generate_names.sh checks the result
+    // through a CMake build; this test needs no build tool.
     const std::string imports = std::string(RAPIDPROTO_CORPUS_DIR) + "/imports";
     cli::Options opts;
     opts.config.include_paths = {imports};
-    // forward.proto is LAST in main.proto's resolve order and listed twice: hoisting it to plan
-    // position 3 (right after main's rows) is what proves entries precede imports -- an entry
-    // early in resolve order would land there anyway -- and the duplicate must collapse.
+    // forward.proto is main.proto's last import in resolve order, and it's listed twice. At plan
+    // position 3, right after main's rows, it shows that entries precede imports (an entry early in
+    // resolve order would land there anyway), and the duplicate must collapse.
     opts.entries = {imports + "/main.proto", imports + "/forward.proto",
                     imports + "/forward.proto"};
     auto resolved = resolve(opts.entries[0], opts.config);
@@ -264,18 +250,18 @@ TEST_CASE("driver: plan_outputs' order is the anchor contract", "[cli]") {
     CHECK(plan[0].rel == std::filesystem::path("main.rp.hpp"));
     CHECK(plan[0].entry);
     CHECK(plan[0].kind == cli::OutputKind::Arena);
-    // Per file: decoders before the common header, each row carrying its real kind -- the depfile
-    // derivation selects on kind, so a mistagged common would silently join the targets.
+    // Per file: decoders before the common header, each row with its real kind. The depfile's
+    // targets are picked by kind, so a common row tagged as a decoder would join them.
     CHECK(plan[1].rel == std::filesystem::path("main.rp.stream.hpp"));
     CHECK(plan[1].kind == cli::OutputKind::Stream);
     CHECK(plan[2].rel == std::filesystem::path("main.rp.common.hpp"));
     CHECK(plan[2].kind == cli::OutputKind::Common);
-    // Second listed entry HOISTED ahead of the imports -- once, despite being listed twice.
+    // The second entry comes ahead of the imports, only once, although it's listed twice.
     CHECK(plan[3].rel == std::filesystem::path("forward.rp.hpp"));
     CHECK(plan[3].entry);
     int forward_arena_count = 0;
-    bool seen_non_entry = false;  // entries first as a GLOBAL property: no entry row may follow
-                                  // a non-entry row (runtime rows are non-entry, pinned too)
+    bool seen_non_entry = false;  // entries first across the plan: no entry row may follow a
+                                  // non-entry row (the runtime rows are non-entry too)
     for (const cli::PlannedOutput& out : plan) {
         if (out.rel == std::filesystem::path("forward.rp.hpp")) {
             ++forward_arena_count;
@@ -287,8 +273,7 @@ TEST_CASE("driver: plan_outputs' order is the anchor contract", "[cli]") {
         }
     }
     CHECK(forward_arena_count == 1);
-    // Runtime copies close the plan, non-entry (or they would leak into the depfile targets);
-    // no dump_runtime without --dump.
+    // The runtime copies close the plan as non-entry rows; no dump_runtime without --dump.
     CHECK(plan[plan.size() - 2].rel == std::filesystem::path("rapidproto/runtime.hpp"));
     CHECK_FALSE(plan[plan.size() - 2].entry);
     CHECK(plan.back().rel == std::filesystem::path("rapidproto/arena_runtime.hpp"));
@@ -315,12 +300,10 @@ TEST_CASE("driver: the list dry-runs parse alone and refuse to combine", "[cli]"
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of CHECKs
 TEST_CASE("driver: parse_args rejects an unknown flag instead of treating it as a file", "[cli]") {
-    // A typo'd flag used to fall through to the entry list and fail later with a baffling
-    // "entry file not found: --outdir=x".
     const cli::ParseResult typo = parse({"--outdir=x", "a.proto"});
     CHECK_FALSE(typo.options.has_value());
     CHECK(typo.exit_code == 2);
-    // A '-'-prefixed arg that names a generator's own flag is still fine (not an unknown flag).
+    // A generator's own flag, passed in `extra`, is still accepted.
     bool model_flag = false;
     const cli::ParseResult hooked =
         parse({"--model-flag", "a.proto"},
@@ -337,10 +320,8 @@ TEST_CASE("driver: an entry keeps its spelling, and its name under no -I is abso
     const std::vector<std::string>& entries = parsed.options.value().entries;
     REQUIRE(entries.size() == 1);
     CHECK(entries.front() == "../a.proto");
-    // Their canonical name under no -I is ABSOLUTE, and that is what decides where the header
-    // lands: a relative one became the header's path (and a `../` one put it outside --out-dir).
-    // Absolute, it is a name header_path reduces to a basename -- the rule the CMake helper
-    // follows, which absolutises for the same reason.
+    // Under no -I the canonical name is absolute, so header_path reduces it to a basename and the
+    // header lands in --out-dir. The CMake helper makes entries absolute to predict the same path.
     const std::filesystem::path name = canonical_entry_name(entries.front(), {});
     CHECK(name.is_absolute());
     CHECK(name.filename() == "a.proto");
@@ -479,21 +460,18 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
         CHECK_FALSE(empty_prefix.options.has_value());
         CHECK(empty_prefix.exit_code == 2);
     }
-    // ...and the default is a real prefix, so a caller that never passes the flag still gets roots.
+    // The default is `rp`, so a caller that never passes the flag still gets a root namespace.
     const cli::ParseResult defaulted = parse({"a.proto"});
     REQUIRE(defaulted.options.has_value());
-    if (defaulted.options.has_value()) {
-        CHECK(defaulted.options->namespace_prefix ==
-              std::string(rapidproto::codegen::kDefaultNsPrefix));
-    }
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): guarded by the REQUIRE above
+    CHECK(defaulted.options->namespace_prefix ==
+          std::string(rapidproto::codegen::kDefaultNsPrefix));
     CHECK(cli::namespace_prefix_problem("").has_value());
-    // A prefix that would not COMPILE as written is refused rather than silently altered --
-    // `--namespace-prefix=std` used to hand back `std_`, a namespace nobody asked for -- as is one
-    // that reaches into the generator's own names. `rapidproto` is refused in any position: as a
-    // component it names a namespace like the runtime's own.
-    // `__x`/`_X` are reserved to the implementation in every scope (`__LINE__` emitted
-    // `namespace __LINE__::...`); `linux`/`unix` macro-expand under the GNU default; `_x` is
-    // reserved only in the GLOBAL namespace, which is exactly where the FIRST component lands.
+    // A prefix that wouldn't compile as written is refused rather than renamed (`std` doesn't
+    // become `std_`), and so is one that reaches into the generator's own names. `rapidproto` is
+    // refused in any position: a component of that name looks like the runtime's namespace.
+    // `__x` and `_X` are reserved in every scope; `linux` and `unix` are macros under the GNU
+    // default; `_x` is reserved only in the global namespace, where the first component lands.
     for (const char* bad :
          {"std", "class", "int", "EOF", "rp_x", "RP_FOO", "rapidproto", "my.rapidproto", "__x",
           "_Xy", "my.__x", "__LINE__", "linux", "unix", "_x", "_"}) {
@@ -501,22 +479,22 @@ TEST_CASE("driver: parse_args usage errors all exit 2", "[cli]") {
         CHECK(cli::namespace_prefix_problem(bad).has_value());
         CHECK(parse({"--namespace-prefix", bad, "a.proto"}).exit_code == 2);
     }
-    // Reserved for a proto NAME is not reserved for a namespace. These clash only with a generated
-    // member, so refusing them as a prefix rejected names that compile -- the mirror image of the
-    // silent-rename bug above, and just as wrong an answer.
+    // The member-reserved words (`decode`, `Value`, `Key`, `kNumber`, `kName`) clash only with a
+    // generated member, so a prefix may use them. So may `arena` and `override`, which no C++
+    // generator escapes.
     for (const char* fine : {"decode", "Value", "Key", "kNumber", "kName", "arena", "override"}) {
         INFO("prefix " << fine);
         CHECK_FALSE(cli::namespace_prefix_problem(fine).has_value());
         CHECK(parse({"--namespace-prefix", fine, "a.proto"}).exit_code == 0);
     }
-    // ...and what validation accepts is emitted VERBATIM: an accepted member-reserved word must
-    // not be silently renamed on the way out (`Value` once became `namespace Value_`).
+    // What validation accepts is emitted as typed: an accepted member-reserved word such as
+    // `Value` keeps its name.
     CHECK(rapidproto::codegen::effective_ns_prefix("Value") == "Value");
     CHECK(rapidproto::codegen::effective_ns_prefix("my.decode") == "my::decode");
     // The library safety net still escapes what could never compile, for callers that skip the
     // CLI's validation.
     CHECK(rapidproto::codegen::effective_ns_prefix("class") == "class_");
-    // An ordinary name, a dotted one, and `_x` AFTER a dot (global-scope-reserved only) pass.
+    // An ordinary name, a dotted one, and `_x` after a dot (reserved only at global scope) pass.
     CHECK_FALSE(cli::namespace_prefix_problem("myco").has_value());
     CHECK_FALSE(cli::namespace_prefix_problem("my.decoders").has_value());
     CHECK_FALSE(cli::namespace_prefix_problem("my._x").has_value());

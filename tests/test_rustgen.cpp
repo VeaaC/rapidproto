@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Christian Vetter
+//
+// Rust generator tests: checks on the emitted text, the corpus goldens that rust/rustgen-golden
+// compiles, and the rapidproto-build request frame.
 
 #include <algorithm>
 #include <cstdint>
@@ -16,11 +19,12 @@
 
 #include <catch_amalgamated.hpp>
 
+#include "arena_modes_profile.hpp"
 #include "parse_helpers.hpp"
 #include "rapidproto/arenagen/layout.hpp"  // plan_layouts / LayoutOptions / LayoutSet
 #include "rapidproto/arenagen/modes.hpp"   // FieldModesSpec / FieldMode / resolve_field_modes
 #include "rapidproto/ast.hpp"
-#include "rapidproto/cli/driver.hpp"  // resolve_and_analyze, to emit a schema's whole import closure
+#include "rapidproto/cli/driver.hpp"  // resolve_and_analyze, for a schema's whole import closure
 #include "rapidproto/resolve.hpp"
 #include "rapidproto/resolver.hpp"
 #include "rapidproto/rustgen/frame.hpp"
@@ -32,9 +36,9 @@ using namespace rapidproto;  // NOLINT(google-build-using-namespace): test conve
 
 namespace {
 
-// Parse + analyze a single self-contained schema in memory, so FQNs are computed and field types
-// resolved (the emitter keys its name table by FQN). No imports, so a one-file ResolvedFileSet is
-// enough. Returned by value; the caller feeds it to generate_common/generate_arena.
+// Parses and analyzes a single self-contained schema in memory, so FQNs are computed and field
+// types resolved (the generator keys its name table by FQN). No imports, so a one-file
+// ResolvedFileSet is enough. The callers feed it to generate_common or generate_stream.
 FileNode analyzed(std::string src) {
     FileNode file = test::parse_file_ok(std::move(src));
     file.filename = "t.proto";
@@ -51,14 +55,14 @@ std::string gen(std::string src) {
     return rustgen::generate_common({&file});
 }
 
-// Generate the stream tree (no layouts: a streaming visitor materializes nothing).
+// Generates the stream module tree (no layouts: the streaming decoder builds no message).
 std::string gen_stream(std::string src) {
     const FileNode file = analyzed(std::move(src));
     return rustgen::generate_stream({&file});
 }
 
-// Generate the arena tree. Keeps the ResolvedFileSet + SymbolTable alive so the shared storage-layout
-// planner (plan_layouts) sees the same FieldNode pointers the emitter walks.
+// Generates the arena module tree. Keeps the ResolvedFileSet and SymbolTable alive so the shared
+// storage-layout planner (plan_layouts) sees the same FieldNode pointers the generator walks.
 std::string gen_arena(std::string src) {
     ResolvedFileSet set;
     set.file_index["t.proto"] = set.files.size();
@@ -71,8 +75,8 @@ std::string gen_arena(std::string src) {
     return rustgen::generate_arena({&set.files.back()}, layouts);
 }
 
-// Generate the arena tree under a resolved field-modes profile. Keeps the ResolvedFileSet alive so the
-// FieldNode pointers the resolver keys by are the same ones the emitter walks.
+// Generates the arena module tree under a resolved decode profile. Keeps the ResolvedFileSet alive
+// so the FieldNode pointers the resolver keys by are the same ones the generator walks.
 std::string gen_arena_modes(std::string src, const arenagen::FieldModesSpec& spec) {
     ResolvedFileSet set;
     set.file_index["t.proto"] = set.files.size();
@@ -93,8 +97,8 @@ bool has(const std::string& haystack, std::string_view needle) {
     return haystack.find(needle) != std::string::npos;
 }
 
-// How many (non-overlapping) times `needle` occurs -- used to prove a `pub mod` / type name is NOT
-// emitted twice (a duplicate would be non-compiling Rust: E0428).
+// How many (non-overlapping) times `needle` occurs, to show a `pub mod` or type name isn't emitted
+// twice (a duplicate doesn't compile in Rust: E0428).
 std::size_t count(const std::string& haystack, std::string_view needle) {
     std::size_t n = 0;
     for (std::size_t at = haystack.find(needle); at != std::string::npos;
@@ -113,10 +117,11 @@ std::string_view trim_indent(std::string_view line) {
     return start == std::string_view::npos ? std::string_view{} : line.substr(start);
 }
 
-// Whether `item`, an unindented line in the top-level module `tree`, declares a generated item, which
-// needs a doc comment. Schema items do not need one until `.proto` comments reach generated code:
-// arena message structs and their accessors, enum constants, and the variants named after enum values
-// or oneof members. Re-exports do not either, since rustdoc shows them with the docs of their target.
+// Whether `item`, an unindented line in the top-level module `tree`, declares a generated item,
+// which needs a doc comment. Schema items don't need one until `.proto` comments reach generated
+// code: arena message structs and their accessors, enum constants, and the variants named after
+// enum values or oneof members. Re-exports don't either, since rustdoc shows them with the docs of
+// their target.
 bool is_generated_item(std::string_view tree, std::string_view item) {
     if (starts_with(item, "pub use ")) {
         return false;
@@ -136,9 +141,9 @@ bool is_generated_item(std::string_view tree, std::string_view item) {
            (tree == "common" && item == "Unknown(i32),");
 }
 
-// The generated items in `rust` without a doc comment, as unindented lines. Attributes may sit between
-// a doc and its item. `#[doc(hidden)]` excuses an item, except a macro, which its `#[doc(inline)]`
-// re-export shows.
+// The generated items in `rust` without a doc comment, as unindented lines. Attributes may sit
+// between a doc and its item. `#[doc(hidden)]` excuses an item, except a macro, which its
+// `#[doc(inline)]` re-export shows.
 std::vector<std::string> undocumented_items(const std::string& rust) {
     std::vector<std::string_view> lines;
     for (std::size_t at = 0; at < rust.size();) {
@@ -174,7 +179,7 @@ bool regenerating() {
     return std::getenv("RAPIDPROTO_REGEN_GOLDEN") != nullptr;
 }
 
-// Read a whole file, REQUIRE-ing it opened.
+// Reads a whole file; the test fails if it doesn't open.
 std::string read_file(const std::string& path) {
     const std::ifstream in(path, std::ios::binary);
     INFO("cannot open " << path);
@@ -196,9 +201,8 @@ void check_docs(const std::string& path, const std::string& body) {
     CHECK(missing.empty());
 }
 
-// Regenerate-and-compare the committed generated file at `path` against `body` (the emitted .rs).
-// Regenerated by the standard golden flow -- `tests/regen_goldens.sh`, which sets
-// RAPIDPROTO_REGEN_GOLDEN -- like every other golden; no bespoke knob.
+// Compares the committed generated file at `path` with `body` (the emitted .rs), or rewrites it
+// under RAPIDPROTO_REGEN_GOLDEN, which tests/regen_goldens.sh sets when it runs this binary.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): file path then its emitted body
 void check_generated(const std::string& path, const std::string& body) {
     check_docs(path, body);
@@ -209,7 +213,7 @@ void check_generated(const std::string& path, const std::string& body) {
         SUCCEED();
         return;
     }
-    INFO("missing golden " << path << "; regenerate with tests/regen_goldens.sh");
+    INFO("golden " << path << " differs; regenerate with tests/regen_goldens.sh");
     CHECK(read_file(path) == body);
 }
 
@@ -219,10 +223,10 @@ void check_golden(const std::string& name, const std::string& body) {
     check_generated(std::string(RAPIDPROTO_RUSTGEN_GOLDEN_DIR) + "/" + name + ".rs", body);
 }
 
-// Every `.proto` under the corpus, corpus-relative and sorted (deterministic). Each is a golden: its
-// whole import closure emits as one file (Option A), so an import-bearing schema (`usewkt`,
-// `imports/main`, `nsedge/xpkg`, ...) is covered too. Discovered from disk rather than hand-listed, so
-// a new corpus file is swept automatically.
+// Every `.proto` under the corpus, corpus-relative and sorted. Each is a golden: its whole import
+// closure emits as one file, so a schema with imports (`usewkt`, `imports/main`, `nsedge/xpkg`,
+// ...) is covered too. The list comes from disk, so a new corpus file is picked up without an edit
+// here.
 std::vector<std::string> corpus_schemas() {
     const std::filesystem::path root = RAPIDPROTO_CORPUS_DIR;
     std::vector<std::string> rels;
@@ -235,17 +239,18 @@ std::vector<std::string> corpus_schemas() {
     return rels;
 }
 
-// The basename stem of a corpus-relative proto path ("nsedge/stdpkg.proto" -> "stdpkg"). It names the
-// golden file and the crate module; the golden test asserts the stems are distinct across subdirs.
+// The basename stem of a corpus-relative proto path ("nsedge/stdpkg.proto" -> "stdpkg"). It names
+// the golden file and the crate module; the golden test checks the stems are distinct across
+// subdirectories.
 std::string golden_stem(std::string_view rel) {
     return std::filesystem::path(rel).stem().string();
 }
 
-// Generate the `.rs` for a schema's whole import closure through the SAME post-analysis tail
-// the wasm blob runs (rustgen::generate_rust): resolve + analyze from disk (so imports + well-known
-// types are pulled in), then plan layouts and emit one file over the whole set. Sharing that tail is
-// what keeps native generation and the blob byte-identical by construction. The include path is the
-// schema's own directory.
+// Generates the `.rs` for a schema's whole import closure through `rustgen::generate_rust`, the
+// post-analysis tail rapidproto-build's native and wasm generators both run, so the goldens match
+// what a build writes: resolve and analyze from disk (pulling in imports and well-known types),
+// then plan layouts and emit one file over the whole set. The include path is the schema's own
+// directory.
 std::string gen_file(const std::string& path, const rustgen::RustOptions& options) {
     cli::Options opts;
     opts.config.include_paths = {std::filesystem::path(path).parent_path().string()};
@@ -260,15 +265,15 @@ std::string gen_corpus(std::string_view rel, const rustgen::RustOptions& options
     return gen_file(std::string(RAPIDPROTO_CORPUS_DIR) + "/" + std::string(rel), options);
 }
 
-// Where a golden is included: its module in the golden crate's lib.rs, named after its stem (Rust-
-// escaped, so a keyword stem like `pub` becomes `r#pub`).
+// Where a golden is included: its module in the golden crate's lib.rs, named after its stem
+// (escaped for Rust, so a keyword stem like `pub` becomes `r#pub`).
 std::string golden_module(const std::string& stem) {
     return "crate::" + rustgen::escape_rust_ident(stem);
 }
 
-// Generate a corpus schema under a resolved field-modes profile (drop/raw/unknown), for the golden
-// `stem`. Modes are a generation option over the SAME global schema, so this reuses the corpus rather
-// than a modes-specific proto.
+// Generates a corpus schema under a resolved decode profile (drop, raw, unknown), for the golden
+// `stem`. A profile is a generation option over the same schema, so this reuses the corpus rather
+// than a profile-specific proto.
 std::string gen_corpus_modes(std::string_view rel, const arenagen::FieldModesSpec& spec,
                              std::string_view stem) {
     const std::string path = std::string(RAPIDPROTO_CORPUS_DIR) + "/" + std::string(rel);
@@ -280,15 +285,15 @@ std::string gen_corpus_modes(std::string_view rel, const arenagen::FieldModesSpe
     const auto& analyzed_set = resolved.value();
     auto modes = arenagen::resolve_field_modes(spec, analyzed_set.first, analyzed_set.second);
     REQUIRE(modes.is_ok());
-    // Arena only (field modes are arena-storage options), with the `Serialize` impls every golden has.
+    // Arena only (a profile changes arena storage), with the `Serialize` impls every golden has.
     return rustgen::generate_rust(
         analyzed_set.first, analyzed_set.second, modes.value(),
         rustgen::RustOptions{/*arena=*/true, /*stream=*/false,
                              /*module_path=*/golden_module(std::string(stem)), /*serde=*/true});
 }
 
-// The field-modes golden: proto3 under a drop/raw/unknown profile, compiled by the golden crate and
-// decode-tested (tests/decode.rs). One place so the stem + profile are shared by the test and regen.
+// The profile golden: proto3 under a drop, raw and unknown profile, compiled by the golden crate
+// and decode-tested (tests/decode.rs). The test and the regen share the stem and profile here.
 constexpr std::string_view kModesGoldenStem = "proto3_modes";
 arenagen::FieldModesSpec modes_golden_spec() {
     arenagen::FieldModesSpec spec;
@@ -300,28 +305,19 @@ arenagen::FieldModesSpec modes_golden_spec() {
     return spec;
 }
 
-// A second field-modes golden over the proto2 `arena_modes` schema under the SAME `lean` profile as the
-// C++ arena_modes golden (tests/arena_modes_profile.hpp): drop debug/extra/old_ids, raw the Blob type
-// (blob/blobs/req_blob) and -- the point -- a RAW GROUP field (fm.Holder.grp). It gives the Rust
-// decoder a compiled raw-group round-trip (tests/decode.rs), the one group-decode path no plain golden
-// reaches, matching C++ `test_arena_decode` "raw fields hold their exact payloads".
+// A second profile golden, over the proto2 `arena_modes` schema with the selection of the C++
+// arena_modes golden's `lean` profile (tests/arena_modes_profile.hpp): drop debug, extra and
+// old_ids, keep the Blob type raw (blob, blobs, req_blob), and keep the group field fm.Holder.grp
+// raw. The raw group gives the Rust decoder a compiled raw-group round trip (tests/decode.rs), the
+// one group-decode path no plain golden reaches, matching C++ `test_arena_decode` "raw fields hold
+// their exact payloads".
 constexpr std::string_view kArenaModesLeanGoldenStem = "arena_modes_lean";
-arenagen::FieldModesSpec arena_modes_golden_spec() {
-    arenagen::FieldModesSpec spec;
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.debug", {}});
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.extra", {}});
-    spec.entries.push_back({arenagen::FieldMode::Drop, "fm.Holder.old_ids", {}});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "fm.Blob", {}});
-    spec.entries.push_back({arenagen::FieldMode::Raw, "fm.Holder.grp", {}});
-    return spec;
-}
 
-// Unknown-tracked goldens: `has_unknown_fields()` is only emitted under an `--unknown-present`
-// profile, so these carry the one Rust decode round-trip for (a) an inlined sub-message's OWN
-// unknown mask being distinct from its parent's (au.Holder + its inlined au.Flag wrapper), and (b)
-// a MessageSet payload being observed as unknown content (ms.Outer.Container). Both reuse existing
-// corpus schemas. au.Clash has a field named `has_unknown_fields`, which moves Debug's flag entry
-// to `has_unknown_fields_`.
+// Unknown-tracked goldens: `has_unknown_fields()` is only emitted under unknown-field tracking, so
+// these carry the one Rust decode round trip for (a) an inlined sub-message's own unknown mask,
+// kept separate from its parent's (au.Holder and its inlined au.Flag wrapper), and (b) a MessageSet
+// payload read as unknown content (ms.Outer.Container). Both reuse corpus schemas. au.Clash has a
+// field named `has_unknown_fields`, which moves Debug's flag entry to `has_unknown_fields_`.
 constexpr std::string_view kArenaUnknownTrackedGoldenStem = "arena_unknown_tracked";
 arenagen::FieldModesSpec arena_unknown_tracked_spec() {
     arenagen::FieldModesSpec spec;
@@ -347,9 +343,9 @@ arenagen::FieldModesSpec bench_records_sparse_spec() {
     return spec;
 }
 
-// Analyze several in-memory schemas as ONE set and emit them together, for cross-package edge cases
-// the on-disk corpus does not cover. The schemas need not import one another -- the merged module
-// tree is built from their packages alone -- so this exercises the package trie directly.
+// Analyzes several in-memory schemas as one set and emits them together, for cross-package edge
+// cases the on-disk corpus doesn't cover. The schemas need not import one another, since the merged
+// module tree is built from their packages alone, so this tests the package trie directly.
 std::string gen_multi(std::vector<std::string> srcs) {
     ResolvedFileSet set;
     for (std::size_t i = 0; i < srcs.size(); ++i) {
@@ -421,7 +417,7 @@ TEST_CASE("rustgen common: strippable enum strips the prefix and builds the clas
 }
 
 TEST_CASE("rustgen common: a value missing the prefix disables stripping for the whole enum") {
-    // `RED` lacks the `E_` prefix, so no value is stripped (all-or-nothing). No package => no module.
+    // `RED` lacks the `E_` prefix, so no value is stripped (all or nothing). No package, no module.
     const std::string out = gen(R"(syntax = "proto3";
         enum E { E_UNKNOWN = 0; RED = 1; })");
 
@@ -509,8 +505,8 @@ TEST_CASE("rustgen arena: message struct with scalar/string/bytes/enum accessors
     CHECK(has(out, "pub mod m {"));
     CHECK(has(out, "pub mod n {"));
     CHECK(has(out, "pub struct Rec<'a> {"));
-    // Rec borrows the input (string/bytes/repeated), so the struct uses `'a` through a field and
-    // carries no PhantomData; it now holds real field storage.
+    // Rec borrows the input (string, bytes, repeated), so the struct uses `'a` through a field and
+    // carries no PhantomData.
     CHECK(has(out, "name: ::rapidproto::ProtoStr<'a>,"));
     CHECK(!has(out, "_marker"));
     CHECK(has(out, "impl<'a> Rec<'a> {"));
@@ -523,7 +519,6 @@ TEST_CASE("rustgen arena: message struct with scalar/string/bytes/enum accessors
               "pub fn maybe(&self) -> ::core::option::Option<i32> {"));  // `optional` -> explicit
     // enum-typed field references the common tree.
     CHECK(has(out, "pub fn color(&self) -> crate::common::m::n::Color {"));
-    // repeated is a later slice -> noted, not emitted as an accessor.
     CHECK(has(out, "pub fn nums(&self) -> &'a [i32] {"));  // repeated scalar -> borrowed slice
 
     CHECK(has(out,
@@ -544,10 +539,9 @@ TEST_CASE("rustgen arena: proto2 required/optional presence") {
 }
 
 TEST_CASE("rustgen arena: a group field decodes via read_group on the SGROUP key") {
-    // A proto2 `group` field is delimited (SGROUP/EGROUP on the wire, not a length prefix), so its
-    // decode arm keys on the start-group tag (`field << 3 | 3`) and reads the body with `read_group` --
-    // NOT the length-delimited tag (`| 2`), which would never match an SGROUP tag and would decode the
-    // group as absent. A group-bearing message is fully decodable (no longer a skeleton).
+    // A proto2 `group` field is delimited (SGROUP and EGROUP on the wire, no length prefix), so its
+    // decode arm keys on the start-group tag (`field << 3 | 3`) and reads the body with
+    // `read_group`; an arm on the length-delimited tag (`| 2`) would never match.
     const std::string out = gen_arena(R"(syntax = "proto2";
         message WithGroup {
           optional group MyGroup = 1 {
@@ -572,9 +566,9 @@ TEST_CASE("rustgen arena: accessor names dedup against decode and each other") {
 }
 
 TEST_CASE("rustgen arena: decode-body names stay apart from field names") {
-    // A field's decode local is `rp_field_<n>`, so neither a field named like a prelude variant (as a
-    // `let` binding, `Some` is a pattern) nor one named like a decode parameter (`rp_out`) clashes; a
-    // field name starting `rp_` gains a `_`, keeping the prefix the generator's own.
+    // A field's decode local is `rp_field_<n>`, so neither a field named like a prelude variant
+    // (as a `let` binding, `Some` is a pattern) nor one named like a decode parameter (`rp_out`)
+    // clashes; a field name starting `rp_` gains a `_`, keeping the prefix the generator's own.
     const std::string out = gen_arena(R"(syntax = "proto3";
         message M { int32 Some = 1; int32 rp_out = 2; int32 decode_into = 3; })");
     CHECK(has(out, "let mut rp_field_1: i32 = 0;"));
@@ -597,9 +591,8 @@ TEST_CASE("rustgen: a message named like a primitive gains a `_`") {
 }
 
 TEST_CASE("rustgen: dedup compares identifiers, not spellings (`r#type` is `type`)") {
-    // `Type`'s submodule and `type`'s struct both escape to `r#type`, the identifier `type`, beside a
-    // real `type_`. Comparing spellings bumped the struct to `r#type_` -- the identifier `type_`, then
-    // defined twice.
+    // `Type`'s submodule and `type`'s struct both escape to `r#type`, the identifier `type`, beside
+    // a real `type_`. Compared as spellings, `r#type_` would look free and define `type_` twice.
     const std::string out = gen_arena(R"(syntax = "proto3"; package p;
         message Type { message X { int32 v = 1; } }
         message type { int32 v = 1; }
@@ -655,9 +648,8 @@ TEST_CASE("rustgen arena: repeated fields become borrowed slices") {
     CHECK(has(out, "pub fn names(&self) -> &'a [::rapidproto::ProtoStr<'a>] {"));
     CHECK(has(out, "pub fn blobs(&self) -> &'a [::rapidproto::ProtoBytes<'a>] {"));
     CHECK(has(out, "pub fn palette(&self) -> &'a [crate::common::p::Color] {"));
-    CHECK(has(
-        out,
-        "pub fn children(&self) -> &'a [crate::arena::p::M<'a>] {"));  // repeated message -> slice of values
+    // repeated message -> slice of values
+    CHECK(has(out, "pub fn children(&self) -> &'a [crate::arena::p::M<'a>] {"));
 }
 
 TEST_CASE("rustgen arena: maps become MapView accessors") {
@@ -679,9 +671,9 @@ TEST_CASE("rustgen arena: maps become MapView accessors") {
     CHECK(has(out,
               "pub fn nested(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, "
               "crate::arena::p::Inner<'a>> {"));  // message-valued map -> inline value
-    CHECK(has(
-        out,
-        "pub fn pick(&self) -> ::core::option::Option<&crate::arena::p::m::Pick<'a>> {"));  // oneof accessor (borrowed)
+    // oneof accessor (borrowed)
+    CHECK(
+        has(out, "pub fn pick(&self) -> ::core::option::Option<&crate::arena::p::m::Pick<'a>> {"));
     CHECK(has(out, "pub mod m {"));          // M's submodule holds the enum
     CHECK(has(out, "pub enum Pick<'a> {"));  // borrows (string) -> <'a>
     CHECK(has(out, "A(i32),"));
@@ -702,7 +694,8 @@ TEST_CASE("rustgen arena: nested messages/enums and message-typed fields") {
         }
         message Top { Outer outer = 1; })");
 
-    // Outer's accessors: nested message inner (singular -> Option<&>), repeated -> slice, nested enum.
+    // Outer's accessors: nested message inner (singular -> Option<&>), repeated -> slice, nested
+    // enum.
     CHECK(has(out, "pub struct Outer<'a> {"));
     CHECK(has(
         out,
@@ -729,8 +722,9 @@ TEST_CASE("rustgen common: nested enums live in a per-message submodule") {
 }
 
 TEST_CASE("rustgen: sibling messages with colliding snake names get distinct submodules") {
-    // `MyMsg` and `My_Msg` are distinct proto identifiers but both snake-fold to `my_msg`; each needs
-    // a submodule for its nested type. Without dedup both would emit `pub mod my_msg` -> E0428.
+    // `MyMsg` and `My_Msg` are distinct proto identifiers but both snake-fold to `my_msg`; each
+    // needs a submodule for its nested type. Without dedup both would emit `pub mod my_msg`, and
+    // Rust rejects the second (E0428).
     const std::string out = gen_arena(R"(syntax = "proto3"; package p;
         message MyMsg { message Inner { int32 a = 1; } }
         message My_Msg { message Inner { int32 b = 1; } })");
@@ -741,8 +735,9 @@ TEST_CASE("rustgen: sibling messages with colliding snake names get distinct sub
 }
 
 TEST_CASE("rustgen: a message name colliding with a sibling's submodule bumps the struct") {
-    // Message `foo` (struct `foo`) sits in the same arena scope as the `pub mod foo` holding `Foo`'s
-    // nested type. The module keeps the name (it is a path segment); the struct is bumped to `foo_`.
+    // Message `foo` (struct `foo`) sits in the same arena scope as the `pub mod foo` holding
+    // `Foo`'s nested type. The module keeps the name (it's a path segment); the struct is bumped to
+    // `foo_`.
     const std::string out = gen_arena(R"(syntax = "proto3"; package p;
         message foo { int32 a = 1; }
         message Foo { message Inner { int32 b = 1; } })");
@@ -766,8 +761,8 @@ TEST_CASE("rustgen: a classify-enum name colliding with a sibling enum is dedupe
 }
 
 TEST_CASE("rustgen: a message whose own snake submodule collides with its struct name") {
-    // A single message `foo` with a nested type: its submodule is `pub mod foo`, so its own struct is
-    // bumped to `foo_`. The module (a path segment) keeps the name.
+    // A single message `foo` with a nested type: its submodule is `pub mod foo`, so its own struct
+    // is bumped to `foo_`. The module (a path segment) keeps the name.
     const std::string out = gen_arena(R"(syntax = "proto3"; package p;
         message foo { message Inner { int32 a = 1; } })");
     CHECK(count(out, "pub mod foo {") == 1);
@@ -776,9 +771,9 @@ TEST_CASE("rustgen: a message whose own snake submodule collides with its struct
 }
 
 TEST_CASE("rustgen: raw-ineligible escaping composes with dedup (self / self_ siblings)") {
-    // `self` is raw-ineligible, so escape_rust_ident appends `_` -- which then feeds the same dedup as
-    // a sibling literally named `self_`. Submodules land on self_/self__, structs on self___/self____;
-    // all four must be distinct and each emitted once.
+    // `self` is raw-ineligible, so escape_rust_ident appends `_`, which then goes through the same
+    // dedup as a sibling literally named `self_`. Submodules land on self_ and self__, structs on
+    // self___ and self____; all four must be distinct and each emitted once.
     const std::string out = gen_arena(R"(syntax = "proto3"; package p;
         message self { message Inner { int32 a = 1; } }
         message self_ { message Inner { int32 b = 1; } })");
@@ -790,8 +785,8 @@ TEST_CASE("rustgen: raw-ineligible escaping composes with dedup (self / self_ si
 
 TEST_CASE("rustgen: an enum colliding with a message's common submodule is bumped") {
     // In the common tree, `HolderBox`'s enum lives in `pub mod holder_box`; a sibling enum named
-    // `holder_box` would collide with that module, so its newtype is bumped. (A common-tree collision,
-    // the mirror of the arena struct-vs-submodule case.)
+    // `holder_box` would collide with that module, so its newtype is bumped. This is the common
+    // tree's version of the arena struct-against-submodule case.
     const std::string out = gen(R"(syntax = "proto3"; package p;
         message HolderBox { enum E { E_X = 0; } }
         enum holder_box { HOLDER_BOX_X = 0; })");
@@ -800,8 +795,8 @@ TEST_CASE("rustgen: an enum colliding with a message's common submodule is bumpe
 }
 
 TEST_CASE("rustgen: snake-name dedup also applies in a nested scope") {
-    // build_scope runs at every depth: the MyMsg/My_Msg collision must be resolved inside `Outer` too,
-    // not only at the top level.
+    // build_scope runs at every depth: the MyMsg/My_Msg collision must be resolved inside `Outer`
+    // too, not only at the top level.
     const std::string out = gen_arena(R"(syntax = "proto3"; package p;
         message Outer {
           message MyMsg { message Inner { int32 a = 1; } }
@@ -875,9 +870,9 @@ TEST_CASE(
           oneof decode { int32 a = 1; }
           oneof c { int32 foo = 2; int32 foo_ = 3; }
         })");
-    CHECK(has(
-        out,
-        "pub fn decode_(&self) -> ::core::option::Option<&crate::arena::p::m::Decode> {"));  // vs the decode() method
+    // against the decode() method
+    CHECK(
+        has(out, "pub fn decode_(&self) -> ::core::option::Option<&crate::arena::p::m::Decode> {"));
     CHECK(has(out, "pub fn decode(input: &'a [u8],"));  // the real decode still present
     CHECK(has(out, "Foo(i32),"));                       // foo
     CHECK(has(out, "Foo_(i32),"));                      // foo_ -> same PascalCase -> bumped
@@ -905,27 +900,28 @@ TEST_CASE("rustgen decode: a message with map / oneof / required gets a real dec
 }
 
 TEST_CASE("rustgen decode: a required small fixed-size message inlines with no presence bit") {
-    // A `required` singular message of a small fixed-size type is inlined BY VALUE (bare `T`), but --
-    // unlike an Explicit/optional inlined message -- it carries NO resting presence bit (the planner's
-    // needs_presence rejects non-Explicit). The inlined-message emit paths must therefore guard the
-    // presence_bit: emit `1 << -1` nowhere, return the value unconditionally, and reject a duplicate
-    // via the transient `rp_req_<n>` flag. (Regression: this shape -- never in the corpus -- produced
-    // `(rp_presence & (1 << -1))`, a hard rustc overflow error, on otherwise-valid protoc input.)
+    // A `required` singular message of a small fixed-size type is inlined by value (bare `T`), but
+    // unlike an explicit-presence inlined message it has no presence bit at rest (the planner's
+    // needs_presence rejects non-Explicit). The inlined-message emit paths must guard the presence
+    // bit: emit `1 << -1` nowhere (rustc rejects it as an overflow), return the value
+    // unconditionally, and reject a duplicate through the transient `rp_req_<n>` flag.
     const std::string out = gen_arena(R"(syntax = "proto2"; package p;
         message Small { optional int32 x = 1; }
         message Holder { required Small s = 1; })");
     // The never-emit-`1 << -1` invariant, stated directly.
     CHECK_FALSE(has(out, "1 << -1"));
-    // Inlined by value (bare `T`, not a pointer), with a hidden zero for the absent/default local.
+    // Inlined by value (bare `T`, not a pointer), with a hidden zero for the absent or default
+    // local.
     CHECK(has(out, "s: crate::arena::p::Small<'a>,"));
     CHECK(has(out, "pub(in crate::arena) fn rp_default() -> Self {"));
     CHECK(has(out, "<crate::arena::p::Small<'a>>::rp_default()"));
     CHECK_FALSE(has(out, "Default)]"));
-    // Required inlined message: always present on a successful decode -> getter returns `Some(&..)`
-    // unconditionally (no bit test), matching how a required scalar reads its bare value.
+    // A required inlined message is always present after a successful decode, so the getter returns
+    // `Some(&..)` without a bit test, as a required scalar returns its bare value.
     CHECK(has(out, "pub fn s(&self) -> ::core::option::Option<&crate::arena::p::Small<'a>> {"));
     CHECK(has(out, "::core::option::Option::Some(&self.s)"));
-    // Decoded in place; duplicate rejected via the required seen-flag (not a mask bit); then validated.
+    // Decoded in place; a duplicate is rejected through the required seen-flag (not a mask bit);
+    // then validated.
     CHECK(has(out, "::rapidproto::decode_value(|rp_out|"));
     CHECK(has(out, "if rp_req_1 {"));
     CHECK(has(out, "::rapidproto::ErrorKind::MissingRequired, 0).with_field(1)"));
@@ -933,9 +929,10 @@ TEST_CASE("rustgen decode: a required small fixed-size message inlines with no p
 
 TEST_CASE(
     "rustgen decode: a proto2 [default=...] field decodes as a plain Option (not materialized)") {
-    // Matching the C++ decoder, a custom default is NOT read through: a defaulted field is stored and
-    // decoded exactly like any other proto2 optional (Option<T>, None when absent), and the default
-    // literal is never emitted. A defaulted REQUIRED field is bare (required), its default irrelevant.
+    // As in the C++ decoder, a custom default isn't applied: a defaulted field is stored and
+    // decoded like any other proto2 optional (Option<T>, None when absent), and the default
+    // literal is never emitted. A defaulted required field is bare (required), its default
+    // irrelevant.
     const std::string out = gen_arena(R"(syntax = "proto2"; package p;
         enum Color { COLOR_UNKNOWN = 0; COLOR_RED = 1; }
         message M {
@@ -945,20 +942,20 @@ TEST_CASE(
           optional Color c = 4 [default = COLOR_RED];
           optional int32 plain = 5;
         })");
-    // Defaulted optional reads exactly like a no-default optional: the getter still returns `Option`,
-    // but presence is packed into `rp_presence` and the value stored bare (default 0, never 42).
+    // A defaulted optional reads like a no-default optional: the getter still returns `Option`, but
+    // presence is packed into `rp_presence` and the value stored bare (default 0, never 42).
     CHECK(has(out, "pub fn n(&self) -> ::core::option::Option<i32> {"));
     CHECK(has(out, "pub fn plain(&self) -> ::core::option::Option<i32> {"));
     CHECK(
         has(out, "let mut rp_presence: u8 = 0;"));  // packed presence mask for the explicit fields
-    CHECK(has(out, "let mut rp_field_2: i32 = 0;"));  // bare storage; default 42 NOT materialized
+    CHECK(has(out, "let mut rp_field_2: i32 = 0;"));         // bare storage; default 42 not applied
     CHECK(has(out, "let mut rp_field_3: &'a [u8] = &[];"));  // a string local holds its slice
     CHECK(has(out, "let mut rp_field_4: crate::common::p::Color = crate::common::p::Color(0);"));
-    // The default-literal machinery is gone: no default values appear anywhere.
+    // No default values appear anywhere.
     CHECK_FALSE(has(out, "= 42"));
     CHECK_FALSE(has(out, "Color::RED"));
     CHECK_FALSE(has(out, "b\"hi\""));
-    // A defaulted required field is bare + required-checked (its default is irrelevant).
+    // A defaulted required field is bare and required-checked (its default is irrelevant).
     CHECK(has(out, "pub fn r(&self) -> i32 {"));
     CHECK(has(out, "let mut rp_field_1: i32 = 0;"));
 }
@@ -979,14 +976,14 @@ TEST_CASE("rustgen modes: drop / raw / unknown-fields on a decodable message") {
     spec.unknowns.push_back({"p.M", {}});
     const std::string out = gen_arena_modes(schema, spec);
 
-    // drop: no storage field, no getter, and no arm -- it falls to the loop's `_` catch-all (which
-    // skips it), its number carried in the catch-all's known-number set (checked below). In field
+    // drop: no storage field, no getter and no arm. It falls to the loop's `_` catch-all, which
+    // skips it, and its number is in the catch-all's known-number set (checked below). In field
     // order, its threading probe skips it with its constant key.
     CHECK(!has(out, "pub fn gone(&self)"));
     CHECK(!has(out, "gone:"));
     CHECK(has(out, "skip_field(rp_rest, 16u32)"));
     CHECK(has(out, "keep: i32,"));  // the untouched field is unaffected
-    // raw: the payload bytes, not a decoded Sub -- `bytes` storage + getter, no decode_into.
+    // raw: the payload bytes rather than a decoded Sub; `bytes` storage and getter, no decode_into.
     CHECK(has(out, "sub: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,"));
     CHECK(has(out, "subs: ::rapidproto::PackedSlice<'a, ::rapidproto::ProtoBytes<'a>>,"));
     CHECK(has(out, "pub fn sub(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {"));
@@ -994,23 +991,24 @@ TEST_CASE("rustgen modes: drop / raw / unknown-fields on a decodable message") {
     CHECK(has(out, "rp_field_3 = ::core::option::Option::Some(rp_p);"));  // a slice local
     CHECK(has(
         out, "sub: rp_field_3.map(::rapidproto::ProtoBytes::new_truncating),"));  // packed at build
-    CHECK(!has(out, "Sub::rp_decode_into"));  // a raw field is NOT recursed into
-    // unknown-fields: the accessor, its storage bit, and the catch-all that sets it only for a field
-    // number NOT declared in the message. The known-number set covers every declared field (kept 1/3/4
-    // AND dropped 2), so a wrong-wire known field -- or the dropped field -- is skipped as known, never
-    // counted unknown. One `matches!` over `rp_tagkey >> 3` replaces the old per-field `(n, _)` arms.
+    CHECK(!has(out, "Sub::rp_decode_into"));  // a raw field is not recursed into
+    // unknown-fields: the accessor, its storage bit, and the catch-all that sets it only for a
+    // field number the message doesn't declare. The known-number set covers every declared field
+    // (kept 1, 3 and 4, and dropped 2), so a known field with the wrong wire type, or the dropped
+    // field, is skipped as known and never counted unknown. One `matches!` over `rp_tagkey >> 3`
+    // tests the set.
     CHECK(has(out, "pub fn has_unknown_fields(&self) -> bool {"));
     CHECK(has(out, "rp_unknown: bool,"));
     CHECK(has(out, "if !::core::matches!(rp_tagkey >> 3, 1u32 | 2u32 | 3u32 | 4u32) {"));
     CHECK(has(out, "rp_unknown = true;"));
-    // The banner is added by generate_file (not generate_arena); the arena body carries no profile id.
+    // generate_file adds the banner, not generate_arena; the arena body carries no profile id.
 }
 
 TEST_CASE("rustgen modes: an empty unknown-tracked message sets the bit unconditionally") {
-    // A fieldless message with unknown tracking has NO declared field numbers, so the loop's `_`
-    // catch-all must set rp_unknown unconditionally -- an `if !matches!(rp_tagkey >> 3, )` with an
-    // empty or-pattern is a Rust syntax error. (Regression guard: the per-field `matches!` routing
-    // only applies when there is at least one declared number.)
+    // A fieldless message with unknown tracking declares no field numbers, so the loop's `_`
+    // catch-all must set rp_unknown unconditionally: `if !matches!(rp_tagkey >> 3, )`, with an
+    // empty or-pattern, is a Rust syntax error. The `matches!` routing applies only when the
+    // message declares at least one number.
     arenagen::FieldModesSpec spec;
     spec.unknowns.push_back({"p.Empty", {}});
     const std::string out =
@@ -1021,17 +1019,15 @@ TEST_CASE("rustgen modes: an empty unknown-tracked message sets the bit uncondit
 }
 
 TEST_CASE("rustgen modes: a raw group field stores its scanned body undecoded") {
-    // `raw` on a group field stores the group's scanned body span -- read via `read_group` on the
-    // SGroup key -- as undecoded bytes, the group analogue of a raw length-delimited payload. The
-    // owning message is fully decodable (every message is; there are no skeletons).
+    // `raw` on a group field stores the group's scanned body span (read with `read_group` on the
+    // SGroup key) as undecoded bytes, the group's version of a raw length-delimited payload.
     const char* schema = R"(syntax = "proto2"; package p;
         message HasGroup { optional group G = 1 { optional int32 a = 2; } })";
     arenagen::FieldModesSpec spec;
     spec.entries.push_back({arenagen::FieldMode::Raw, "p.HasGroup.G", {}});
     const std::string out = gen_arena_modes(schema, spec);
-    CHECK(has(
-        out,
-        "pub fn g(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {"));  // raw -> stored as borrowed bytes
+    // raw -> stored as borrowed bytes
+    CHECK(has(out, "pub fn g(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {"));
     CHECK(has(out, "::rapidproto::wire::read_group("));  // body read via the group reader
     CHECK(has(out, "11u32 => {"));                       // dispatched on the SGroup key (field 1)
     CHECK(has(out, "rp_field_1 = ::core::option::Option::Some(rp_p);"));  // stored undecoded
@@ -1039,12 +1035,13 @@ TEST_CASE("rustgen modes: a raw group field stores its scanned body undecoded") 
 
 TEST_CASE("rustgen imports: a cross-file closure merges into one tree with resolving refs") {
     // imports/main.proto (package main) imports dep.proto (package dep) and references dep.Dep. The
-    // whole closure emits as ONE module tree; the cross-package reference goes through `arena::dep`,
-    // and dep's enum resolves into the shared common tree.
+    // whole closure emits as one module tree; the cross-package reference goes through
+    // `arena::dep`, and dep's enum resolves into the shared common tree.
     const std::string out = gen_corpus("imports/main.proto");
     CHECK(has(out, "pub mod main {"));  // both packages are sibling sub-modules of one tree
     CHECK(has(out, "pub mod dep {"));
-    // cross-package message; Dep is fixed-size so it inlines by value (getter borrows `&self`, not 'a)
+    // cross-package message; Dep is fixed-size, so it inlines by value (the getter borrows `&self`,
+    // not 'a)
     CHECK(has(out, "pub fn d(&self) -> ::core::option::Option<&crate::arena::dep::Dep<'a>> {"));
     CHECK(has(out,
               "pub fn e(&self) -> ::core::option::Option<crate::common::dep::DepEnum> "
@@ -1052,17 +1049,18 @@ TEST_CASE("rustgen imports: a cross-file closure merges into one tree with resol
 }
 
 TEST_CASE("rustgen imports: a package whose Rust name is a keyword is raw-escaped") {
-    // imports/main.proto's closure includes package `pub` -> `pub mod r#pub` (a bare `pub` is illegal).
+    // imports/main.proto's closure includes package `pub` -> `pub mod r#pub` (a bare `pub` is
+    // illegal).
     const std::string out = gen_corpus("imports/main.proto");
     CHECK(has(out, "pub mod r#pub {"));
-    CHECK(has(
-        out,
-        "pub fn p(&self) -> ::core::option::Option<&crate::arena::r#pub::Pub<'a>> {"));  // Pub inlines by value
+    // Pub inlines by value
+    CHECK(has(out, "pub fn p(&self) -> ::core::option::Option<&crate::arena::r#pub::Pub<'a>> {"));
 }
 
 TEST_CASE("rustgen imports: a message submodule yields to a colliding sibling sub-package") {
-    // Package `p` has message `Sub` (submodule `sub`); package `p.sub` is a sibling sub-package (also
-    // `pub mod sub`). The sub-package keeps the name (a path segment); `Sub`'s submodule is bumped.
+    // Package `p` has message `Sub` (submodule `sub`); package `p.sub` is a sibling sub-package
+    // (also `pub mod sub`). The sub-package keeps the name (a path segment); `Sub`'s submodule is
+    // bumped.
     const std::string out = gen_multi({R"(syntax = "proto3"; package p;
                       message Sub { message Inner { int32 a = 1; } enum E { E_X = 0; } })",
                                        R"(syntax = "proto3"; package p.sub;
@@ -1074,8 +1072,8 @@ TEST_CASE("rustgen imports: a message submodule yields to a colliding sibling su
 }
 
 TEST_CASE("rustgen imports: sibling packages whose Rust names collide are deduped") {
-    // Packages `p.self` and `p.self_` both escape toward `self_`; the trie dedups them so each gets a
-    // distinct `pub mod`.
+    // Packages `p.self` and `p.self_` both escape toward `self_`; the trie dedups them so each gets
+    // a distinct `pub mod`.
     const std::string out = gen_multi({R"(syntax = "proto3"; package p.self;
                                            message X { int32 a = 1; })",
                                        R"(syntax = "proto3"; package p.self_;
@@ -1085,8 +1083,8 @@ TEST_CASE("rustgen imports: sibling packages whose Rust names collide are dedupe
 }
 
 TEST_CASE("rustgen: a package with nothing for a tree gets no module there") {
-    // `p.e` has only an enum and `p.m` only a message, so `common` has no `m` and `arena` has no `e`.
-    // A schema with no enum has no `common` at all.
+    // `p.e` has only an enum and `p.m` only a message, so `common` has no `m` and `arena` has no
+    // `e`. A schema with no enum has no `common` at all.
     const std::string out =
         gen_multi({R"(syntax = "proto3"; package p.e; enum E { A = 0; })",
                    R"(syntax = "proto3"; package p.m; message M { int32 a = 1; })"});
@@ -1152,19 +1150,19 @@ TEST_CASE("rustgen: the docs check finds generated items without docs and skips 
                                    "fn on_x(&mut self, value: i32) {}", "macro_rules! __rp_m {"});
 }
 
-// Compile smoke-test over the whole corpus: every corpus schema's import closure is emitted via the
-// same post-analysis tail (rustgen::generate_rust) the wasm blob runs, committed as a golden, and
-// compiled by Rust CI (rust/rustgen-golden) -- proving the generated common+arena+oneof output is
-// valid Rust, including cross-file and cross-package references. Byte-compared here so a generator
-// change that is not regenerated fails. Regenerate with tests/regen_goldens.sh.
+// Compile smoke test over the whole corpus: every corpus schema's import closure is emitted through
+// `rustgen::generate_rust`, committed as a golden and compiled by Rust CI (rust/rustgen-golden), so
+// the generated common, arena and oneof output must be valid Rust, cross-file and cross-package
+// references included. The byte compare here fails a generator change that wasn't regenerated.
+// Regenerate with tests/regen_goldens.sh.
 TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-golden]") {
-    // Every corpus golden carries BOTH decoder models (arena + stream) in one file, so streaming
-    // coverage tracks arena coverage over the whole corpus automatically (no bespoke stream schema)
-    // and the two trees are proven to coexist. Streaming is still opt-in for a consumer (the default
-    // `generate_rust` emits arena only); the golden just always exercises both. Many goldens carry the
-    // same imported messages (`dep.Dep` in both `dep` and `main`), so only their module paths keep the
-    // macros' crate-root names apart. Every golden also has the `Serialize` impls, so they compile over
-    // the whole corpus too. Output without them has its own test case below.
+    // Every corpus golden carries both decoders (arena and stream) in one file, so streaming
+    // coverage follows arena coverage over the whole corpus, and the two module trees must
+    // coexist. Streaming is opt-in for users (`RustOptions` defaults to arena only); the goldens
+    // turn on both. Many goldens carry the same imported messages (`dep.Dep` in both `dep` and
+    // `main`), so only their module paths keep the macros' crate-root names apart. Every golden
+    // also has the `Serialize` impls, so those compile over the whole corpus too; output without
+    // them has its own test case below.
     const auto both = [](const std::string& stem) {
         return rustgen::RustOptions{/*arena=*/true, /*stream=*/true,
                                     /*module_path=*/golden_module(stem), /*serde=*/true};
@@ -1175,17 +1173,18 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
         check_golden(stem, gen_corpus(rel, both(stem)));
         stems.push_back(stem);
     }
-    // A field-modes variant golden alongside the plain corpus goldens (see kModesGoldenStem).
+    // A decode profile golden beside the plain corpus goldens (see kModesGoldenStem).
     check_golden(std::string(kModesGoldenStem),
                  gen_corpus_modes("proto3.proto", modes_golden_spec(), kModesGoldenStem));
     stems.emplace_back(kModesGoldenStem);
-    // A second modes golden: the proto2 arena_modes schema (raw group + raw/drop fields), mirroring
-    // the C++ arena_modes profile, so the Rust raw-group decode path has a compiled round-trip.
-    check_golden(std::string(kArenaModesLeanGoldenStem),
-                 gen_corpus_modes("arena_modes.proto", arena_modes_golden_spec(),
-                                  kArenaModesLeanGoldenStem));
+    // A second profile golden: the proto2 arena_modes schema (a raw group, raw and dropped fields)
+    // under the C++ arena_modes profile's selection, so the Rust raw-group decode path has a
+    // compiled round trip.
+    check_golden(
+        std::string(kArenaModesLeanGoldenStem),
+        gen_corpus_modes("arena_modes.proto", test::arena_modes_spec(), kArenaModesLeanGoldenStem));
     stems.emplace_back(kArenaModesLeanGoldenStem);
-    // Unknown-tracked goldens for the two MessageSet / inlined-wrapper unknown-mask decode round-trips.
+    // Unknown-tracked goldens for the MessageSet and inlined-wrapper unknown-mask round trips.
     check_golden(std::string(kArenaUnknownTrackedGoldenStem),
                  gen_corpus_modes("arena_unknown.proto", arena_unknown_tracked_spec(),
                                   kArenaUnknownTrackedGoldenStem));
@@ -1199,19 +1198,20 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
     // schema the C++ arena bench uses.
     check_golden("bench", gen_corpus("../bench/bench.proto", both("bench")));
     stems.emplace_back("bench");
-    // The same schema under the `records sparse (dropped)` profile, the Rust bench's decoder for it.
+    // The same schema under the `records sparse (dropped)` profile, the Rust bench's decoder for
+    // that scenario.
     check_golden(std::string(kBenchRecordsSparseGoldenStem),
                  gen_corpus_modes("../bench/bench.proto", bench_records_sparse_spec(),
                                   kBenchRecordsSparseGoldenStem));
     stems.emplace_back(kBenchRecordsSparseGoldenStem);
-    // The wire-fixture schema (tests/wire_fixtures/wire_all.proto, package `wire`): every wire type
-    // incl. a group, the schema of the protoc-encoded all_wire.bin the streaming tests decode -- as
-    // the C++ generators' goldens have it too.
+    // The wire-fixture schema (tests/wire_fixtures/wire_all.proto, package `wire`): every wire
+    // type, a group included, and the schema of the protoc-encoded all_wire.bin the streaming tests
+    // decode. The C++ generators' goldens have it too.
     check_golden("wire_all", gen_corpus("../wire_fixtures/wire_all.proto", both("wire_all")));
     stems.emplace_back("wire_all");
-    // A stream-ONLY golden (no arena): guards that `common` + the stream tree compile on their own --
-    // the public `Config::arena(false).stream(true)` path, which the both-model goldens never exercise.
-    // nestenum is compact yet has enums (common) + nested messages.
+    // A stream-only golden (no arena): `common` and the stream tree must compile on their own, the
+    // public `Config::arena(false).stream(true)` path, which the goldens with both decoders never
+    // take. nestenum is small but has enums (common) and nested messages.
     check_golden("streamonly",
                  gen_corpus("nsedge/nestenum.proto",
                             rustgen::RustOptions{/*arena=*/false, /*stream=*/true,
@@ -1226,9 +1226,9 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
                                                  /*module_path=*/golden_module("streamonly_flat"),
                                                  /*serde=*/true}));
     stems.emplace_back("streamonly_flat");
-    // Golden file names (and lib.rs module names) are the bare stems, so they must be distinct across
-    // subdirs -- otherwise two schemas (e.g. nsedge/foo + imports/foo) would silently share one
-    // golden and one module. Pin that invariant rather than trust the hand-kept list.
+    // Golden file names (and lib.rs module names) are the bare stems, so they must be distinct
+    // across subdirectories; otherwise two schemas (nsedge/foo and imports/foo, say) would share
+    // one golden and one module.
     CHECK(std::set<std::string>(stems.begin(), stems.end()).size() == stems.size());
     // The golden crate's lib.rs, one module per golden, each `include!`-ing its file at
     // golden_module(stem). Regen rewrites it; otherwise it must match, so every golden compiles.
@@ -1305,10 +1305,10 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
     }
 }
 
-// The runtime crate's documentation example: the code generated for rust/rapidproto/src/example/
-// weather.proto, shown on docs.rs as `rapidproto::example` and included by the crate's doctests.
-// Both models, as `Config::new("crate::example").stream(true)` generates them, so the docs show each
-// message's `<msg>_stream!` macro.
+// The runtime crate's documentation example: the code generated for
+// rust/rapidproto/src/example/weather.proto, shown on docs.rs as `rapidproto::example` and included
+// by the crate's doctests. Both decoders, as `Config::new("crate::example").stream(true)` generates
+// them, so the docs show each message's `<msg>_stream!` macro.
 TEST_CASE("rustgen docs example matches its schema", "[rustgen-golden]") {
     const std::string dir = RAPIDPROTO_RUST_EXAMPLE_DIR;
     check_generated(
@@ -1317,7 +1317,7 @@ TEST_CASE("rustgen docs example matches its schema", "[rustgen-golden]") {
                                                               /*module_path=*/"crate::example"}));
 }
 
-// ---- the request frame (rapidproto/rustgen/frame.hpp) ----------------------------------------------
+// The request frame (rapidproto/rustgen/frame.hpp)
 
 namespace {
 
@@ -1406,7 +1406,7 @@ TEST_CASE("rustgen frame: a malformed frame fails with its first error") {
     };
     bad_frame("", "error: input is not a RPWF6 frame");
     bad_frame("RPWF5\n", "not a RPWF6 frame");
-    bad_frame(valid.substr(0, valid.size() - 1), "truncated");  // the last length prefix cut short
+    bad_frame(valid.substr(0, valid.size() - 1), "truncated");  // the module path one byte short
     bad_frame(valid + "x", "trailing bytes");
     // A count far past the data stops at the first failed read (and reserves only what fits), for
     // the entries, the sources, the profiles and the lines.

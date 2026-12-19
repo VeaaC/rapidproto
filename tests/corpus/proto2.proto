@@ -55,7 +55,7 @@ message WithGroup {
   option deprecated = true;
 }
 
-// A `group` as a oneof MEMBER: protoc accepts it, and the synthesized message belongs to the
+// A `group` as a oneof member: protoc accepts it, and the synthesized message belongs to the
 // enclosing message (a oneof is not a scope) while the field joins the oneof. The delimited wire
 // form is the same one editions reach via features.message_encoding = DELIMITED.
 message OneofGroup {
@@ -70,7 +70,7 @@ message OneofGroup {
   optional int32 after = 5;
 }
 
-// A group whose field number recurs INSIDE its own body: the end-of-group scan must match
+// A group whose field number recurs inside its own body: the end-of-group scan must match
 // EGROUP(2) rather than let the inner field 2 swallow it.
 message GroupNumberReuse {
   optional group G = 2 {
@@ -78,8 +78,8 @@ message GroupNumberReuse {
   }
 }
 
-// A REPEATED group: each element is scanned to its EGROUP and decoded into the arena array --
-// the shape google_message2 is made of, previously unpinned by any corpus message.
+// A repeated group: each element is scanned to its EGROUP and decoded into the arena array.
+// google_message2 is made of this shape.
 message RepeatedGroup {
   repeated group Item = 1 {
     optional int32 v = 2;

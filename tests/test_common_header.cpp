@@ -1,9 +1,10 @@
-// Tests for the shared common header (codegen::emit_common_header) and the name table's
-// model_namespace hook. The common header holds a schema's enums -- top-level ones directly, nested
-// ones through the namespace mirror -- shared by both decoder models under `<prefix>::common`;
-// model_namespace is the ROOT each decoder's messages sit under (`<prefix>::arena` /
-// `<prefix>::stream`), which is what lets the two coexist in one TU. The decoders' use of these is covered later (the arena/stream golden suites +
-// the same-TU consumer test); here we test the emitter and the hook in isolation.
+// Tests for the shared common header (`codegen::emit_common_header`) and the name table's
+// `model_namespace` hook. The common header holds a schema's enums for both decoders under
+// `<prefix>::common`, top-level ones directly and nested ones through the namespace mirror.
+// `model_namespace` is the root each decoder's messages sit under (`<prefix>::arena` or
+// `<prefix>::stream`), which lets the two coexist in one translation unit. The arena and
+// streaming golden tests and test_coexistence.cpp cover the decoders' use of both; this file
+// tests them on their own.
 
 #include <catch_amalgamated.hpp>
 
@@ -23,7 +24,7 @@ using namespace rapidproto;  // NOLINT(google-build-using-namespace): test conve
 
 namespace {
 
-// Resolve + analyze `dir/entry` and its import closure; the entry is set.files.back().
+// Resolves and analyzes `dir/entry` and its import closure; the entry is `set.files.back()`.
 ResolvedFileSet resolve_set(const std::string& dir, const std::string& entry) {
     ResolverConfig config;
     config.include_paths = {dir};
@@ -54,28 +55,33 @@ TEST_CASE("common-header: golden output (enums + import includes)", "[common]") 
     const std::string corpus = RAPIDPROTO_CORPUS_DIR;
     check_golden("proto2", common_header(corpus, "proto2.proto"));  // top-level enum (proto2)
     check_golden("proto3", common_header(corpus, "proto3.proto"));  // top-level enum (proto3)
-    // editions2023 has a top-level enum AND a nested one: only the top-level enum is in the common
-    // header (the nested one rides with its message in each decoder).
+    // editions2023 has a top-level enum and a nested one; the common header defines both, the
+    // nested one in the namespace mirror.
     check_golden("editions2023", common_header(corpus, "editions2023.proto"));
     check_golden("naming",
                  common_header(corpus, "naming.proto"));  // enum-value dedup in the common hdr
-    // Cross-file: main imports dep/forward, so its common header includes their common headers; dep is
-    // an imported file's own common header (its top-level enum is shared across the closure).
+    // Cross-file: main imports dep and forward, so its common header includes theirs; dep is an
+    // imported file's own common header (its top-level enum is shared across the closure).
     check_golden("main", common_header(corpus + "/imports", "main.proto"));
     check_golden("dep", common_header(corpus + "/imports", "dep.proto"));
 }
 
 TEST_CASE("common-header: identical whichever model asked for it", "[common]") {
-    // The header both decoders include must not depend on which one triggered generation. Emitting
-    // it per model and comparing the TEXT is what pins that: the enum-name checks elsewhere in this
-    // file compare names the table resolves, and would still pass if the header's includes, its
-    // namespace, or the mirror's shape differed between the two runs.
+    // The header both decoders include must not depend on which one asked for it, and comparing
+    // the text pins that. The enum-name checks elsewhere in this file compare resolved names,
+    // which would still match if the includes, the namespace or the mirror's shape differed.
     //
-    // A schema with both a top-level enum and a nested one (the mirror), plus imports, so the
-    // comparison covers every part of the header rather than a bare enum block.
-    for (const char* entry : {"editions2023.proto", "naming.proto", "proto2.proto"}) {
+    // The schemas have a top-level enum, a nested one (the mirror) and imports, so the comparison
+    // reaches every part of the header.
+    const std::string corpus = RAPIDPROTO_CORPUS_DIR;
+    const std::vector<std::pair<std::string, std::string>> schemas = {
+        {corpus, "editions2023.proto"},
+        {corpus, "naming.proto"},
+        {corpus, "proto2.proto"},
+        {corpus + "/imports", "main.proto"}};
+    for (const auto& [dir, entry] : schemas) {
         INFO("schema " << entry);
-        const ResolvedFileSet set = resolve_set(RAPIDPROTO_CORPUS_DIR, entry);
+        const ResolvedFileSet set = resolve_set(dir, entry);
         const std::string prefix = codegen::effective_ns_prefix({});
         const std::string from_arena = codegen::emit_common_header(
             set.files.back(), codegen::build_cpp_names(set.files.back(), set.files, prefix,
@@ -84,9 +90,8 @@ TEST_CASE("common-header: identical whichever model asked for it", "[common]") {
             set.files.back(), codegen::build_cpp_names(set.files.back(), set.files, prefix,
                                                        std::string(codegen::kStreamRoot)));
         CHECK(from_arena == from_stream);
-        // Not vacuous: two empty strings compare equal too. The header must carry the shared root
-        // and NEITHER model root -- text equality alone would still hold if both runs emitted the
-        // model they were asked for and the comparison were made against the wrong pair.
+        // Two empty strings compare equal too, so the header must also carry the shared root, and
+        // it names neither model root.
         CHECK(from_arena.find("namespace rp::common") != std::string::npos);
         CHECK(from_arena.find("rp::arena") == std::string::npos);
         CHECK(from_arena.find("rp::stream") == std::string::npos);
@@ -94,9 +99,8 @@ TEST_CASE("common-header: identical whichever model asked for it", "[common]") {
 }
 
 TEST_CASE("naming: same-package files share one dedup scope, and real names win", "[common]") {
-    // escdedup_a declares `enum decode`, which is reserved (the decoders expose a static decode()),
-    // so it sanitizes onto `decode_` -- the name escdedup_b really gives a message. Deduping per
-    // file gave both `rp::arena::escdedup::decode_`, and any TU including the two headers stopped compiling.
+    // escdedup_a declares `enum decode`, which is reserved (the decoders have a static `decode()`)
+    // and sanitizes onto `decode_`, the name escdedup_b gives a message.
     const ResolvedFileSet set =
         resolve_set(std::string(RAPIDPROTO_CORPUS_DIR) + "/imports", "escdedup_a.proto");
     const codegen::CppNameTable names =
@@ -106,13 +110,12 @@ TEST_CASE("naming: same-package files share one dedup scope, and real names win"
     const std::string message_name = codegen::cpp_type_name(names, ".escdedup.decode_");
     INFO("enum -> " << enum_name << ", message -> " << message_name);
     CHECK(enum_name != message_name);
-    // The literal identifier keeps its spelling; the escape is what moves.
+    // The literal identifier keeps its spelling, and the escaped one moves on.
     CHECK(message_name == "::rp::arena::escdedup::decode_");
     CHECK(enum_name == "::rp::common::escdedup::decode__");
 
-    // ...and that does not depend on the order the files are indexed in. Reversing the set used to
-    // hand the contested id to whichever file came first, so one schema generated two different
-    // sets of C++ names.
+    // ...and that doesn't depend on the order the files are indexed in, so one schema always gets
+    // one set of C++ names.
     std::vector<FileNode> reversed(set.files.rbegin(), set.files.rend());
     const codegen::CppNameTable flipped =
         codegen::build_cpp_names(reversed.front(), reversed, codegen::effective_ns_prefix({}),
@@ -120,10 +123,9 @@ TEST_CASE("naming: same-package files share one dedup scope, and real names win"
     CHECK(codegen::cpp_type_name(flipped, ".escdedup.decode") == enum_name);
     CHECK(codegen::cpp_type_name(flipped, ".escdedup.decode_") == message_name);
 
-    // ...nor on the model. The dedup scope is keyed on the PACKAGE namespace precisely so the two
-    // models agree here: this enum is emitted once, into the shared common header, so an id that
-    // differed between the arena and streaming runs would leave that header contradicting the
-    // streaming decoder's references to it.
+    // ...nor on the model. The dedup scope is keyed on the package namespace so the two models
+    // agree: the enum is emitted once, into the shared common header, and the streaming decoder's
+    // references to it must match.
     const codegen::CppNameTable streamed =
         codegen::build_cpp_names(set.files.back(), set.files, codegen::effective_ns_prefix({}),
                                  std::string(codegen::kStreamRoot));
@@ -145,31 +147,29 @@ TEST_CASE("common-header: model_namespace nests messages, not enums", "[common]"
     CHECK(codegen::cpp_type_name(nested, msg_fqn).find("::stream::") != std::string::npos);
     CHECK(codegen::cpp_type_name(nested, enum_fqn).find("::stream::") == std::string::npos);
 
-    // The arena root: messages sit under `<prefix>::arena::<pkg>` while the enum keeps its own
-    // `<prefix>::common::<pkg>` home, identical from either model -- the coexistence invariant.
+    // The arena root: messages sit under `<prefix>::arena::<pkg>`, and the enum stays at
+    // `<prefix>::common::<pkg>`, the same from either model.
     const codegen::CppNameTable plain =
         codegen::build_cpp_names(set.files.front(), set.files, codegen::effective_ns_prefix({}),
                                  std::string(codegen::kArenaRoot));
     CHECK(codegen::cpp_type_name(plain, msg_fqn).find("::arena::") != std::string::npos);
     CHECK(codegen::cpp_type_name(nested, enum_fqn) == codegen::cpp_type_name(plain, enum_fqn));
 
-    // --namespace-prefix wraps the ROOTS: ::rp::stream::p3::Msg, and the enum keeps its own root
-    // at ::rp::common::p3::State -- model-independent, which is what lets both models alias one type.
+    // `--namespace-prefix` wraps the roots: `::acme::stream::p3::Msg`, and the enum at
+    // `::acme::common::p3::State`, outside the model roots, so the two models alias one type.
     const codegen::CppNameTable prefixed =
-        codegen::build_cpp_names(set.files.front(), set.files, codegen::effective_ns_prefix("rp"),
+        codegen::build_cpp_names(set.files.front(), set.files, codegen::effective_ns_prefix("acme"),
                                  std::string(codegen::kStreamRoot));
-    CHECK(codegen::cpp_type_name(prefixed, msg_fqn).find("::rp::stream::p3::") !=
-          std::string::npos);
-    CHECK(codegen::cpp_type_name(prefixed, enum_fqn).find("::rp::common::p3::") !=
-          std::string::npos);
+    CHECK(codegen::cpp_type_name(prefixed, msg_fqn).rfind("::acme::stream::p3::", 0) == 0);
+    CHECK(codegen::cpp_type_name(prefixed, enum_fqn).rfind("::acme::common::p3::", 0) == 0);
     CHECK(codegen::cpp_type_name(prefixed, enum_fqn).find("::stream::") == std::string::npos);
 }
 
 TEST_CASE("common-header: model_namespace nests every message (incl. imported), never an enum",
           "[common]") {
-    // The load-bearing coexistence invariant, across a cross-file closure (main imports dep/forward):
-    // with "stream", EVERY top-level message -- including imported ones -- nests under ::stream::, and
-    // NO top-level enum does, so the two models share one enum type per schema.
+    // Across an import closure (main imports dep and forward): with "stream", every top-level
+    // message, imported ones included, nests under `::stream::`, and no top-level enum does, so the
+    // two models share one enum type per schema.
     const ResolvedFileSet set =
         resolve_set(std::string(RAPIDPROTO_CORPUS_DIR) + "/imports", "main.proto");
     const codegen::CppNameTable names =
@@ -190,9 +190,9 @@ TEST_CASE("common-header: model_namespace nests every message (incl. imported), 
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat sweep over every nested enum
 TEST_CASE("common-header: a nested enum is shared, mirrored under the common root", "[common]") {
-    // A nested enum is DEFINED once in the common header's namespace mirror and aliased into each
-    // model, so its absolute name carries the common root and is byte-identical whichever model asked
-    // -- the property that makes one enum usable across both decoders.
+    // A nested enum is defined once, in the common header's namespace mirror, and aliased into
+    // each model, so its absolute name carries the common root and is the same whichever model
+    // asked.
     const ResolvedFileSet set = resolve_set(RAPIDPROTO_CORPUS_DIR, "editions2023.proto");
     const codegen::CppNameTable stream_names =
         codegen::build_cpp_names(set.files.front(), set.files, codegen::effective_ns_prefix({}),

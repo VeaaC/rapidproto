@@ -1,11 +1,11 @@
-// Golden tests: resolve + analyze each corpus scenario, serialize the resulting syntax
-// tree with the AST dumper, and assert it matches a checked-in expected dump byte-for-byte.
-// This pins the exact shape of the parsed/normalized tree for every protobuf feature we
-// support. Regenerate with `tests/regen_goldens.sh` (all goldens), or just these with
+// Golden tests: resolve and analyze each corpus scenario, dump the syntax tree with the AST
+// dumper, and compare it with a checked-in expected dump byte for byte. This pins the shape of
+// the parsed and normalized tree for every protobuf feature we support. Regenerate with
+// `tests/regen_goldens.sh` (all goldens), or just these with
 // `RAPIDPROTO_REGEN_GOLDEN=1 ./build/gcc/rapidproto_tests "[golden]"`.
-// Review the diff CAREFULLY: unlike the wire and streamgen goldens (which are also compiled
-// and decoded at runtime), these AST dumps have no behavioral backstop, so a wrong regeneration is
-// caught only by reading the diff.
+// Review the diff with care. The streamgen goldens are also compiled and decoded at runtime,
+// but nothing else checks these AST dumps, so only reading the diff catches a wrong
+// regeneration.
 
 #include <catch_amalgamated.hpp>
 

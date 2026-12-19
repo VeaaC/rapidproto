@@ -1,11 +1,10 @@
-# clang-tidy-20 — test-subtree overrides. Inherits the strict root config and
-# relaxes only checks that are pure test-fixture noise: test code legitimately
-# uses C arrays, raw pointer math, and literal "magic" numbers as fixtures and
-# expected values. The library itself is still held to these (see the root config
-# and src/header_self_contained.cpp, which is linted strict).
-# clang-analyzer-* is also dropped here: the test TUs include the vendored Catch2
-# amalgamation, whose code trips analyzer checks the HeaderFilterRegex can't scope
-# out (analyzer diagnostics are TU-level). The library keeps the analyzer (root config).
+# clang-tidy-20 overrides for tests/. Inherits the strict root config and turns off only the
+# checks that fixtures trip: tests use C arrays, pointer arithmetic and literal "magic" numbers as
+# fixtures and expected values. The library is still held to them (the root config, and
+# src/header_self_contained.cpp, which is linted strict).
+# clang-analyzer-* is off here too: the test sources include the vendored Catch2 amalgamation,
+# whose code trips analyzer checks that HeaderFilterRegex can't scope out (analyzer diagnostics
+# are per translation unit). The library keeps the analyzer.
 InheritParentConfig: true
 Checks: >
   -cppcoreguidelines-avoid-c-arrays,

@@ -82,9 +82,9 @@ TEST_CASE("float literal classification") {
 }
 
 TEST_CASE("greedy numeric munch: digit-led tokens glued to letters/dots are invalid") {
-    // Per the spec, a numeric literal greedily consumes following letters and dots,
-    // then must classify as an int or float -- otherwise it is a single invalid
-    // token (an error), NOT a split into a number + identifier. (Matches protoc.)
+    // Per the spec, a numeric literal greedily takes the letters and dots after it and must then
+    // classify as an int or a float; otherwise it is one invalid token (an error), as in protoc,
+    // rather than a number followed by an identifier.
     CHECK(lex("123abc").is_err());
     CHECK(lex("1to3").is_err());
     CHECK(lex("0.0.0").is_err());
@@ -118,8 +118,7 @@ TEST_CASE("string literal decoding: single quotes") {
 }
 
 TEST_CASE("string escapes: simple") {
-    // Source literal:  "\n\t\\\"\'\?\b"  (an escaped literal, not R"(...)": MSVC processes escape
-    // sequences inside raw strings, so the lexer's own escape inputs are written the portable way)
+    // Source literal:  "\n\t\\\"\'\?\b"
     // NOLINTNEXTLINE(modernize-raw-string-literal)
     const auto lr = lex_ok("\"\\n\\t\\\\\\\"\\'\\?\\b\"");
     REQUIRE(lr.tokens.size() == 1);
@@ -128,18 +127,8 @@ TEST_CASE("string escapes: simple") {
 
 TEST_CASE("string escapes: hex/octal/unicode byte values") {
     CHECK(lex_ok("\"\\x41\"").tokens[0].str_value == "A");
-    CHECK(lex_ok("\"\\101\"").tokens[0].str_value == "A");  // octal 101 = 65 = 'A'
-    CHECK(lex_ok(R"("A")").tokens[0].str_value == "A");
-    {
-        // A 4-digit \u escape, assembled by byte so no literal "backslash-u" (which
-        // tooling tends to pre-decode) appears in this source file. 0x5C == '\'.
-        std::string u;
-        u.push_back('"');
-        u.push_back(static_cast<char>(0x5C));
-        u += "u0041";
-        u.push_back('"');
-        CHECK(lex_ok(u).tokens[0].str_value == "A");
-    }
+    CHECK(lex_ok("\"\\101\"").tokens[0].str_value == "A");        // octal 101 = 65 = 'A'
+    CHECK(lex_ok("\"\\u0041\"").tokens[0].str_value == "A");      // 4-digit form
     CHECK(lex_ok("\"\\U00000041\"").tokens[0].str_value == "A");  // 8-digit \U
 
     // one-digit hex
@@ -149,7 +138,7 @@ TEST_CASE("string escapes: hex/octal/unicode byte values") {
     // to the two UTF-8 bytes 0xC3 0xA9.
     const std::string e_acute = {static_cast<char>(0xC3), static_cast<char>(0xA9)};
     CHECK(lex_ok("\"\xC3\xA9\"").tokens[0].str_value == e_acute);  // literal é
-    CHECK(lex_ok(R"("é")").tokens[0].str_value == e_acute);
+    CHECK(lex_ok("\"\\u00e9\"").tokens[0].str_value == e_acute);
     CHECK(lex_ok("\"\\U000000e9\"").tokens[0].str_value == e_acute);
 
     // Embedded NUL bytes are representable in the decoded value.
@@ -171,7 +160,7 @@ TEST_CASE("invalid unicode escapes are rejected") {
     CHECK(lex("\"\\ud800\"").is_err());      // lone high surrogate
     CHECK(lex("\"\\udfff\"").is_err());      // lone low surrogate
     // U+D7FF is just below the surrogate range -> valid (3 UTF-8 bytes).
-    CHECK(lex_ok(R"("퟿")").tokens[0].str_value.size() == 3);
+    CHECK(lex_ok("\"\\ud7ff\"").tokens[0].str_value.size() == 3);
 }
 
 TEST_CASE("adjacent string literals merge into one token") {

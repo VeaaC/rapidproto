@@ -44,16 +44,17 @@ namespace osm_s = rp::stream::OSMPBF;
 namespace rposm {
 namespace {
 
-// ── the checksum, one spec for every arm ──────────────────────────────────────────────────────
-// Wrapping uint64 sums; see the header. `u()` sign-extends so negative ids/uids fold the same
-// bit pattern everywhere.
+// The checksum, one spec for every arm
+//
+// Wrapping uint64 sums; see the header. `u()` sign-extends, so negative ids and uids fold to the
+// same bit pattern everywhere.
 inline std::uint64_t u(std::int64_t v) {
     return static_cast<std::uint64_t>(v);
 }
 
 constexpr std::uint64_t kNode = 3, kWay = 5, kRelation = 7;
 
-// osmium's coordinate/timestamp conversions, replicated exactly (integer division semantics):
+// osmium's coordinate and timestamp conversions, with the same integer division:
 // location = (raw*granularity + offset)/100 as int32; timestamp = raw*date_granularity/1000.
 inline std::uint64_t loc(std::int64_t raw, std::int64_t granularity, std::int64_t offset) {
     return u(static_cast<std::int32_t>((raw * granularity + offset) / 100));
@@ -63,7 +64,7 @@ inline std::uint64_t first_byte(std::string_view s) {
     return s.empty() ? 0 : static_cast<unsigned char>(s[0]);
 }
 
-// ── arena walk ────────────────────────────────────────────────────────────────────────────────
+// Arena walk
 
 std::uint64_t arena_block_sum(const osm_a::PrimitiveBlock* b) {
     const std::int64_t gran = b->granularity().value_or(100);
@@ -183,7 +184,7 @@ std::uint64_t arena_block_sum(const osm_a::PrimitiveBlock* b) {
     return h;
 }
 
-// ── protoc arm ────────────────────────────────────────────────────────────────────────────────
+// protoc arm
 
 std::uint64_t protoc_block_sum(const ::OSMPBF::PrimitiveBlock& b) {
     const std::int64_t gran = b.granularity();
@@ -196,8 +197,8 @@ std::uint64_t protoc_block_sum(const ::OSMPBF::PrimitiveBlock& b) {
                    ? std::string_view(st.s(static_cast<int>(i)))
                    : std::string_view{};
     };
-    // Field-present-or-zero, matching every other arm (protoc's accessor would otherwise apply
-    // the schema's -1 defaults).
+    // Field present or zero, matching every other arm (protoc's accessor would otherwise return
+    // the schema's default, -1 for Info.version).
     const auto info_sum = [&](const ::OSMPBF::Info& info, bool has) {
         if (!has) {
             return std::uint64_t{0};
@@ -213,7 +214,7 @@ std::uint64_t protoc_block_sum(const ::OSMPBF::PrimitiveBlock& b) {
         if (g.has_dense()) {
             const ::OSMPBF::DenseNodes& d = g.dense();
             // Columns walked independently (commutative sums), the same shape as the
-            // streaming arm -- so the arms agree even on ragged column lengths.
+            // streaming arm, so the arms agree even on ragged column lengths.
             std::int64_t id = 0, lat = 0, lon = 0;
             for (int i = 0; i < d.id_size(); ++i) {
                 id += d.id(i);
@@ -307,9 +308,10 @@ std::uint64_t protoc_block_sum(const ::OSMPBF::PrimitiveBlock& b) {
     return h;
 }
 
-// ── streaming walk ────────────────────────────────────────────────────────────────────────────
-// Two passes per block (stringtable first -- wire order guarantees nothing), and the metadata
-// columns are consumed through callbacks so this arm does not skip work the others parse.
+// Streaming walk
+//
+// Two passes per block (string table first, since wire order guarantees nothing), and the
+// metadata columns are consumed through handlers, so this arm skips no work the others do.
 
 std::uint64_t stream_block_sum(std::string_view payload, std::vector<std::string_view>& strings,
                                bool* ok) {
@@ -346,7 +348,7 @@ std::uint64_t stream_block_sum(std::string_view payload, std::vector<std::string
             std::int64_t dn_id = 0, dn_lat = 0, dn_lon = 0;
             std::int64_t di_t = 0, di_c = 0, di_ui = 0, di_us = 0;
             std::int64_t pending = 0, way_ref = 0, rel_mem = 0;
-            bool have_pending = false;  // explicit: a NEGATIVE key is valid and must still pair
+            bool have_pending = false;  // explicit: a negative key is valid and must still pair
             return group.decode(
                 [&](osm_s::PrimitiveGroup::dense, osm_s::DenseNodes dense) {
                     return dense.decode(
@@ -439,7 +441,7 @@ std::uint64_t stream_block_sum(std::string_view payload, std::vector<std::string
     return h;
 }
 
-// ── libosmium arm ─────────────────────────────────────────────────────────────────────────────
+// libosmium arm
 
 struct SumHandler : public osmium::handler::Handler {
     std::uint64_t h = 0;
@@ -491,7 +493,7 @@ std::uint64_t osmium_file_sum(const std::string& file_bytes) {
     return handler.h;
 }
 
-// ── setup: framing + inflate, once ────────────────────────────────────────────────────────────
+// Setup: framing and inflate, once
 
 struct Loaded {
     std::string file;                   // the raw bytes (osm_file scenario input)
@@ -551,7 +553,7 @@ Loaded load_dataset(const char* path) {
     return out;
 }
 
-// ── the whole-file rapidproto drivers (osm_file scenario) ────────────────────────────────────
+// The whole-file rapidproto drivers (osm_file scenario)
 
 template <class BlockFn>
 std::uint64_t rp_file_sum(const std::string& file_bytes, std::string& inflated, BlockFn block) {
@@ -609,22 +611,22 @@ std::uint64_t rp_file_sum(const std::string& file_bytes, std::string& inflated, 
 }  // namespace
 
 int run_arm() {
-    // Nothing here is free (the validation alone decodes the dataset seven ways), so honor the
-    // scenario filter before doing any of it.
+    // Nothing here is free (the validation alone decodes the whole dataset six times), so honor
+    // the scenario filter before doing any of it.
     if (!rpbench::scenario_selected("osm_blocks") && !rpbench::scenario_selected("osm_file")) {
         return 0;
     }
-    // Pin the main thread NOW: libosmium's worker pool is a lazy static that inherits the
-    // affinity of the thread that first touches it, and the first touch is the validation call
-    // below -- before any rpbench::run() would have pinned us. Without this, a scenario filter
-    // that suppresses every earlier scenario births the pool unpinned and "single-core by
-    // construction" silently becomes multi-core.
+    // Pin the main thread now: libosmium's worker pool is a lazy static that inherits the affinity
+    // of the thread that first touches it, and the first touch is the validation call below, before
+    // any rpbench::run() would have pinned the main thread. Otherwise a scenario filter that skips
+    // every earlier scenario would start the pool unpinned, and the libosmium arm would run on
+    // several cores.
     (void)rpbench::metric_fds();
 
     const Loaded data = load_dataset(RAPIDPROTO_OSM_DATASET);
     if (!data.ok) {
-        // Degrade, don't fail: the dataset is fetched separately (tests/fetch_osm_dataset.py)
-        // and its absence should cost the SCENARIOS, not the whole bench run.
+        // Skip rather than fail: the dataset is fetched separately (tests/fetch_osm_dataset.py),
+        // and its absence should cost these scenarios, not the whole bench run.
         std::fprintf(stderr,
                      "note: cannot load '%s', skipping osm_blocks and osm_file; run python3 "
                      "tests/fetch_osm_dataset.py\n",
@@ -633,7 +635,7 @@ int run_arm() {
     }
 
     // Validate every arm's checksum before timing anything. The block-level and file-level
-    // rapidproto paths must agree with each other AND with protoc and libosmium.
+    // rapidproto paths must agree with each other and with protoc and libosmium.
     std::uint64_t c_protoc = 0, c_arena = 0, c_stream = 0;
     {
         std::vector<std::string_view> strings;
@@ -690,12 +692,10 @@ int run_arm() {
 
     int bad = 0;
 
-    // osm_blocks: the protobuf layer alone (payloads pre-inflated, untimed). Reuse is granted
-    // symmetrically: protoc keeps ONE message across blocks (its standard repeated-parse idiom,
-    // and its fastest -- a fresh message per block would hand the arena rows a ~2x head start
-    // that belongs to allocator churn, not decoding), the warm arena row resets one arena the
-    // same way, and the cold row pays full construction per block so the reuse-free cost stays
-    // visible too.
+    // osm_blocks: the protobuf layer alone (payloads inflated beforehand, untimed), with the
+    // reuse described in the header. A fresh protoc message per block would hand the arena rows
+    // a head start that comes from allocator churn, not decoding; the cold row keeps the cost
+    // without reuse visible.
     {
         rapidproto::Arena warm;
         ::OSMPBF::PrimitiveBlock reused;
@@ -753,7 +753,7 @@ int run_arm() {
         bad += r;
     }
 
-    // osm_file: everything from the raw bytes -- framing, blob decode, inflate, decode, walk.
+    // osm_file: everything from the raw bytes (framing, blob decode, inflate, decode, walk).
     {
         rapidproto::Arena warm;
         std::string scratch;

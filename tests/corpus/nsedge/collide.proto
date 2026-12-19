@@ -1,10 +1,10 @@
 // Names that collide with what the Rust generator emits or refers to: the prelude names generated
-// code uses (`Option`, `Result`, `Some`, `Default`, ...), primitive type names, a derived name a sibling
-// already holds (`<T>Visitor`, `<snake>_stream`), keyword escapes that land on a real name (`r#type` is
-// the identifier `type`), and decode-body bindings. Each name below is protoc-valid. The Rust golden
-// compiles twice: without the prelude in the golden crate (so an unqualified prelude name fails), and
-// with it in the decode tests (where a binding named like a prelude variant would be a pattern); the
-// golden crate's tests decode `Holder` and drive its macros.
+// code uses (`Option`, `Result`, `Some`, `Default`, ...), primitive type names, a derived name a
+// sibling already holds (`<T>Visitor`, `<snake>_stream`), keyword escapes that land on a real name
+// (`r#type` is the identifier `type`), and decode-body bindings. Each name below is protoc-valid.
+// The Rust golden compiles twice: without the prelude in the golden crate (so an unqualified
+// prelude name fails), and with it in the decode tests (where a binding named like a prelude
+// variant would be a pattern); the golden crate's tests decode `Holder` and drive its macros.
 syntax = "proto3";
 
 package collide;
@@ -12,8 +12,9 @@ package collide;
 import "collide_option.proto";
 import "collide_visitor.proto";
 
-// The protobuf docs' own nested `Result`, a top-level `Default`, and a fixed-size message inlined by
-// value (its absent value is `Default::default()`), all in the scope whose code uses the prelude names.
+// The protobuf docs' own nested `Result`, a top-level `Default`, and a fixed-size message inlined
+// by value (its absent value is `Default::default()`), all in the scope whose code uses the prelude
+// names.
 message SearchResponse {
   message Result {
     string url = 1;
@@ -30,8 +31,8 @@ message UsesFixed {
   Fixed fixed = 1;
 }
 
-// A `oneof result` / `oneof option` becomes the enum `Result` / `Option`, beside a nested message whose
-// code would otherwise name the prelude type.
+// A `oneof result` / `oneof option` becomes the enum `Result` / `Option`, beside a nested message
+// whose code would otherwise name the prelude type.
 message Response {
   message Error {
     optional int32 code = 1;
@@ -67,9 +68,9 @@ enum i32 {
   I32_ZERO = 0;
   I32_ONE = 1;
 }
-// Nested types put a submodule named like a primitive (`u8`, `u32`, `bool`) beside the code naming the
-// primitive; the imported `collide.Option` holds the same three, so a caller globbing both modules gets
-// each such name twice.
+// Nested types put a submodule named like a primitive (`u8`, `u32`, `bool`) beside the code naming
+// the primitive; the imported `collide.Option` holds the same three, so a caller globbing both
+// modules gets each such name twice.
 message U8 {
   message In {
     int32 v = 1;
@@ -102,8 +103,8 @@ message Prims {
   repeated fixed32 k = 11;  // packed fixed-width: its decode tests the target's endianness
 }
 
-// `Node`'s visitor trait and, imported, a sub-package named `NodeVisitor`; nested, a message already
-// named `NodeVisitor` (protobuf allows only one of the two per scope).
+// `Node`'s visitor trait and, imported, a sub-package named `NodeVisitor`; nested, a message
+// already named `NodeVisitor` (protobuf allows only one of the two per scope).
 message Node {
   int32 v = 1;
 }
@@ -125,8 +126,8 @@ message V {
 }
 
 // Keyword escapes that land on a real name: `Type`'s submodule and `type`'s struct both want
-// `r#type` (the identifier `type`), beside a real `type_`; `Type` and `type` also both want the macro
-// `type_stream`.
+// `r#type` (the identifier `type`), beside a real `type_`; `Type` and `type` also both want the
+// macro `type_stream`.
 message Type {
   message X {
     int32 v = 1;
@@ -140,7 +141,7 @@ message type_ {
   int32 v = 1;
 }
 
-// An enum named like `classify`'s catch-all binding, and an enum value named like `classify` itself.
+// An enum named like `classify`'s catch-all binding, and an enum value named `classify`.
 enum other {
   OTHER_ZERO = 0;
 }

@@ -14,7 +14,7 @@ message B {
 
 // Nested cross-references. Unlike top-level messages (forward-declared at file scope), nested
 // messages can only be forward-declared inside the enclosing class, so these shapes only compile
-// because the emitters do that. Each references a sibling that is declared later or forms a cycle.
+// because the generators do that. Each references a sibling declared later or forms a cycle.
 message Nested {
   // Forward reference in every kind: User (first) references Def (declared after it). Def has a
   // string, so it is not fixed-size -> the singular field is a pointer, not an inlined value.
@@ -29,7 +29,7 @@ message Nested {
     Def.Kind kind = 5;               // singular: enum nested in a later sibling
     repeated Def.Kind kinds = 6;     // repeated nested enum
     map<int32, Def.Kind> ranked = 7;  // map value is a nested enum
-    Def.Inner inner = 9;             // pointer to a MESSAGE nested in a later sibling: needs Def complete
+    Def.Inner inner = 9;             // pointer to a message in a later sibling: needs Def complete
     repeated Def.Inner inners = 10;  // repeated message nested in a later sibling
   }
   message Def {
@@ -66,9 +66,10 @@ message FwdMsg {
   }
 }
 
-// Cross-top-level "cousin": a message nested in one top-level message references a message AND an enum
-// nested in a DIFFERENT top-level message, exercising the top-level ordering by a nested target. CousinA
-// is declared before CousinB, so without ordering its references would precede CousinB's definition.
+// Cross-top-level "cousin": a message nested in one top-level message references a message and an
+// enum nested in a different top-level message, exercising top-level ordering by a nested target.
+// CousinA is declared before CousinB, so without ordering its references would precede CousinB's
+// definition.
 message CousinA {
   message Use {
     CousinB.Thing thing = 1;       // message nested in another top-level message
@@ -132,9 +133,9 @@ message Grid {
   Row row = 2;
 }
 
-// Formerly over-reserved identifiers, now freed: a field of any of these names keeps its name (no `_`
-// escape) and compiles in both decoders. The single-`value` messages are the wrapper shape (int / bool
-// / bytes) that the `value` reservation used to force to `value_`.
+// Identifiers that need no reservation: a field of any of these names keeps its name (no `_`
+// escape) and compiles in both decoders. The single-`value` messages are the wrapper shape (int,
+// bool, bytes).
 message ReservedNames {
   int32 value = 1;
   int32 tag = 2;
@@ -148,9 +149,9 @@ message IntWrap { int32 value = 1; }
 message BoolWrap { bool value = 1; }
 message BytesWrap { bytes value = 1; }
 
-// Enum-name-prefix stripping is all-or-nothing per enum. These guard the cases where it must NOT apply:
-// a numeric remainder (VERSION_2 -> `2`, not a valid identifier) and a value missing the prefix keep
-// every value's full name. (Kind/Tag above DO strip -> Kind::UNKNOWN, Tag::NONE.)
+// Enum-name-prefix stripping is all or nothing per enum. These are the cases where it must not
+// apply: a numeric remainder (VERSION_2 -> `2`, not a valid identifier) and a value missing the
+// prefix keep every value's full name. Kind and Tag above do strip (Kind::UNKNOWN, Tag::NONE).
 enum Version {
   VERSION_1 = 0;
   VERSION_2 = 1;
