@@ -1,6 +1,6 @@
 [package]
 name = "rapidproto-build"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 edition = "2021"
 rust-version.workspace = true
 license = "Apache-2.0"
@@ -32,7 +32,7 @@ wasm = ["dep:wasmi", "dep:wasmi_wasi"]
 #
 # The generator uses WASI only for its standard streams, so wasmi_wasi's preview-1 shim is
 # enough.
-wasmi = { version = "2.0.0", optional = true, default-features = false, features = [
+wasmi = { version = "2.0.6", optional = true, default-features = false, features = [
     "stable",
     "std",
     "validate",

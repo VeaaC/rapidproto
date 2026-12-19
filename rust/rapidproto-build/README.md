@@ -15,10 +15,10 @@ generated code.
 ```toml
 # Cargo.toml
 [dependencies]
-rapidproto = "=0.1.0-alpha.2"
+rapidproto = "=0.1.0-alpha.3"
 
 [build-dependencies]
-rapidproto-build = "=0.1.0-alpha.2"
+rapidproto-build = "=0.1.0-alpha.3"
 ```
 
 Both lines pin with `=` because generated code needs the runtime from its own release. A mismatched
