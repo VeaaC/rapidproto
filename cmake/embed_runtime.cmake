@@ -5,20 +5,20 @@
 #                -P cmake/embed_runtime.cmake
 #
 # The output defines <EMBED_NS>::<EMBED_FUNC>(), declared in <EMBED_DECL>, which returns the text;
-# rapidprotoc writes it beside its output, so generated headers need nothing else. CMakeLists.txt's
+# rapidprotoc writes it beside its output for the generated headers to include. CMakeLists.txt's
 # _rapidproto_embed_runtime() runs this once per runtime header (runtime.hpp, arena_runtime.hpp,
-# dump_runtime.hpp) and passes every input. The rule depends on the header and on this script, so
-# there's no checked-in copy to keep in sync. Plain CMake, no other tool.
+# dump_runtime.hpp) and passes every input. The rule depends on the header and on this script. No
+# embedded copy is checked in. Plain CMake, no other tool.
 
-# Every input is required, so a forgotten -D is an error rather than a file in the wrong namespace.
+# A forgotten -D stops here instead of writing a file in the wrong namespace.
 foreach(_required RUNTIME_HPP RUNTIME_REL OUTPUT_CPP EMBED_NS EMBED_FUNC EMBED_DECL)
   if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
     message(FATAL_ERROR "embed_runtime.cmake: -D${_required}=... is required (and must be non-empty)")
   endif()
 endforeach()
 
-# A runtime header is longer than MSVC lets a single string literal be (error C2026), so the text
-# goes in as raw-string chunks in a std::array, joined once at run time. Unlike a hex array, the
+# The text goes in as raw-string chunks in a std::array, joined once at run time, because a runtime
+# header is longer than MSVC lets a single string literal be (error C2026). Unlike a hex array, the
 # chunks stay readable. The generated file is part of the generator; what rapidprotoc writes is the
 # plain header.
 file(READ "${RUNTIME_HPP}" _text)
@@ -34,9 +34,9 @@ endif()
 
 # About 8000 bytes per chunk, well under MSVC's cap, each ending at a newline. string(LENGTH),
 # string(FIND) and string(SUBSTRING) count bytes, and a newline is one byte, so a break never splits
-# a UTF-8 sequence. A chunk runs 8000 bytes plus the rest of the line it ends on, so every line of a
-# runtime header must stay far below the cap; the Windows CI job compiles the result. A longer line
-# would need splitting on character boundaries, as wellknown/embed_wellknown.py does.
+# a UTF-8 sequence. Every line of a runtime header must stay far below the cap, since a chunk runs
+# 8000 bytes plus the rest of the line it ends on; the Windows CI job compiles the result. A longer
+# line would need splitting on character boundaries, as wellknown/embed_wellknown.py does.
 set(_chunk_bytes 8000)
 set(_pos 0)
 set(_count 0)

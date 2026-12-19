@@ -5,8 +5,7 @@
 # The output defines `const unsigned char <SYMBOL>[]` and `const unsigned <SYMBOL>_len`, with
 # external linkage, and keeps every byte, NULs included. embed_runtime.cmake does the same for text,
 # as readable raw strings behind an accessor. Plain CMake, no xxd or Python.
-#
-# Every input is required, so a forgotten -D is an error rather than a wrongly named symbol.
+
 foreach(_required INPUT OUTPUT_C SYMBOL)
   if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
     message(FATAL_ERROR "embed_binary.cmake: -D${_required}=... is required (and must be non-empty)")

@@ -53,13 +53,13 @@ set(_rp_warnings_common
   -Wimplicit-fallthrough
   -Wextra-semi
   -Wnon-virtual-dtor -Woverloaded-virtual)
-# No -Wnull-dereference. gcc warns only with optimization, so the Debug gate never sees it, and at
-# -O3 gcc 13 and 14 (not clang) report false positives on correct code, which would fail a -Werror
-# Release build. The deep tier's ASan and UBSan catch null dereferences.
+# No -Wnull-dereference. gcc warns only with optimization, never in the Debug gate, and gcc 13 and
+# 14 (not clang) report false positives on correct code at -O3, which would fail a -Werror Release
+# build. The deep tier's ASan and UBSan catch null dereferences.
 set(_rp_warnings_gcc
   -Wduplicated-cond -Wduplicated-branches -Wlogical-op -Wuseless-cast)
 
-# MSVC spells its flags differently and has its own, smaller warning set, so it gets none of the -W
+# MSVC, which spells its flags differently and has its own, smaller warning set, gets none of the -W
 # flags above. /permissive- is its closest match to their strictness, and /utf-8 reads the sources
 # as UTF-8. NOMINMAX keeps <windows.h> from defining min and max macros; _CRT_SECURE_NO_WARNINGS
 # silences the CRT's deprecation warnings on C functions such as fopen and getenv.
@@ -70,8 +70,8 @@ target_compile_options(rapidproto_strict INTERFACE
   $<$<CXX_COMPILER_ID:MSVC>:${_rp_warnings_msvc}>
   $<$<AND:$<BOOL:${RAPIDPROTO_WERROR}>,$<NOT:$<CXX_COMPILER_ID:MSVC>>>:-Werror>
   $<$<AND:$<BOOL:${RAPIDPROTO_WERROR}>,$<CXX_COMPILER_ID:MSVC>>:/WX>
-  # RAPIDPROTO_SANITIZE and RAPIDPROTO_COVERAGE apply to gcc and clang; developer builds don't
-  # support MSVC.
+  # An MSVC build ignores RAPIDPROTO_SANITIZE and RAPIDPROTO_COVERAGE. gcc and clang get the
+  # sanitizer flags; the coverage flags work only with clang.
   $<$<AND:$<BOOL:${RAPIDPROTO_SANITIZE}>,$<NOT:$<CXX_COMPILER_ID:MSVC>>>:-fsanitize=address,undefined;-fno-sanitize-recover=all;-fno-omit-frame-pointer;-g>
   $<$<AND:$<BOOL:${RAPIDPROTO_COVERAGE}>,$<NOT:$<CXX_COMPILER_ID:MSVC>>>:-fprofile-instr-generate;-fcoverage-mapping>)
 target_compile_definitions(rapidproto_strict INTERFACE
@@ -80,8 +80,8 @@ target_link_options(rapidproto_strict INTERFACE
   $<$<AND:$<BOOL:${RAPIDPROTO_SANITIZE}>,$<NOT:$<CXX_COMPILER_ID:MSVC>>>:-fsanitize=address,undefined>
   $<$<AND:$<BOOL:${RAPIDPROTO_COVERAGE}>,$<NOT:$<CXX_COMPILER_ID:MSVC>>>:-fprofile-instr-generate>)
 
-# rapidproto/version.hpp, from project(VERSION), for rapidprotoc's --version and the banner of
-# every generated file. Only the build tree has it; no runtime header includes it.
+# rapidproto/version.hpp, from project(VERSION), for rapidprotoc's --version and the banner of each
+# header it generates. Only the build tree has it; no runtime header includes it.
 # CMAKE_CURRENT_BINARY_DIR because in a subproject CMAKE_BINARY_DIR is the parent's build directory.
 configure_file(cmake/version.hpp.in
   "${CMAKE_CURRENT_BINARY_DIR}/generated/include/rapidproto/version.hpp" @ONLY)
@@ -123,8 +123,8 @@ add_executable(rapidproto_cli src/main.cpp)
 target_link_libraries(rapidproto_cli PRIVATE rapidproto_lib rapidproto_strict)
 
 # One rule for the three runtime embeds (codegen, arenagen, dumpgen). cmake/embed_runtime.cmake
-# turns the header's text into a generated file of raw-string chunks, so no literal reaches MSVC's
-# per-literal cap and no file needs a warning suppression.
+# turns the header's text into a generated file of raw-string chunks. No literal reaches MSVC's
+# per-literal cap, and no file needs a warning suppression.
 function(_rapidproto_embed_runtime out_var header ns func decl)
   get_filename_component(_stem "${header}" NAME_WE)
   set(_out "${CMAKE_CURRENT_BINARY_DIR}/generated/${_stem}_embedded.cpp")
@@ -194,8 +194,8 @@ add_executable(rapidprotoc src/rapidprotoc/main.cpp)
 target_link_libraries(rapidprotoc
   PRIVATE rapidproto_arenagen_lib rapidproto_streamgen_lib rapidproto_dumpgen_lib rapidproto_strict)
 
-# find_package(rapidproto) imports the same name, so rapidproto_generate() finds the generator
-# whether it's installed or built here.
+# rapidproto_generate() runs rapidproto::rapidprotoc, the name find_package(rapidproto) imports,
+# whether the generator is installed or built here.
 add_executable(rapidproto::rapidprotoc ALIAS rapidprotoc)
 
 # rapidproto_generate(). An installed package gets it from rapidprotoConfig.cmake, which includes
@@ -230,12 +230,12 @@ if(RAPIDPROTO_INSTALL)
     INSTALL_DESTINATION ${RAPIDPROTO_INSTALL_CMAKEDIR})
   write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/rapidprotoConfigVersion.cmake
-    # Before 1.0 a minor release may break compatibility, so 0.5 accepts any 0.5.x but not 0.4 or
-    # 0.6. Revisit at 1.0.
+    # Before 1.0 a minor release may break compatibility. 0.5 accepts any 0.5.x but not 0.4 or 0.6.
+    # Revisit at 1.0.
     COMPATIBILITY SameMinorVersion
-    # The runtime is header-only and rapidprotoc runs on the build machine, so the version check
-    # accepts a project with another pointer size, such as a 32-bit target build using a 64-bit
-    # install on the build machine.
+    # The version check accepts a project with another pointer size, such as a 32-bit target build
+    # using a 64-bit install, because the runtime is header-only and rapidprotoc runs on the build
+    # machine.
     ARCH_INDEPENDENT)
   install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/rapidprotoConfig.cmake
@@ -254,9 +254,9 @@ endif()
 if(RAPIDPROTO_BUILD_TESTS)
   enable_testing()
 
-  # Vendored Catch2 v3, amalgamated, so the tests need no network. It's a library of its own without
-  # the strict flags, and its headers are SYSTEM includes, so its code doesn't trip -Werror. The
-  # amalgamated .cpp also supplies main().
+  # Vendored Catch2 v3, amalgamated, for a test build without network access. A library of its own
+  # without the strict flags, with SYSTEM headers, it trips no -Werror. The amalgamated .cpp also
+  # supplies main().
   add_library(catch2_vendored STATIC tests/catch_amalgamated.cpp)
   target_include_directories(catch2_vendored SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tests)
   target_compile_features(catch2_vendored PUBLIC cxx_std_17)
@@ -269,8 +269,8 @@ if(RAPIDPROTO_BUILD_TESTS)
                                                       rapidproto_arenagen_lib
                                                PRIVATE rapidproto_strict)
 
-  # Each public header alone in a file of its own, compiled under the strict flags, so a header
-  # that relies on another header's includes fails to build.
+  # Each public header alone in a file of its own, compiled under the strict flags. A header that
+  # relies on another header's includes fails to build.
   file(GLOB_RECURSE _rp_public_headers CONFIGURE_DEPENDS
        RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp)
   set(_rp_header_tus)
@@ -330,14 +330,14 @@ if(RAPIDPROTO_BUILD_TESTS)
                                                  rapidproto_arenagen_lib rapidproto_dumpgen_lib
                                                  rapidproto_rustgen_lib
                                                  rapidproto_strict catch2_vendored)
-  # A generated header includes its imports by their path under the output directory, so the
-  # streamgen golden directory goes on the include path as an output directory would: in usewkt's
+  # The streamgen golden directory goes on the include path as an output directory would. A
+  # generated header includes its imports by their path under the output directory. In usewkt's
   # closure, google/protobuf/type.rp.stream.hpp includes google/protobuf/any.rp.stream.hpp. Not
   # SYSTEM, so the headers reached through it get the full warning set.
   target_include_directories(rapidproto_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/streamgen_golden)
-  # Absolute paths to the golden-test corpus and expected dumps, so the test finds them
-  # regardless of the working directory it is launched from.
+  # Absolute paths to the golden-test corpus and expected dumps, for a test run from any working
+  # directory.
   target_compile_definitions(rapidproto_tests PRIVATE
     RAPIDPROTO_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/corpus"
     RAPIDPROTO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden"
@@ -362,8 +362,8 @@ if(RAPIDPROTO_BUILD_TESTS)
   # schema and compiles what it writes. Test only; tests/diffgen/main.cpp says what it writes and
   # why it takes C++ type names from the CppNameTable.
   add_executable(rapidproto_diffgen tests/diffgen/main.cpp)
-  # rustgen, with the arenagen layout planner it needs, so diffgen also writes the Rust decoders and
-  # each message's Rust type path, from the same resolve.
+  # With rustgen and the arenagen layout planner it needs, diffgen also writes the Rust decoders and
+  # each message's Rust type path from the same resolve.
   target_link_libraries(rapidproto_diffgen PRIVATE rapidproto_lib rapidproto_codegen_lib
                                                    rapidproto_arenagen_lib rapidproto_rustgen_lib
                                                    rapidproto_strict)
@@ -376,13 +376,13 @@ if(RAPIDPROTO_BUILD_TESTS)
   add_subdirectory(examples/osm-pbf)
 
   # The benchmark programs, built outside the test binary (tests/bench_streamgen.cpp says why) at
-  # -O3 -DNDEBUG under any build type. They don't link rapidproto_strict, so no -Werror.
+  # -O3 -DNDEBUG under any build type, without rapidproto_strict and its -Werror.
   # Linux only: tests/bench_harness.hpp reads perf_event counters and fails to compile elsewhere.
   # The check sits here so that a plain `cmake --build` works on macOS.
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # bench.proto's arena and streaming decoders, shared by both programs so they decode the same
-  # shapes. Generating them needs only rapidprotoc, not protobuf, so they're always built; the
-  # streaming program's repeated-varint sweep uses rp::stream::bench::Big.
+  # shapes. They're built even without protobuf, which only the arena program needs; the streaming
+  # program's repeated-varint sweep uses rp::stream::bench::Big.
   set(BENCH_PROTO "${CMAKE_CURRENT_SOURCE_DIR}/tests/bench/bench.proto")
   set(BENCH_PROTO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/bench")
   set(BENCH_GEN "${CMAKE_CURRENT_BINARY_DIR}/generated/bench")
@@ -400,8 +400,7 @@ if(RAPIDPROTO_BUILD_TESTS)
   set(GM2_DIR "${CORPUS_DIR}/protobuf-benchmarks/benchmarks/datasets/google_message2")
   set(BENCH_PROTOS "${BENCH_PROTO}")
   set(BENCH_IMPORT_DIRS "${BENCH_PROTO_DIR}")
-  # The OSM PBF schemas join the batch for the same reason. They're in the repository, so they
-  # always do.
+  # The OSM PBF schemas join the batch for the same reason.
   set(OSM_PROTO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/examples/osm-pbf/proto")
   list(APPEND BENCH_PROTOS "${OSM_PROTO_DIR}/fileformat.proto" "${OSM_PROTO_DIR}/osmformat.proto")
   list(APPEND BENCH_IMPORT_DIRS "${OSM_PROTO_DIR}")
@@ -415,10 +414,9 @@ if(RAPIDPROTO_BUILD_TESTS)
     set(RAPIDPROTO_GM_PRESENT FALSE)
   endif()
 
-  # Generated with the helper rather than a hand-written rule, so the build knows every file the run
-  # writes, common headers and runtime copies included. One run writes both decoders and one common
-  # header per schema, so rp::arena::bench::Dataset, rp::stream::bench::Dataset and protoc's
-  # bench::Dataset share bench_arena.cpp.
+  # The helper declares every file the run writes, common headers and runtime copies included. One
+  # run writes both decoders and one common header per schema. bench_arena.cpp uses
+  # rp::arena::bench::Dataset, rp::stream::bench::Dataset and protoc's bench::Dataset side by side.
   rapidproto_generate(rapidproto_bench_schema
     GENERATOR both
     PROTOS ${BENCH_PROTOS}
@@ -426,28 +424,28 @@ if(RAPIDPROTO_BUILD_TESTS)
     OUT_DIR "${BENCH_GEN}")
 
   add_executable(rapidproto_bench tests/bench_streamgen.cpp)
-  # The schema target comes first, so its output directory precedes rapidproto's include/ and every
+  # With the schema target first, its output directory precedes rapidproto's include/, and every
   # include of the runtime finds the copy rapidprotoc wrote.
   target_link_libraries(rapidproto_bench PRIVATE rapidproto_bench_schema rapidproto)
   target_include_directories(rapidproto_bench PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/streamgen_golden)
-  # Benchmark targets only: aligning functions and loops to 64 bytes keeps a decode loop's speed
-  # from depending on where the linker places its object. docs/benchmark-method.md#code-placement
-  # has the measurements, docs/running-benchmarks.md the recipe.
+  # Benchmark targets only: aligning functions and loops to 64 bytes makes a decode loop's speed
+  # depend far less on where the linker places its object. docs/benchmark-method.md#code-placement
+  # has the measurements, docs/running-benchmarks.md#the-placement-calibration the recipe.
   set(RAPIDPROTO_BENCH_ALIGN -falign-functions=64 -falign-loops=64)
   target_compile_options(rapidproto_bench PRIVATE -O3 -DNDEBUG ${RAPIDPROTO_BENCH_ALIGN})
 
   # The fetch scripts that would bring back a part skipped below.
   set(_bench_fetch)
 
-  # The pinned protozero when the corpus has it, as in the arena program below, so both programs
+  # The pinned protozero when the corpus has it, as in the arena program below. Both programs then
   # measure that version rather than whichever one is installed.
   if(EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp")
     target_include_directories(rapidproto_bench SYSTEM PRIVATE "${CORPUS_DIR}/protozero/include")
   endif()
 
-  # The arena benchmark program; tests/bench_arena.cpp lists its scenarios and decoders. protobuf is
-  # its baseline, so it's built only when protobuf is found.
+  # The arena benchmark program; tests/bench_arena.cpp lists its scenarios and decoders. Built only
+  # when protobuf, its baseline, is found.
   # Prefer protobuf's own CMake package: protobuf 22 and later need Abseil, and the package's
   # protobuf::libprotobuf links it where CMake's FindProtobuf module doesn't. Older installs without
   # the package fall back to the module. To benchmark another protobuf version, point
@@ -458,8 +456,8 @@ if(RAPIDPROTO_BUILD_TESTS)
   endif()
   if(Protobuf_FOUND)
     # protoc must match the libprotobuf just found. Prefer the package's imported protobuf::protoc
-    # over the module's Protobuf_PROTOC_EXECUTABLE: that path is cached, so after a reconfigure with
-    # a new CMAKE_PREFIX_PATH it would still name the earlier protobuf's protoc.
+    # over the module's Protobuf_PROTOC_EXECUTABLE: that path is cached and survives a reconfigure
+    # with a new CMAKE_PREFIX_PATH, still naming the earlier protobuf's protoc.
     if(TARGET protobuf::protoc)
       set(Protobuf_PROTOC_EXECUTABLE "$<TARGET_FILE:protobuf::protoc>")
     endif()
@@ -481,13 +479,13 @@ if(RAPIDPROTO_BUILD_TESTS)
     # schema target adds BENCH_GEN, where protoc writes bench.pb.h too, and comes first, as above.
     target_link_libraries(rapidproto_arena_bench PRIVATE rapidproto_bench_schema rapidproto
                                                          protobuf::libprotobuf)
-    # protobuf's generated headers trip the strict warnings, so this program doesn't link
-    # rapidproto_strict either.
+    # This program doesn't link rapidproto_strict either, since protobuf's generated headers trip
+    # the strict warnings.
     target_compile_options(rapidproto_arena_bench PRIVATE -O3 -DNDEBUG ${RAPIDPROTO_BENCH_ALIGN})
 
     # `records sparse (dropped)`: bench.proto's arena decoder again, under a drop profile, in its
-    # own output directory and object library. Its bench.rp.hpp has the same name as BENCH_GEN's,
-    # so its one file (tests/bench_arm_records_sparse.cpp) must not see BENCH_GEN.
+    # own output directory and object library. Its one file, tests/bench_arm_records_sparse.cpp,
+    # must not see BENCH_GEN, which has a bench.rp.hpp of the same name.
     set(BENCH_SPARSE_GEN "${CMAKE_CURRENT_BINARY_DIR}/generated/bench-records-sparse")
     rapidproto_generate(rapidproto_bench_records_sparse_schema
       GENERATOR arena
@@ -505,23 +503,23 @@ if(RAPIDPROTO_BUILD_TESTS)
     # ── upb baseline arm ───────────────────────────────────────────────────────────────────────
     # upb is protobuf's own C decoder. It's compiled from the fetched corpus's protobuf checkout
     # (upb/ and third_party/utf8_range, at the schemas' pin), never vendored. No upb code generator
-    # runs, so the build compiles only upb's C runtime and its pre-generated descriptor bootstrap
+    # runs. The build compiles only upb's C runtime and its pre-generated descriptor bootstrap
     # (upb/reflection/cmake/). tests/bench_upb.hpp describes the arm and its timed walk.
     set(UPB_ROOT "${CORPUS_DIR}/protobuf/upb")
     if(EXISTS "${UPB_ROOT}/wire/decode.c")
-      # The project is CXX-only; upb is C. Enabled here, inside the guard, so a build without
-      # the corpus never requires a C compiler.
+      # The project is CXX-only; upb is C. Enabling C here, inside the guard, keeps a build without
+      # the corpus from needing a C compiler.
       enable_language(C)
       # The directories the decode and reflection code draws from; json, io, text and conformance
       # stay out. The few unused files inside them are compiled, and the linker leaves them out of
       # the program. Tests and the stage0/stage1 bootstraps are filtered out below. No
-      # CONFIGURE_DEPENDS: the corpus is pinned, so the file set changes only with the pin.
+      # CONFIGURE_DEPENDS: the file set changes only when the corpus pin does.
       file(GLOB_RECURSE UPB_SOURCES
         "${UPB_ROOT}/base/*.c" "${UPB_ROOT}/hash/*.c" "${UPB_ROOT}/lex/*.c"
         "${UPB_ROOT}/mem/*.c" "${UPB_ROOT}/message/*.c" "${UPB_ROOT}/mini_descriptor/*.c"
         "${UPB_ROOT}/mini_table/*.c" "${UPB_ROOT}/reflection/*.c" "${UPB_ROOT}/wire/*.c")
-      # Matched only below UPB_ROOT, so a checkout under a directory whose name contains `_test`
-      # keeps its sources.
+      # Matched only below UPB_ROOT. A checkout under a directory whose name contains `_test` keeps
+      # its sources.
       list(FILTER UPB_SOURCES EXCLUDE REGEX
            "^${UPB_ROOT}/.*(_test|/test/|/stage0/|/stage1/)")
       # The reflection glob already catches the pre-generated bootstrap
@@ -627,8 +625,8 @@ if(RAPIDPROTO_BUILD_TESTS)
     endif()
 
     # The pinned protozero, whenever the corpus has it, for the Dataset arm's protozero baseline and
-    # libosmium's protobuf layer below, so they measure the version the streaming program does. It
-    # doesn't depend on the OSM checks, as the fetch_corpus.py entry says.
+    # libosmium's protobuf layer below, the same version the streaming program measures. It doesn't
+    # depend on the OSM checks, as the fetch_corpus.py entry says.
     if(EXISTS "${CORPUS_DIR}/protozero/include/protozero/pbf_reader.hpp")
       target_include_directories(rapidproto_arena_bench SYSTEM PRIVATE
         "${CORPUS_DIR}/protozero/include")
@@ -689,7 +687,6 @@ if(RAPIDPROTO_BUILD_TESTS)
         RAPIDPROTO_BENCH_OSM
         RAPIDPROTO_OSM_DATASET="${OSM_DATASET}")
       # The scenarios' file reuses the example's framing and inflate helpers (pbf_input.hpp).
-      # libosmium's headers are SYSTEM, so its warnings stay out of the build.
       target_include_directories(rapidproto_arena_bench PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/examples/osm-pbf")
       target_include_directories(rapidproto_arena_bench SYSTEM PRIVATE
@@ -699,9 +696,9 @@ if(RAPIDPROTO_BUILD_TESTS)
 
     # ── large real-world schema arm ────────────────────────────────────────────────────────────
     # The other scenarios decode small schemas with small decoders, which can't show what
-    # RP_FLATTEN's code growth costs at scale. This one decodes googleapis' compute.proto
-    # `Instance`. compute.proto isn't in this repository, so the scenario is built only when the
-    # fetched corpus has it (tests/fetch_corpus.py). Its flattened decoder is slow to compile.
+    # RP_FLATTEN's code growth costs at scale. This one decodes googleapis' compute.proto `Instance`
+    # and is built only when the fetched corpus has the file (tests/fetch_corpus.py). Its flattened
+    # decoder is slow to compile.
     set(COMPUTE_PROTO "${CORPUS_DIR}/googleapis/google/cloud/compute/v1beta/compute.proto")
     if(NOT EXISTS "${COMPUTE_PROTO}")
       message(STATUS
@@ -721,9 +718,9 @@ if(RAPIDPROTO_BUILD_TESTS)
       set(COMPUTE_GEN "${COMPUTE_OUT}/google/cloud/compute/v1beta/compute.rp.hpp")
 
       # The payload, a synthetic Instance that tests/bench/make_compute_payload.py encodes at build
-      # time. The script runs protoc itself, so a failed encode leaves no empty file behind and
-      # protoc's warning about compute.proto's unused import doesn't reach the gate's check for
-      # `warning:` in build output.
+      # time. Running protoc itself, the script leaves no empty file behind when an encode fails and
+      # filters out protoc's warning about compute.proto's unused import, which the gate's check for
+      # `warning:` in build output would catch.
       set(COMPUTE_PAYLOAD "${COMPUTE_OUT}/compute_instance.pb")
       set(COMPUTE_PAYLOAD_SCRIPT
           "${CMAKE_CURRENT_SOURCE_DIR}/tests/bench/make_compute_payload.py")
@@ -733,10 +730,10 @@ if(RAPIDPROTO_BUILD_TESTS)
                 --protoc ${Protobuf_PROTOC_EXECUTABLE}
                 -I${CORPUS_DIR}/googleapis -I${CORPUS_DIR}/protobuf/src
                 --proto ${COMPUTE_PROTO} --out "${COMPUTE_PAYLOAD}"
-        # The payload must follow the import closure as the decoder does, or a pin bump to an
-        # import would regenerate one and not the other. COMPUTE_GEN stands in for the closure,
-        # since the depfile rebuilds it when any import changes. protoc is a dependency too, so a
-        # protobuf upgrade re-encodes the payload.
+        # The payload must follow the import closure as the decoder does, or a pin bump to an import
+        # would regenerate one and not the other. COMPUTE_GEN stands in for the closure, since the
+        # depfile rebuilds it when any import changes. With protoc a dependency too, a protobuf
+        # upgrade re-encodes the payload.
         DEPENDS "${COMPUTE_PAYLOAD_SCRIPT}" "${COMPUTE_PROTO}" "${COMPUTE_GEN}"
                 ${Protobuf_PROTOC_EXECUTABLE}
         COMMENT "make_compute_payload.py -> compute_instance.pb" VERBATIM)
@@ -745,10 +742,10 @@ if(RAPIDPROTO_BUILD_TESTS)
         # A file of its own, for the reason tests/bench_baselines.hpp gives.
         tests/bench_arm_compute.cpp
         "${COMPUTE_PAYLOAD}")
-      # After rapidproto_bench_schema, so the runtime resolves to BENCH_GEN's copy, which is
-      # identical to COMPUTE_OUT's; the compute header's path exists only in COMPUTE_OUT. Keep the
-      # two schemas' imports apart: if bench.proto imported a well-known type, BENCH_GEN's header
-      # for it (bundled definitions) would shadow COMPUTE_OUT's (the pinned corpus's).
+      # Linked after rapidproto_bench_schema: the runtime comes from BENCH_GEN's copy, identical to
+      # COMPUTE_OUT's, and the compute header exists only in COMPUTE_OUT. Keep the two schemas'
+      # imports apart. A well-known type imported by bench.proto would get a BENCH_GEN header from
+      # the bundled definitions, shadowing COMPUTE_OUT's from the pinned corpus.
       target_link_libraries(rapidproto_arena_bench PRIVATE rapidproto_compute_schema)
       target_compile_definitions(rapidproto_arena_bench PRIVATE
         RAPIDPROTO_BENCH_COMPUTE

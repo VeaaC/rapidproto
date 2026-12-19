@@ -1,13 +1,13 @@
-# Decodes OpenStreetMap PBF files with both decoders, one program each, so you can read one
-# decoder's code at a time:
+# Decodes OpenStreetMap PBF files with both decoders, in two programs you can read one at a time:
 #   osmstat-arena   decodes each PrimitiveBlock into a message and walks its arrays
 #   osmstat-stream  walks each block with handlers and builds no message
-# Both print the same statistics for the same file; timing goes to stderr. Like
-# examples/consumer, it builds inside RapidProto's build or on its own against an installed
-# RapidProto. PBF blobs are zlib-compressed, so the example needs zlib, which RapidProto itself
-# doesn't; without zlib the example is skipped.
+# Both print the same statistics for the same file, with timing on stderr. Like examples/consumer,
+# it builds inside RapidProto's build or on its own against an installed RapidProto. The example
+# needs zlib for the compressed PBF blobs, though RapidProto itself doesn't, and without zlib it's
+# skipped.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  # 3.21, so that every CMake generator regenerates the headers after an imported schema changes.
+  # The same minimum as examples/consumer, though these schemas import nothing and an older CMake
+  # would also do.
   cmake_minimum_required(VERSION 3.21)
   project(rapidproto_osm_pbf_example CXX)
   enable_testing()

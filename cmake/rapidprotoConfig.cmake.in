@@ -8,7 +8,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/rapidprotoTargets.cmake")
 # The rapidproto_generate() helper, installed beside this Config.
 include("${CMAKE_CURRENT_LIST_DIR}/rapidproto-generate.cmake")
 
-# Both targets ship together, so any requested with COMPONENTS is there. Without these two lines,
+# Both targets are always installed. Without these two lines,
 # find_package(rapidproto REQUIRED COMPONENTS rapidprotoc) fails in check_required_components.
 set(rapidproto_rapidprotoc_FOUND TRUE)
 set(rapidproto_runtime_FOUND TRUE)
