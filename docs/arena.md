@@ -250,10 +250,12 @@ exceed the size of the arena's buffer, the arena never touches the heap.
 
 Messages can take much more memory than their input. In one test, 100,000 empty sub-messages, 2
 bytes each on the wire, took 3.3 MB of arena. That's about 33 bytes apiece, 16 times the input.
-Packed fields of varint-encoded types such as `int64`, `uint32` or an enum also peak while they
-decode, because the arena reserves an element for each byte and trims the array afterwards. With
-64-bit elements that's 8 bytes of arena per byte of the field. `double`, `fixed32` and the other
-fixed-width types need no such slack.
+Packed fields of varint-encoded types such as `int64`, `uint32` or an enum take extra arena too. The
+arena reserves an element for each byte of the field, 8 bytes per byte with 64-bit elements, and
+trims the array to its length afterwards. The trim hands the rest to the allocations that follow,
+but `bytes_reserved()` doesn't go down. Negative `int32`, `int64` and enum values take 10 bytes each
+on the wire, so a large field of them can leave the arena holding 10 times the array's size.
+`double`, `fixed32` and the other fixed-width types need no such slack.
 
 To pick a limit, decode the largest message you accept in a new arena, read `bytes_reserved()`, and
 leave headroom above it. A limit equal to that figure isn't always enough. When smaller messages

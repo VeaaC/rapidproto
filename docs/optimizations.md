@@ -154,8 +154,8 @@ every record, 4%.
 
 ![Bar chart of step 2, packed pre-sizing: packed double(fixed) gains 93%, rv fx1 34%, rv mix13 20%, osm_blocks 18% and Dataset 4%.](ladder/ladder-step2.svg)
 
-While a varint array decodes, the arena holds a slot for every one of the array's input bytes, 8
-bytes of arena per input byte for 64-bit values. That peak counts when you
+Pre-sizing gives a varint array a slot for every input byte. A chunk the arena grows to hold them
+keeps its size after the trim, and it counts when you
 [limit the arena's memory](arena.md#limiting-memory).
 
 ## Forced inlining

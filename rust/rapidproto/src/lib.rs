@@ -69,10 +69,15 @@
 //!
 //! The limit counts the bytes the arena holds, not the input's. Inputs with many small sub-messages
 //! or repeated values need the most arena; long strings cost little, since they borrow from the
-//! input. To pick a limit, decode the input you accept that needs the most arena into a new arena
-//! and read its [`bytes_reserved`](Arena::bytes_reserved). Set the limit with room to spare above
-//! that figure. When smaller inputs come first, an array that doesn't fit at the end of a block
-//! leaves that end unused. Past the limit, the decode fails with [`ErrorKind::ArenaExhausted`].
+//! input. A packed field of a varint type, such as `int64` or an enum, gets an array with room for
+//! one value per byte of the field, and the arena keeps that memory after the array is trimmed. A
+//! negative `int32`, `int64` or enum value takes 10 bytes on the wire, so a large field of them can
+//! cost 10 times the arena its values fill.
+//!
+//! To pick a limit, decode the input you accept that needs the most arena into a new arena and read
+//! its [`bytes_reserved`](Arena::bytes_reserved). Set the limit with room to spare above that
+//! figure. When smaller inputs come first, an array that doesn't fit at the end of a block leaves
+//! that end unused. Past the limit, the decode fails with [`ErrorKind::ArenaExhausted`].
 //!
 //! The streaming decoder allocates nothing, though your handlers may. It decodes a sub-message only
 //! when a handler calls `decode` on it, so a handler that follows a recursive schema has to

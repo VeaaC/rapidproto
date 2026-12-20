@@ -29,8 +29,9 @@
 //   depend on the cap, and 96 KiB stays under glibc's 128 KiB mmap threshold. The sweep now prints
 //   1.0-1.2x for Dataset, WideSet and ParticleSet but 1.30-1.67x for BigSet. BigSet's packed
 //   `numbers` arrays hold 20,000 int64 elements, 160,000 bytes, more than the cap. A packed varint
-//   array is allocated at one element per input byte and then trimmed to the element count, and
-//   that allocation came after the original sweep.
+//   array is allocated at one element per input byte and then trimmed to the element count, but the
+//   chunk it took keeps the untrimmed size. Sizing the array by input bytes came after the original
+//   sweep.
 // - Inline sub-message cutoff, 16 bytes. The original sweep tried 16, 24 and 32 on ParticleSet,
 //   whose 24-byte Vec3 is boxed at 16 and stored inline from 24. A fixed-size sub-message of size S
 //   stored inline in a growable array costs about 2S of array memory (the element and its copy when
