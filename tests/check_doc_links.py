@@ -20,7 +20,7 @@ def doc_files():
     # depend on files outside the commit. The rust/ READMEs link into the root README and docs/.
     listed = subprocess.run(
         ["git", "-C", ROOT, "ls-files", "-z", "--", ":(glob)*.md", ":(glob)docs/*.md",
-         ":(glob)examples/**/*.md", ":(glob)rust/**/*.md"],
+         ":(glob)agents/*.md", ":(glob)examples/**/*.md", ":(glob)rust/**/*.md"],
         check=True, capture_output=True).stdout.decode("utf-8")
     return sorted(os.path.join(ROOT, p) for p in listed.split("\0") if p)
 

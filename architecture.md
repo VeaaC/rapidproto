@@ -68,6 +68,8 @@ the benchmarks in [docs/running-benchmarks.md](docs/running-benchmarks.md).
 - [`examples/`](examples/): a C++ starter project in `consumer/`, which the gate builds and runs,
   and two OSM programs in `osm-pbf/`.
 - [`docs/`](docs/README.md): the user manual, published to GitHub Pages.
+- [`agents/`](agents/): the writing guide, the guide to comments and messages, the glossary and
+  the review process.
 - [`cmake/`](cmake/): the CMake helpers, among them
   [`embed_runtime.cmake`](cmake/embed_runtime.cmake) and
   [`rapidproto-generate.cmake`](cmake/rapidproto-generate.cmake).

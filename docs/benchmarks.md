@@ -177,7 +177,7 @@ reaches 23.6 times prost's throughput.
 UB marks the four payloads that quick-protobuf decodes through a message type with a packed
 `double` field. Its generated code hands out that field's values as a `&[f64]` pointing straight
 into the input. Wherever the input doesn't put the values on an 8-byte boundary, the slice is
-misaligned, which is undefined behaviour even where x86 tolerates it, and Miri reports it. Since
+misaligned, which is undefined behavior even where x86 tolerates it, and Miri reports it. Since
 some input will produce such a slice, the decoder is unsound, and we show UB instead of its numbers.
 femtopb has no map support, hence the n/a on `Dataset`.
 

@@ -142,6 +142,14 @@ The `format` stage checks all hand-written C++ against clang-format-20: everythi
 Conan test package. Only the vendored Catch2 and the generated `src/wellknown_generated.cpp` are
 exempt. clang-format doesn't rewrap comments. Keep them within 100 columns yourself.
 
+Write docs, comments and messages in plain words, using the terms in the
+[glossary](agents/glossary.md). Comments hold what the code can't show, such as an invariant or the
+reason for a choice a reader might otherwise undo, and leave the history to the commit message.
+Diagnostics look like a compiler's, `file:line:col: error: message`, or `error: message` without a
+location, with the message in lowercase, no final period and the offending name in single quotes.
+When the user has to act on one, a `note:` line below it says what to do. Coding agents follow the
+detailed guides in [agents/](agents/), which you can read too.
+
 No input bytes may crash a decoder or the runtime or lead to undefined behavior. Schemas are
 trusted, but the schema reader still has to answer a malformed one with a diagnostic, which is
 what [`fuzz_parser`](#fuzzing) checks. [SECURITY.md](SECURITY.md#threat-model) has the threat
@@ -173,6 +181,11 @@ after. [docs/running-benchmarks.md](docs/running-benchmarks.md) shows how to run
 benchmarks, the benchmark page's [Reproducing](docs/benchmarks.md#reproducing) section lists what
 they need, and [docs/benchmark-method.md](docs/benchmark-method.md) explains what the numbers
 measure.
+
+Keep commit messages short. A pull request's description says what the change does once it's
+merged. It leaves out how the change got there and the test results (CI shows those). It lists
+any fact the change removes from the docs or comments. Make it about as long as the change needs;
+even a large change rarely needs more than 40 lines.
 
 ## Goldens
 

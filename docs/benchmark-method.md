@@ -226,7 +226,7 @@ protoc reuses memory as the arena decoder does: one Arena on the `Dataset` and G
 message on the OSM blocks. It runs on protobuf v35.1, the release that was faster than 4.25.3 on
 Google's payloads and the OSM blocks and within 3% of it on `Dataset`. Each of the other baselines
 differs from RapidProto's setup in one way. protozero skips checks that the generated decoders
-make, which works in its favour. upb gets a new arena for every decode and reads its fields back
+make, which works in its favor. upb gets a new arena for every decode and reads its fields back
 through a slower path than its generated code would take. libosmium's worker threads share the
 benchmark's single core.
 
