@@ -3,7 +3,7 @@
 //! Without an allocator, the buffer given to [`Arena::with_buffer`] is the only chunk, and once it
 //! is full an allocation returns `Err(ArenaExhausted)`. With `alloc` the arena also grows on the
 //! heap when a chunk fills, doubling the chunk size up to `MAX_CHUNK`. [`Arena::reset`] keeps the
-//! chunks, so the next decode allocates nothing until it needs more than the arena holds.
+//! memory and merges two or more heap chunks into one of their combined size.
 //!
 //! [`Arena::alloc_bytes`] never panics, in either configuration: a failed host allocation or the
 //! [capacity limit](Arena::set_capacity_limit) becomes an `Err`. The hot path is a pointer bump;
@@ -45,9 +45,9 @@ const MAX_CHUNK: usize = 96 * 1024;
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct ArenaExhausted;
 
-/// One chunk's usable byte range. `storage` is the heap block the chunk owns, which `Arena`'s
-/// `Drop` frees as the `Box<[MaybeUninit<u8>]>` whose layout it was allocated with. It is `None`
-/// for the caller's seed buffer, which the arena never frees.
+/// One chunk's usable byte range. `storage` is the heap block the chunk owns, which `Chunk::free`
+/// frees as the `Box<[MaybeUninit<u8>]>` whose layout it was allocated with. It is `None` for the
+/// caller's seed buffer, which the arena never frees.
 ///
 /// `storage` is a raw pointer because Stacked Borrows invalidates the pointers derived from a
 /// `Box` when the `Box` moves, as it would when the chunk list reallocates.
@@ -56,6 +56,49 @@ struct Chunk {
     storage: Option<NonNull<[MaybeUninit<u8>]>>,
     data: NonNull<u8>,
     limit: NonNull<u8>,
+}
+
+#[cfg(feature = "alloc")]
+impl Chunk {
+    /// A chunk over a new heap block of `layout`, with `data` aligned up. Its usable size is the
+    /// rest of the block rounded down to a multiple of `MAX_ALIGN`, or `max_usable` if that is
+    /// smaller. `Err` when the host allocator refuses the block, or when `layout` is no larger than
+    /// `MAX_ALIGN`.
+    fn alloc(layout: Layout, max_usable: usize) -> Result<Chunk, ArenaExhausted> {
+        let raw = layout.size();
+        if raw <= MAX_ALIGN {
+            return Err(ArenaExhausted);
+        }
+        // The global allocator directly, because `Box::new_uninit_slice` aborts when the host is
+        // out of memory; a null here becomes an `Err`.
+        // SAFETY: `layout` is non-zero-sized (`raw > MAX_ALIGN`).
+        let base = NonNull::new(unsafe { alloc::alloc::alloc(layout) }).ok_or(ArenaExhausted)?;
+        // `raw > MAX_ALIGN`, so the region is never empty.
+        let (data, end) = aligned_region(base.as_ptr(), raw).ok_or(ArenaExhausted)?;
+        let rest = end.as_ptr().addr() - data.as_ptr().addr();
+        let usable = (rest & !(MAX_ALIGN - 1)).min(max_usable);
+        // SAFETY: `usable <= rest`, so `data + usable` is within the block or one past its end.
+        let limit = unsafe { data.add(usable) };
+        Ok(Chunk {
+            storage: Some(NonNull::slice_from_raw_parts(base.cast(), raw)),
+            data,
+            limit,
+        })
+    }
+
+    fn usable(&self) -> usize {
+        self.limit.as_ptr().addr() - self.data.as_ptr().addr()
+    }
+
+    /// Frees the chunk's heap block; a seed chunk owns none.
+    fn free(self) {
+        if let Some(storage) = self.storage {
+            // SAFETY: `storage` is a block the global allocator returned for the layout of a
+            // `[MaybeUninit<u8>]` of its length (`Chunk::alloc`), so it may be freed as that `Box`;
+            // this chunk owns it alone, and `free` consumes the chunk.
+            drop(unsafe { Box::from_raw(storage.as_ptr()) });
+        }
+    }
 }
 
 /// The chunk list. Chunk 0 is stored inline, so a seeded arena that never grows and a heap arena
@@ -75,6 +118,45 @@ impl Grow {
         match i.checked_sub(1) {
             None => self.head.as_ref(),
             Some(j) => self.more.get(j),
+        }
+    }
+
+    /// Replaces two or more heap chunks with one of their combined usable size, after the seed if
+    /// there is one. `reserved` stays the same unless the host refuses the new block; then the
+    /// arena keeps only its seed, or nothing, and grows again when it needs to.
+    // Not inlined, to keep `reset` small.
+    #[inline(never)]
+    fn coalesce(&mut self, reserved: &mut usize) {
+        let seeded = self.head.as_ref().is_some_and(|c| c.storage.is_none());
+        let heap_chunks = self.more.len() + usize::from(self.head.is_some() && !seeded);
+        if heap_chunks < 2 {
+            return; // the seed and one heap chunk: nothing to merge
+        }
+        let heap_head = self.head.iter().filter(|c| c.storage.is_some());
+        let usable: usize = heap_head.chain(&self.more).map(Chunk::usable).sum();
+        // Checked before anything is freed: a size that can't be one block keeps the chunks.
+        let Some(layout) = usable
+            .checked_add(MAX_ALIGN)
+            .and_then(|raw| Layout::array::<MaybeUninit<u8>>(raw).ok())
+        else {
+            return;
+        };
+        // The old chunks go first, so the arena never holds them and the new block at once.
+        let old_head = if seeded { None } else { self.head.take() };
+        for chunk in old_head.into_iter().chain(self.more.drain(..)) {
+            chunk.free();
+        }
+        *reserved -= usable;
+        // The usable size stops at the combined size rather than the end of the block, so
+        // `reserved` doesn't change, and the capacity limit isn't checked.
+        let Ok(chunk) = Chunk::alloc(layout, usable) else {
+            return; // the host is out of memory: carry on with the seed, or empty
+        };
+        *reserved += chunk.usable();
+        if seeded {
+            self.more.push(chunk); // `drain` kept the capacity, so this doesn't allocate
+        } else {
+            self.head = Some(chunk);
         }
     }
 }
@@ -282,7 +364,8 @@ impl<'buf> Arena<'buf> {
     /// Limits [`bytes_reserved`](Arena::bytes_reserved), so untrusted input cannot make the arena grow
     /// without bound.
     ///
-    /// Growing past `max_reserved_bytes` fails, and the decode returns
+    /// The arena grows only into what is left under `max_reserved_bytes`, and an allocation that
+    /// doesn't fit there makes the decode return
     /// [`ErrorKind::ArenaExhausted`](crate::ErrorKind::ArenaExhausted). There is no limit by default.
     /// Without the `alloc` feature the arena never grows, so the limit has no effect.
     pub fn set_capacity_limit(&self, max_reserved_bytes: usize) {
@@ -296,13 +379,28 @@ impl<'buf> Arena<'buf> {
 
     /// Makes all of the arena's memory available again.
     ///
-    /// The arena keeps the memory it holds and reuses it. Repeating the same decode allocates nothing,
-    /// but a decode with larger values can still allocate.
+    /// The arena keeps the memory it holds for the next decode. If it holds two or more blocks from
+    /// the heap, `reset` frees them and allocates one block of their combined size in their place,
+    /// so [`bytes_reserved`](Arena::bytes_reserved) doesn't change. Repeating a decode allocates
+    /// nothing, and an arena from [`new`](Arena::new) stops growing once it has held your largest
+    /// message.
+    ///
+    /// If the host allocator refuses the block, the arena keeps only the buffer given to
+    /// [`with_buffer`](Arena::with_buffer), if there was one, and grows again when a decode needs
+    /// more.
+    // Without `#[inline]`, the merge code keeps `reset` a call in other crates, and most resets
+    // have nothing to merge.
+    #[inline]
     pub fn reset(&mut self) {
         self.used.set(0);
         #[cfg(feature = "alloc")]
         let first = {
             let g = self.grow.get_mut();
+            // Two heap chunks put at least one in `more`. So does the seed with one heap chunk,
+            // which `coalesce` leaves alone.
+            if !g.more.is_empty() {
+                g.coalesce(self.reserved.get_mut());
+            }
             g.cursor = 0;
             g.head.as_ref().map(|head| (head.data, head.limit))
         };
@@ -370,37 +468,35 @@ impl<'buf> Arena<'buf> {
 
     #[cfg(feature = "alloc")]
     fn grow_chunk(&self, g: &mut Grow, bytes: usize, align: usize) -> Result<(), ArenaExhausted> {
-        let min_usable = bytes.checked_add(align).ok_or(ArenaExhausted)?;
-        let want = if g.next_chunk < min_usable {
-            min_usable
-        } else {
-            g.next_chunk
-        };
-        // +MAX_ALIGN so the block base can always be aligned up within it.
-        let raw = want.checked_add(MAX_ALIGN).ok_or(ArenaExhausted)?;
-        // The layout `Drop` frees the block with; `Err` past `isize::MAX`.
-        let layout = Layout::array::<MaybeUninit<u8>>(raw).map_err(|_| ArenaExhausted)?;
+        // Usable sizes are multiples of `MAX_ALIGN`, so each old chunk would start aligned at its
+        // place in the chunk `Grow::coalesce` makes. Then what fit in the old chunks fits in the
+        // new one, for alignments up to `MAX_ALIGN`.
+        let need = bytes
+            .checked_add(align)
+            .and_then(|n| n.checked_next_multiple_of(MAX_ALIGN))
+            .ok_or(ArenaExhausted)?;
+        let mut want = g.next_chunk.max(need);
         let reserved = self.reserved.get();
-        if reserved >= g.cap || raw > g.cap - reserved {
-            return Err(ArenaExhausted); // the capacity limit, reported like a failed allocation
+        let room = g.cap.saturating_sub(reserved);
+        // +MAX_ALIGN so the block base can always be aligned up within it.
+        if want.checked_add(MAX_ALIGN).is_none_or(|raw| raw > room) {
+            // Past the capacity limit: take what is left under it, if that still holds the request.
+            // Otherwise the limit is reported like a failed allocation.
+            want = room.saturating_sub(MAX_ALIGN) & !(MAX_ALIGN - 1);
+            if want < need {
+                return Err(ArenaExhausted);
+            }
         }
+        // The layout `Chunk::free` frees the block with; `Err` past `isize::MAX`. `want` is at most
+        // `room - MAX_ALIGN` here, so the sum doesn't overflow.
+        let raw = want + MAX_ALIGN;
+        let layout = Layout::array::<MaybeUninit<u8>>(raw).map_err(|_| ArenaExhausted)?;
         // Room in the chunk list first, so the insert below can't fail once the block is allocated.
         if g.head.is_some() {
             g.more.try_reserve(1).map_err(|_| ArenaExhausted)?;
         }
-        // The global allocator directly, because `Box::new_uninit_slice` aborts when the host is
-        // out of memory; a null here becomes an `Err`.
-        // SAFETY: `layout` is non-zero-sized (`raw > MAX_ALIGN`).
-        let base = NonNull::new(unsafe { alloc::alloc::alloc(layout) }).ok_or(ArenaExhausted)?;
-        // `raw > MAX_ALIGN`, so the region is never empty.
-        let (data, limit) = aligned_region(base.as_ptr(), raw).ok_or(ArenaExhausted)?;
-        let usable = limit.as_ptr().addr() - data.as_ptr().addr();
-
-        let chunk = Chunk {
-            storage: Some(NonNull::slice_from_raw_parts(base.cast(), raw)),
-            data,
-            limit,
-        };
+        let chunk = Chunk::alloc(layout, raw)?;
+        let (data, limit, usable) = (chunk.data, chunk.limit, chunk.usable());
         if g.head.is_none() {
             g.head = Some(chunk);
             g.cursor = 0;
@@ -475,12 +571,7 @@ impl Drop for Arena<'_> {
     fn drop(&mut self) {
         let g = self.grow.get_mut();
         for chunk in g.head.take().into_iter().chain(g.more.drain(..)) {
-            if let Some(storage) = chunk.storage {
-                // SAFETY: `storage` is a block the global allocator returned for the layout of a
-                // `[MaybeUninit<u8>]` of its length (`grow_chunk`), so it may be freed as that
-                // `Box`; this chunk owns it alone and is taken once.
-                drop(unsafe { Box::from_raw(storage.as_ptr()) });
-            }
+            chunk.free();
         }
     }
 }
@@ -688,64 +779,65 @@ mod tests {
         assert!(a.alloc_bytes(64, 8).is_ok());
     }
 
+    // The seed stays chunk 0 and is used first after every reset, and the heap chunks behind it
+    // merge into one block of their combined size.
     #[cfg(feature = "alloc")]
     #[test]
-    fn seeded_arena_reset_rewinds_to_the_seed_and_reuses_grown_chunks() {
-        let mut buf = [0u8; 64];
+    fn a_seeded_arena_keeps_its_seed_and_merges_the_heap_chunks() {
+        let mut buf = [0u8; 1024];
+        let seed = buf.as_ptr_range();
         let mut a = Arena::with_buffer(&mut buf);
-        let first = a.alloc_bytes(8, 8).unwrap().as_ptr().addr();
+        let seed_bytes = a.bytes_reserved();
+        let first = a.alloc_bytes(8, 8).unwrap();
+        assert!(seed.contains(&first.as_ptr().cast_const()));
         for i in 0..2000u64 {
-            alloc(&a, i).unwrap(); // spill past the seed into several grown chunks
+            alloc(&a, i).unwrap(); // spill past the seed into several heap chunks
         }
+        assert!(a.grow.borrow().more.len() >= 2);
         let reserved = a.bytes_reserved();
-        a.reset();
-        assert_eq!(a.alloc_bytes(8, 8).unwrap().as_ptr().addr(), first);
-        for i in 0..2000u64 {
-            alloc(&a, i).unwrap();
+        for _ in 0..3 {
+            a.reset();
+            assert_eq!(a.bytes_reserved(), reserved);
+            {
+                let g = a.grow.borrow();
+                assert!(g.head.as_ref().is_some_and(|c| c.storage.is_none()));
+                assert_eq!(g.more.len(), 1, "one heap chunk behind the seed");
+            }
+            // Fill the seed exactly, then the heap block with one allocation.
+            assert_eq!(a.alloc_bytes(seed_bytes, 1).unwrap(), first);
+            a.alloc_bytes(reserved - seed_bytes, 1).unwrap();
+            assert_eq!(a.bytes_reserved(), reserved, "the heap block held it all");
         }
-        assert_eq!(
-            a.bytes_reserved(),
-            reserved,
-            "reused the held chunks without growing"
-        );
     }
 
-    // A grow after `reset` inserts the new chunk right after the active one; the held chunks behind
-    // it are still reused.
+    // After a reset, a seeded arena with one heap chunk inserts a new chunk between the seed and
+    // that chunk, which is still reused behind it. The next reset merges the two.
     #[cfg(feature = "alloc")]
-    fn regrow_mid_list(mut a: Arena<'_>) {
-        for n in [4000, 8000, 16000] {
-            a.alloc_bytes(n, 1).unwrap();
-        }
+    #[test]
+    fn a_grow_after_reset_inserts_the_chunk_mid_list() {
+        let mut buf = [0u8; 4200];
+        let mut a = Arena::with_buffer(&mut buf);
+        a.alloc_bytes(4000, 1).unwrap(); // in the seed
+        a.alloc_bytes(8000, 1).unwrap(); // one heap chunk: nothing to merge on reset
         a.reset();
         a.alloc_bytes(4000, 1).unwrap();
         let before = a.bytes_reserved();
-        a.alloc_bytes(30000, 1).unwrap(); // fits no held successor: a chunk is inserted
+        a.alloc_bytes(30000, 1).unwrap(); // fits neither the seed nor the heap chunk
         let grown = a.bytes_reserved();
         assert!(grown > before);
         a.alloc_bytes(grown - before - 30000, 1).unwrap(); // fill the new chunk to its end
         a.alloc_bytes(8000, 1).unwrap();
-        a.alloc_bytes(16000, 1).unwrap();
         assert_eq!(
             a.bytes_reserved(),
             grown,
-            "reused the chunks behind the inserted one"
+            "reused the chunk behind the inserted one"
         );
         a.reset();
-        for n in [4000, 30000, 8000, 16000] {
+        assert_eq!(a.grow.borrow().more.len(), 1, "the heap chunks merged");
+        for n in [4000, 30000, 8000] {
             a.alloc_bytes(n, 1).unwrap();
         }
         assert_eq!(a.bytes_reserved(), grown);
-    }
-
-    #[cfg(feature = "alloc")]
-    #[test]
-    fn a_grow_after_reset_inserts_the_chunk_mid_list() {
-        regrow_mid_list(Arena::new());
-        let mut buf = [0u8; 4200];
-        regrow_mid_list(Arena::with_buffer(&mut buf));
-        let mut tiny = [0u8; 16]; // too small for a region: no chunk until the first grow
-        regrow_mid_list(Arena::with_buffer(&mut tiny));
     }
 
     #[cfg(feature = "alloc")]
@@ -793,31 +885,224 @@ mod tests {
 
     #[cfg(feature = "alloc")]
     #[test]
-    fn reset_keeps_chunks_and_reserved() {
-        let a = Arena::new();
+    fn reset_merges_the_heap_chunks_and_keeps_reserved() {
+        let mut a = Arena::new();
         for i in 0..5000u64 {
             alloc(&a, i).unwrap(); // force several chunk growths
         }
         let reserved_before = a.bytes_reserved();
-        assert!(reserved_before > 0);
-        // `reset` needs `&mut`, so move `a` into a mutable binding.
-        let mut a = a;
+        assert!(a.grow.borrow().more.len() >= 2);
         a.reset();
         assert_eq!(a.bytes_used(), 0);
-        assert_eq!(
-            a.bytes_reserved(),
-            reserved_before,
-            "reset keeps chunks (no free), so reserved is unchanged"
-        );
-        // The next allocations reuse held chunks (no new reservation until exceeded).
+        assert_eq!(a.bytes_reserved(), reserved_before);
+        assert!(a.grow.borrow().more.is_empty(), "one chunk left");
         for i in 0..5000u64 {
             alloc(&a, i).unwrap();
         }
         assert_eq!(
             a.bytes_reserved(),
             reserved_before,
-            "reused the held chunks without growing"
+            "the same allocations fit in the merged chunk"
         );
+    }
+
+    /// Makes the allocations of `seq`, `(bytes, align)` pairs, as a decode would.
+    #[cfg(feature = "alloc")]
+    fn run(arena: &Arena<'_>, seq: &[(usize, usize)]) -> Result<(), ArenaExhausted> {
+        for &(bytes, align) in seq {
+            arena.alloc_bytes(bytes, align)?;
+        }
+        Ok(())
+    }
+
+    /// The bytes a new heap arena reserves for `seq`.
+    #[cfg(feature = "alloc")]
+    fn fresh_need(seq: &[(usize, usize)]) -> usize {
+        let a = Arena::new();
+        run(&a, seq).unwrap();
+        a.bytes_reserved()
+    }
+
+    // The same allocations in two orders: 400 small cells and then a 12000-byte array, and the
+    // array first. Without the merge on reset, alternating them grows the arena to 1.7 times the
+    // larger one's need.
+    #[cfg(feature = "alloc")]
+    fn reorder_pair() -> [Vec<(usize, usize)>; 2] {
+        let cells = [(24, 8); 400];
+        let array = (12_000, 4);
+        let mut cells_first = cells.to_vec();
+        cells_first.push(array);
+        let mut array_first = vec![array];
+        array_first.extend(cells);
+        [cells_first, array_first]
+    }
+
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn a_reordered_pair_stops_growing_after_the_larger_one() {
+        let pair = reorder_pair();
+        let needs = pair.each_ref().map(|seq| fresh_need(seq));
+        let larger = usize::from(needs[1] > needs[0]);
+        let mut a = Arena::new();
+        let mut reserved = Vec::new();
+        for _ in 0..10 {
+            for seq in &pair {
+                let before = a.bytes_reserved();
+                a.reset();
+                assert!(a.bytes_reserved() <= before, "a reset grew the arena");
+                run(&a, seq).unwrap();
+                reserved.push(a.bytes_reserved());
+            }
+        }
+        // `reserved[larger]` is the first run of the larger one; a reset follows it.
+        let settled = reserved[larger + 1];
+        assert!(
+            reserved[larger + 1..].iter().all(|&r| r == settled),
+            "{reserved:?}"
+        );
+        assert!(
+            reserved.iter().all(|&r| r <= needs[larger]),
+            "{reserved:?} {needs:?}"
+        );
+    }
+
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn a_capacity_limit_from_one_run_of_the_larger_one_holds_in_a_reuse_loop() {
+        let pair = reorder_pair();
+        let larger = usize::from(fresh_need(&pair[1]) > fresh_need(&pair[0]));
+        let mut a = Arena::new();
+        run(&a, &pair[larger]).unwrap();
+        a.set_capacity_limit(a.bytes_reserved());
+        for round in 0..10 {
+            for (i, seq) in pair.iter().enumerate() {
+                a.reset();
+                assert!(run(&a, seq).is_ok(), "round {round}, sequence {i}");
+            }
+        }
+    }
+
+    // Without usable sizes rounded to `MAX_ALIGN`, the chunk sized for the 5000-byte array ends
+    // right after the 17-byte cell at an offset the 8-byte cell can't take, and the merged chunk
+    // falls 7 bytes short of this sequence.
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn a_sequence_that_filled_a_chunk_to_its_end_fits_the_merged_chunk() {
+        let seq = [(5000, 1), (17, 1), (8, 8), (8200, 1)];
+        let mut a = Arena::new();
+        run(&a, &seq).unwrap();
+        let first = a.bytes_reserved();
+        for _ in 0..3 {
+            a.reset();
+            run(&a, &seq).unwrap();
+            assert_eq!(a.bytes_reserved(), first);
+        }
+        let mut limited = Arena::new();
+        run(&limited, &seq).unwrap();
+        limited.set_capacity_limit(limited.bytes_reserved());
+        for round in 0..3 {
+            limited.reset();
+            assert!(run(&limited, &seq).is_ok(), "round {round}");
+        }
+    }
+
+    // The smaller sequence leaves one chunk too small for the larger one, and the next growth step
+    // would pass the limit, so the arena grows into what is left under it instead.
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn a_limit_from_the_larger_one_holds_when_a_smaller_one_runs_first() {
+        let smaller = vec![(64, 8), (20_000, 8)];
+        let larger = vec![(32, 8); 890];
+        let limit = fresh_need(&larger);
+        assert!(fresh_need(&smaller) < limit);
+        let mut a = Arena::new();
+        a.set_capacity_limit(limit);
+        for round in 0..3 {
+            for (name, seq) in [("smaller", &smaller), ("larger", &larger)] {
+                a.reset();
+                assert!(run(&a, seq).is_ok(), "round {round}, {name}");
+                assert!(a.bytes_reserved() <= limit);
+            }
+        }
+    }
+
+    // A chunk cut down to the limit leaves room for its alignment slack, so it stays under the
+    // limit. Its size is still a multiple of `MAX_ALIGN`, and the next reset merges it with the
+    // first chunk.
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn a_chunk_cut_to_the_limit_stays_under_it_and_merges() {
+        let mut a = Arena::new();
+        a.alloc_bytes(1, 1).unwrap();
+        let first = a.bytes_reserved();
+        a.alloc_bytes(first - 1, 1).unwrap(); // fill the first chunk
+        let limit = first + 1007;
+        a.set_capacity_limit(limit);
+        a.alloc_bytes(900, 8).unwrap(); // the next 8 KiB chunk would pass the limit
+        let reserved = a.bytes_reserved();
+        assert!(reserved <= limit, "{reserved} > {limit}");
+        assert_eq!(a.alloc_bytes(100, 8), Err(ArenaExhausted)); // no room for another chunk
+        a.reset();
+        assert_eq!(a.bytes_reserved(), reserved);
+        assert!(a.grow.borrow().more.is_empty(), "one chunk left");
+        a.alloc_bytes(reserved, 1).unwrap();
+        assert_eq!(a.bytes_reserved(), reserved);
+    }
+
+    /// splitmix64, so the sequences are the same on every platform and in the C++ test.
+    #[cfg(feature = "alloc")]
+    struct Rng(u64);
+
+    #[cfg(feature = "alloc")]
+    impl Rng {
+        fn below(&mut self, n: u64) -> usize {
+            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            ((z ^ (z >> 31)) % n) as usize
+        }
+    }
+
+    /// Up to 300 allocations, mostly small cells of alignment 1 to 8, and one in 50 an array of up
+    /// to 24000 bytes.
+    #[cfg(feature = "alloc")]
+    fn random_sequence(rng: &mut Rng) -> Vec<(usize, usize)> {
+        let n = 1 + rng.below(300);
+        (0..n)
+            .map(|_| {
+                if rng.below(50) == 0 {
+                    (8 * (1 + rng.below(3000)), 8)
+                } else {
+                    let align = 1 << rng.below(4);
+                    (align * (1 + rng.below(64)), align)
+                }
+            })
+            .collect()
+    }
+
+    // The largest sequence runs first, so all the others come after it.
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn a_long_mixed_run_stops_growing_after_the_largest_sequence() {
+        let count = if cfg!(miri) { 60 } else { 2000 };
+        let mut rng = Rng(7);
+        let seqs: Vec<_> = (0..count).map(|_| random_sequence(&mut rng)).collect();
+        // The bytes each sequence takes in one chunk that starts aligned.
+        let needs = seqs.iter().map(|seq| {
+            seq.iter().fold(0usize, |end, &(bytes, align)| {
+                end.next_multiple_of(align) + bytes
+            })
+        });
+        let largest = needs.enumerate().max_by_key(|&(_, need)| need).unwrap().0;
+        let mut a = Arena::new();
+        run(&a, &seqs[largest]).unwrap();
+        let settled = a.bytes_reserved();
+        for (i, seq) in seqs.iter().enumerate() {
+            a.reset();
+            run(&a, seq).unwrap();
+            assert_eq!(a.bytes_reserved(), settled, "sequence {i}");
+        }
     }
 
     #[test]

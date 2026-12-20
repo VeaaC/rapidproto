@@ -73,7 +73,7 @@ the 368,611-byte input the arena decoder's message points into.
 | `Dataset`, one decode, either compiler | In use | Held |
 |---|---|---|
 | protoc | 1,837,855 bytes | 1,994,752 bytes |
-| RapidProto arena decoder | 970,336 bytes | 1,159,408 bytes |
+| RapidProto arena decoder | 970,336 bytes | 1,159,424 bytes |
 | RapidProto relative to protoc | 0.53 | 0.58 |
 
 Each C++ throughput figure is the median of five runs of its program. For a typical figure the middle three

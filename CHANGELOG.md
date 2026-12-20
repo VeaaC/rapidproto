@@ -112,6 +112,14 @@ line and your schemas, and how `rapidproto_generate()` reads its arguments.
 - With `--unknown-present` and a field named `has_unknown_fields`, the dumper keys the
   unknown-fields marker `has_unknown_fields_`, so the output no longer has the same key twice.
 - `rapidprotoc --list-inputs` no longer aborts when the working directory can't be read.
+- An `Arena` that is reset and reused no longer keeps growing when messages allocate in different
+  orders, which could take it to several times what the largest message needs. `reset()` now
+  replaces two or more heap chunks with one of the same total size, so an arena created without a
+  buffer stops growing once it has held the largest message. A pointer kept across a `reset()` can
+  now point to memory the reset freed.
+- Under a capacity limit, a chunk that would pass the limit now shrinks to what is left under it, if
+  that still holds the allocation, where it used to fail the decode. Before, an arena could stop up
+  to a whole chunk short of its limit.
 
 ## 0.5.1 - 2026-09-13
 

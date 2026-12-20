@@ -3,6 +3,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -10,6 +11,7 @@
 #include <iterator>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "rapidproto/arena_runtime.hpp"
@@ -90,44 +92,282 @@ TEST_CASE("arena: allocate_array, create", "[arena]") {
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
-TEST_CASE("arena: reset rewinds and reuses chunks", "[arena]") {
+TEST_CASE("arena: reset merges the heap chunks and keeps bytes_reserved()", "[arena]") {
     Arena arena;
     for (int i = 0; i < 5000; ++i) {
-        (void)arena.create<std::uint64_t>(std::uint64_t{1});
+        (void)arena.create<std::uint64_t>(std::uint64_t{1});  // several chunks
     }
-    const std::size_t reserved_after_first = arena.bytes_reserved();
+    const std::size_t reserved = arena.bytes_reserved();
     CHECK(arena.bytes_used() > 0);
 
     arena.reset();
     CHECK(arena.bytes_used() == 0);
+    CHECK(arena.bytes_reserved() == reserved);
+    // One allocation of everything the arena holds fits only if the chunks became one.
+    REQUIRE(arena.allocate(reserved, 1) != nullptr);
+    CHECK(arena.bytes_reserved() == reserved);
 
-    for (int i = 0; i < 5000; ++i) {  // same workload reuses the existing chunks
+    arena.reset();
+    for (int i = 0; i < 5000; ++i) {  // the same workload fits in the merged chunk
         REQUIRE(arena.create<std::uint64_t>(std::uint64_t{2}) != nullptr);
     }
-    CHECK(arena.bytes_reserved() == reserved_after_first);  // no new chunks allocated
+    CHECK(arena.bytes_reserved() == reserved);
 }
 
+// After a reset, a seeded arena with one heap chunk inserts a new chunk between the seed and that
+// chunk, which is still reused behind it. The next reset merges the two. The sanitizer build's
+// LeakSanitizer catches a chunk lost on the way.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
-TEST_CASE("arena: grow after reset keeps existing chunks reachable (no leak)", "[arena]") {
-    Arena arena;
-    for (int i = 0; i < 2000; ++i) {
-        (void)arena.create<std::uint64_t>(std::uint64_t{1});  // build up a few small chunks
-    }
+TEST_CASE("arena: a grow after reset inserts the chunk before the held one", "[arena]") {
+    alignas(std::max_align_t) char buffer[4200];
+    Arena arena(buffer, sizeof buffer);
+    const std::size_t seed_bytes = arena.bytes_reserved();
+    REQUIRE(arena.allocate(4000, 1) != nullptr);  // in the seed
+    REQUIRE(arena.allocate(8000, 1) != nullptr);  // one heap chunk: nothing to merge on reset
     arena.reset();
-    // One allocation larger than every existing chunk forces a grow; the new chunk must be spliced
-    // in without orphaning the chunks after it. The sanitizer build's LeakSanitizer catches a leak.
-    constexpr std::size_t kBig = std::size_t{256} * 1024;
-    auto* big = static_cast<char*>(arena.allocate(kBig, 8));
+    REQUIRE(arena.allocate(4000, 1) != nullptr);
+    const std::size_t before = arena.bytes_reserved();
+    auto* const big = static_cast<char*>(arena.allocate(30000, 1));  // fits neither chunk
     REQUIRE(big != nullptr);
-    std::memset(big, 0x5A, kBig);
-    CHECK(big[kBig - 1] == static_cast<char>(0x5A));
-    bool ok = true;  // the preserved chunks remain usable for subsequent allocations
+    std::memset(big, 0x5A, 30000);
+    const std::size_t grown = arena.bytes_reserved();
+    REQUIRE(grown > before);
+    REQUIRE(arena.allocate(grown - before - 30000, 1) != nullptr);  // fill the new chunk
+    REQUIRE(arena.allocate(8000, 1) != nullptr);
+    CHECK(arena.bytes_reserved() == grown);  // reused the chunk behind the inserted one
+    CHECK(big[29999] == static_cast<char>(0x5A));
+
+    arena.reset();
+    REQUIRE(arena.allocate(seed_bytes, 1) != nullptr);
+    REQUIRE(arena.allocate(grown - seed_bytes, 1) != nullptr);  // one block: the chunks merged
+    CHECK(arena.bytes_reserved() == grown);
+}
+
+// The seed stays chunk 0 and is used first after every reset, and the heap chunks behind it merge
+// into one block of their combined size.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
+TEST_CASE("arena: a seeded arena keeps its seed and merges the heap chunks", "[arena]") {
+    alignas(std::max_align_t) char buffer[1024];
+    Arena arena(buffer, sizeof buffer);
+    const std::size_t seed_bytes = arena.bytes_reserved();
+    void* const first = arena.allocate(8, 8);
+    REQUIRE(first == static_cast<void*>(buffer));
     for (int i = 0; i < 2000; ++i) {
-        if (arena.create<std::uint64_t>(std::uint64_t{2}) == nullptr) {
-            ok = false;
+        REQUIRE(arena.create<std::uint64_t>(std::uint64_t{1}) != nullptr);  // several heap chunks
+    }
+    const std::size_t reserved = arena.bytes_reserved();
+    for (int round = 0; round < 3; ++round) {
+        arena.reset();
+        CHECK(arena.bytes_reserved() == reserved);
+        // Fill the seed exactly, then the heap block with one allocation.
+        CHECK(arena.allocate(seed_bytes, 1) == first);
+        REQUIRE(arena.allocate(reserved - seed_bytes, 1) != nullptr);
+        CHECK(arena.bytes_reserved() == reserved);
+    }
+}
+
+namespace {
+
+using Sequence = std::vector<std::pair<std::size_t, std::size_t>>;  // (bytes, align) allocations
+
+// Makes the allocations of `seq` as a decode would; false on the first refused one.
+bool run(Arena& arena, const Sequence& seq) {
+    for (const auto& [bytes, align] : seq) {
+        if (arena.allocate(bytes, align) == nullptr) {
+            return false;
         }
     }
-    CHECK(ok);
+    return true;
+}
+
+// The bytes a new heap arena reserves for `seq`.
+std::size_t fresh_need(const Sequence& seq) {
+    Arena arena;
+    REQUIRE(run(arena, seq));
+    return arena.bytes_reserved();
+}
+
+// The same allocations in two orders: 400 small cells and then a 12000-byte array, and the array
+// first. Without the merge on reset, alternating them grows the arena to 1.7 times the larger one's
+// need.
+std::array<Sequence, 2> reorder_pair() {
+    const Sequence cells(400, {24, 8});
+    const std::pair<std::size_t, std::size_t> array{12000, 4};
+    Sequence cells_first = cells;
+    cells_first.push_back(array);
+    Sequence array_first{array};
+    array_first.insert(array_first.end(), cells.begin(), cells.end());
+    return {cells_first, array_first};
+}
+
+// splitmix64, so the sequences are the same on every platform and in the Rust test.
+class Rng {
+public:
+    explicit Rng(std::uint64_t seed) : m_state(seed) {}
+    std::size_t below(std::uint64_t n) {
+        m_state += 0x9E3779B97F4A7C15U;
+        std::uint64_t z = m_state;
+        z = (z ^ (z >> 30U)) * 0xBF58476D1CE4E5B9U;
+        z = (z ^ (z >> 27U)) * 0x94D049BB133111EBU;
+        return (z ^ (z >> 31U)) % n;
+    }
+
+private:
+    std::uint64_t m_state;
+};
+
+// Up to 300 allocations, mostly small cells of alignment 1 to 8, and one in 50 an array of up to
+// 24000 bytes.
+Sequence random_sequence(Rng& rng) {
+    Sequence seq(1 + rng.below(300));
+    for (auto& [bytes, align] : seq) {
+        if (rng.below(50) == 0) {
+            bytes = 8 * (1 + rng.below(3000));
+            align = 8;
+        } else {
+            align = std::size_t{1} << rng.below(4);
+            bytes = align * (1 + rng.below(64));
+        }
+    }
+    return seq;
+}
+
+}  // namespace
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
+TEST_CASE("arena: a reordered pair stops growing after the larger one", "[arena]") {
+    const std::array<Sequence, 2> pair = reorder_pair();
+    const std::array<std::size_t, 2> needs{fresh_need(pair[0]), fresh_need(pair[1])};
+    const std::size_t larger = needs[1] > needs[0] ? 1 : 0;
+    Arena arena;
+    std::vector<std::size_t> reserved;
+    for (int round = 0; round < 10; ++round) {
+        for (const Sequence& seq : pair) {
+            const std::size_t before = arena.bytes_reserved();
+            arena.reset();
+            CHECK(arena.bytes_reserved() <= before);  // a reset never grows the arena
+            REQUIRE(run(arena, seq));
+            reserved.push_back(arena.bytes_reserved());
+        }
+    }
+    // reserved[larger] is the first run of the larger one; a reset follows it.
+    for (std::size_t i = larger + 1; i < reserved.size(); ++i) {
+        CHECK(reserved[i] == reserved[larger + 1]);
+    }
+    for (const std::size_t r : reserved) {
+        CHECK(r <= std::max(needs[0], needs[1]));
+    }
+}
+
+TEST_CASE("arena: a capacity limit from one run of the larger one holds in a reuse loop",
+          "[arena]") {
+    const std::array<Sequence, 2> pair = reorder_pair();
+    const Sequence& larger = fresh_need(pair[1]) > fresh_need(pair[0]) ? pair[1] : pair[0];
+    Arena arena;
+    REQUIRE(run(arena, larger));
+    arena.set_capacity_limit(arena.bytes_reserved());
+    for (int round = 0; round < 10; ++round) {
+        for (const Sequence& seq : pair) {
+            arena.reset();
+            CHECK(run(arena, seq));
+        }
+    }
+}
+
+// Where kMaxAlign is 16 and usable sizes aren't rounded to it, the chunk sized for the 5000-byte
+// array ends right after the 17-byte cell at an offset the 8-byte cell can't take, and the merged
+// chunk falls 7 bytes short of this sequence.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
+TEST_CASE("arena: a sequence that filled a chunk to its end fits the merged chunk", "[arena]") {
+    const Sequence seq{{5000, 1}, {17, 1}, {8, 8}, {8200, 1}};
+    Arena arena;
+    REQUIRE(run(arena, seq));
+    const std::size_t first = arena.bytes_reserved();
+    for (int round = 0; round < 3; ++round) {
+        arena.reset();
+        REQUIRE(run(arena, seq));
+        CHECK(arena.bytes_reserved() == first);
+    }
+    Arena limited;
+    REQUIRE(run(limited, seq));
+    limited.set_capacity_limit(limited.bytes_reserved());
+    for (int round = 0; round < 3; ++round) {
+        limited.reset();
+        CHECK(run(limited, seq));
+    }
+}
+
+// The smaller sequence leaves one chunk too small for the larger one, and the next growth step
+// would pass the limit, so the arena grows into what is left under it instead.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
+TEST_CASE("arena: a limit from the larger one holds when a smaller one runs first", "[arena]") {
+    const Sequence smaller{{64, 8}, {20000, 8}};
+    const Sequence larger(890, {32, 8});
+    const std::size_t limit = fresh_need(larger);
+    REQUIRE(fresh_need(smaller) < limit);
+    Arena arena;
+    arena.set_capacity_limit(limit);
+    for (int round = 0; round < 3; ++round) {
+        for (const Sequence* seq : {&smaller, &larger}) {
+            arena.reset();
+            CHECK(run(arena, *seq));
+            CHECK(arena.bytes_reserved() <= limit);
+        }
+    }
+}
+
+// A chunk cut down to the limit leaves room for its alignment slack, so it stays under the limit.
+// Its size is still a multiple of kMaxAlign, and the next reset merges it with the first chunk.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
+TEST_CASE("arena: a chunk cut to the limit stays under it and merges", "[arena]") {
+    Arena arena;
+    REQUIRE(arena.allocate(1, 1) != nullptr);
+    const std::size_t first = arena.bytes_reserved();
+    REQUIRE(arena.allocate(first - 1, 1) != nullptr);  // fill the first chunk
+    const std::size_t limit = first + 1007;
+    arena.set_capacity_limit(limit);
+    REQUIRE(arena.allocate(900, 8) != nullptr);  // the next 8 KiB chunk would pass the limit
+    const std::size_t reserved = arena.bytes_reserved();
+    CHECK(reserved <= limit);
+    CHECK(arena.allocate(100, 8) == nullptr);  // no room for another chunk
+    arena.reset();
+    CHECK(arena.bytes_reserved() == reserved);
+    REQUIRE(arena.allocate(reserved, 1) != nullptr);  // one block: the chunks merged
+    CHECK(arena.bytes_reserved() == reserved);
+}
+
+// The largest sequence runs first, so all the others come after it.
+TEST_CASE("arena: a long mixed run stops growing after the largest sequence", "[arena]") {
+    Rng rng(7);
+    std::vector<Sequence> seqs(2000);
+    for (Sequence& seq : seqs) {
+        seq = random_sequence(rng);
+    }
+    // The bytes each sequence takes in one chunk that starts aligned.
+    std::size_t largest = 0;
+    std::size_t largest_need = 0;
+    for (std::size_t i = 0; i < seqs.size(); ++i) {
+        std::size_t end = 0;
+        for (const auto& [bytes, align] : seqs[i]) {
+            end = (end + align - 1) / align * align + bytes;
+        }
+        if (end > largest_need) {
+            largest = i;
+            largest_need = end;
+        }
+    }
+    Arena arena;
+    REQUIRE(run(arena, seqs[largest]));
+    const std::size_t settled = arena.bytes_reserved();
+    std::size_t grew = 0;
+    for (const Sequence& seq : seqs) {
+        arena.reset();
+        REQUIRE(run(arena, seq));
+        if (arena.bytes_reserved() != settled) {
+            ++grew;
+        }
+    }
+    CHECK(grew == 0);
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
@@ -147,9 +387,9 @@ TEST_CASE("arena: size overflow on untrusted counts/sizes is rejected, not wrapp
 }
 
 TEST_CASE("arena: a capacity limit fails allocation (the OOM path)", "[arena]") {
-    // A capacity limit below the first chunk fails every grow, so each allocator returns null.
+    // A capacity limit too small for any chunk fails every grow, so each allocator returns null.
     Arena arena;
-    arena.set_capacity_limit(64);
+    arena.set_capacity_limit(8);
     CHECK(arena.allocate(128, 8) == nullptr);
     CHECK(arena.create<int>(42) == nullptr);
     CHECK(arena.allocate_array<int>(100) == nullptr);

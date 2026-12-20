@@ -129,6 +129,31 @@ fn a_refused_later_chunk_is_an_error() {
     assert!(a.alloc_bytes(20000, 1).is_ok());
 }
 
+// `reset` frees two heap chunks before it allocates the block that replaces them. When the host
+// refuses that block, the arena is left with its seed, or empty, and grows again.
+#[test]
+fn a_refused_merge_on_reset_leaves_a_working_arena() {
+    let mut a = Arena::new();
+    a.alloc_bytes(4000, 1).unwrap();
+    a.alloc_bytes(8000, 1).unwrap(); // a second heap chunk
+    with_host(Mode::Fail, || a.reset());
+    assert_eq!(a.bytes_reserved(), 0);
+    assert!(a.alloc_bytes(8000, 1).is_ok());
+
+    let mut buf = [0u8; 256];
+    let seed = buf.as_ptr_range();
+    let mut a = Arena::with_buffer(&mut buf);
+    let seed_bytes = a.bytes_reserved();
+    a.alloc_bytes(4000, 1).unwrap();
+    a.alloc_bytes(8000, 1).unwrap();
+    with_host(Mode::Fail, || a.reset());
+    assert_eq!(a.bytes_reserved(), seed_bytes);
+    let p = a.alloc_bytes(64, 8).unwrap();
+    assert!(seed.contains(&p.as_ptr().cast_const()));
+    assert!(a.alloc_bytes(8000, 1).is_ok());
+    assert!(a.bytes_reserved() > seed_bytes);
+}
+
 #[test]
 fn a_seeded_arena_allocates_nothing_until_it_grows() {
     let mut buf = [0u8; 256];

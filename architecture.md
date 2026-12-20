@@ -149,9 +149,9 @@ them.
   around it, giving megabyte symbols and gigabytes of `.debug_str`. The comments in
   [src/parser.cpp](src/parser.cpp) and [src/lexer.cpp](src/lexer.cpp) give the details.
   `MessageElement` is a wrapper struct for the same reason.
-- Everything in an arena is trivially destructible, so `reset()` only rewinds a pointer. Each
-  generated header `static_assert`s it for every top-level message, and `Arena::create` rejects
-  other types at compile time. `ArenaString` qualifies because it borrows from the input
+- Everything in an arena is trivially destructible, so `reset()` runs no destructors. Each generated
+  header `static_assert`s it for every top-level message, and `Arena::create` rejects other types at
+  compile time. `ArenaString` qualifies because it borrows from the input
   ([arena_runtime.hpp](include/rapidproto/arena_runtime.hpp)).
 - An active [decode profile](docs/profiles.md#several-profiles-in-one-program) wraps every arena
   class in `inline namespace rp_modes_<id>`, with an id that
