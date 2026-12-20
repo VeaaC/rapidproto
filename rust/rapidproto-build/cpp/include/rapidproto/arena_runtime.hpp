@@ -41,10 +41,10 @@ inline constexpr int kMaxDecodeDepth = 100;
 // ── Arena ────────────────────────────────────────────────────────────────────────────────────────
 // The memory decoded messages live in. It hands out aligned, uninitialized memory from a list of
 // chunks, each twice the size of the one before up to kMaxChunk, or the size of a larger request.
-// reset() rewinds and keeps every chunk for reuse; destroying the Arena frees them. Not
-// thread-safe. An allocation returns nullptr when the heap is out of memory, when it would pass the
-// capacity limit, or when its size can't be represented, and a decode reports that as
-// ArenaDecodeError::OutOfMemory.
+// reset() keeps the memory for reuse, merging the heap chunks into one, and destroying the Arena
+// frees it. Not thread-safe. An allocation returns nullptr when the heap is out of memory, when it
+// would pass the capacity limit, or when its size can't be represented, and a decode reports that
+// as ArenaDecodeError::OutOfMemory.
 class Arena {
 public:
     Arena() noexcept = default;
@@ -124,9 +124,18 @@ public:
         // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     }
 
-    // Rewinds to the first chunk and keeps every chunk for the decodes that follow. Every message
-    // decoded into the arena becomes invalid.
+    // Rewinds to the first chunk and keeps the memory for the decodes that follow. Every message
+    // decoded into the arena becomes invalid. If the arena holds two or more heap chunks, reset()
+    // frees them and allocates one chunk of their combined size in their place, behind the seed
+    // buffer if there is one; bytes_reserved() doesn't change. If the heap can't provide that
+    // chunk, the arena is left with its seed buffer, or nothing, and grows again when a decode
+    // needs more.
     void reset() noexcept {
+        // Two heap chunks put at least one in m_more. So does the seed buffer with one heap chunk,
+        // which coalesce() leaves alone.
+        if (!m_more.empty()) {
+            coalesce();
+        }
         m_used = 0;
         m_cursor = 0;
         if (m_live) {
@@ -143,12 +152,14 @@ public:
     // The memory the arena holds, a seed buffer included.
     [[nodiscard]] std::size_t bytes_reserved() const noexcept { return m_reserved; }
 
-    // Limits the memory the arena may hold, as bytes_reserved() counts it. Growing past the limit
-    // fails like running out of memory, so the decode fails with ArenaDecodeError::OutOfMemory.
-    // There is no limit by default; set one before decoding untrusted input. A limit no larger than
-    // a seed buffer keeps the arena off the heap. A packed varint field reserves one element per
-    // byte of its payload while it decodes and trims the array afterwards, so with 64-bit elements
-    // it briefly needs 8 bytes of arena per byte of the field.
+    // Limits the memory the arena may hold, as bytes_reserved() counts it. A chunk that would pass
+    // the limit shrinks to what is left under it; when that is too small for the allocation, the
+    // allocation fails like running out of memory, and the decode fails with
+    // ArenaDecodeError::OutOfMemory. There is no limit by default; set one before decoding
+    // untrusted input. A limit no larger than a seed buffer keeps the arena off the heap. A packed
+    // varint field reserves one element per byte of its payload while it decodes and trims the
+    // array afterwards, so with 64-bit elements it briefly needs 8 bytes of arena per byte of the
+    // field.
     void set_capacity_limit(std::size_t max_reserved_bytes) noexcept { m_cap = max_reserved_bytes; }
 
 private:
@@ -230,26 +241,30 @@ private:
     }
 
     bool grow(std::size_t min_usable) noexcept {
-        const std::size_t cap = m_next_chunk < min_usable ? min_usable : m_next_chunk;
-        // +kMaxAlign so align_up of the block base can never run past the end; PTRDIFF_MAX guards
-        // against new[] throwing bad_array_new_length (which the nothrow form does not suppress).
-        if (cap > static_cast<std::size_t>(PTRDIFF_MAX) - kMaxAlign) {
+        // PTRDIFF_MAX guards against new[] throwing bad_array_new_length (which the nothrow form
+        // does not suppress) and leaves room to round up and add the alignment slack below.
+        if (min_usable > static_cast<std::size_t>(PTRDIFF_MAX) - 2 * kMaxAlign) {
             return false;  // too large to represent: fail as if out of memory
         }
-        const std::size_t raw = cap + kMaxAlign;
-        if (m_reserved >= m_cap || raw > m_cap - m_reserved) {
-            return false;  // past the capacity limit: fail as if out of memory
+        // Usable sizes are multiples of kMaxAlign, so each old chunk would start kMaxAlign-aligned
+        // at its place in the chunk coalesce() makes. Then what fit in the old chunks fits in the
+        // new one, for alignments up to kMaxAlign.
+        const std::size_t need = round_up(min_usable);
+        std::size_t cap = m_next_chunk < need ? need : m_next_chunk;
+        const std::size_t room = m_reserved < m_cap ? m_cap - m_reserved : 0;
+        // +kMaxAlign so align_up of the block base can never run past the end.
+        if (cap + kMaxAlign > room) {
+            // Past the capacity limit: take what is left under it, if that still holds the request.
+            cap = room < kMaxAlign ? 0 : round_down(room - kMaxAlign);
+            if (cap < need) {
+                return false;  // fail as if out of memory
+            }
         }
-        std::unique_ptr<char[]> storage(
-            new (std::nothrow) char[raw]);  // nothrow: null when out of memory
-        if (!storage) {
+        const std::size_t raw = cap + kMaxAlign;
+        Chunk c = heap_chunk(raw, raw);
+        if (!c.storage) {
             return false;
         }
-        char* const base = storage.get();
-        Chunk c;
-        c.data = align_up(base, kMaxAlign);
-        c.limit = base + raw;
-        c.storage = std::move(storage);
         m_reserved += static_cast<std::size_t>(c.limit - c.data);
         if (!m_live) {
             m_head = std::move(c);
@@ -267,6 +282,66 @@ private:
             m_next_chunk = std::min(m_next_chunk, kMaxChunk);
         }
         return true;
+    }
+
+    static std::size_t round_up(std::size_t n) noexcept {
+        return (n + kMaxAlign - 1) & ~(kMaxAlign - 1);
+    }
+    static std::size_t round_down(std::size_t n) noexcept { return n & ~(kMaxAlign - 1); }
+
+    // A chunk over a new heap block of `raw` bytes, or a chunk with null storage when the heap is
+    // out of memory. `data` is aligned up, and the usable size is the rest of the block rounded
+    // down to a multiple of kMaxAlign, or `max_usable` if that is smaller. `raw` must exceed
+    // kMaxAlign and be at most PTRDIFF_MAX (see grow).
+    static Chunk heap_chunk(std::size_t raw, std::size_t max_usable) noexcept {
+        std::unique_ptr<char[]> storage(
+            new (std::nothrow) char[raw]);  // nothrow: null when out of memory
+        Chunk c;
+        if (storage) {
+            char* const base = storage.get();
+            c.data = align_up(base, kMaxAlign);
+            const std::size_t usable = round_down(static_cast<std::size_t>(base + raw - c.data));
+            c.limit = c.data + std::min(usable, max_usable);
+            c.storage = std::move(storage);
+        }
+        return c;
+    }
+
+    // reset()'s merge of two or more heap chunks. It frees them first, so the arena never holds
+    // them and the new chunk at once. The new chunk's usable size is their sum, so bytes_reserved()
+    // stays the same and the capacity limit isn't checked. Not inlined, to keep reset() small.
+    RP_NOINLINE void coalesce() noexcept {
+        const bool seeded = m_live && !m_head.storage;
+        const std::size_t first_heap = seeded ? 1 : 0;
+        const std::size_t count = chunk_count();
+        if (count < first_heap + 2) {
+            return;  // the seed buffer and one heap chunk: nothing to merge
+        }
+        std::size_t usable = 0;
+        for (std::size_t i = first_heap; i < count; ++i) {
+            const Chunk& c = chunk(i);
+            usable += static_cast<std::size_t>(c.limit - c.data);
+        }
+        if (usable > static_cast<std::size_t>(PTRDIFF_MAX) - kMaxAlign) {
+            return;  // too large for one block: keep the chunks
+        }
+        m_more.clear();  // frees them but keeps the capacity, so push_back below doesn't allocate
+        if (!seeded) {
+            m_head = Chunk{};
+            m_live = false;
+        }
+        m_reserved -= usable;
+        Chunk c = heap_chunk(usable + kMaxAlign, usable);
+        if (!c.storage) {
+            return;  // out of memory: the arena goes on with its seed buffer, or empty
+        }
+        m_reserved += static_cast<std::size_t>(c.limit - c.data);
+        if (seeded) {
+            m_more.push_back(std::move(c));
+        } else {
+            m_head = std::move(c);
+            m_live = true;
+        }
     }
 
     char* m_cur = nullptr;

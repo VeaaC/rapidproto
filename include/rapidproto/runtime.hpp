@@ -39,7 +39,8 @@
 // one copy of the packed-varint kernel per protobuf scalar type and per enum serves every packed
 // field of that type; with GCC, flatten would otherwise copy the kernel into each. The decoders of
 // messages the arena generator's flatten budget marks carry it too, which bounds how much of a
-// large schema ends up in one decode function. Override it like RP_FLATTEN.
+// large schema ends up in one decode function. Arena::coalesce carries it to keep reset() small.
+// Override it like RP_FLATTEN.
 #ifndef RP_NOINLINE
 #if defined(__GNUC__) || defined(__clang__)
 #define RP_NOINLINE __attribute__((noinline))

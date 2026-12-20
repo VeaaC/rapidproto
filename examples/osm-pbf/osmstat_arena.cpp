@@ -141,9 +141,10 @@ int main(int argc, char** argv) {
     Stats stats;
     std::vector<std::uint64_t> key_counts;
     std::string inflated;  // reused across blocks
-    // One arena for the whole run, seeded so typical blocks never malloc; reset() rewinds it
-    // per block and KEEPS any chunk a large block forced, so steady-state decoding allocates
-    // nothing. Everything decoded from a blob -- tree and borrowed views -- dies at its reset.
+    // One arena for the whole run, seeded so typical blocks never malloc. reset() rewinds it per
+    // block and keeps the heap memory large blocks forced, merged into one chunk, so a block
+    // allocates only when what it spills past the seed doesn't fit in that chunk. Everything
+    // decoded from a blob, the message and its borrowed views alike, dies at its reset.
     std::vector<char> scratch(8u * 1024 * 1024);
     rapidproto::Arena arena(scratch.data(), scratch.size());
     double t_inflate = 0, t_decode = 0, t_walk = 0;

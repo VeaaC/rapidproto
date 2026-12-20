@@ -202,19 +202,22 @@ void serve(const std::vector<std::string>& requests) {
 }
 ```
 
-An `Arena` takes memory from the heap a chunk at a time. Allocating inside a chunk only bumps a
-pointer, and no chunk goes back to the heap before the arena is destroyed. `decode` allocates from
-the arena and nowhere else. Since an arena can't be copied or moved, create it where you read the
-messages, or use [`decode_owned`](#owned-messages) when that's awkward. Each thread needs its own
-arena, though threads can share a decoded message for reading.
+An `Arena` takes memory from the heap a chunk at a time, and allocating inside a chunk only bumps a
+pointer. `decode` allocates from the arena and nowhere else. Since an arena can't be copied or
+moved, create it where you read the messages, or use [`decode_owned`](#owned-messages) when that's
+awkward. Each thread needs its own arena, though threads can share a decoded message for reading.
 
-`reset()` lets the arena reuse its chunks from the start without freeing any. After the arena has
-grown big enough for your largest message, the loop above stops allocating. A reset invalidates
-message pointers and every `ArrayView`, `StringArrayView` or `MapView` taken from them. Copying a
-message beforehand only goes so far. Messages copy like plain structs, but a copy shares the
-original's sub-messages, repeated fields and maps, which all live in the arena. String views you
-took out earlier point into the input and stay valid as long as it does. Reading through a stale
-pointer still shows the old data until a later decode lands on the same memory.
+`reset()` lets the arena reuse its memory from the start. If it took more than one chunk from the
+heap, the reset frees them and allocates a single chunk of the same total size, so
+`bytes_reserved()` doesn't change. Once the arena in the loop above has held your largest message,
+it stops growing.
+
+A reset invalidates message pointers and every `ArrayView`, `StringArrayView` or `MapView` taken
+from them. Copying a message beforehand only goes so far. Messages copy like plain structs, but a
+copy shares the original's sub-messages, repeated fields and maps, which all live in the arena.
+String views you took out earlier point into the input and stay valid as long as it does. A stale
+pointer may still show the old data until a later decode lands on the same memory, or it may point
+into a chunk the reset gave back to the heap.
 
 The input can dangle too. A temporary `std::string` passed to `decode` compiles without a warning
 and is destroyed at the end of the statement, leaving every string in the message pointing into
@@ -241,9 +244,9 @@ holds, the buffer included.
 ## Limiting memory
 
 An arena has no limit until you set one. With untrusted input, call `set_capacity_limit` before the
-first decode, as `serve` does. The limit is compared with `bytes_reserved()`. When a decode would
-need more, it stops with `OutOfMemory`. If the limit doesn't exceed the size of the arena's buffer,
-the arena never touches the heap.
+first decode, as `serve` does. The limit is compared with `bytes_reserved()`. The arena grows no
+further than the limit, and a decode that needs more stops with `OutOfMemory`. If the limit doesn't
+exceed the size of the arena's buffer, the arena never touches the heap.
 
 Messages can take much more memory than their input. In one test, 100,000 empty sub-messages, 2
 bytes each on the wire, took 3.3 MB of arena. That's about 33 bytes apiece, 16 times the input.
@@ -252,9 +255,10 @@ decode, because the arena reserves an element for each byte and trims the array 
 64-bit elements that's 8 bytes of arena per byte of the field. `double`, `fixed32` and the other
 fixed-width types need no such slack.
 
-To pick a limit, decode the largest message you accept and set the limit above what
-`bytes_reserved()` reports. A known bug in reuse can currently grow the arena to several times that
-over many decodes, so measure `bytes_reserved()` after a few thousand real messages instead.
+To pick a limit, decode the largest message you accept in a new arena, read `bytes_reserved()`, and
+leave headroom above it. A limit equal to that figure isn't always enough. When smaller messages
+come first, a repeated field whose array doesn't fit at the end of a chunk leaves that end unused
+until the next reset.
 
 ## Owned messages
 

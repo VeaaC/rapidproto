@@ -67,11 +67,12 @@
 //! it grows. Decode untrusted input with `decode` into an arena you create and limit with
 //! [`Arena::set_capacity_limit`]. You can't limit the arena that `decode_owned` makes for itself.
 //!
-//! The limit counts the bytes the arena holds, not the input's. To pick one, decode the inputs you
-//! accept that need the most arena, read the arena's [`bytes_reserved`](Arena::bytes_reserved), and
-//! allow a few times the most you see. Those are the inputs with many small sub-messages or
-//! repeated values; long strings cost little, since they borrow from the input. Past the limit, the
-//! decode fails with [`ErrorKind::ArenaExhausted`].
+//! The limit counts the bytes the arena holds, not the input's. Inputs with many small sub-messages
+//! or repeated values need the most arena; long strings cost little, since they borrow from the
+//! input. To pick a limit, decode the input you accept that needs the most arena into a new arena
+//! and read its [`bytes_reserved`](Arena::bytes_reserved). Set the limit with room to spare above
+//! that figure. When smaller inputs come first, an array that doesn't fit at the end of a block
+//! leaves that end unused. Past the limit, the decode fails with [`ErrorKind::ArenaExhausted`].
 //!
 //! The streaming decoder allocates nothing, though your handlers may. It decodes a sub-message only
 //! when a handler calls `decode` on it, so a handler that follows a recursive schema has to
