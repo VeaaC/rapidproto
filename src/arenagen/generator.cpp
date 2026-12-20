@@ -1224,7 +1224,8 @@ void emit_repeated_element(const Emit& emit, const FieldNode& field) {
 // varints (at least one byte each, so span.size()), and the fill then runs without per-element
 // capacity checks. A varint array is trimmed to its length afterwards with Arena::shrink_last,
 // which does nothing if anything was allocated after the array, and rp_cap is reset so a later
-// occurrence of the field grows the array again.
+// occurrence of the field grows the array again. Counting the varints first would size the array
+// exactly, but that second pass over the span measured slower on long arrays of multibyte varints.
 void emit_packed_fill(const Emit& emit, const FieldNode& field) {
     Printer& p = emit.printer;
     const std::string id = emit.names.local.at(&field);

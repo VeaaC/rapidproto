@@ -540,6 +540,8 @@ impl<'a, T> DecodeVec<'a, T> {
         if span.is_empty() {
             return Ok(());
         }
+        // Counting the varints first would size the array exactly, but that second pass over the
+        // span measured slower on long arrays of multibyte varints.
         self.reserve(span.len())
             .map_err(|_| DecodeError::new(ErrorKind::ArenaExhausted, 0))?;
         let tail = self.spare_capacity_ptr();

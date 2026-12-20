@@ -157,9 +157,9 @@ public:
     // allocation fails like running out of memory, and the decode fails with
     // ArenaDecodeError::OutOfMemory. There is no limit by default; set one before decoding
     // untrusted input. A limit no larger than a seed buffer keeps the arena off the heap. A packed
-    // varint field reserves one element per byte of its payload while it decodes and trims the
-    // array afterwards, so with 64-bit elements it briefly needs 8 bytes of arena per byte of the
-    // field.
+    // varint field reserves one element per byte of the field and trims the array afterwards. With
+    // 64-bit elements that's 8 bytes of arena per byte, and the trim leaves bytes_reserved() where
+    // the reservation put it.
     void set_capacity_limit(std::size_t max_reserved_bytes) noexcept { m_cap = max_reserved_bytes; }
 
 private:
