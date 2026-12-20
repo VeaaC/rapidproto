@@ -382,8 +382,7 @@ impl<'buf> Arena<'buf> {
     /// The arena keeps the memory it holds for the next decode. If it holds two or more blocks from
     /// the heap, `reset` frees them and allocates one block of their combined size in their place,
     /// so [`bytes_reserved`](Arena::bytes_reserved) doesn't change. Repeating a decode allocates
-    /// nothing, and an arena from [`new`](Arena::new) stops growing once it has held your largest
-    /// message.
+    /// nothing, and an arena from `Arena::new` stops growing once it has held your largest message.
     ///
     /// If the host allocator refuses the block, the arena keeps only the buffer given to
     /// [`with_buffer`](Arena::with_buffer), if there was one, and grows again when a decode needs
