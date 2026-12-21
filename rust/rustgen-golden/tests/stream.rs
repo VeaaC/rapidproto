@@ -106,10 +106,10 @@ fn packed_repeated_fires_once_per_element() {
 }
 
 #[test]
-fn a_malformed_packed_element_errors_at_its_own_offset() {
-    // nums (field 6), packed after another field so the payload starts mid-body: 1 and 300 arrive,
-    // then a varint the payload cuts off is Truncated at its own offset, not the payload's or the
-    // field's. After implicit_i (1) the run meets its field-order probe; after a (10), a loop arm.
+fn a_malformed_packed_element_ends_the_decode() {
+    // nums (field 6), packed after another field: 1 and 300 arrive, then a varint the payload cuts
+    // off is Truncated. After implicit_i (1) the run meets its field-order probe; after a (10), a
+    // loop arm.
     for prefix in [[0x08, 0x2a], [0x50, 0x01]] {
         let mut input = prefix.to_vec();
         put_len(&mut input, 6, &[0x01, 0xac, 0x02, 0x80]);
@@ -119,13 +119,10 @@ fn a_malformed_packed_element_errors_at_its_own_offset() {
             .decode(msg_stream! { nums => |v| nums.push(v) })
             .unwrap_err();
         assert_eq!(nums, vec![1, 300]);
-        assert_eq!(
-            (err.kind(), err.offset()),
-            (ErrorKind::Truncated, input.len() - 1)
-        );
+        assert_eq!(err.kind(), ErrorKind::Truncated);
     }
 
-    // An over-long element (ten continuation bytes) errors at its first byte as well.
+    // An over-long element (ten continuation bytes) overflows.
     let mut payload = vec![0x05];
     payload.extend([0x80; 10]);
     let mut input = Vec::new();
@@ -134,10 +131,7 @@ fn a_malformed_packed_element_errors_at_its_own_offset() {
         .unwrap()
         .decode(msg_stream! { nums => |_| {} })
         .unwrap_err();
-    assert_eq!(
-        (err.kind(), err.offset()),
-        (ErrorKind::VarintOverflow, input.len() - 10)
-    );
+    assert_eq!(err.kind(), ErrorKind::VarintOverflow);
 }
 
 #[test]
@@ -1189,10 +1183,10 @@ fn a_failed_read_never_fires_and_a_handler_error_ends_the_decode() {
     let err = Msg::new(&[0x08, 0x0a])
         .unwrap()
         .decode(msg_stream! {
-            implicit_i => |_v| Err::<(), _>(DecodeError::new(ErrorKind::InvalidTag, 1234)),
+            implicit_i => |_v| Err::<(), _>(DecodeError::new(ErrorKind::InvalidTag)),
         })
         .unwrap_err();
-    assert_eq!((err.kind(), err.offset()), (ErrorKind::InvalidTag, 1234));
+    assert_eq!(err, DecodeError::new(ErrorKind::InvalidTag));
 }
 
 #[test]
@@ -1426,18 +1420,18 @@ fn the_field_order_probes_and_the_loop_deliver_the_same_events() {
     assert_eq!(nums, [5]);
     assert_eq!(flow, Flow::Stop);
 
-    // A malformed field nobody selected errors at its value either way: through its probe's
-    // constant-key skip, and through the loop's catch-all once a oneof member came first.
+    // A malformed field nobody selected fails either way: through its probe's constant-key skip,
+    // and through the loop's catch-all once a oneof member came first.
     let err = Msg::new(&[0x08, 0x80])
         .unwrap()
         .decode(msg_stream! {})
         .unwrap_err();
-    assert_eq!((err.kind(), err.offset()), (ErrorKind::Truncated, 1));
+    assert_eq!(err.kind(), ErrorKind::Truncated);
     let err = Msg::new(&[0x50, 0x01, 0x08, 0x80])
         .unwrap()
         .decode(msg_stream! {})
         .unwrap_err();
-    assert_eq!((err.kind(), err.offset()), (ErrorKind::Truncated, 3));
+    assert_eq!(err.kind(), ErrorKind::Truncated);
 }
 
 #[test]
@@ -1560,7 +1554,7 @@ fn the_protoc_container_fixture_decodes_message_and_enum_valued_maps() {
 }
 
 #[test]
-fn a_truncated_value_errors_at_its_start_relative_to_its_message() {
+fn a_value_cut_short_is_truncated() {
     use rustgen_golden::wire_all::stream::wire::*;
     // A one-byte tag, then a value cut short: a fixed32, a double, a string. Selected or skipped.
     let cut_short: [&[u8]; 3] = [
@@ -1578,21 +1572,16 @@ fn a_truncated_value_errors_at_its_start_relative_to_its_message() {
             .decode(all_wire_stream! {})
             .unwrap_err();
         for err in [selected, skipped] {
-            assert_eq!(
-                (err.kind(), err.offset()),
-                (ErrorKind::Truncated, 1),
-                "{input:02x?}"
-            );
+            assert_eq!(err.kind(), ErrorKind::Truncated, "{input:02x?}");
         }
     }
-    // In a sub-message that starts at byte 4, the offset still counts from the sub-message.
+    // The same in a sub-message.
     let err = AllWire::new(&[0x08, 0x00, 0x32, 0x04, 0x1d, 1, 2, 3])
         .unwrap()
         .decode(all_wire_stream! { nested => |n| n.decode(all_wire_stream! { fx => |_| () }) })
         .unwrap_err();
-    assert_eq!((err.kind(), err.offset()), (ErrorKind::Truncated, 1));
-    // A group with no end tag fails at the start of its body, just past its start tag. Selected or
-    // skipped.
+    assert_eq!(err.kind(), ErrorKind::Truncated);
+    // A group with no end tag, selected or skipped.
     let group: &[u8] = &[0x08, 0x00, 0x43, 0x48, 0x01];
     let selected = AllWire::new(group)
         .unwrap()
@@ -1603,7 +1592,7 @@ fn a_truncated_value_errors_at_its_start_relative_to_its_message() {
         .decode(all_wire_stream! {})
         .unwrap_err();
     for err in [selected, skipped] {
-        assert_eq!((err.kind(), err.offset()), (ErrorKind::Truncated, 3));
+        assert_eq!(err.kind(), ErrorKind::Truncated);
     }
 }
 

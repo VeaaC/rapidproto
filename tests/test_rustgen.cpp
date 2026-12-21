@@ -889,7 +889,7 @@ TEST_CASE("rustgen decode: a message with map / oneof / required gets a real dec
     CHECK(has(out, "by_name: ::rapidproto::MapView<"));  // real struct storage
     CHECK(has(out, "pick: ::core::option::Option<"));
     // proto2 required: a MissingRequired check keyed to the field, emitted after the loop.
-    CHECK(has(out, "::rapidproto::ErrorKind::MissingRequired, 0).with_field(1)"));
+    CHECK(has(out, "::rapidproto::ErrorKind::MissingRequired).with_field(1)"));
     // map: accumulate entries into a DecodeVec, finalize to a MapView.
     CHECK(has(out, "let mut rp_map_2 = ::rapidproto::DecodeVec::new(rp_arena);"));
     CHECK(has(out, "::rapidproto::MapView::new(rp_map_2.into_slice())"));
@@ -924,7 +924,7 @@ TEST_CASE("rustgen decode: a required small fixed-size message inlines with no p
     // then validated.
     CHECK(has(out, "::rapidproto::decode_value(|rp_out|"));
     CHECK(has(out, "if rp_req_1 {"));
-    CHECK(has(out, "::rapidproto::ErrorKind::MissingRequired, 0).with_field(1)"));
+    CHECK(has(out, "::rapidproto::ErrorKind::MissingRequired).with_field(1)"));
 }
 
 TEST_CASE(

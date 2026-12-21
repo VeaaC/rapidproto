@@ -66,7 +66,7 @@ bool bits_equal_double(double a, double b) noexcept {
 // Buffer-oriented drivers over the `wire::` free readers
 //
 // Each reads from the front of the buffer and returns success, the decoded value and the
-// WireError. A leaf reader fails at the entry cursor, so its fail offset is always 0 here.
+// WireError.
 
 struct VarintRead {
     bool ok;
@@ -149,44 +149,37 @@ TagOrEnd decode_tag_or_end(const Bytes& bytes) {
 }
 
 // Skips a field's value whose tag is already consumed: the buffer holds the value bytes. Reports
-// success, the bytes consumed and, on failure, the WireError and the fail offset from the buffer
-// start.
+// success, the bytes consumed and, on failure, the WireError.
 struct SkipResult {
     bool ok;
     std::size_t consumed;
     WireError err;
-    std::size_t fail_off;
 };
 SkipResult skip_value(const Bytes& bytes, WireType wire_type, std::uint32_t field_number) {
     const std::uint8_t* const begin = bytes.data();
     const std::uint8_t* const end = begin + bytes.size();
     WireError err = WireError::None;
-    std::size_t fail_off = 0;
     const std::uint8_t* const np =
-        wire::skip_value(begin, end, begin, Tag{field_number, wire_type}, 0, &err, &fail_off);
-    return {np != nullptr, np != nullptr ? static_cast<std::size_t>(np - begin) : 0, err, fail_off};
+        wire::skip_value(begin, end, Tag{field_number, wire_type}, 0, &err);
+    return {np != nullptr, np != nullptr ? static_cast<std::size_t>(np - begin) : 0, err};
 }
 
 // Reads a group body whose SGROUP tag is already consumed: the buffer holds the body and then the
 // matching EGROUP tag. Reports the body, the bytes consumed through the EGROUP and, on failure,
-// the WireError and the fail offset from the buffer start.
+// the WireError.
 struct GroupRead {
     bool ok;
     ByteView body;  // borrows `bytes`
     std::size_t consumed;
     WireError err;
-    std::size_t fail_off;
 };
 GroupRead decode_group(const Bytes& bytes, std::uint32_t field_number) {
     const std::uint8_t* const begin = bytes.data();
     const std::uint8_t* const end = begin + bytes.size();
     WireError err = WireError::None;
-    std::size_t fail_off = 0;
     ByteView body;
-    const std::uint8_t* const np =
-        wire::read_group(begin, end, begin, field_number, &body, &err, &fail_off);
-    return {np != nullptr, body, np != nullptr ? static_cast<std::size_t>(np - begin) : 0, err,
-            fail_off};
+    const std::uint8_t* const np = wire::read_group(begin, end, field_number, &body, &err);
+    return {np != nullptr, body, np != nullptr ? static_cast<std::size_t>(np - begin) : 0, err};
 }
 
 // One field of a walked buffer. The payload type follows the wire type: Varint and I64 ->
@@ -202,10 +195,8 @@ struct Field {
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat per-wire-type dispatch
 std::optional<std::vector<Field>> walk(ByteView input, WireError* out_error = nullptr) {
     const std::uint8_t* p = wire::byte_ptr(input);
-    const std::uint8_t* const begin = p;
     const std::uint8_t* const end = p + input.size();
     std::vector<Field> fields;
-    std::size_t fail_off = 0;
     while (true) {
         Tag tag{};
         WireError err = WireError::None;
@@ -259,7 +250,7 @@ std::optional<std::vector<Field>> walk(ByteView input, WireError* out_error = nu
             }
             case WireType::SGroup: {
                 ByteView body;
-                p = wire::read_group(p, end, begin, tag.field_number, &body, &err, &fail_off);
+                p = wire::read_group(p, end, tag.field_number, &body, &err);
                 if (p == nullptr) {
                     break;
                 }
@@ -337,8 +328,7 @@ TEST_CASE("wire: to_string gives each WireError its own text", "[wire]") {
 TEST_CASE("wire: to_string of a DecodeStatus", "[wire]") {
     CHECK(to_string(DecodeStatus::success()) == "no error");
     CHECK(to_string(DecodeStatus::abort()) == "aborted by a handler");
-    CHECK(to_string(DecodeStatus{WireError::ReservedWireType, false, 12}) ==
-          "reserved wire type at offset 12");
+    CHECK(to_string(DecodeStatus{WireError::ReservedWireType, false}) == "reserved wire type");
 }
 
 TEST_CASE("wire: read_tag_or_end distinguishes end / tag / error", "[wire]") {
@@ -542,7 +532,6 @@ TEST_CASE("wire: skip_value error branches", "[wire]") {
         const SkipResult r = skip_value(value, WireType::Varint, 1);
         CHECK_FALSE(r.ok);
         CHECK(r.err == WireError::TruncatedVarint);
-        CHECK(r.fail_off == 0);
     }
     SECTION("truncated I32 value") {
         const Bytes value = {0x01, 0x02};  // only 2 of the 4 value bytes
@@ -651,14 +640,12 @@ TEST_CASE("wire: structural-walk group error branches", "[wire]") {
     }
 }
 
-TEST_CASE("wire: fail offset points at the deep failure position", "[wire]") {
-    // A group whose inner field is a truncated varint: the reader reports the offset of the
-    // failing inner byte, counted from `begin` (the body start here), not where the group starts.
-    const Bytes body = {0x10, 0x80};  // field2 varint (tag at 0), value byte 0x80 truncated at 1
+TEST_CASE("wire: a failure deep inside a group fails the skip", "[wire]") {
+    // A group whose inner field is a truncated varint: the skip reports the inner field's error.
+    const Bytes body = {0x10, 0x80};  // field2 varint, value byte 0x80 truncated
     const SkipResult r = skip_value(body, WireType::SGroup, 1);
     CHECK_FALSE(r.ok);
     CHECK(r.err == WireError::TruncatedVarint);
-    CHECK(r.fail_off == 1);  // the truncated value byte, not offset 0
 }
 
 // Protoc fixtures

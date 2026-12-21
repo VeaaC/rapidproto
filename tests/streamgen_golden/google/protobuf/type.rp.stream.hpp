@@ -133,7 +133,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, name{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -141,7 +141,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_2; }
@@ -156,7 +156,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, fields, fields::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, fields{}, ::rp::stream::google::protobuf::Field{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -164,7 +164,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_2; }  // another element of the same field
@@ -180,7 +180,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, oneofs, oneofs::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, oneofs{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -188,7 +188,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(3, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_3; }  // another element of the same field
@@ -204,7 +204,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, options, options::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, options{}, ::rp::stream::google::protobuf::Option{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -212,7 +212,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(4, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_4; }  // another element of the same field
@@ -228,7 +228,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, source_context, source_context::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, source_context{}, ::rp::stream::google::protobuf::SourceContext{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -236,7 +236,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(6, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_6; }
@@ -250,7 +250,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, syntax, syntax::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, syntax{}, static_cast<::rp::common::google::protobuf::Syntax>(::rapidproto::varint_to_int32(rp_raw))); !rp_status.ok()) {
           return rp_status;
@@ -258,7 +258,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         std::uint64_t rp_skip = 0;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_skip, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       continue;
@@ -267,7 +267,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
     ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
     const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
     if (rp_state == ::rapidproto::wire::TagState::End) { return ::rapidproto::DecodeStatus::success(); }
-    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_tp;
     switch (rp_tag.field_number) {
       case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Len) { goto rp_do_1; } break; }
@@ -279,9 +279,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
       default:
         if constexpr ((false || ... || ::rapidproto::specifically_handles_unknown<rp_Callbacks>)) {
           const std::size_t rp_value_start = static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span));
-          std::size_t rp_ufo = 0;
-          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_ufo);
-          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_ufo}; }
+          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
           rp_c = rp_usp;
           if (const auto rp_status = ::rapidproto::invoke_unknown(rp_dispatch, ::rapidproto::UnknownField{rp_tag.field_number, rp_tag.wire_type, rp_span.substr(rp_value_start, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span)) - rp_value_start)}); !rp_status.ok()) {
             return rp_status;
@@ -290,9 +289,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus Type::decode(rp_Callbacks&&... rp_callback
         }
         break;
     }
-    std::size_t rp_fo = 0;
-    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_fo);
-    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_fo}; }
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_sp;
   }
 }
@@ -329,7 +327,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, kind, kind::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, kind{}, static_cast<::rp::common::google::protobuf::Field::Kind>(::rapidproto::varint_to_int32(rp_raw))); !rp_status.ok()) {
           return rp_status;
@@ -337,7 +335,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         std::uint64_t rp_skip = 0;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_skip, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_2; }
@@ -352,7 +350,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, cardinality, cardinality::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, cardinality{}, static_cast<::rp::common::google::protobuf::Field::Cardinality>(::rapidproto::varint_to_int32(rp_raw))); !rp_status.ok()) {
           return rp_status;
@@ -360,7 +358,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         std::uint64_t rp_skip = 0;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_skip, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(3, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_3; }
@@ -375,7 +373,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, number, number::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, number{}, ::rapidproto::varint_to_int32(rp_raw)); !rp_status.ok()) {
           return rp_status;
@@ -383,7 +381,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         std::uint64_t rp_skip = 0;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_skip, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(4, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_4; }
@@ -398,7 +396,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, name{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -406,7 +404,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(6, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_6; }
@@ -421,7 +419,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, type_url, type_url::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, type_url{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -429,7 +427,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(7, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_7; }
@@ -444,7 +442,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, oneof_index, oneof_index::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, oneof_index{}, ::rapidproto::varint_to_int32(rp_raw)); !rp_status.ok()) {
           return rp_status;
@@ -452,7 +450,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         std::uint64_t rp_skip = 0;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_skip, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(8, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_8; }
@@ -467,7 +465,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, packed, packed::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, packed{}, ::rapidproto::varint_to_bool(rp_raw)); !rp_status.ok()) {
           return rp_status;
@@ -475,7 +473,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         std::uint64_t rp_skip = 0;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_skip, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(9, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_9; }
@@ -490,7 +488,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, options, options::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, options{}, ::rp::stream::google::protobuf::Option{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -498,7 +496,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(9, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_9; }  // another element of the same field
@@ -514,7 +512,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, json_name, json_name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, json_name{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -522,7 +520,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(11, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_11; }
@@ -536,7 +534,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, default_value, default_value::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, default_value{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -544,7 +542,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       continue;
@@ -553,7 +551,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
     ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
     const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
     if (rp_state == ::rapidproto::wire::TagState::End) { return ::rapidproto::DecodeStatus::success(); }
-    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_tp;
     switch (rp_tag.field_number) {
       case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_1; } break; }
@@ -569,9 +567,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
       default:
         if constexpr ((false || ... || ::rapidproto::specifically_handles_unknown<rp_Callbacks>)) {
           const std::size_t rp_value_start = static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span));
-          std::size_t rp_ufo = 0;
-          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_ufo);
-          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_ufo}; }
+          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
           rp_c = rp_usp;
           if (const auto rp_status = ::rapidproto::invoke_unknown(rp_dispatch, ::rapidproto::UnknownField{rp_tag.field_number, rp_tag.wire_type, rp_span.substr(rp_value_start, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span)) - rp_value_start)}); !rp_status.ok()) {
             return rp_status;
@@ -580,9 +577,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus Field::decode(rp_Callbacks&&... rp_callbac
         }
         break;
     }
-    std::size_t rp_fo = 0;
-    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_fo);
-    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_fo}; }
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_sp;
   }
 }
@@ -614,7 +610,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, name{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -622,7 +618,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_2; }
@@ -637,7 +633,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, enumvalue, enumvalue::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, enumvalue{}, ::rp::stream::google::protobuf::EnumValue{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -645,7 +641,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_2; }  // another element of the same field
@@ -661,7 +657,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, options, options::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, options{}, ::rp::stream::google::protobuf::Option{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -669,7 +665,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(3, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_3; }  // another element of the same field
@@ -685,7 +681,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, source_context, source_context::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, source_context{}, ::rp::stream::google::protobuf::SourceContext{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -693,7 +689,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(5, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_5; }
@@ -707,7 +703,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, syntax, syntax::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, syntax{}, static_cast<::rp::common::google::protobuf::Syntax>(::rapidproto::varint_to_int32(rp_raw))); !rp_status.ok()) {
           return rp_status;
@@ -715,7 +711,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       } else {  // no handler for this field, so skip its value
         std::uint64_t rp_skip = 0;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_skip, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       continue;
@@ -724,7 +720,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
     ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
     const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
     if (rp_state == ::rapidproto::wire::TagState::End) { return ::rapidproto::DecodeStatus::success(); }
-    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_tp;
     switch (rp_tag.field_number) {
       case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Len) { goto rp_do_1; } break; }
@@ -735,9 +731,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
       default:
         if constexpr ((false || ... || ::rapidproto::specifically_handles_unknown<rp_Callbacks>)) {
           const std::size_t rp_value_start = static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span));
-          std::size_t rp_ufo = 0;
-          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_ufo);
-          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_ufo}; }
+          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
           rp_c = rp_usp;
           if (const auto rp_status = ::rapidproto::invoke_unknown(rp_dispatch, ::rapidproto::UnknownField{rp_tag.field_number, rp_tag.wire_type, rp_span.substr(rp_value_start, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span)) - rp_value_start)}); !rp_status.ok()) {
             return rp_status;
@@ -746,9 +741,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus Enum::decode(rp_Callbacks&&... rp_callback
         }
         break;
     }
-    std::size_t rp_fo = 0;
-    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_fo);
-    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_fo}; }
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_sp;
   }
 }
@@ -778,7 +772,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, name{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -786,7 +780,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_2; }
@@ -801,7 +795,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, number, number::Value>)) {
         std::uint64_t rp_raw = 0;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, number{}, ::rapidproto::varint_to_int32(rp_raw)); !rp_status.ok()) {
           return rp_status;
@@ -809,7 +803,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       } else {  // no handler for this field, so skip its value
         std::uint64_t rp_skip = 0;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_skip, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(3, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_3; }
@@ -823,7 +817,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, options, options::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, options{}, ::rp::stream::google::protobuf::Option{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -831,7 +825,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(3, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_3; }  // another element of the same field
@@ -841,7 +835,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
     ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
     const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
     if (rp_state == ::rapidproto::wire::TagState::End) { return ::rapidproto::DecodeStatus::success(); }
-    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_tp;
     switch (rp_tag.field_number) {
       case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Len) { goto rp_do_1; } break; }
@@ -850,9 +844,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
       default:
         if constexpr ((false || ... || ::rapidproto::specifically_handles_unknown<rp_Callbacks>)) {
           const std::size_t rp_value_start = static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span));
-          std::size_t rp_ufo = 0;
-          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_ufo);
-          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_ufo}; }
+          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
           rp_c = rp_usp;
           if (const auto rp_status = ::rapidproto::invoke_unknown(rp_dispatch, ::rapidproto::UnknownField{rp_tag.field_number, rp_tag.wire_type, rp_span.substr(rp_value_start, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span)) - rp_value_start)}); !rp_status.ok()) {
             return rp_status;
@@ -861,9 +854,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus EnumValue::decode(rp_Callbacks&&... rp_cal
         }
         break;
     }
-    std::size_t rp_fo = 0;
-    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_fo);
-    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_fo}; }
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_sp;
   }
 }
@@ -892,7 +884,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, name, name::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, name{}, rp_val); !rp_status.ok()) {
           return rp_status;
@@ -900,7 +892,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Len)) { ++rp_c; goto rp_do_2; }
@@ -914,7 +906,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
       if constexpr ((false || ... || ::rapidproto::handles_one<rp_Callbacks, value, value::Value>)) {
         ::rapidproto::ByteView rp_val;
         const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_val, &rp_we);
-        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_np;
         if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, value{}, ::rp::stream::google::protobuf::Any{rp_val}); !rp_status.ok()) {
           return rp_status;
@@ -922,7 +914,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
       } else {  // no handler for this field, so skip its value
         ::rapidproto::ByteView rp_skipview;
         const std::uint8_t* const rp_sp = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_skipview, &rp_we);
-        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+        if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
         rp_c = rp_sp;
       }
       continue;
@@ -931,7 +923,7 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
     ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
     const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
     if (rp_state == ::rapidproto::wire::TagState::End) { return ::rapidproto::DecodeStatus::success(); }
-    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_tp;
     switch (rp_tag.field_number) {
       case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Len) { goto rp_do_1; } break; }
@@ -939,9 +931,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
       default:
         if constexpr ((false || ... || ::rapidproto::specifically_handles_unknown<rp_Callbacks>)) {
           const std::size_t rp_value_start = static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span));
-          std::size_t rp_ufo = 0;
-          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_ufo);
-          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_ufo}; }
+          const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+          if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
           rp_c = rp_usp;
           if (const auto rp_status = ::rapidproto::invoke_unknown(rp_dispatch, ::rapidproto::UnknownField{rp_tag.field_number, rp_tag.wire_type, rp_span.substr(rp_value_start, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span)) - rp_value_start)}); !rp_status.ok()) {
             return rp_status;
@@ -950,9 +941,8 @@ RP_FLATTEN ::rapidproto::DecodeStatus Option::decode(rp_Callbacks&&... rp_callba
         }
         break;
     }
-    std::size_t rp_fo = 0;
-    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_fo);
-    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_fo}; }
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+    if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }
     rp_c = rp_sp;
   }
 }

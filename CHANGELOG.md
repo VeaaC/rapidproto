@@ -16,8 +16,14 @@ in any release, a patch release too.
 
 ### Breaking
 
-None of these needs a change to your C++ code. They change how `rapidprotoc` reads its command
-line and your schemas, and how `rapidproto_generate()` reads its arguments.
+- `ArenaDecodeError` and `DecodeStatus` no longer have an `offset` member, and
+  `wire::skip_value`, `wire::scan_group_end`, `wire::read_group` and `wire::decode_packed_varints`
+  no longer take the `begin` and `fail_off` arguments that computed it. Remove any read of
+  `offset`, build a failed `DecodeStatus` as `{wire, false}`, and drop those two arguments from
+  calls to the wire readers.
+
+The other breaking changes need no change to your C++ code. They change how `rapidprotoc` reads
+its command line and your schemas, and how `rapidproto_generate()` reads its arguments.
 
 - `rapidprotoc` refuses an empty flag value such as `--out-dir=`, `--depfile=` or `-I ''` with a
   usage error (exit code 2). If a script passes a variable that may be empty, as in
@@ -39,7 +45,7 @@ line and your schemas, and how `rapidproto_generate()` reads its arguments.
 ### Added
 
 - `rapidproto::to_string` turns a `WireError`, a `DecodeStatus` or an `ArenaDecodeError` into a
-  short description such as `truncated varint at offset 12` or `missing required field 3`. The
+  short description such as `truncated varint` or `missing required field 3`. The
   [arena](docs/arena.md#errors) and
   [streaming](docs/streaming.md#errors-and-stopping-early) decoder pages describe it.
 

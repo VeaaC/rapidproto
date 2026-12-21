@@ -143,10 +143,8 @@ inline ByteView byte_view(const std::uint8_t* data, std::size_t size) noexcept {
 
 // The wire readers, which both decoders call for every field. Each is an inline, allocation-free
 // function that takes the cursor and the end of the input and returns the cursor past what it read.
-// On malformed input it returns nullptr and writes the WireError to `*err`; the failure is at the
-// cursor the caller passed in. read_tag_or_end reports through `*state` instead. The group readers
-// can fail deep inside nested groups, so they also take `begin` and write the fail offset from it
-// to `*fail_off`. Passing the cursor by value keeps it in a register between reads.
+// On malformed input it returns nullptr and writes the WireError to `*err`. read_tag_or_end reports
+// through `*state` instead. Passing the cursor by value keeps it in a register between reads.
 //
 // The readers check everything listed in WireError and know nothing of the schema. Turning a value
 // into a protobuf type (zigzag, a float's bits) is up to the caller, with the conversions below.
@@ -472,12 +470,10 @@ inline const std::uint8_t* fixed_fill_wide(const std::uint8_t* q, const std::uin
 }
 
 // Decodes the packed-varint span [p, end) and hands each element to `sink`. Returns the element
-// count, or SIZE_MAX on a malformed varint, with `*err` set and its offset from `begin` in
-// `*fail_off`. The arena decoder passes the start of the span as `begin`.
+// count, or SIZE_MAX on a malformed varint, with `*err` set.
 template <class Sink>
 RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const std::uint8_t* end,
-                                                    const std::uint8_t* begin, WireError* err,
-                                                    std::size_t* fail_off, Sink sink) noexcept {
+                                                    WireError* err, Sink sink) noexcept {
     std::size_t n = 0;
     const std::uint8_t* q = p;
     // A span under kPackedKernelMinSpan goes straight to the byte loop below, without the kernel
@@ -580,7 +576,6 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
                             const std::uint8_t* const np =
                                 read_varint_packed(q + start, end, &raw, err);
                             if (np == nullptr) {
-                                *fail_off = static_cast<std::size_t>((q + start) - begin);
                                 return SIZE_MAX;
                             }
                             sink.put(n, raw);
@@ -596,7 +591,6 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
                     std::uint64_t raw = 0;
                     const std::uint8_t* const np = read_varint_packed(q, end, &raw, err);
                     if (np == nullptr) {
-                        *fail_off = static_cast<std::size_t>(q - begin);
                         return SIZE_MAX;
                     }
                     q = np;
@@ -617,7 +611,6 @@ RP_FLATTEN inline std::size_t decode_packed_varints(const std::uint8_t* p, const
         std::uint64_t raw = 0;
         const std::uint8_t* const np = read_varint(q, end, &raw, err);
         if (np == nullptr) {
-            *fail_off = static_cast<std::size_t>(q - begin);
             return SIZE_MAX;
         }
         q = np;
@@ -784,94 +777,67 @@ inline const std::uint8_t* read_length_delimited(const std::uint8_t* p, const st
     return np + n;
 }
 
-// The group readers: skip_value, scan_group_end and read_group. A failure can come from deep inside
-// nested groups, so on any failure they write `*err` and the fail offset, counted from `begin`, to
-// `*fail_off`. Generated decoders pass the start of the current message's body as `begin`. These
-// are off the hot path, so the extra parameters cost the common reads nothing.
+// The group readers: skip_value, scan_group_end and read_group.
 
 // Finds the end of a group for `field_number` whose start-group tag is already read, and returns
 // the cursor past its end-group tag. If `egroup_tag` isn't null, it gets the position of that tag.
 // `depth` is the group's nesting level; above kMaxGroupDepth it fails with GroupTooDeep.
 inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint8_t* end,
-                                          const std::uint8_t* begin, std::uint32_t field_number,
-                                          int depth, WireError* err, std::size_t* fail_off,
+                                          std::uint32_t field_number, int depth, WireError* err,
                                           const std::uint8_t** egroup_tag = nullptr) noexcept;
 
 // Skips the value after `tag`, which is already read; a group value is at depth + 1. An end-group
 // tag here has no group to close and fails with UnexpectedEndGroup.
-inline const std::uint8_t* skip_value(const std::uint8_t* p, const std::uint8_t* end,
-                                      const std::uint8_t* begin, Tag tag, int depth, WireError* err,
-                                      std::size_t* fail_off) noexcept {
+inline const std::uint8_t* skip_value(const std::uint8_t* p, const std::uint8_t* end, Tag tag,
+                                      int depth, WireError* err) noexcept {
     switch (tag.wire_type) {
         case WireType::Varint: {
             std::uint64_t discard = 0;
-            const std::uint8_t* const np = read_varint(p, end, &discard, err);
-            if (np == nullptr) {
-                *fail_off = static_cast<std::size_t>(p - begin);
-            }
-            return np;
+            return read_varint(p, end, &discard, err);
         }
         case WireType::I64: {
             std::uint64_t discard = 0;
-            const std::uint8_t* const np = read_fixed64(p, end, &discard, err);
-            if (np == nullptr) {
-                *fail_off = static_cast<std::size_t>(p - begin);
-            }
-            return np;
+            return read_fixed64(p, end, &discard, err);
         }
         case WireType::I32: {
             std::uint32_t discard = 0;
-            const std::uint8_t* const np = read_fixed32(p, end, &discard, err);
-            if (np == nullptr) {
-                *fail_off = static_cast<std::size_t>(p - begin);
-            }
-            return np;
+            return read_fixed32(p, end, &discard, err);
         }
         case WireType::Len: {
             ByteView discard;
-            const std::uint8_t* const np = read_length_delimited(p, end, &discard, err);
-            if (np == nullptr) {
-                *fail_off = static_cast<std::size_t>(p - begin);
-            }
-            return np;
+            return read_length_delimited(p, end, &discard, err);
         }
         case WireType::SGroup:
-            return scan_group_end(p, end, begin, tag.field_number, depth + 1, err, fail_off);
+            return scan_group_end(p, end, tag.field_number, depth + 1, err);
         case WireType::EGroup:
             *err = WireError::UnexpectedEndGroup;
-            *fail_off = static_cast<std::size_t>(p - begin);
             return nullptr;
     }
     return nullptr;  // unreachable: wire_type came from a validated tag
 }
 
 inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint8_t* end,
-                                          const std::uint8_t* begin, std::uint32_t field_number,
-                                          int depth, WireError* err, std::size_t* fail_off,
+                                          std::uint32_t field_number, int depth, WireError* err,
                                           const std::uint8_t** egroup_tag) noexcept {
     if (depth > kMaxGroupDepth) {
         *err = WireError::GroupTooDeep;
-        *fail_off = static_cast<std::size_t>(p - begin);
         return nullptr;
     }
     while (true) {
         const std::uint8_t* const tag_start = p;
         if (p >= end) {
             *err = WireError::UnterminatedGroup;
-            *fail_off = static_cast<std::size_t>(tag_start - begin);
             return nullptr;
         }
         Tag tag{};
         const std::uint8_t* const np = read_tag(p, end, &tag, err);
         if (np == nullptr) {
-            *fail_off = static_cast<std::size_t>(tag_start - begin);  // read_tag fails at its start
             return nullptr;
         }
         p = np;
         if (tag.wire_type == WireType::EGroup) {
             if (tag.field_number != field_number) {
                 *err = WireError::EndGroupMismatch;
-                *fail_off = static_cast<std::size_t>(tag_start - begin);
                 return nullptr;
             }
             if (egroup_tag != nullptr) {
@@ -879,9 +845,9 @@ inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint
             }
             return p;  // the cursor just past the matching end-group tag
         }
-        const std::uint8_t* const sp = skip_value(p, end, begin, tag, depth, err, fail_off);
+        const std::uint8_t* const sp = skip_value(p, end, tag, depth, err);
         if (sp == nullptr) {
-            return nullptr;  // skip_value already set *fail_off
+            return nullptr;
         }
         p = sp;
     }
@@ -890,12 +856,10 @@ inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint
 // Reads a group whose start-group tag is already read: returns its body, up to the matching
 // end-group tag, in `*body` and the cursor past that tag. The group is at depth 1.
 inline const std::uint8_t* read_group(const std::uint8_t* p, const std::uint8_t* end,
-                                      const std::uint8_t* begin, std::uint32_t field_number,
-                                      ByteView* body, WireError* err,
-                                      std::size_t* fail_off) noexcept {
+                                      std::uint32_t field_number, ByteView* body,
+                                      WireError* err) noexcept {
     const std::uint8_t* egroup_tag = nullptr;
-    const std::uint8_t* const np =
-        scan_group_end(p, end, begin, field_number, 1, err, fail_off, &egroup_tag);
+    const std::uint8_t* const np = scan_group_end(p, end, field_number, 1, err, &egroup_tag);
     if (np == nullptr) {
         return nullptr;
     }
@@ -989,33 +953,27 @@ struct conv_enum {
 // invoke_handler.
 
 // The result of a streaming decode, and what a handler may return instead of void. A
-// default-constructed status is success. Malformed input sets `wire` and `offset`; a handler that
-// wants to stop returns a status whose ok() is false, usually abort(), and decode passes it on
-// unchanged. No allocation.
+// default-constructed status is success. Malformed input sets `wire`; a handler that wants to stop
+// returns a status whose ok() is false, usually abort(), and decode passes it on unchanged. No
+// allocation.
 //
-// Generated decoders build a wire failure as {wire, false, offset}, so keep the member order.
+// Generated decoders build a wire failure as {wire, false}, so keep the member order.
 struct [[nodiscard]] DecodeStatus {
     WireError wire = WireError::None;  // what was malformed, or None
     bool aborted = false;              // set by abort(): a handler stopped the decode
-    // Where `wire` went wrong, counted from the start of the message, sub-message, packed field or
-    // map entry it is in.
-    std::size_t offset = 0;
 
     [[nodiscard]] constexpr bool ok() const noexcept { return wire == WireError::None && !aborted; }
     explicit constexpr operator bool() const noexcept { return ok(); }
 
     static constexpr DecodeStatus success() noexcept { return {}; }
-    static constexpr DecodeStatus abort() noexcept { return {WireError::None, true, 0}; }
+    static constexpr DecodeStatus abort() noexcept { return {WireError::None, true}; }
 };
 
-// The status as a short lowercase phrase: "truncated varint at offset 12", "aborted by a handler",
-// or "no error".
+// The status as a short lowercase phrase: "truncated varint", "aborted by a handler", or
+// "no error".
 [[nodiscard]] inline std::string to_string(const DecodeStatus& status) {
     if (status.wire != WireError::None) {
-        std::string text = to_string(status.wire);
-        text += " at offset ";
-        text += std::to_string(status.offset);
-        return text;
+        return to_string(status.wire);
     }
     return status.aborted ? "aborted by a handler" : "no error";
 }

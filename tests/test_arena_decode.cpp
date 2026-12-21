@@ -845,37 +845,35 @@ TEST_CASE("arena-decode: group framing -- terminator recognition and errors", "[
         CHECK(err2.wire == WireError::UnterminatedGroup);
     }
 
-    // A stray EGROUP outside any group, reported at the post-tag cursor.
+    // A stray EGROUP outside any group.
     {
         std::string w;
-        put_tag(w, 5, 0);  // after = 1 (one byte tag + one byte value)
+        put_tag(w, 5, 0);
         put_varint(w, 1);
-        put_tag(w, 2, 4);  // EGROUP(2) with no open group; tag at offset 2, cursor after it: 3
+        put_tag(w, 2, 4);  // EGROUP(2) with no open group
         ArenaDecodeError err{};
         CHECK(p2::OneofGroup::decode(ByteView(w), arena, &err) == nullptr);
         CHECK(err.code == ArenaDecodeError::Code::Wire);
         CHECK(err.wire == WireError::UnexpectedEndGroup);
-        CHECK(err.offset == 3);
     }
 
-    // A wire error inside a group body caught by the extent scan reports its offset from the start
-    // of the message that holds the group, here a sub-message: 3, not the buffer offset 7.
+    // A wire error inside a group body in a sub-message, caught by the extent scan.
     {
         std::string sub;
         put_tag(sub, 1, 0);  // zz = 1
         put_varint(sub, 2);
-        put_tag(sub, 8, 3);              // SGROUP(8) at offset 2
+        put_tag(sub, 8, 3);              // SGROUP(8)
         sub += static_cast<char>(0x98);  // a truncated tag varint (continuation bit, then end)
         std::string w;
         put_tag(w, 1, 0);  // zz = 1
         put_varint(w, 2);
-        put_tag(w, 6, 2);  // nested, its body at buffer offset 4
+        put_tag(w, 6, 2);  // nested
         put_varint(w, sub.size());
         w += sub;
         ArenaDecodeError err{};
         CHECK(::rp::arena::wire::AllWire::decode(ByteView(w), arena, &err) == nullptr);
         CHECK(err.code == ArenaDecodeError::Code::Wire);
-        CHECK(err.offset == 3);
+        CHECK(err.wire == WireError::TruncatedVarint);
     }
 }
 
@@ -981,11 +979,11 @@ TEST_CASE("arena-decode: malformed input fails with a wire error", "[arena-decod
     CHECK(m == nullptr);
     CHECK(err.code == ArenaDecodeError::Code::Wire);
     CHECK(err.wire == WireError::TruncatedVarint);
-    CHECK(to_string(err) == "truncated varint at offset 1");
+    CHECK(to_string(err) == "truncated varint");
 }
 
-TEST_CASE("arena-decode: to_string gives an offset for a wire error only", "[arena-decode]") {
-    // A reused error keeps the offset of an earlier wire failure; other codes must not print it.
+TEST_CASE("arena-decode: to_string names the wire error for a wire error only", "[arena-decode]") {
+    // A reused error keeps the wire error of an earlier failure; other codes must not print it.
     using Code = ArenaDecodeError::Code;
     struct Case {
         Code code;
@@ -994,7 +992,7 @@ TEST_CASE("arena-decode: to_string gives an offset for a wire error only", "[are
     };
     const Case cases[] = {
         {Code::None, 0, "no error"},
-        {Code::Wire, 0, "truncated varint at offset 7"},
+        {Code::Wire, 0, "truncated varint"},
         {Code::OutOfMemory, 0, "arena exhausted"},
         {Code::RecursionTooDeep, 0, "depth limit exceeded"},
         {Code::MissingRequired, 3, "missing required field 3"},
@@ -1003,7 +1001,7 @@ TEST_CASE("arena-decode: to_string gives an offset for a wire error only", "[are
         {Code::InputTooLarge, 0, "input of 4 GiB or more"},
     };
     for (const Case& c : cases) {
-        CHECK(to_string(ArenaDecodeError{c.code, WireError::TruncatedVarint, 7, c.field_number}) ==
+        CHECK(to_string(ArenaDecodeError{c.code, WireError::TruncatedVarint, c.field_number}) ==
               c.text);
     }
 }

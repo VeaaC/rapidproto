@@ -316,7 +316,6 @@ struct ArenaDecodeError {
     };
     Code code = Code::None;
     WireError wire = WireError::None;
-    std::size_t offset = 0;
     std::uint32_t field_number = 0;
     [[nodiscard]] constexpr bool ok() const noexcept { return code == Code::None; }
 };
@@ -332,11 +331,9 @@ struct ArenaDecodeError {
 | `InputTooLarge` | `input.size()` over `UINT32_MAX` |
 | `StringTooLong` | reserved, never reported |
 
-For `Wire`, `wire` names the wire-format problem. `offset` is measured from where the innermost
-message, packed field or map entry begins, and `err` doesn't say which one that was.
-`MissingRequired` and `RepeatedSingularMessage` name the field in `field_number`.
-`rapidproto::to_string(err)` turns all of this into one line of text, such as
-`missing required field 3`.
+For `Wire`, `wire` names the wire-format problem. `MissingRequired` and `RepeatedSingularMessage`
+name the field in `field_number`. `rapidproto::to_string(err)` turns all of this into one line of
+text, such as `missing required field 3`.
 
 Nothing touches `err` when a decode succeeds. If you reuse one, it can still hold an earlier failure
 after a later decode succeeds. Test the returned pointer rather than `ok()`, and read `err` only

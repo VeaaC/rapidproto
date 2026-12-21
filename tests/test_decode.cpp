@@ -6,7 +6,6 @@
 
 #include <catch_amalgamated.hpp>
 
-#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -52,7 +51,6 @@ struct Demo {
         auto dispatch = combine(std::forward<Cbs>(cbs)...);
         // Value-threads the cursor through the `wire::` free readers, as generated code does.
         const std::uint8_t* p = wire::byte_ptr(m_bytes);
-        const std::uint8_t* const begin = p;
         const std::uint8_t* const end = p + m_bytes.size();
         WireError we = WireError::None;
         while (true) {
@@ -63,7 +61,7 @@ struct Demo {
                 return DecodeStatus::success();
             }
             if (state == wire::TagState::Error) {
-                return DecodeStatus{we, false, static_cast<std::size_t>(p - begin)};
+                return DecodeStatus{we, false};
             }
             switch (tag.field_number) {
                 case id::kNumber:
@@ -71,14 +69,14 @@ struct Demo {
                         std::uint64_t raw = 0;
                         const std::uint8_t* const np = wire::read_varint(p, end, &raw, &we);
                         if (np == nullptr) {
-                            return DecodeStatus{we, false, static_cast<std::size_t>(p - begin)};
+                            return DecodeStatus{we, false};
                         }
                         p = np;
                         if (const auto s = invoke_field(dispatch, id{}, varint_to_int32(raw));
                             !s.ok()) {
                             return s;
                         }
-                    } else if (const auto s = skip(p, end, begin, tag, we); !s.ok()) {
+                    } else if (const auto s = skip(p, end, tag, we); !s.ok()) {
                         return s;
                     }
                     break;
@@ -88,13 +86,13 @@ struct Demo {
                         const std::uint8_t* const np =
                             wire::read_length_delimited(p, end, &payload, &we);
                         if (np == nullptr) {
-                            return DecodeStatus{we, false, static_cast<std::size_t>(p - begin)};
+                            return DecodeStatus{we, false};
                         }
                         p = np;
                         if (const auto s = invoke_field(dispatch, name{}, payload); !s.ok()) {
                             return s;
                         }
-                    } else if (const auto s = skip(p, end, begin, tag, we); !s.ok()) {
+                    } else if (const auto s = skip(p, end, tag, we); !s.ok()) {
                         return s;
                     }
                     break;
@@ -103,19 +101,19 @@ struct Demo {
                         std::uint64_t raw = 0;
                         const std::uint8_t* const np = wire::read_varint(p, end, &raw, &we);
                         if (np == nullptr) {
-                            return DecodeStatus{we, false, static_cast<std::size_t>(p - begin)};
+                            return DecodeStatus{we, false};
                         }
                         p = np;
                         if (const auto s = invoke_field(dispatch, nums{}, varint_to_int32(raw));
                             !s.ok()) {
                             return s;
                         }
-                    } else if (const auto s = skip(p, end, begin, tag, we); !s.ok()) {
+                    } else if (const auto s = skip(p, end, tag, we); !s.ok()) {
                         return s;
                     }
                     break;
                 default:
-                    if (const auto s = skip(p, end, begin, tag, we); !s.ok()) {
+                    if (const auto s = skip(p, end, tag, we); !s.ok()) {
                         return s;
                     }
                     break;
@@ -127,12 +125,11 @@ private:
     ByteView m_bytes;
 
     // Skips a field's value and advances `p`; returns a failed DecodeStatus on a wire error.
-    static DecodeStatus skip(const std::uint8_t*& p, const std::uint8_t* end,
-                             const std::uint8_t* begin, Tag tag, WireError& we) {
-        std::size_t fail_off = 0;
-        const std::uint8_t* const np = wire::skip_value(p, end, begin, tag, 0, &we, &fail_off);
+    static DecodeStatus skip(const std::uint8_t*& p, const std::uint8_t* end, Tag tag,
+                             WireError& we) {
+        const std::uint8_t* const np = wire::skip_value(p, end, tag, 0, &we);
         if (np == nullptr) {
-            return DecodeStatus{we, false, fail_off};
+            return DecodeStatus{we, false};
         }
         p = np;
         return DecodeStatus::success();
@@ -221,7 +218,7 @@ TEST_CASE("decode: a wire error propagates as a DecodeStatus", "[decode]") {
     CHECK_FALSE(status.ok());
     CHECK_FALSE(status.aborted);
     CHECK(status.wire == WireError::TruncatedVarint);
-    CHECK(to_string(status) == "truncated varint at offset 1");
+    CHECK(to_string(status) == "truncated varint");
 }
 
 TEST_CASE("decode: a wire error mid-stream stops after earlier fields are delivered", "[decode]") {
@@ -233,7 +230,7 @@ TEST_CASE("decode: a wire error mid-stream stops after earlier fields are delive
     CHECK(id == 42);  // delivered before the error was hit
     CHECK_FALSE(status.ok());
     CHECK(status.wire == WireError::LengthExceedsBuffer);
-    CHECK(to_string(status) == "truncated length-delimited value at offset 3");
+    CHECK(to_string(status) == "truncated length-delimited value");
 }
 
 TEST_CASE("decode: read with no callbacks traverses and validates, delivering nothing",

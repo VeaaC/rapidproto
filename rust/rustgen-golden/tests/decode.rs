@@ -503,25 +503,19 @@ fn unknown_and_wrong_wire_fields_are_skipped() {
 }
 
 #[test]
-fn truncated_value_errors_at_a_body_relative_offset() {
+fn truncated_value_is_an_error() {
     // field 2 (explicit_i) tag (1 byte) then a lone continuation byte: the varint is truncated.
     let buf = [0x10u8, 0x80];
     let arena = Arena::new();
     let err = Msg::decode(&buf, &arena).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Truncated);
-    assert_eq!(
-        err.offset(),
-        1,
-        "offset is where the value began, relative to the body"
-    );
 }
 
 #[test]
-fn a_truncated_value_errors_at_its_start_relative_to_its_message() {
+fn a_value_cut_short_is_truncated() {
     let error = |input: &[u8]| {
         let arena = Arena::new();
-        let err = AllWire::decode(input, &arena).unwrap_err();
-        (err.kind(), err.offset())
+        AllWire::decode(input, &arena).unwrap_err().kind()
     };
     // A one-byte tag, then a value cut short: a fixed32, a double, a string.
     let cut_short: [&[u8]; 3] = [
@@ -530,18 +524,14 @@ fn a_truncated_value_errors_at_its_start_relative_to_its_message() {
         &[0x22, 5, b'a'],
     ];
     for input in cut_short {
-        assert_eq!(error(input), (ErrorKind::Truncated, 1), "{input:02x?}");
+        assert_eq!(error(input), ErrorKind::Truncated, "{input:02x?}");
     }
-    // In a sub-message that starts at byte 4, the offset still counts from the sub-message.
+    // The same in a sub-message, and a group with no end tag.
     assert_eq!(
         error(&[0x08, 0x00, 0x32, 0x04, 0x1d, 1, 2, 3]),
-        (ErrorKind::Truncated, 1)
+        ErrorKind::Truncated
     );
-    // A group with no end tag fails at the start of its body, just past its start tag.
-    assert_eq!(
-        error(&[0x08, 0x00, 0x43, 0x48, 0x01]),
-        (ErrorKind::Truncated, 3)
-    );
+    assert_eq!(error(&[0x08, 0x00, 0x43, 0x48, 0x01]), ErrorKind::Truncated);
 }
 
 #[test]
@@ -716,17 +706,13 @@ fn field_modes_drop_raw_unknown() {
 fn malformed_tag_is_an_error() {
     let arena = Arena::new();
     // A malformed one-byte tag (0x00, field number 0) is InvalidTag. The decode loop's hub takes a
-    // one-byte tag without validating it, and the catch-all's `skip_field` rejects the bad field
-    // only after the hub has advanced past the tag, so the offset is 1, not the tag start.
+    // one-byte tag without validating it, and the catch-all's `skip_field` rejects the bad field.
     let err = Msg::decode(&[0x00u8], &arena).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidTag);
-    assert_eq!(err.offset(), 1);
-    // A malformed multi-byte tag goes through `read_tag`, which validates before advancing, so the
-    // offset is the tag start (0). Field 2047 with reserved wire type 7: (2047 << 3 | 7) = 0x3fff,
-    // the two-byte varint 0xff 0x7f.
+    // A malformed multi-byte tag goes through `read_tag`. Field 2047 with reserved wire type 7:
+    // (2047 << 3 | 7) = 0x3fff, the two-byte varint 0xff 0x7f.
     let err = Msg::decode(&[0xffu8, 0x7f], &arena).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidTag);
-    assert_eq!(err.offset(), 0);
 }
 
 #[test]
@@ -1260,17 +1246,16 @@ fn dropped_fields_in_field_order_are_skipped() {
     assert_eq!(h.req_blob().as_deref(), Some(&rb[..]));
 
     // A truncated debug after keep (its probe) fails like one after an undeclared field of the same
-    // size (the dispatch loop): same kind, same offset.
+    // size (the dispatch loop).
     let truncated_after = |first: u32| {
         let mut bad = Vec::new();
         put_var(&mut bad, first, 11);
         put_tag(&mut bad, 2, 0); // debug's tag...
         bad.push(0x80); // ...and a truncated varint
-        let err = ModedHolder::decode(&bad, &arena).unwrap_err();
-        (err.kind(), err.offset())
+        ModedHolder::decode(&bad, &arena).unwrap_err().kind()
     };
-    assert_eq!(truncated_after(1), (ErrorKind::Truncated, 3)); // at debug's value
-    assert_eq!(truncated_after(1), truncated_after(15));
+    assert_eq!(truncated_after(1), ErrorKind::Truncated);
+    assert_eq!(truncated_after(15), ErrorKind::Truncated);
 }
 
 #[test]
@@ -1508,21 +1493,16 @@ fn a_stray_end_group_tag_is_rejected_by_the_decode_loop() {
     let arena = Arena::new();
     assert!(Msg::decode(&buf, &arena).is_err());
 
-    // The offsets the `ErrorKind::InvalidWireType` docs give. A stray end tag between two fields:
-    // the byte after the tag, which here is not the end of the input.
-    let error = |input: &[u8]| {
-        let err = WithGroup::decode(input, &arena).unwrap_err();
-        (err.kind(), err.offset())
-    };
+    // A stray end tag between two fields, and an end tag for field 97 inside Inner inside MyGroup,
+    // are InvalidWireType.
+    let error = |input: &[u8]| WithGroup::decode(input, &arena).unwrap_err().kind();
     assert_eq!(
         error(&[0x10, 0x01, 0x0c, 0x10, 0x01]),
-        (ErrorKind::InvalidWireType, 3)
+        ErrorKind::InvalidWireType
     );
-    // An end tag for field 97 inside Inner inside MyGroup: where MyGroup's value starts, not
-    // Inner's (4) or the tag's (6).
     assert_eq!(
         error(&[0x0b, 0x10, 0x05, 0x1b, 0x20, 0x01, 0x8c, 0x06]),
-        (ErrorKind::InvalidWireType, 1)
+        ErrorKind::InvalidWireType
     );
 }
 

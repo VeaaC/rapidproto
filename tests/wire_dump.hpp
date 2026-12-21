@@ -30,13 +30,11 @@ struct DumpField {
 
 // Collects a whole input's fields in input order with the wire:: free readers: read_tag_or_end,
 // then the value reader for the wire type. On the first wire error, returns nullopt and, if
-// out_error is non-null, writes the WireError there (offsets don't matter to the dump).
+// out_error is non-null, writes the WireError there.
 inline std::optional<std::vector<DumpField>> collect_fields(ByteView input, WireError* out_error) {
     const std::uint8_t* p = wire::byte_ptr(input);
-    const std::uint8_t* const begin = p;
     const std::uint8_t* const end = p + input.size();
     std::vector<DumpField> fields;
-    std::size_t fail_off = 0;  // unused by the dump; the readers still want a slot
     while (true) {
         Tag tag{};
         WireError err = WireError::None;
@@ -90,7 +88,7 @@ inline std::optional<std::vector<DumpField>> collect_fields(ByteView input, Wire
             }
             case WireType::SGroup: {
                 ByteView body;
-                p = wire::read_group(p, end, begin, tag.field_number, &body, &err, &fail_off);
+                p = wire::read_group(p, end, tag.field_number, &body, &err);
                 if (p == nullptr) {
                     break;
                 }

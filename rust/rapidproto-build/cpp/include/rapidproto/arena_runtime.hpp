@@ -591,7 +591,7 @@ static_assert(sizeof(MapView<ArenaString>) == 12 && alignof(MapView<ArenaString>
 struct ArenaDecodeError {
     enum class Code : std::uint8_t {
         None,
-        Wire,              // the input breaks the wire format (see `wire` and `offset`)
+        Wire,              // the input breaks the wire format (see `wire`)
         OutOfMemory,       // the arena couldn't allocate (no memory, or past its capacity limit)
         RecursionTooDeep,  // sub-messages nested deeper than kMaxDecodeDepth
         MissingRequired,   // a `required` field is absent (see `field_number`)
@@ -604,27 +604,19 @@ struct ArenaDecodeError {
 
     Code code = Code::None;
     WireError wire = WireError::None;  // set when code == Wire
-    // Where a Wire failure is, counted from the start of the innermost message, packed field or
-    // map entry.
-    std::size_t offset = 0;
-    std::uint32_t field_number = 0;  // for MissingRequired and RepeatedSingularMessage
+    std::uint32_t field_number = 0;    // for MissingRequired and RepeatedSingularMessage
 
     [[nodiscard]] constexpr bool ok() const noexcept { return code == Code::None; }
 };
 
-// The error as a short lowercase phrase, such as "missing required field 3". Only a wire error
-// carries an offset.
+// The error as a short lowercase phrase, such as "missing required field 3".
 [[nodiscard]] inline std::string to_string(const ArenaDecodeError& error) {
     using Code = ArenaDecodeError::Code;
     switch (error.code) {
         case Code::None:
             return "no error";
-        case Code::Wire: {
-            std::string text = to_string(error.wire);
-            text += " at offset ";
-            text += std::to_string(error.offset);
-            return text;
-        }
+        case Code::Wire:
+            return to_string(error.wire);
         case Code::OutOfMemory:
             return "arena exhausted";
         case Code::RecursionTooDeep:
@@ -645,12 +637,10 @@ struct ArenaDecodeError {
 // Each records a failure in `*err` unless `err` is null, which means the caller doesn't need the
 // reason. The generated code returns false or nullptr right after.
 
-// Records a wire failure at `offset`, which the decoder computes from the cursor it passed in.
-inline void rp_fail_wire_at(ArenaDecodeError* err, WireError code, std::size_t offset) noexcept {
+inline void rp_fail_wire(ArenaDecodeError* err, WireError code) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::Wire;
         err->wire = code;
-        err->offset = offset;
     }
 }
 inline void rp_fail_oom(ArenaDecodeError* err) noexcept {
@@ -727,7 +717,7 @@ inline constexpr bool kFixedIsNativeLE = wire::kIsLittleEndian;
 
 // Decodes the packed-varint span [vp, ve), at least wire::kPackedKernelMinSpan bytes, into `dst`,
 // which has room for one element per byte, and returns the element count. On a malformed varint
-// returns SIZE_MAX with `*err` set and the offset counted from `vp`.
+// returns SIZE_MAX with `*err` set.
 //
 // RP_NOINLINE because the generated decoder (each message's rp_decode_into) is flattened, and
 // inlining this kernel at every packed field would grow it with the field count. One instantiation
@@ -738,11 +728,10 @@ template <class Elem, class Conv>
 RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, const std::uint8_t* ve,
                                                     Elem* dst, ArenaDecodeError* err) noexcept {
     WireError we = WireError::None;
-    std::size_t fo = 0;
     const std::size_t dc =
-        wire::decode_packed_varints(vp, ve, vp, &we, &fo, wire::array_sink<Elem, Conv>{dst});
+        wire::decode_packed_varints(vp, ve, &we, wire::array_sink<Elem, Conv>{dst});
     if (dc == static_cast<std::size_t>(-1)) {
-        rp_fail_wire_at(err, we, fo);
+        rp_fail_wire(err, we);
     }
     return dc;
 }
@@ -756,14 +745,13 @@ template <class Elem, class Conv>
 RP_FLATTEN std::size_t decode_packed_varints_small(const std::uint8_t* vp, const std::uint8_t* ve,
                                                    Elem* dst, ArenaDecodeError* err) noexcept {
     const wire::array_sink<Elem, Conv> sink{dst};
-    const std::uint8_t* const begin = vp;
     std::size_t n = 0;
     while (vp < ve) {
         std::uint64_t raw = 0;
         WireError we = WireError::None;
         const std::uint8_t* const np = wire::read_varint(vp, ve, &raw, &we);
         if (np == nullptr) {
-            rp_fail_wire_at(err, we, static_cast<std::size_t>(vp - begin));
+            rp_fail_wire(err, we);
             return static_cast<std::size_t>(-1);
         }
         vp = np;

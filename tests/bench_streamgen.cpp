@@ -318,7 +318,6 @@ int scenario_varint_1byte() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -336,8 +335,7 @@ int scenario_varint_1byte() {
                      }
                      s += static_cast<std::uint32_t>(varint_to_int32(v));
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -378,7 +376,6 @@ int scenario_varint_multibyte() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -396,8 +393,7 @@ int scenario_varint_multibyte() {
                      }
                      s += static_cast<std::uint32_t>(varint_to_int32(v));
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -438,7 +434,6 @@ int scenario_zigzag() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -456,8 +451,7 @@ int scenario_zigzag() {
                      }
                      s += static_cast<std::uint64_t>(zigzag_decode_64(v));
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -497,7 +491,6 @@ int scenario_fixed32() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -515,8 +508,7 @@ int scenario_fixed32() {
                      }
                      s += v;
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -556,7 +548,6 @@ int scenario_fixed64() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -574,8 +565,7 @@ int scenario_fixed64() {
                      }
                      s += v;
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -616,7 +606,6 @@ int scenario_string() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -634,8 +623,7 @@ int scenario_string() {
                      }
                      s += v.size();
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -677,7 +665,6 @@ int scenario_packed() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -704,8 +691,7 @@ int scenario_packed() {
                          s += static_cast<std::uint32_t>(varint_to_int32(v));
                      }
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -771,7 +757,6 @@ int scenario_repeated_varint() {
                  [](ByteView b) -> std::uint64_t {
                      std::uint64_t s = 0;
                      const std::uint8_t* p = wire::byte_ptr(b);
-                     const std::uint8_t* const beg = p;
                      const std::uint8_t* const end = p + b.size();
                      WireError we = WireError::None;
                      while (true) {
@@ -798,8 +783,7 @@ int scenario_repeated_varint() {
                                  s += static_cast<std::uint64_t>(varint_to_int64(v));
                              }
                          } else {
-                             std::size_t fo = 0;
-                             p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                             p = wire::skip_value(p, end, t, 0, &we);
                              if (p == nullptr) {
                                  break;
                              }
@@ -846,7 +830,6 @@ int scenario_skip_heavy() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -864,8 +847,7 @@ int scenario_skip_heavy() {
                      }
                      s += static_cast<std::uint32_t>(varint_to_int32(v));
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -909,7 +891,6 @@ int scenario_mixed() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -948,8 +929,7 @@ int scenario_mixed() {
                      }
                      s += v.size();
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -1008,7 +988,6 @@ int scenario_multibyte_tag() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -1026,8 +1005,7 @@ int scenario_multibyte_tag() {
                      }
                      s += static_cast<std::uint32_t>(varint_to_int32(v));
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -1075,7 +1053,6 @@ int scenario_nested() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -1092,7 +1069,6 @@ int scenario_nested() {
                          break;
                      }
                      const std::uint8_t* sp = wire::byte_ptr(span);
-                     const std::uint8_t* const sbeg = sp;
                      const std::uint8_t* const send = sp + span.size();
                      while (true) {
                          Tag t2{};
@@ -1109,16 +1085,14 @@ int scenario_nested() {
                              }
                              s += static_cast<std::uint32_t>(varint_to_int32(v));
                          } else {
-                             std::size_t fo = 0;
-                             sp = wire::skip_value(sp, send, sbeg, t2, 0, &we, &fo);
+                             sp = wire::skip_value(sp, send, t2, 0, &we);
                              if (sp == nullptr) {
                                  break;
                              }
                          }
                      }
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -1173,7 +1147,6 @@ int scenario_groups() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -1185,13 +1158,11 @@ int scenario_groups() {
                  }
                  if (t.field_number == 1 && t.wire_type == WireType::SGroup) {
                      ByteView body;
-                     std::size_t gfo = 0;
-                     p = wire::read_group(p, end, beg, t.field_number, &body, &we, &gfo);
+                     p = wire::read_group(p, end, t.field_number, &body, &we);
                      if (p == nullptr) {
                          break;
                      }
                      const std::uint8_t* sp = wire::byte_ptr(body);
-                     const std::uint8_t* const sbeg = sp;
                      const std::uint8_t* const send = sp + body.size();
                      while (true) {
                          Tag t2{};
@@ -1208,16 +1179,14 @@ int scenario_groups() {
                              }
                              s += static_cast<std::uint32_t>(varint_to_int32(v));
                          } else {
-                             std::size_t fo = 0;
-                             sp = wire::skip_value(sp, send, sbeg, t2, 0, &we, &fo);
+                             sp = wire::skip_value(sp, send, t2, 0, &we);
                              if (sp == nullptr) {
                                  break;
                              }
                          }
                      }
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -1247,7 +1216,6 @@ int scenario_sparse() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -1265,8 +1233,7 @@ int scenario_sparse() {
                      }
                      s += static_cast<std::uint32_t>(varint_to_int32(v));
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -1304,7 +1271,6 @@ int scenario_sparse() {
 std::uint64_t wire_sample_sum(ByteView span) {
     std::uint64_t s = 0;
     const std::uint8_t* p = wire::byte_ptr(span);
-    const std::uint8_t* const beg = p;
     const std::uint8_t* const end = p + span.size();
     WireError we = WireError::None;
     while (true) {
@@ -1342,8 +1308,7 @@ std::uint64_t wire_sample_sum(ByteView span) {
                     break;
             }
         } else {
-            std::size_t fo = 0;
-            p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+            p = wire::skip_value(p, end, t, 0, &we);
             if (p == nullptr) {
                 break;
             }
@@ -1357,7 +1322,6 @@ std::uint64_t wire_sample_sum(ByteView span) {
 std::uint64_t wire_record_sum_dense(ByteView span) {
     std::uint64_t s = 0;
     const std::uint8_t* p = wire::byte_ptr(span);
-    const std::uint8_t* const beg = p;
     const std::uint8_t* const end = p + span.size();
     WireError we = WireError::None;
     while (true) {
@@ -1403,8 +1367,7 @@ std::uint64_t wire_record_sum_dense(ByteView span) {
             }
             s += wire_sample_sum(sub);
         } else {
-            std::size_t fo = 0;
-            p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+            p = wire::skip_value(p, end, t, 0, &we);
             if (p == nullptr) {
                 break;
             }
@@ -1461,7 +1424,6 @@ int scenario_records_dense() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -1479,8 +1441,7 @@ int scenario_records_dense() {
                      }
                      s += wire_record_sum_dense(rec);
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
@@ -1514,7 +1475,6 @@ int scenario_records_sparse() {
          [](ByteView b) -> std::uint64_t {
              std::uint64_t s = 0;
              const std::uint8_t* p = wire::byte_ptr(b);
-             const std::uint8_t* const beg = p;
              const std::uint8_t* const end = p + b.size();
              WireError we = WireError::None;
              while (true) {
@@ -1531,7 +1491,6 @@ int scenario_records_sparse() {
                          break;
                      }
                      const std::uint8_t* rp = wire::byte_ptr(rec);
-                     const std::uint8_t* const rbeg = rp;
                      const std::uint8_t* const rend = rp + rec.size();
                      while (true) {
                          Tag rt{};
@@ -1550,16 +1509,14 @@ int scenario_records_sparse() {
                              }
                              s += static_cast<std::uint64_t>(varint_to_int32(v));
                          } else {
-                             std::size_t fo = 0;
-                             rp = wire::skip_value(rp, rend, rbeg, rt, 0, &we, &fo);
+                             rp = wire::skip_value(rp, rend, rt, 0, &we);
                              if (rp == nullptr) {
                                  break;
                              }
                          }
                      }
                  } else {
-                     std::size_t fo = 0;
-                     p = wire::skip_value(p, end, beg, t, 0, &we, &fo);
+                     p = wire::skip_value(p, end, t, 0, &we);
                      if (p == nullptr) {
                          break;
                      }
