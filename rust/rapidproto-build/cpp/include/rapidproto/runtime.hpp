@@ -39,7 +39,8 @@
 // one copy of the packed-varint kernel per protobuf scalar type and per enum serves every packed
 // field of that type; with GCC, flatten would otherwise copy the kernel into each. The decoders of
 // messages the arena generator's flatten budget marks carry it too, which bounds how much of a
-// large schema ends up in one decode function. Arena::coalesce carries it to keep reset() small.
+// large schema ends up in one decode function. Arena::coalesce carries it to keep reset() small,
+// and wire::skip_group to keep the group scan out of every loop that inlines wire::skip_value.
 // Override it like RP_FLATTEN.
 #ifndef RP_NOINLINE
 #if defined(__GNUC__) || defined(__clang__)
@@ -189,6 +190,32 @@ inline const std::uint8_t* read_varint(const std::uint8_t* p, const std::uint8_t
     }
     *err = WireError::VarintOverflow;  // continuation bit still set after 10 bytes
     return nullptr;
+}
+
+// Skips a varint without assembling its value, and fails where read_varint would: on a varint that
+// is cut short, longer than ten bytes, or above 64 bits. skip_value uses it.
+inline const std::uint8_t* skip_varint(const std::uint8_t* p, const std::uint8_t* end,
+                                       WireError* err) noexcept {
+    for (int i = 0; i < 9; ++i) {  // bytes 1 to 9
+        if (p >= end) {
+            *err = WireError::TruncatedVarint;
+            return nullptr;
+        }
+        const std::uint8_t b = *p;
+        ++p;
+        if ((b & 0x80U) == 0U) {
+            return p;
+        }
+    }
+    if (p >= end) {
+        *err = WireError::TruncatedVarint;
+        return nullptr;
+    }
+    if (*p > 1U) {  // the 10th byte may only contribute bit 63, so it also ends the varint
+        *err = WireError::VarintOverflow;
+        return nullptr;
+    }
+    return p + 1;
 }
 
 // Whether the host is little-endian, like protobuf's fixed-width values. The one byte-order test:
@@ -777,7 +804,7 @@ inline const std::uint8_t* read_length_delimited(const std::uint8_t* p, const st
     return np + n;
 }
 
-// The group readers: skip_value, scan_group_end and read_group.
+// The group readers: skip_group, skip_value, scan_group_end and read_group.
 
 // Finds the end of a group for `field_number` whose start-group tag is already read, and returns
 // the cursor past its end-group tag. If `egroup_tag` isn't null, it gets the position of that tag.
@@ -786,15 +813,25 @@ inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint
                                           std::uint32_t field_number, int depth, WireError* err,
                                           const std::uint8_t** egroup_tag = nullptr) noexcept;
 
+// Skips a group whose start-group tag is already read, at nesting level `depth`, and returns the
+// cursor past its end-group tag.
+//
+// Out of line because skip_value, which calls it for a group value, is inlined into decode loops;
+// inlined there, the group scan would grow every loop for a value that is rare and costs a scan of
+// the whole group anyway. Nested groups recurse through this one copy.
+RP_NOINLINE inline const std::uint8_t* skip_group(const std::uint8_t* p, const std::uint8_t* end,
+                                                  std::uint32_t field_number, int depth,
+                                                  WireError* err) noexcept {
+    return scan_group_end(p, end, field_number, depth, err);
+}
+
 // Skips the value after `tag`, which is already read; a group value is at depth + 1. An end-group
 // tag here has no group to close and fails with UnexpectedEndGroup.
 inline const std::uint8_t* skip_value(const std::uint8_t* p, const std::uint8_t* end, Tag tag,
                                       int depth, WireError* err) noexcept {
     switch (tag.wire_type) {
-        case WireType::Varint: {
-            std::uint64_t discard = 0;
-            return read_varint(p, end, &discard, err);
-        }
+        case WireType::Varint:
+            return skip_varint(p, end, err);
         case WireType::I64: {
             std::uint64_t discard = 0;
             return read_fixed64(p, end, &discard, err);
@@ -808,7 +845,7 @@ inline const std::uint8_t* skip_value(const std::uint8_t* p, const std::uint8_t*
             return read_length_delimited(p, end, &discard, err);
         }
         case WireType::SGroup:
-            return scan_group_end(p, end, tag.field_number, depth + 1, err);
+            return skip_group(p, end, tag.field_number, depth + 1, err);
         case WireType::EGroup:
             *err = WireError::UnexpectedEndGroup;
             return nullptr;

@@ -553,6 +553,36 @@ TEST_CASE("wire: skip_value error branches", "[wire]") {
     }
 }
 
+// skip_value skips a varint without decoding it, so it has its own loop; it must accept and reject
+// the same bytes as read_varint, and stop at the same place.
+TEST_CASE("wire: skip_value skips the varints read_varint reads and fails like it", "[wire]") {
+    const std::vector<Bytes> inputs = {
+        {},
+        {0x00},
+        {0x7f, 0x01},  // a 1-byte varint and a byte after it
+        {0xac, 0x02},  // 300
+        {0x80},        // cut short
+        {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00},  // ten bytes, value 0
+        {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},        // cut short at the 10th
+        {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01},  // UINT64_MAX
+        {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02},  // a bit above 63
+        {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x81, 0x00},  // eleven bytes
+    };
+    for (const Bytes& in : inputs) {
+        CAPTURE(in);
+        const std::uint8_t* const p = in.data();
+        WireError read_err = WireError::None;
+        std::uint64_t value = 0;
+        const std::uint8_t* const np = wire::read_varint(p, p + in.size(), &value, &read_err);
+        const SkipResult skip = skip_value(in, WireType::Varint, 1);
+        CHECK(skip.ok == (np != nullptr));
+        CHECK(skip.err == read_err);
+        if (np != nullptr) {
+            CHECK(skip.consumed == static_cast<std::size_t>(np - p));
+        }
+    }
+}
+
 TEST_CASE("wire: read_group body span and errors", "[wire]") {
     SECTION("matched group yields the body span") {
         const Bytes data = {0x10, 0x2a, 0x0c};  // body { field2 varint 42 } then end-group field1

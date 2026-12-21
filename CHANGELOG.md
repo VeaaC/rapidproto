@@ -81,6 +81,9 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
   `a handler for field 'Person::id' has the wrong value type (expected Person::id::Value)`.
 - The `static_assert`s in `Arena::create` and `Arena::allocate_array` say that the call takes only
   trivially destructible types, where they used to say that arena objects are never destructed.
+- `wire::skip_value` skips a varint with the new `wire::skip_varint`, which doesn't decode it, and
+  a group with the new `wire::skip_group`, which stays out of line. The generated decoders no
+  longer carry a copy of the group scan each, so they're smaller.
 
 ### Fixed
 
