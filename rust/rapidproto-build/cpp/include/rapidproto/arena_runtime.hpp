@@ -636,37 +636,42 @@ struct ArenaDecodeError {
 // ── Failure helpers for generated decoders ───────────────────────────────────────────────────────
 // Each records a failure in `*err` unless `err` is null, which means the caller doesn't need the
 // reason. The generated code returns false or nullptr right after.
+//
+// RP_COLD marks the branch to each call as the unlikely one, and RP_NOINLINE keeps the call, which
+// carries that hint, from being inlined away; a flattened decoder would otherwise inline it.
 
-inline void rp_fail_wire(ArenaDecodeError* err, WireError code) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_wire(ArenaDecodeError* err, WireError code) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::Wire;
         err->wire = code;
     }
 }
-inline void rp_fail_oom(ArenaDecodeError* err) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_oom(ArenaDecodeError* err) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::OutOfMemory;
     }
 }
 // The input is over UINT32_MAX bytes. The top-level decode checks this before anything else, which
 // keeps every element count and string length in the message within 32 bits.
-inline void rp_fail_input_too_large(ArenaDecodeError* err) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_input_too_large(ArenaDecodeError* err) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::InputTooLarge;
     }
 }
-inline void rp_fail_recursion(ArenaDecodeError* err) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_recursion(ArenaDecodeError* err) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::RecursionTooDeep;
     }
 }
-inline void rp_fail_missing_required(ArenaDecodeError* err, std::uint32_t field_number) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_missing_required(ArenaDecodeError* err,
+                                                         std::uint32_t field_number) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::MissingRequired;
         err->field_number = field_number;
     }
 }
-inline void rp_fail_repeated_singular(ArenaDecodeError* err, std::uint32_t field_number) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_repeated_singular(ArenaDecodeError* err,
+                                                          std::uint32_t field_number) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::RepeatedSingularMessage;
         err->field_number = field_number;

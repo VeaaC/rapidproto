@@ -296,9 +296,10 @@ and a raw value, and leaves zigzag decoding, float bit-casts, packed splitting a
 caller. A varint overflow, truncation, a length past the end, a reserved wire type or a group
 mismatch fails with a `WireError`. The reads are free functions in `rapidproto::wire` that take
 `(p, end, out, err)` and return the advanced pointer, or `nullptr` on failure. The header defines
-`RP_FLATTEN` and `RP_NOINLINE` unless the including file already has. `RP_FLATTEN` forces the
-inlining that the [flatten budget](#tuned-constants) bounds, and `RP_NOINLINE` keeps marked
-decoders and the packed kernels out of line.
+`RP_FLATTEN`, `RP_NOINLINE` and `RP_COLD` unless the including file already has. `RP_FLATTEN`
+forces the inlining that the [flatten budget](#tuned-constants) bounds, `RP_NOINLINE` keeps marked
+decoders and the packed kernels out of line, and `RP_COLD` marks the arena decoder's failure helpers
+as the unlikely path.
 
 ## Shared code generation
 

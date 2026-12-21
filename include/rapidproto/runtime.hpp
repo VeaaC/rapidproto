@@ -50,6 +50,18 @@
 #endif
 #endif
 
+// The `cold` attribute on GCC and Clang, and nothing on other compilers. It marks a function that
+// only a failed decode calls, so the compiler takes each branch to a call of it as the unlikely one
+// and lays out the decode loop, and assigns its registers, for the others. The arena decoder's
+// failure helpers, such as rp_fail_wire, carry it. Override it like RP_FLATTEN.
+#ifndef RP_COLD
+#if defined(__GNUC__) || defined(__clang__)
+#define RP_COLD __attribute__((cold))
+#else
+#define RP_COLD
+#endif
+#endif
+
 namespace rapidproto {
 
 // Raw bytes borrowed from a buffer the caller keeps alive. They need not be text.
