@@ -95,15 +95,21 @@ pub fn read_varint<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorK
             return Ok(tail);
         }
     }
-    read_varint_cold(rest, out)
+    let (rest, value) = read_varint_cold(rest)?;
+    *out = value;
+    Ok(rest)
 }
 
 // The rest of `read_varint`: multibyte, empty and malformed input. `#[cold]` and `#[inline(never)]`
-// keep it out of line, so `read_varint`'s call sites inline only the fast path.
+// keep it out of line, so `read_varint`'s call sites inline only the fast path. It returns the
+// value instead of taking `out`, so the call never takes the address of the caller's variable,
+// which then stays in a register: the fast path stores nothing to the stack.
 #[cold]
 #[inline(never)]
-fn read_varint_cold<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorKind> {
-    read_varint_full(rest, out)
+fn read_varint_cold(rest: &[u8]) -> Result<(&[u8], u64), ErrorKind> {
+    let mut value = 0;
+    let rest = read_varint_full(rest, &mut value)?;
+    Ok((rest, value))
 }
 
 /// [`read_varint`] with the multibyte decode inline too, so a multibyte value costs no call. It
