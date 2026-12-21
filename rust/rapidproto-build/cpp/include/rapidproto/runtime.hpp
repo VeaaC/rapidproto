@@ -40,8 +40,9 @@
 // field of that type; with GCC, flatten would otherwise copy the kernel into each. The decoders of
 // messages the arena generator's flatten budget marks carry it too, which bounds how much of a
 // large schema ends up in one decode function. Arena::coalesce carries it to keep reset() small,
-// and wire::skip_group to keep the group scan out of every loop that inlines wire::skip_value.
-// Override it like RP_FLATTEN.
+// Arena::allocate_slow to keep the chunk refill out of every allocation site, and wire::skip_group
+// to keep the group scan out of every loop that inlines wire::skip_value. Override it like
+// RP_FLATTEN.
 #ifndef RP_NOINLINE
 #if defined(__GNUC__) || defined(__clang__)
 #define RP_NOINLINE __attribute__((noinline))

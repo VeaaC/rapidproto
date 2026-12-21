@@ -213,7 +213,9 @@ private:
         m_reserved += static_cast<std::size_t>(m_head.limit - m_head.data);
     }
 
-    void* allocate_slow(std::size_t bytes, std::size_t align) noexcept {
+    // allocate() when the current chunk is full. Not inlined: it runs once per chunk, and inlined
+    // it would copy the chunk refill into every allocation site, the flattened decoders' included.
+    RP_NOINLINE void* allocate_slow(std::size_t bytes, std::size_t align) noexcept {
         // Reuse the next already-allocated chunk (after a reset), else grow a fresh one.
         if (m_cursor + 1 < chunk_count() && fits(chunk(m_cursor + 1), bytes, align)) {
             advance_to(m_cursor + 1);
