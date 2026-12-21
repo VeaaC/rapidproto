@@ -184,9 +184,13 @@ impl<'a> PackedVarints<'a> {
         }
         // Bytes 2 to 9. The 10th, with its own overflow rule, is read after the loop: with it
         // inside, LLVM leaves the loop rolled and shifts by a variable amount on every byte.
+        //
+        // The exits for a malformed varint are marked cold, since one ends the decode. Unmarked,
+        // they skew LLVM's register allocation in the caller's loop.
         let mut value = u64::from(b0 & 0x7f);
         for i in 1..9 {
             let Some(&byte) = self.rest.next() else {
+                cold_path();
                 return Err(ErrorKind::Truncated);
             };
             value |= u64::from(byte & 0x7f) << (7 * i);
@@ -196,12 +200,25 @@ impl<'a> PackedVarints<'a> {
         }
         // The 10th byte holds only bit 63, so it can't be more than 1.
         match self.rest.next() {
-            None => Err(ErrorKind::Truncated),
-            Some(&byte) if byte > 0x01 => Err(ErrorKind::VarintOverflow),
+            None => {
+                cold_path();
+                Err(ErrorKind::Truncated)
+            }
+            Some(&byte) if byte > 0x01 => {
+                cold_path();
+                Err(ErrorKind::VarintOverflow)
+            }
             Some(&byte) => Ok(Some(value | u64::from(byte) << 63)),
         }
     }
 }
+
+// Marks the path that calls it as unlikely, standing in for `core::hint::cold_path`, which is newer
+// than the MSRV: rustc weights the branches into a call of a `#[cold]` function, and the empty call
+// inlines away.
+#[cold]
+#[inline(always)]
+fn cold_path() {}
 
 /// Reads the next field tag, or returns `Ok(None)` at the end of the input. One `split_first` tells
 /// the end from a tag, so the loop needs no separate `is_empty` check, and the fused 1-byte and
