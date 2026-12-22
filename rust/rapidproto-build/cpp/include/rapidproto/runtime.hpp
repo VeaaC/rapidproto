@@ -215,12 +215,8 @@ inline const std::uint8_t* read_varint_terminated(const std::uint8_t* p, std::ui
         return p + 1;
     }
     std::uint64_t result = 0;
-    for (unsigned shift = 0; shift < 64U; shift += 7U) {
+    for (unsigned shift = 0; shift < 63U; shift += 7U) {  // bytes 1 to 9
         const std::uint8_t b = *p;
-        if (shift == 63U && b > 1U) {  // 10th byte may only contribute bit 63
-            *err = WireError::VarintOverflow;
-            return nullptr;
-        }
         ++p;
         result |= static_cast<std::uint64_t>(b & 0x7FU) << shift;
         if ((b & 0x80U) == 0U) {
@@ -228,8 +224,12 @@ inline const std::uint8_t* read_varint_terminated(const std::uint8_t* p, std::ui
             return p;
         }
     }
-    *err = WireError::VarintOverflow;  // continuation bit still set after 10 bytes
-    return nullptr;
+    if (*p > 1U) {  // the 10th byte may only contribute bit 63, so it also ends the varint
+        *err = WireError::VarintOverflow;
+        return nullptr;
+    }
+    *out = result | (static_cast<std::uint64_t>(*p) << 63U);
+    return p + 1;
 }
 
 // Skips a varint without assembling its value, and fails where read_varint would: on a varint that
