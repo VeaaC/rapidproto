@@ -722,9 +722,10 @@ template <class T>
 // one element at a time. It is wire::kIsLittleEndian, the one byte-order test.
 inline constexpr bool kFixedIsNativeLE = wire::kIsLittleEndian;
 
-// Decodes the packed-varint span [vp, ve), at least wire::kPackedKernelMinSpan bytes, into `dst`,
-// which has room for one element per byte, and returns the element count. On a malformed varint
-// returns SIZE_MAX with `*err` set.
+// Decodes the packed-varint span [vp, ve) into `dst`, which has room for one element per byte, and
+// returns the element count. On a malformed varint returns SIZE_MAX with `*err` set. The generated
+// decoder calls it for a span of at least wire::kPackedKernelMinSpan bytes, and
+// decode_packed_varints_small for a shorter span that ends inside a varint.
 //
 // RP_NOINLINE because the generated decoder (each message's rp_decode_into) is flattened, and
 // inlining this kernel at every packed field would grow it with the field count. One instantiation
@@ -744,19 +745,31 @@ RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, cons
 }
 
 // decode_packed_varints_large for a span under wire::kPackedKernelMinSpan, with the same contract.
-// It is the validating byte loop alone, the same loop decode_packed_varints ends with, since the
-// kernels never run on a span this short. Short packed fields are the common case, and the
-// flattened rp_decode_into inlines this loop with no call and no kernel setup. RP_FLATTEN pulls
-// read_varint into the loop, which Clang's flatten on rp_decode_into alone wouldn't reach.
+// It is a validating byte loop, since the kernels never run on a span this short. Short packed
+// fields are the common case, and the flattened rp_decode_into inlines this loop with no call and
+// no kernel setup. RP_FLATTEN pulls read_varint_terminated into the loop, which Clang's flatten on
+// rp_decode_into alone wouldn't reach.
+//
+// When the span's last byte ends a varint, no varint in the span can run past the end, so the loop
+// tests for the end once per varint rather than once per byte. A span that ends inside a varint is
+// malformed, and decode_packed_varints_large finds its first error.
 template <class Elem, class Conv>
 RP_FLATTEN std::size_t decode_packed_varints_small(const std::uint8_t* vp, const std::uint8_t* ve,
                                                    Elem* dst, ArenaDecodeError* err) noexcept {
+    if (vp == ve) {
+        return 0;
+    }
+    // NOLINTNEXTLINE(*-pro-bounds-pointer-arithmetic, *-magic-numbers): the last byte's high bit
+    if ((ve[-1] & 0x80U) != 0U) {
+        return decode_packed_varints_large<Elem, Conv>(vp, ve, dst, err);
+    }
     const wire::array_sink<Elem, Conv> sink{dst};
     std::size_t n = 0;
-    while (vp < ve) {
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-do-while): the span isn't empty here
+    do {
         std::uint64_t raw = 0;
         WireError we = WireError::None;
-        const std::uint8_t* const np = wire::read_varint(vp, ve, &raw, &we);
+        const std::uint8_t* const np = wire::read_varint_terminated(vp, &raw, &we);
         if (np == nullptr) {
             rp_fail_wire(err, we);
             return static_cast<std::size_t>(-1);
@@ -764,7 +777,7 @@ RP_FLATTEN std::size_t decode_packed_varints_small(const std::uint8_t* vp, const
         vp = np;
         sink.put(n, raw);
         ++n;
-    }
+    } while (vp < ve);
     return n;
 }
 }  // namespace arena_detail

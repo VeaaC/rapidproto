@@ -205,6 +205,33 @@ inline const std::uint8_t* read_varint(const std::uint8_t* p, const std::uint8_t
     return nullptr;
 }
 
+// Reads a varint into `*out` like read_varint, for a caller that knows a byte under 0x80 follows
+// `p` before the end of the input, so the varint can't run past it and the reader needs no end.
+// Fails on a varint longer than ten bytes or above 64 bits.
+inline const std::uint8_t* read_varint_terminated(const std::uint8_t* p, std::uint64_t* out,
+                                                  WireError* err) noexcept {
+    if ((*p & 0x80U) == 0U) {  // 1-byte fast path
+        *out = *p;
+        return p + 1;
+    }
+    std::uint64_t result = 0;
+    for (unsigned shift = 0; shift < 64U; shift += 7U) {
+        const std::uint8_t b = *p;
+        if (shift == 63U && b > 1U) {  // 10th byte may only contribute bit 63
+            *err = WireError::VarintOverflow;
+            return nullptr;
+        }
+        ++p;
+        result |= static_cast<std::uint64_t>(b & 0x7FU) << shift;
+        if ((b & 0x80U) == 0U) {
+            *out = result;
+            return p;
+        }
+    }
+    *err = WireError::VarintOverflow;  // continuation bit still set after 10 bytes
+    return nullptr;
+}
+
 // Skips a varint without assembling its value, and fails where read_varint would: on a varint that
 // is cut short, longer than ten bytes, or above 64 bits. skip_value uses it.
 inline const std::uint8_t* skip_varint(const std::uint8_t* p, const std::uint8_t* end,
