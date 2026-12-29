@@ -829,7 +829,8 @@ inline const std::uint8_t* scan_group_end(const std::uint8_t* p, const std::uint
 //
 // Out of line because skip_value, which calls it for a group value, is inlined into decode loops;
 // inlined there, the group scan would grow every loop for a value that is rare and costs a scan of
-// the whole group anyway. Nested groups recurse through this one copy.
+// the whole group anyway. Nested groups recurse through this one copy. read_group, which reads a
+// group field the schema declares, keeps its scan inline.
 RP_NOINLINE inline const std::uint8_t* skip_group(const std::uint8_t* p, const std::uint8_t* end,
                                                   std::uint32_t field_number, int depth,
                                                   WireError* err) noexcept {
