@@ -2087,8 +2087,8 @@ void emit_threaded_prologue(Printer& printer, const NameTable& table, const Mess
 }
 
 // Reject an `input` over `u32::MAX` bytes, the most a `ProtoStr`, `ProtoBytes` or `PackedSlice`
-// holds. It runs once per root, in the arena `decode` and the stream `new`. Every nested message
-// and value is a part of that input, so they need no check of their own and are built unchecked.
+// holds. It runs once per root, in the arena `decode` and the stream `new`. Every sub-message and
+// value is a part of that input, so they need no check of their own and are built unchecked.
 void emit_input_size_check(Printer& printer, const std::string& input) {
     printer.print("if $i$.len() > u32::MAX as usize {\n", {{"i", input}});
     printer.indent();
@@ -2842,7 +2842,7 @@ std::string stream_runtime_path(const NameTable& table) {
 }
 
 // The handler value type for a field, with its borrow written as lifetime `lt`: message or group ->
-// the child's stream struct `Child<lt>`; enum -> the newtype (no lifetime); string ->
+// the sub-message's stream struct `Sub<lt>`; enum -> the newtype (no lifetime); string ->
 // `ProtoStr<lt>`; bytes -> `ProtoBytes<lt>`; scalar -> a primitive. `in_macro` is for the macro,
 // which expands at the caller's call site: a generated type's path starts at `$crate`, the runtime
 // is reached through the `rp_rt` re-export (see generate_stream), since the caller's crate may not
@@ -3003,8 +3003,8 @@ void emit_stream_arm_close(Printer& printer) {
 // Decode one map entry, its tag consumed, and deliver `(key, value)` to the handler; the map's arm
 // and probe share it. An inner loop reads the key (1) and value (2): an absent key or value is
 // zero, unknown entry fields are skipped, and a repeated key or value keeps the last, a message
-// value included (the arena decoder fails there). A message value is delivered as the child's
-// stream struct over its payload, possibly empty, any other value by value.
+// value included (the arena decoder fails there). A message value is delivered as its type's stream
+// struct over its payload, possibly empty, any other value by value.
 void emit_stream_map_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const MapFieldNode& map = *slot.map;
     const FieldNode key = map_key_field(map);
@@ -3054,7 +3054,7 @@ void emit_stream_map_body(Printer& printer, const NameTable& table, const Stream
 }
 
 // One occurrence of a non-map field, its tag consumed: read the value and deliver it, a message or
-// group as the child's stream struct `<Child>::rp_new(payload)`. The arm and the probe share it.
+// group as its type's stream struct `<Sub>::rp_new(payload)`. The arm and the probe share it.
 void emit_stream_value_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const FieldNode& field = *slot.field;
     if (field.is_message_type) {
@@ -3127,12 +3127,12 @@ void emit_stream_arm(Printer& printer, const NameTable& table, const StreamSlot&
     }
 }
 
-// Field-order threading for the stream driver: the arena prologue's probe chain over the same
-// fields (see `emit_threaded_prologue` for the scope, why it is straight-line and why it threads
-// more than the C++ decoders). A probed field the visitor selects is delivered; one it doesn't is
-// skipped through `skip_field` with its constant tag, which folds to that wire type's skip. A
-// well-ordered message with few selected fields then costs one tag compare per field, with no
-// `match` and no wire-type switch at run time. The hub loop after it decodes whatever the chain
+// Field-order threading for the streaming decoder's loop: the arena prologue's probe chain over the
+// same fields (see `emit_threaded_prologue` for the scope, why it is straight-line and why it
+// threads more than the C++ decoders). A probed field the visitor selects is delivered; one it
+// doesn't is skipped through `skip_field` with its constant tag, which folds to that wire type's
+// skip. A well-ordered message with few selected fields then costs one tag compare per field, with
+// no `match` and no wire-type switch at run time. The hub loop after it decodes whatever the chain
 // didn't consume.
 void emit_stream_prologue(Printer& printer, const NameTable& table,
                           const std::vector<StreamSlot>& slots) {

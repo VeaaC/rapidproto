@@ -34,8 +34,8 @@
 //! `report` borrows from the input as well as the arena. Its `string` and `bytes` fields point into
 //! `input`, and so does any sub-message field that a [decode profile] keeps `raw`. Everything else
 //! lives in `arena`. The compiler won't let `report` outlive either of them. If the message has to
-//! outlive the input, `Report::decode_owned(input)` returns an [`Owned`], which owns the input and
-//! the arena and has no lifetime parameter.
+//! outlive them, `Report::decode_owned(input)` returns an [`Owned`], which owns the input and the
+//! arena and has no lifetime parameter.
 //!
 //! The [streaming decoder](stream) hands each selected field to its handler as it reads the input,
 //! in wire order, and skips the rest without building a message. Use it when you need a few fields
@@ -304,9 +304,9 @@ macro_rules! impl_decode_owned {
             // this crate's pages, and rustdoc then writes a link's raw path as its address.
             /// Decodes `input` into an `Owned`, which holds the input and the arena.
             ///
-            /// Pass a `Vec<u8>` or a `Box<[u8]>` to hand over the buffer. A `&[u8]` is copied, and
-            /// a `Vec` with spare capacity may be too. Read the message with `Owned::get`. Needs
-            /// the `alloc` feature of `rapidproto`.
+            /// Pass the input as a `Vec<u8>` or a `Box<[u8]>` to hand it over. A `&[u8]` is copied,
+            /// and a `Vec` with spare capacity may be too. Read the message with `Owned::get`.
+            /// Needs the `alloc` feature of `rapidproto`.
             pub fn decode_owned(
                 input: impl ::core::convert::Into<$crate::Box<[u8]>>,
             ) -> ::core::result::Result<$crate::Owned<$msg<'static>>, $crate::DecodeError> {
