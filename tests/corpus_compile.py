@@ -42,11 +42,11 @@ def schemas(sample: int, sources: list) -> list[pathlib.Path]:
             by_source.setdefault(source.name, []).append(proto)
     if sample <= 0:
         return [p for group in by_source.values() for p in group]
-    # Proportional to each source's size, with a floor so a small source isn't sampled away:
-    # protobuf's own test schemas are 25 files, and they carry the shapes googleapis lacks
-    # (groups, extensions, editions, deep recursion).
+    # Proportional to each source's size, with a floor of at least one so a small source isn't
+    # sampled away: protobuf's own test schemas are 25 files, and they carry the shapes googleapis
+    # lacks (groups, extensions, editions, deep recursion).
     total = sum(len(g) for g in by_source.values())
-    floor = min(20, sample // max(1, len(by_source)))
+    floor = max(1, min(20, sample // max(1, len(by_source))))
     picked: list[pathlib.Path] = []
     for group in by_source.values():
         want = max(floor, round(sample * len(group) / total))
@@ -56,6 +56,36 @@ def schemas(sample: int, sources: list) -> list[pathlib.Path]:
         step = len(group) / want
         picked.extend(group[int(i * step)] for i in range(want))
     return picked
+
+
+def usable_sources(label: str) -> list:
+    """The fetched sources at their pins, to pass to schemas(). Without a corpus, prints that the
+    check named `label` skips and exits NOT_FETCHED; a stale or partial corpus exits 1."""
+    present, stale, absent = fetch_corpus.fetched_sources(CORPUS)
+    if stale:
+        # A checkout at the wrong commit isn't sampled, or the summary would claim coverage the
+        # pinned corpus never got (corpus_gate.py does the same).
+        by_name = {s.name: s for s in fetch_corpus.SOURCES}
+        described = ", ".join(
+            f"{name} ({fetch_corpus.stale_reason(CORPUS, by_name[name])})" for name in stale)
+        print(f"error: stale corpus sources: {described}", file=sys.stderr)
+        print("note: run python3 tests/fetch_corpus.py", file=sys.stderr)
+        raise SystemExit(1)
+    if not present:
+        print(f"{label}: skipped, no corpus in {CORPUS} (python3 tests/fetch_corpus.py fetches it)")
+        raise SystemExit(NOT_FETCHED)
+    # Proto-less sources (bench baselines) hold no schema to sample, so only a missing schema
+    # source makes the corpus partial (corpus_gate treats this the same way).
+    protoless = {s.name for s in fetch_corpus.SOURCES if s.protoless}
+    schema_absent = [name for name in absent if name not in protoless]
+    if schema_absent:
+        # Partial is an error rather than a smaller run, or a partly fetched corpus would pass
+        # like a full one. All-absent above is the one legitimate skip.
+        print(f"error: the corpus is partly fetched; missing: {', '.join(schema_absent)}",
+              file=sys.stderr)
+        print("note: run python3 tests/fetch_corpus.py", file=sys.stderr)
+        raise SystemExit(1)
+    return present
 
 
 def compile_one(binary: pathlib.Path, cxx: str,
@@ -111,31 +141,7 @@ def main() -> int:
                     help="parallel compiles (default: %(default)s)")
     args = ap.parse_args()
 
-    present, stale, absent = fetch_corpus.fetched_sources(CORPUS)
-    if stale:
-        # A checkout at the wrong commit isn't sampled, or the summary would claim coverage the
-        # pinned corpus never got (corpus_gate.py does the same).
-        by_name = {s.name: s for s in fetch_corpus.SOURCES}
-        described = ", ".join(
-            f"{name} ({fetch_corpus.stale_reason(CORPUS, by_name[name])})" for name in stale)
-        print(f"error: stale corpus sources: {described}", file=sys.stderr)
-        print("note: run python3 tests/fetch_corpus.py", file=sys.stderr)
-        return 1
-    if not present:
-        print(f"corpus compile: skipped, no corpus in {CORPUS} (python3 tests/fetch_corpus.py "
-              f"fetches it)")
-        return NOT_FETCHED
-    # Proto-less sources (bench baselines) hold no schema to sample, so only a missing schema
-    # source makes the corpus partial (corpus_gate treats this the same way).
-    protoless = {s.name for s in fetch_corpus.SOURCES if s.protoless}
-    schema_absent = [name for name in absent if name not in protoless]
-    if schema_absent:
-        # Partial is an error rather than a smaller run, or a partly fetched corpus would pass
-        # like a full one. All-absent above is the one legitimate skip.
-        print(f"error: the corpus is partly fetched; missing: {', '.join(schema_absent)}",
-              file=sys.stderr)
-        print("note: run python3 tests/fetch_corpus.py", file=sys.stderr)
-        return 1
+    present = usable_sources("corpus compile")
     binary = pathlib.Path(args.rapidprotoc).resolve()
     if not binary.is_file():
         print(f"error: {binary} not found", file=sys.stderr)

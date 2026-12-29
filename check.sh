@@ -8,8 +8,9 @@
 #   ./check.sh quick      apply clang-format, then build and test with gcc only
 #   ./check.sh compilers  only the stages whose results can depend on the CPU
 #   ./check.sh deep       outside the default gate: ASan and UBSan over the test suite, a line
-#                         coverage floor, a fuzz run per target, the corpus sweep and compile
-#                         sample, and a check that the regen scripts reproduce the goldens
+#                         coverage floor, a fuzz run per target, the corpus sweep, the C++ and
+#                         Rust compile samples, and a check that the regen scripts reproduce the
+#                         goldens
 #
 #   RAPIDPROTO_GATE_STAGES='gcc tidy'  run only these stages
 #   RAPIDPROTO_GATE_SKIP='tidy'        run the default stages minus these (not with the above)
@@ -231,8 +232,9 @@ fi
 # the default gate, because its three instrumented builds and fuzz runs take too long for every
 # change; CI runs it on every pull request and push to main. Needs clang-20 with libFuzzer and the
 # sanitizer runtimes, llvm-cov-20, llvm-profdata-20, and g++-13 for the gcc builds of the corpus
-# checks and the golden regen. Each section builds what it uses instead of guessing whether a
-# binary is stale; when nothing changed, the cmake builds take a second or two.
+# checks and the golden regen. The Rust compile sample needs cargo and rustc and skips without
+# them. Each section builds what it uses instead of guessing whether a binary is stale; when nothing
+# changed, the cmake builds take a second or two.
 
 if [[ "${1:-}" == "deep" ]]; then
   CXX=clang++-20; CC=clang-20
@@ -417,7 +419,7 @@ if [[ "${1:-}" == "deep" ]]; then
 
   # The corpus checks run a plain gcc build of rapidprotoc and rapidproto_tests, built here as
   # job_corpus builds them; the instrumented builds above are the wrong binaries for them.
-  section "corpus sweep and compile sample"
+  section "corpus sweep and compile samples"
   cmake --preset gcc -DRAPIDPROTO_BUILD_TESTS=ON >/dev/null 2>&1
   ensure_gcc_binaries rapidprotoc rapidproto_tests || deep_fail=1
   if [[ -x ./build/gcc/rapidprotoc ]]; then
@@ -440,7 +442,7 @@ if [[ "${1:-}" == "deep" ]]; then
         tail -1 <<<"$corpus_out"
       fi
     fi
-    # The sweep generates code for every schema and compiles none of it. The compile sample
+    # The sweep generates code for every schema and compiles none of it. The C++ compile sample
     # compiles a bounded subset with both decoders in one file, the only way to catch a name
     # collision between them.
     compile_rc=0
@@ -451,6 +453,12 @@ if [[ "${1:-}" == "deep" ]]; then
   else
     echo "error: cannot build build/gcc/rapidprotoc for the corpus checks"; deep_fail=1
   fi
+  # The Rust compile sample builds rapidproto-rust and the runtime itself, after finding a corpus.
+  rust_compile_rc=0
+  python3 tests/corpus_compile_rust.py --jobs "$JOBS" || rust_compile_rc=$?
+  [[ $rust_compile_rc -ne 0 && $rust_compile_rc -ne 77 ]] && deep_fail=1
+  [[ $rust_compile_rc -eq 77 ]] &&
+    deep_skipped+=("Rust corpus compile (no fetched corpus, cargo or rustc)")
 
   # Nothing else runs the regen scripts, the only source of goldens. Run them and compare the
   # tree: if they still reproduce the committed goldens, nothing changes. Skipped when the golden

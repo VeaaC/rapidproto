@@ -1,5 +1,5 @@
 # CI for the C++ side, on every push to main and every pull request. The jobs run in parallel: the
-# default gate minus tidy, tidy in three shards, the corpus sweep and compile sample, `./check.sh
+# default gate minus tidy, tidy in three shards, the corpus sweep and compile samples, `./check.sh
 # compilers` on arm64, builds and tests on macOS and Windows, the deep tier, Release builds on both
 # pinned compilers, an installed package used through find_package, and `conan create`.
 name: CI
@@ -39,15 +39,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-toolchain
+      - uses: dtolnay/rust-toolchain@stable
       - name: Fetch the corpus at its pinned refs
         run: python3 tests/fetch_corpus.py
       - name: Sweep it (./check.sh, corpus stage)
         run: RAPIDPROTO_GATE_STAGES='corpus' ./check.sh
-      # The compile sample runs here because this job has the fetch. The sweep generates code for
-      # every schema and compiles none; this step compiles a bounded sample with both decoders in
-      # one file. The deep job's run of it skips itself without a corpus.
+      # The compile samples run here because this job has the fetch. The sweep generates code for
+      # every schema and compiles none; these steps compile a bounded sample, first as C++ with
+      # both decoders in one file, then as Rust with a crate per schema. The deep job's runs of
+      # them skip themselves without a corpus.
       - name: Compile a bounded sample of it (both decoders in one file)
         run: python3 tests/corpus_compile.py --rapidprotoc ./build/gcc/rapidprotoc --jobs "$(nproc)"
+      - name: Compile the sample as Rust (arena, streaming and serde, a crate per schema)
+        run: python3 tests/corpus_compile_rust.py --jobs "$(nproc)"
 
   # arm64, for the packed-varint SWAR kernels: they compile to different instructions on AArch64,
   # and a loop that vectorizes on x86 may not on NEON. `./check.sh compilers` defines the stages
