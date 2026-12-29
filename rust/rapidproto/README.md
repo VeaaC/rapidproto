@@ -7,8 +7,8 @@ there's no reflection. In the [Rust benchmarks][bench], it decodes every payload
 rust-protobuf, quick-protobuf, femtopb and google-protobuf.
 
 `rapidproto-build` runs in your build script without protoc. Its page has the setup, with the `=`
-pins that keep the two crates on one release. Patch releases don't break your code
-([versions][versions]).
+pins that keep the two crates on one release. Before 1.0, a minor release may break your code and
+a patch release won't. [Versions][versions] in the docs says what that covers.
 
 ## Reading a message
 

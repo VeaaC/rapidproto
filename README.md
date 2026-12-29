@@ -79,8 +79,8 @@ If that's awkward, [`rapidproto::decode_owned<T>`](docs/arena.md#owned-messages)
 [`Msg::decode_owned`](https://docs.rs/rapidproto/latest/rapidproto/struct.Owned.html) in Rust
 bundle the input and the arena with the message.
 
-Expect breaking changes, too. The C++ side hasn't reached 1.0, and the Rust crates are test
-releases ([Compatibility](#compatibility)).
+Expect breaking changes, too. Neither the C++ side nor the Rust crates have reached 1.0
+([Compatibility](#compatibility)).
 
 ## Quick start
 
@@ -336,19 +336,19 @@ OpenStreetMap files.
 ## Compatibility
 
 C++ and Rust have separate releases. The badges at the top show the current version of each.
-Before 1.0, a C++ minor release may break things but a patch release won't.
+Before 1.0, a minor release of either may break things but a patch release won't.
 [CHANGELOG.md](https://github.com/VeaaC/rapidproto/blob/main/CHANGELOG.md) lists the changes in
-every C++ release and opens with the full compatibility policy, including what changes at 1.0.
+every C++ release and opens with the full C++ compatibility policy, including what changes at 1.0.
 
 CI builds and tests the C++ side on Linux, macOS and Windows with GCC, Clang, AppleClang and MSVC.
 The C++ arena decoder stops at [100 levels of nesting](docs/arena.md#depth-limits), a limit sized
 for the 8 MB stack of Linux and macOS. Windows gives a program 1 MB, so link programs that decode
 untrusted input there with `/STACK:8388608`.
 
-Both Rust crates share one version number, and before 1.0 they follow the same rule as C++. The
-`rapidproto` docs say
-[what the rule covers](https://docs.rs/rapidproto/latest/rapidproto/#versions). CI runs the full
-Rust test suite on Linux. On macOS and Windows it builds the generator and runs it in a smoke test.
+The two Rust crates share one version number, and the `rapidproto` docs say
+[what the rule covers](https://docs.rs/rapidproto/latest/rapidproto/#versions) for them. CI runs
+the full Rust test suite on Linux. On macOS and Windows it builds the generator and runs it in a
+smoke test.
 
 ## Contributing and security
 

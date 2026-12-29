@@ -7,8 +7,8 @@
 //! dependency. Write both requirements with `=` and the same version number. Mixed versions usually
 //! fail to compile, starting with the error
 //! `use the same version of rapidproto and rapidproto-build`. Before 1.0, a new minor version can
-//! break your build script or the code that reads the messages, but a new patch version won't
-//! ([versions]).
+//! break your build script or the code that reads the messages, but a new patch version won't.
+//! The `rapidproto` docs say [what that covers][versions].
 //!
 //! Here is a schema in `proto/message.proto` and the build script that generates its decoders:
 //!
