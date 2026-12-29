@@ -208,10 +208,10 @@ build script. Pin both to the same version:
 ```toml
 # Cargo.toml
 [dependencies]
-rapidproto = "=0.1.0-alpha.3"
+rapidproto = "=0.1.0"
 
 [build-dependencies]
-rapidproto-build = "=0.1.0-alpha.3"
+rapidproto-build = "=0.1.0"
 ```
 
 Generated code works only with the runtime from the same release. When the two differ, the build
@@ -345,9 +345,10 @@ The C++ arena decoder stops at [100 levels of nesting](docs/arena.md#depth-limit
 for the 8 MB stack of Linux and macOS. Windows gives a program 1 MB, so link programs that decode
 untrusted input there with `/STACK:8388608`.
 
-The Rust crates are test releases. Until they're stable, any release may change their API and the
-code the generator writes. CI runs the full Rust test suite on Linux. On macOS and Windows it builds
-the generator and runs it in a smoke test.
+Both Rust crates share one version number, and before 1.0 they follow the same rule as C++. The
+`rapidproto` docs say
+[what the rule covers](https://docs.rs/rapidproto/latest/rapidproto/#versions). CI runs the full
+Rust test suite on Linux. On macOS and Windows it builds the generator and runs it in a smoke test.
 
 ## Contributing and security
 

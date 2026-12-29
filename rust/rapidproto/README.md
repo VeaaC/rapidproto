@@ -7,8 +7,8 @@ there's no reflection. In the [Rust benchmarks][bench], it decodes every payload
 rust-protobuf, quick-protobuf, femtopb and google-protobuf.
 
 `rapidproto-build` runs in your build script without protoc. Its page has the setup, with the `=`
-pins that keep the two crates on one release. These are test releases, and the API may change from
-one version to the next.
+pins that keep the two crates on one release. Patch releases don't break your code
+([versions][versions]).
 
 ## Reading a message
 
@@ -61,6 +61,7 @@ messages and enums `serde::Serialize` impls, but no `Deserialize`. Unless you tu
 [build]: https://crates.io/crates/rapidproto-build
 [root]: https://docs.rs/rapidproto
 [untrusted]: https://docs.rs/rapidproto/latest/rapidproto/#untrusted-input
+[versions]: https://docs.rs/rapidproto/latest/rapidproto/#versions
 [bench]: https://github.com/VeaaC/rapidproto/blob/main/docs/benchmarks.md#other-rust-decoders
 [stream]: https://docs.rs/rapidproto/latest/rapidproto/stream/index.html
 [with-buffer]: https://docs.rs/rapidproto/latest/rapidproto/struct.Arena.html#method.with_buffer

@@ -7,23 +7,21 @@ in that file run on the [`rapidproto`][runtime] runtime.
 It accepts proto2, proto3, and editions 2023 and 2024. The well-known types are built in, so
 `import "google/protobuf/timestamp.proto";` works with no such file on disk.
 
-This version is a test release, and the next one may change the [`Config`][config] API or the
-generated code.
-
 ## Setup
 
 ```toml
 # Cargo.toml
 [dependencies]
-rapidproto = "=0.1.0-alpha.3"
+rapidproto = "=0.1.0"
 
 [build-dependencies]
-rapidproto-build = "=0.1.0-alpha.3"
+rapidproto-build = "=0.1.0"
 ```
 
 Both lines pin with `=` because generated code needs the runtime from its own release. A mismatched
 pair usually fails to build, with `use the same version of rapidproto and rapidproto-build` as the
-first error.
+first error. When you upgrade, change both lines. The `rapidproto` docs say
+[which releases may break the `Config` API or the generated code][versions].
 
 ```proto
 // proto/my_schema.proto
@@ -135,7 +133,7 @@ in the code generated from your schemas.
 
 [runtime]: https://crates.io/crates/rapidproto
 [arena]: https://docs.rs/rapidproto
-[config]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html
+[versions]: https://docs.rs/rapidproto/latest/rapidproto/#versions
 [new]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.new
 [docs]: https://docs.rs/rapidproto-build
 [stream]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.stream
