@@ -441,7 +441,8 @@ mod native {
     // and resolver's depth-capped recursion on a deep schema, whatever thread the caller is on.
     const STACK_BYTES: usize = 8 << 20;
 
-    /// The generator's status and its output (the warnings and the code, or the error message).
+    /// The generator's status and its output (the warnings, the names of the sources read and the
+    /// code, or the error message).
     pub(super) fn run(frame: &[u8]) -> Result<(i32, Vec<u8>), GenError> {
         std::thread::scope(|scope| {
             std::thread::Builder::new()
@@ -500,7 +501,8 @@ mod wasm {
     /// in sync with the generator source.
     const RUSTGEN_WASM: &[u8] = include_bytes!("../wasm/rustgen.wasm");
 
-    /// The generator's status and its output (the warnings and the code, or the error message).
+    /// The generator's status and its output (the warnings, the names of the sources read and the
+    /// code, or the error message).
     pub(super) fn run(frame: Vec<u8>) -> Result<(i32, Vec<u8>), GenError> {
         // Validating the embedded generator is the one expensive step, and it never changes, so it
         // is compiled once per process; only the store and the instance are per call.
@@ -824,12 +826,11 @@ impl Config {
     /// Generates decoders for `entries` and everything they import, and returns the code with the
     /// schema's warnings, such as one for a message in the MessageSet wire format.
     ///
-    /// Imports resolve against every `.proto` file under the include directories. Symbolic links
-    /// are followed, so a file in a linked directory can be imported by its path through the link.
-    /// A link that leads back into a directory already being searched is skipped, so a loop ends.
-    /// An entry is named by its path relative to the first include directory that holds it, or by
-    /// its file name if none does. [`Config::compile`] also writes the file and tells cargo when to
-    /// re-run the build script.
+    /// Imports resolve against every `.proto` file under the include directories. A symbolic link
+    /// to the include directory, or to a directory between it and the link, is skipped, so a loop
+    /// ends. An entry is named by its path relative to the first include directory that holds it,
+    /// or by its file name if none does. [`Config::compile`] also writes the file and tells cargo
+    /// when to re-run the build script.
     pub fn generate(&self, entries: &[impl AsRef<Path>]) -> Result<Generated, GenError> {
         self.generate_reading(entries)
             .map(|(generated, _)| generated)
@@ -1164,22 +1165,23 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_symlink_loop_in_an_include_directory_ends_the_walk() {
+    fn a_symlink_loop_below_a_linked_directory_ends_the_walk() {
         let dir = scratch("loop");
-        fs::create_dir(dir.join("sub")).unwrap();
-        std::os::unix::fs::symlink("..", dir.join("sub/up")).unwrap();
-        fs::write(dir.join("a.proto"), "syntax = \"proto3\"; message A {}").unwrap();
+        fs::create_dir_all(dir.join("include")).unwrap();
+        fs::create_dir_all(dir.join("elsewhere/inner/deeper")).unwrap();
+        std::os::unix::fs::symlink("../elsewhere", dir.join("include/lib")).unwrap();
+        std::os::unix::fs::symlink("..", dir.join("elsewhere/inner/deeper/up")).unwrap();
+        fs::write(
+            dir.join("elsewhere/inner/x.proto"),
+            "syntax = \"proto3\"; message X {}",
+        )
+        .unwrap();
 
-        let generated = Config::new("crate")
-            .include(&dir)
-            .generate(&[dir.join("a.proto")])
-            .unwrap();
-        assert!(generated.code.contains("pub struct A<'a>"));
-        // The walk keys `a.proto` once, not again under `sub/up/`.
-        let root = dir.canonicalize().unwrap();
+        // `up` leads back to `inner`, which the walk is inside, so `x.proto` is keyed once.
+        let root = dir.join("include").canonicalize().unwrap();
         let mut sources = BTreeMap::new();
         collect_protos(&root, &root, &mut vec![root.clone()], &mut sources).unwrap();
-        assert_eq!(sources.keys().collect::<Vec<_>>(), ["a.proto"]);
+        assert_eq!(sources.keys().collect::<Vec<_>>(), ["lib/inner/x.proto"]);
         fs::remove_dir_all(&dir).unwrap();
     }
 
