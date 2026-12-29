@@ -239,13 +239,12 @@ std::optional<std::string_view> first_email(rapidproto::ByteView input) {
 struct [[nodiscard]] DecodeStatus {
     WireError wire = WireError::None;
     bool aborted = false;
-    std::size_t offset = 0;
 
     [[nodiscard]] constexpr bool ok() const noexcept { return wire == WireError::None && !aborted; }
     explicit constexpr operator bool() const noexcept { return ok(); }
 
     static constexpr DecodeStatus success() noexcept { return {}; }
-    static constexpr DecodeStatus abort() noexcept { return {WireError::None, true, 0}; }
+    static constexpr DecodeStatus abort() noexcept { return {WireError::None, true}; }
 };
 ```
 
@@ -255,10 +254,8 @@ returns a status whose `ok()` is false, usually `DecodeStatus::abort()`, ends th
 spot, and `decode` returns that same status. `first_email` stops at the first email this way. That's
 also why it checks `wire` rather than `ok()`.
 
-Malformed input ends the decode too, with `wire` set to what was wrong. `offset` gives the error's
-position in bytes. It counts from the beginning of the input, or of the sub-message, packed field or
-map entry the error is in. `rapidproto::to_string(status)` puts the two together, as in
-`truncated varint at offset 12`.
+Malformed input ends the decode too, with `wire` set to what was wrong.
+`rapidproto::to_string(status)` gives a short description, such as `truncated varint`.
 
 Nothing a handler did before a failure is undone. Given only the first 20 bytes of the input above,
 `print_person` prints `Ada` and `email ada@x.org` before it reports the error.

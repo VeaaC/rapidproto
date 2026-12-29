@@ -5,15 +5,16 @@
 // only the arena decoder uses; the comment on the packed-varint sinks in runtime.hpp says why the
 // streaming decoder doesn't, and docs/optimizations.md#swar-varint-kernels describes the design.
 // The tests reach each kernel above `wire::kPackedKernelMinSpan` (256 bytes), the threshold
-// itself, a run broken by a shorter varint, and malformed spans. Each case checks the decoded
-// values against the input values, through the kernel directly and through both arena entry
-// points: `arena_detail::decode_packed_varints_large`, which calls the kernel, and `_small`, the
-// byte loop alone.
+// itself, a run broken by a shorter varint, short spans, and malformed spans. Each case checks the
+// decoded values against the input values, through the kernel directly and through both arena
+// entry points: `arena_detail::decode_packed_varints_large`, which calls the kernel, and `_small`,
+// the byte loop for short spans, which hands a span that ends inside a varint to `_large`.
 
 #include <catch_amalgamated.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -59,7 +60,7 @@ std::vector<std::uint8_t> encode_packed(const std::vector<std::int64_t>& vals) {
 
 // Decodes a raw packed span three ways and requires each to reproduce `expect`:
 //   (1) wire::decode_packed_varints, the kernel directly (array_sink)
-//   (2) arena_detail::decode_packed_varints_small, the arena's byte loop for small spans
+//   (2) arena_detail::decode_packed_varints_small, the arena's byte loop for short spans
 //   (3) arena_detail::decode_packed_varints_large, the arena's large-span entry (the kernel)
 void require_all_paths_decode(const std::vector<std::uint8_t>& bytes,
                               const std::vector<std::int64_t>& expect) {
@@ -70,9 +71,8 @@ void require_all_paths_decode(const std::vector<std::uint8_t>& bytes,
     {
         std::vector<std::int64_t> out(expect.size() + 8, 0);
         WireError we = WireError::None;
-        std::size_t fo = 0;
         const std::size_t n = wire::decode_packed_varints(
-            p, end, p, &we, &fo, wire::array_sink<std::int64_t, wire::conv_int64>{out.data()});
+            p, end, &we, wire::array_sink<std::int64_t, wire::conv_int64>{out.data()});
         REQUIRE(n == expect.size());
         out.resize(n);
         CHECK(out == expect);
@@ -101,40 +101,36 @@ void require_all_paths_decode(const std::vector<std::uint8_t>& bytes,
     }
 }
 
-// Checks one decode path's rejection: count SIZE_MAX, and the expected error code and span-relative
-// offset.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): positional: result triple, expected pair
-void expect_reject(std::size_t n, WireError code, std::size_t off, WireError expect_code,
-                   std::size_t expect_off) {
+// Checks one decode path's rejection: count SIZE_MAX, and the expected error code.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): positional: result pair, expected code
+void expect_reject(std::size_t n, WireError code, WireError expect_code) {
     CHECK(n == static_cast<std::size_t>(-1));
     CHECK(code == expect_code);
-    CHECK(off == expect_off);
 }
 
-// Requires all three entry points to reject `bytes` with `expect_code` at the span-relative
-// `expect_off`, so they agree on both the error and the offset.
-void require_all_paths_reject(const std::vector<std::uint8_t>& bytes, WireError expect_code,
-                              std::size_t expect_off) {
+// Requires all three entry points to reject `bytes` with `expect_code`, so they agree on the error.
+// For a span that ends inside a varint, `_small` hands over to `_large`, so (2) and (3) run the
+// same code.
+void require_all_paths_reject(const std::vector<std::uint8_t>& bytes, WireError expect_code) {
     const std::uint8_t* const p = bytes.data();
     const std::uint8_t* const end = p + bytes.size();
     std::vector<std::int64_t> out1(bytes.size() + 8, 0);
     std::vector<std::int64_t> out2(bytes.size() + 8, 0);
     std::vector<std::int64_t> out3(bytes.size() + 8, 0);
     WireError we1 = WireError::None;
-    std::size_t fo1 = 0;
     ArenaDecodeError err2{};
     ArenaDecodeError err3{};
     const std::size_t n1 = wire::decode_packed_varints(
-        p, end, p, &we1, &fo1, wire::array_sink<std::int64_t, wire::conv_int64>{out1.data()});
+        p, end, &we1, wire::array_sink<std::int64_t, wire::conv_int64>{out1.data()});
     const std::size_t n2 =
         arena_detail::decode_packed_varints_small<std::int64_t, wire::conv_int64>(
             p, end, out2.data(), &err2);
     const std::size_t n3 =
         arena_detail::decode_packed_varints_large<std::int64_t, wire::conv_int64>(
             p, end, out3.data(), &err3);
-    expect_reject(n1, we1, fo1, expect_code, expect_off);
-    expect_reject(n2, err2.wire, err2.offset, expect_code, expect_off);
-    expect_reject(n3, err3.wire, err3.offset, expect_code, expect_off);
+    expect_reject(n1, we1, expect_code);
+    expect_reject(n2, err2.wire, expect_code);
+    expect_reject(n3, err3.wire, expect_code);
 }
 
 // `count` int64 values that each encode to `width` bytes, with a deterministic salt.
@@ -355,23 +351,20 @@ TEST_CASE("packed-kernels: malformed input rejected on every path", "[packed-ker
         vals.push_back(varint_of_width(5, 3));  // a multi-byte value to truncate
         std::vector<std::uint8_t> bytes = encode_packed(vals);
         bytes.pop_back();  // drop its terminator -> truncated
-        require_all_paths_reject(bytes, WireError::TruncatedVarint,
-                                 4500);  // the 5-byte value at byte 4500
+        require_all_paths_reject(bytes, WireError::TruncatedVarint);
     }
     SECTION("truncated wide varint embedded mid-span") {
         // straddle_span()'s 10-byte varint sits at bytes 1023..1032. Cutting the span inside it
-        // leaves that value truncated, and the reject offset must point at its start.
+        // leaves that value truncated.
         std::vector<std::uint8_t> bytes = encode_packed(straddle_span());
         bytes.resize(1030);  // inside the 10-byte varint at bytes 1023..1032
-        require_all_paths_reject(bytes, WireError::TruncatedVarint,
-                                 1023);  // the wide value starts at byte 1023
+        require_all_paths_reject(bytes, WireError::TruncatedVarint);
     }
     SECTION("overlong varint (11 continuation bytes) -> overflow") {
         std::vector<std::uint8_t> bytes = encode_packed(fixed_width_values(1, 300));
         bytes.insert(bytes.end(), 11, 0x80U);  // 11 continuation bytes, never terminating
         bytes.push_back(0x00U);
-        require_all_paths_reject(bytes, WireError::VarintOverflow,
-                                 300);  // overlong starts at byte 300
+        require_all_paths_reject(bytes, WireError::VarintOverflow);
     }
     SECTION("10-byte varint past bit 63 inside a Struct block") {
         // struct_wide_outlier_span()'s first 10-byte value sits at bytes 99..108; a last byte of 2
@@ -379,6 +372,32 @@ TEST_CASE("packed-kernels: malformed input rejected on every path", "[packed-ker
         std::vector<std::uint8_t> bytes = encode_packed(struct_wide_outlier_span());
         REQUIRE(bytes[108] == 0x01U);
         bytes[108] = 0x02U;
-        require_all_paths_reject(bytes, WireError::VarintOverflow, 99);
+        require_all_paths_reject(bytes, WireError::VarintOverflow);
     }
+    SECTION("short span that ends inside a varint") {
+        require_all_paths_reject({0x05U, 0x80U}, WireError::TruncatedVarint);
+        std::vector<std::uint8_t> bytes{0x01U};
+        bytes.insert(bytes.end(), 9, 0x80U);  // nine continuation bytes, no 10th
+        require_all_paths_reject(bytes, WireError::TruncatedVarint);
+    }
+    SECTION("short span with a 10-byte varint past bit 63") {
+        std::vector<std::uint8_t> bytes(9, 0xFFU);
+        bytes.push_back(0x02U);  // a 10th byte of 2 sets bit 64
+        require_all_paths_reject(bytes, WireError::VarintOverflow);
+        bytes.back() = 0x81U;  // a 10th byte that continues
+        bytes.push_back(0x00U);
+        require_all_paths_reject(bytes, WireError::VarintOverflow);
+    }
+}
+
+TEST_CASE("packed-kernels: a short span's 10-byte varints take bit 63 from the 10th byte",
+          "[packed-kernels]") {
+    // 0 written in ten bytes, 2^63 and 2^64 - 1, as int64: 0, INT64_MIN and -1.
+    std::vector<std::uint8_t> bytes(9, 0x80U);
+    bytes.push_back(0x00U);
+    bytes.insert(bytes.end(), 9, 0x80U);
+    bytes.push_back(0x01U);
+    bytes.insert(bytes.end(), 9, 0xFFU);
+    bytes.push_back(0x01U);
+    require_all_paths_decode(bytes, {0, std::numeric_limits<std::int64_t>::min(), -1});
 }

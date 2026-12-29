@@ -10,17 +10,6 @@
 //! a call that isn't inlined would spill it to the stack on every field. [`PackedVarints`] is the
 //! exception: an iterator advanced through `&mut self`, with every method inlined.
 //!
-//! # Error offsets
-//!
-//! A [`DecodeError`](crate::DecodeError)'s offset is relative to the body being decoded. The
-//! readers carry no offset; the caller computes it from the slice it still holds, as
-//! `body.len() - rest.len()`, so the offset arithmetic runs only on failure.
-//!
-//! A failure inside a group, whether [`skip`] skips it or [`read_group`] reads a group field, is
-//! reported at the start of the group's value, just after its start tag, and not where it was
-//! detected: the readers return a bare kind, and the caller holds the slice at the group. The C++
-//! readers report the deeper position. The offset is only for diagnostics.
-//!
 //! # Untrusted input
 //!
 //! Every reader returns `Result`, never panics and never reads out of bounds, whatever the input;
@@ -106,15 +95,21 @@ pub fn read_varint<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorK
             return Ok(tail);
         }
     }
-    read_varint_cold(rest, out)
+    let (rest, value) = read_varint_cold(rest)?;
+    *out = value;
+    Ok(rest)
 }
 
 // The rest of `read_varint`: multibyte, empty and malformed input. `#[cold]` and `#[inline(never)]`
-// keep it out of line, so `read_varint`'s call sites inline only the fast path.
+// keep it out of line, so `read_varint`'s call sites inline only the fast path. It returns the
+// value instead of taking `out`, so the call never takes the address of the caller's variable,
+// which then stays in a register: the fast path stores nothing to the stack.
 #[cold]
 #[inline(never)]
-fn read_varint_cold<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorKind> {
-    read_varint_full(rest, out)
+fn read_varint_cold(rest: &[u8]) -> Result<(&[u8], u64), ErrorKind> {
+    let mut value = 0;
+    let rest = read_varint_full(rest, &mut value)?;
+    Ok((rest, value))
 }
 
 /// [`read_varint`] with the multibyte decode inline too, so a multibyte value costs no call. It
@@ -172,7 +167,6 @@ pub(crate) fn read_varint_full<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a 
 /// walks the run with one pointer against an end pointer, where a `&[u8]` advances a pointer and a
 /// length.
 pub struct PackedVarints<'a> {
-    run: &'a [u8],
     rest: core::slice::Iter<'a, u8>,
 }
 
@@ -181,15 +175,11 @@ impl<'a> PackedVarints<'a> {
     #[inline(always)]
     #[must_use]
     pub fn new(run: &'a [u8]) -> Self {
-        Self {
-            run,
-            rest: run.iter(),
-        }
+        Self { rest: run.iter() }
     }
 
-    /// The next varint, `Ok(None)` at the end of the run, or the error for a malformed one (as
-    /// [`read_varint`] reports it), after which [`remaining`](Self::remaining) starts at that
-    /// varint.
+    /// The next varint, `Ok(None)` at the end of the run, or the error for a malformed one, as
+    /// [`read_varint`] reports it.
     #[inline(always)]
     pub fn read(&mut self) -> Result<Option<u64>, ErrorKind> {
         let Some(&b0) = self.rest.next() else {
@@ -198,44 +188,41 @@ impl<'a> PackedVarints<'a> {
         if b0 & 0x80 == 0 {
             return Ok(Some(u64::from(b0)));
         }
-        // Byte `i` of a varint of up to 10; `i` bytes are consumed when byte `i` is missing.
+        // Bytes 2 to 9. The 10th, which may hold only bit 63, is read after the loop.
+        //
+        // The exits for a malformed varint are marked cold, since one ends the decode.
         let mut value = u64::from(b0 & 0x7f);
-        for i in 1..10 {
+        for i in 1..9 {
             let Some(&byte) = self.rest.next() else {
-                return Err(self.rewind_by(i, ErrorKind::Truncated));
+                cold_path();
+                return Err(ErrorKind::Truncated);
             };
             value |= u64::from(byte & 0x7f) << (7 * i);
             if byte & 0x80 == 0 {
-                if i == 9 && byte > 0x01 {
-                    return Err(self.rewind_by(10, ErrorKind::VarintOverflow));
-                }
                 return Ok(Some(value));
             }
         }
-        Err(self.rewind_by(10, ErrorKind::VarintOverflow))
-    }
-
-    /// The rest of the run: from the next varint, or after an error from the malformed one.
-    #[inline(always)]
-    #[must_use]
-    pub fn remaining(&self) -> &'a [u8] {
-        self.rest.as_slice()
-    }
-
-    // Points `rest` back at the malformed varint, `consumed` bytes of which were read.
-    #[inline(always)]
-    fn rewind_by(&mut self, consumed: usize, kind: ErrorKind) -> ErrorKind {
-        self.rest = rewind(self.run, self.rest.len(), consumed);
-        kind
+        // The 10th byte holds only bit 63, so it can't be more than 1.
+        match self.rest.next() {
+            None => {
+                cold_path();
+                Err(ErrorKind::Truncated)
+            }
+            Some(&byte) if byte > 0x01 => {
+                cold_path();
+                Err(ErrorKind::VarintOverflow)
+            }
+            Some(&byte) => Ok(Some(value | u64::from(byte) << 63)),
+        }
     }
 }
 
-// `run` from the malformed varint on, given the `left` bytes after its `consumed` ones. Out of line
-// and by value, so the reader itself never has its address taken and stays in registers.
+// Marks the path that calls it as unlikely, standing in for `core::hint::cold_path`, which is newer
+// than the MSRV: rustc weights the branches into a call of a `#[cold]` function, and the empty call
+// inlines away.
 #[cold]
-fn rewind(run: &[u8], left: usize, consumed: usize) -> core::slice::Iter<'_, u8> {
-    run[run.len() - left - consumed..].iter()
-}
+#[inline(always)]
+fn cold_path() {}
 
 /// Reads the next field tag, or returns `Ok(None)` at the end of the input. One `split_first` tells
 /// the end from a tag, so the loop needs no separate `is_empty` check, and the fused 1-byte and
@@ -601,15 +588,15 @@ mod tests {
         }
     }
 
-    // Every varint of `run` through `PackedVarints`, and the error and its offset in `run`, if any.
-    fn packed_varints(run: &[u8]) -> (Vec<u64>, Option<(ErrorKind, usize)>) {
+    // Every varint of `run` through `PackedVarints`, and the error, if any.
+    fn packed_varints(run: &[u8]) -> (Vec<u64>, Option<ErrorKind>) {
         let mut varints = PackedVarints::new(run);
         let mut values = Vec::new();
         loop {
             match varints.read() {
                 Ok(Some(v)) => values.push(v),
                 Ok(None) => return (values, None),
-                Err(k) => return (values, Some((k, run.len() - varints.remaining().len()))),
+                Err(k) => return (values, Some(k)),
             }
         }
     }
@@ -628,6 +615,15 @@ mod tests {
     }
 
     #[test]
+    fn packed_varints_tenth_byte_holds_only_bit_63() {
+        let mut run = vec![0x80; 9];
+        run.push(0x00); // ten bytes, value 0
+        run.extend([0x80; 9]);
+        run.push(0x01); // ten bytes, value 1 << 63
+        assert_eq!(packed_varints(&run), (vec![0, 1u64 << 63], None));
+    }
+
+    #[test]
     fn packed_varints_reject_as_read_varint_does() {
         let overlong_tenth = [0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02];
         for bad in [
@@ -638,12 +634,12 @@ mod tests {
             &[0x80; 11],
             &overlong_tenth,
         ] {
-            // After one good varint, so the error must point back at the malformed one, offset 1.
+            // After one good varint, which is read before the error.
             let mut run = vec![0x05];
             run.extend_from_slice(bad);
             assert_eq!(
                 packed_varints(&run),
-                (vec![5], Some((kind(bad), 1))),
+                (vec![5], Some(kind(bad))),
                 "{bad:02x?}"
             );
         }

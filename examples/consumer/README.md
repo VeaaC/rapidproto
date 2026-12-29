@@ -17,7 +17,7 @@ Each program prints what it checked:
 
 ```console
 $ build/release/examples/consumer/rapidproto_example_consumer
-consumer: truncated input rejected (truncated varint at offset 5)
+consumer: truncated input rejected (truncated varint)
 consumer: arena and streaming agree on demo.Shape (one source file, shared Kind)
 $ build/release/examples/consumer/rapidproto_example_lean
 lean consumer: dropped sides skipped, raw origin decoded on demand (3,4)

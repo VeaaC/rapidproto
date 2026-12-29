@@ -276,7 +276,7 @@ mod tests {
             arena: &'a Arena<'a>,
         ) -> Result<&'a Mock<'a>, DecodeError> {
             MockDecoder::decode_borrowed(input, arena)?;
-            Err(DecodeError::new(crate::ErrorKind::InvalidTag, 0))
+            Err(DecodeError::new(crate::ErrorKind::InvalidTag))
         }
         fn shorten<'long: 'short, 'short>(message: &'short Mock<'long>) -> &'short Mock<'short> {
             message

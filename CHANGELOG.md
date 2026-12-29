@@ -16,8 +16,15 @@ in any release, a patch release too.
 
 ### Breaking
 
-None of these needs a change to your C++ code. They change how `rapidprotoc` reads its command
-line and your schemas, and how `rapidproto_generate()` reads its arguments.
+- `ArenaDecodeError` and `DecodeStatus` no longer have an `offset` member, and
+  `wire::skip_value`, `wire::scan_group_end`, `wire::read_group` and `wire::decode_packed_varints`
+  no longer take the `begin` and `fail_off` arguments that computed it. Remove any read of
+  `offset`, build a failed `DecodeStatus` as `{wire, false}`, and drop those two arguments from
+  calls to the wire readers. An initializer `ArenaDecodeError{code, wire, offset}` can still
+  compile, its third value now setting `field_number`, so drop that value too.
+
+The other breaking changes need no change to your C++ code. They change how `rapidprotoc` reads
+its command line and your schemas, and how `rapidproto_generate()` reads its arguments.
 
 - `rapidprotoc` refuses an empty flag value such as `--out-dir=`, `--depfile=` or `-I ''` with a
   usage error (exit code 2). If a script passes a variable that may be empty, as in
@@ -39,9 +46,13 @@ line and your schemas, and how `rapidproto_generate()` reads its arguments.
 ### Added
 
 - `rapidproto::to_string` turns a `WireError`, a `DecodeStatus` or an `ArenaDecodeError` into a
-  short description such as `truncated varint at offset 12` or `missing required field 3`. The
+  short description such as `truncated varint` or `missing required field 3`. The
   [arena](docs/arena.md#errors) and
   [streaming](docs/streaming.md#errors-and-stopping-early) decoder pages describe it.
+- `wire::skip_varint` skips a varint without decoding it, and `wire::skip_group` skips a group
+  whose start-group tag is read. `wire::skip_value` uses both.
+- The runtime header defines `RP_COLD` unless it's already defined, as it does `RP_FLATTEN` and
+  `RP_NOINLINE`. The arena decoder's failure helpers carry it.
 
 ### Changed
 
@@ -75,6 +86,11 @@ line and your schemas, and how `rapidproto_generate()` reads its arguments.
   `a handler for field 'Person::id' has the wrong value type (expected Person::id::Value)`.
 - The `static_assert`s in `Arena::create` and `Arena::allocate_array` say that the call takes only
   trivially destructible types, where they used to say that arena objects are never destructed.
+- `wire::skip_value` skips a group through `wire::skip_group`, which stays out of line, so a
+  generated decoder that reads no group field no longer carries a copy of the group scan.
+- The arena decoders check for the end of a packed varint field under 256 bytes once per varint
+  instead of once per byte when the field's last byte ends a varint, as it does in every
+  well-formed field. Short fields of multi-byte values decode faster.
 
 ### Fixed
 

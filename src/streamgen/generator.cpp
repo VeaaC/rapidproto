@@ -120,9 +120,9 @@ std::vector<std::pair<const FieldNode*, FieldGen>> collect_fields(const CppNameT
 // passes the cursor by value through the rapidproto::wire:: free functions (runtime.hpp), which
 // keeps it in registers across the decode loop.
 std::string emit_vt_read(Printer& printer, const FieldGen& gen, const std::string& cur,
-                         const std::string& end, const std::string& beg);
+                         const std::string& end);
 void emit_vt_read_into(Printer& printer, const FieldGen& gen, const std::string& target,
-                       const std::string& cur, const std::string& end, const std::string& beg);
+                       const std::string& cur, const std::string& end);
 void emit_vt_len_read(Printer& printer, const std::string& view);
 
 void emit_map_tag(Printer& printer, const CppNameTable& symbols, const MapFieldNode& map) {
@@ -174,13 +174,10 @@ void emit_map_arm(Printer& printer, const CppNameTable& symbols, const MapFieldN
     emit_vt_len_read(printer, "rp_entry");  // the entry payload, read from the main cursor rp_c
     printer.print("$f$::Key rp_key{};\n", {{"f", fname}});
     printer.print("$f$::Value rp_value{$d$};\n", {{"f", fname}, {"d", value_default}});
-    // Value-threaded entry loop: a byte cursor over the entry payload, kept in registers. Offsets
-    // are relative to the entry payload; rp_we is decode()'s shared wire-error slot. The offset
-    // base is byte_ptr(rp_entry), rp_ec's initial value, recomputed on the cold fail paths rather
-    // than kept live across the loop (it's a free reinterpret_cast of rp_entry).
+    // Value-threaded entry loop: a byte cursor over the entry payload, kept in registers. rp_we is
+    // decode()'s shared wire-error slot.
     printer.print("const std::uint8_t* rp_ec = ::rapidproto::wire::byte_ptr(rp_entry);\n");
     printer.print("const std::uint8_t* const rp_ee = rp_ec + rp_entry.size();\n");
-    const std::string ebeg = "::rapidproto::wire::byte_ptr(rp_entry)";
     printer.print("::rapidproto::Tag rp_et{};\n");
     printer.print("for (;;) {\n");
     printer.indent();
@@ -191,32 +188,27 @@ void emit_map_arm(Printer& printer, const CppNameTable& symbols, const MapFieldN
     printer.print("if (rp_es == ::rapidproto::wire::TagState::End) { break; }\n");
     printer.print(
         "if (rp_es == ::rapidproto::wire::TagState::Error) { return "
-        "::rapidproto::DecodeStatus{rp_we,"
-        " false, static_cast<std::size_t>(rp_ec - " +
-        ebeg + ")}; }\n");
+        "::rapidproto::DecodeStatus{rp_we, false}; }\n");
     printer.print("rp_ec = rp_etp;\n");
     printer.print(
         "if (rp_et.field_number == 1 && rp_et.wire_type == ::rapidproto::WireType::$kw$) {\n",
         {{"kw", key.wire_type}});
     printer.indent();
-    emit_vt_read_into(printer, key, "rp_key", "rp_ec", "rp_ee", ebeg);
+    emit_vt_read_into(printer, key, "rp_key", "rp_ec", "rp_ee");
     printer.outdent();
     printer.print(
         "} else if (rp_et.field_number == 2 &&"
         " rp_et.wire_type == ::rapidproto::WireType::$vw$) {\n",
         {{"vw", value.wire_type}});
     printer.indent();
-    emit_vt_read_into(printer, value, "rp_value", "rp_ec", "rp_ee", ebeg);
+    emit_vt_read_into(printer, value, "rp_value", "rp_ec", "rp_ee");
     printer.outdent();
     printer.print("} else {\n");
     printer.indent();
-    printer.print("std::size_t rp_efo = 0;\n");
     printer.print(
         "const std::uint8_t* const rp_esp ="
-        " ::rapidproto::wire::skip_value(rp_ec, rp_ee, " +
-        ebeg + ", rp_et, 0, &rp_we, &rp_efo);\n");
-    printer.print(
-        "if (rp_esp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_efo}; }\n");
+        " ::rapidproto::wire::skip_value(rp_ec, rp_ee, rp_et, 0, &rp_we);\n");
+    printer.print("if (rp_esp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }\n");
     printer.print("rp_ec = rp_esp;\n");
     printer.outdent();
     printer.print("}\n");
@@ -370,22 +362,19 @@ void emit_message(Printer& printer, const CppNameTable& symbols, const MessageNo
     printer.print("};\n\n");
 }
 
-// Value-threaded read of one field value from the byte cursor `cur` (bounds `end`, offset base
-// `beg`), advancing `cur`. Emits the read into a fresh local and returns the expression naming the
-// decoded value (decode_pre/post applied); the caller passes it to a callback
-// (emit_decode_and_invoke) or assigns it (emit_vt_read_into). On a malformed read the emitted code
-// returns the wire-error DecodeStatus: offset cur - beg for a leaf read, which fails at its entry
-// cursor, or the deep fail offset for a group. The rp_raw/rp_val/rp_np locals occupy the current
-// block, so emit at most one read per scope (each call site is its own switch arm or loop body).
-// NOLINTBEGIN(bugprone-easily-swappable-parameters): cur/end/beg, the cursor triple, always passed
-// in this order.
+// Value-threaded read of one field value from the byte cursor `cur` (bounds `end`), advancing
+// `cur`. Emits the read into a fresh local and returns the expression naming the decoded value
+// (decode_pre/post applied); the caller passes it to a callback (emit_decode_and_invoke) or assigns
+// it (emit_vt_read_into). On a malformed read the emitted code returns the wire-error
+// DecodeStatus. The rp_raw/rp_val/rp_np locals occupy the current block, so emit at most one read
+// per scope (each call site is its own switch arm or loop body).
+// NOLINTBEGIN(bugprone-easily-swappable-parameters): cur/end, the cursor pair, always passed in
+// this order.
 std::string emit_vt_read(Printer& printer, const FieldGen& gen, const std::string& cur,
-                         const std::string& end, const std::string& beg) {
+                         const std::string& end) {
     // NOLINTEND(bugprone-easily-swappable-parameters)
     const std::string fail =
-        "if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false,"
-        " static_cast<std::size_t>(" +
-        cur + " - " + beg + ")}; }\n";
+        "if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }\n";
     if (gen.wire_type == "Len") {
         printer.print("::rapidproto::ByteView rp_val;\n");
         printer.print(
@@ -397,15 +386,13 @@ std::string emit_vt_read(Printer& printer, const FieldGen& gen, const std::strin
         return gen.decode_pre + "rp_val" + gen.decode_post;
     }
     if (gen.wire_type == "SGroup") {
-        // Group body up to the matching EGROUP; wire::read_group writes the deep fail offset.
+        // Group body up to the matching EGROUP.
         printer.print("::rapidproto::ByteView rp_val;\n");
-        printer.print("std::size_t rp_gfo = 0;\n");
         printer.print(
-            "const std::uint8_t* const rp_np = ::rapidproto::wire::read_group($c$, $e$, $b$,"
-            " rp_tag.field_number, &rp_val, &rp_we, &rp_gfo);\n",
-            {{"c", cur}, {"e", end}, {"b", beg}});
-        printer.print(
-            "if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_gfo}; }\n");
+            "const std::uint8_t* const rp_np = ::rapidproto::wire::read_group($c$, $e$,"
+            " rp_tag.field_number, &rp_val, &rp_we);\n",
+            {{"c", cur}, {"e", end}});
+        printer.print(fail);
         printer.print("$c$ = rp_np;\n", {{"c", cur}});
         return gen.decode_pre + "rp_val" + gen.decode_post;
     }
@@ -427,28 +414,26 @@ void emit_vt_len_read(Printer& printer, const std::string& view) {
         "::rapidproto::ByteView $v$;\n"
         "{ const std::uint8_t* const rp_np ="
         " ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &$v$, &rp_we);"
-        " if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false,"
-        " static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; } rp_c = rp_np; "
+        " if (rp_np == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; } rp_c = rp_np; "
         "}\n",
         {{"v", view}});
 }
 
-// Read one value (per gen) into the lvalue `target`, threading the cursor cur/end (offset base
-// beg). Used by the map key and value arms; the read's locals live in the caller's arm scope.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): target, then the cursor triple
+// Read one value (per gen) into the lvalue `target`, threading the cursor cur/end. Used by the map
+// key and value arms; the read's locals live in the caller's arm scope.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): target, then the cursor pair
 void emit_vt_read_into(Printer& printer, const FieldGen& gen, const std::string& target,
-                       const std::string& cur, const std::string& end, const std::string& beg) {
-    const std::string expr = emit_vt_read(printer, gen, cur, end, beg);
+                       const std::string& cur, const std::string& end) {
+    const std::string expr = emit_vt_read(printer, gen, cur, end);
     printer.print("$t$ = $x$;\n", {{"t", target}, {"x", expr}});
 }
 
-// Emit "decode one value from the cursor cur/end (offset base beg) and invoke the callback,
-// propagating errors". The cursor is the main loop's rp_c/rp_cend or a packed sub-span's cursor.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): fname + cursor triple, distinct roles
+// Emit "decode one value from the cursor cur/end and invoke the callback, propagating errors". The
+// cursor is the main loop's rp_c/rp_cend or a packed sub-span's cursor.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): fname + cursor pair, distinct roles
 void emit_decode_and_invoke(Printer& printer, const std::string& fname, const FieldGen& gen,
-                            const std::string& cur, const std::string& end,
-                            const std::string& beg) {
-    const std::string expr = emit_vt_read(printer, gen, cur, end, beg);
+                            const std::string& cur, const std::string& end) {
+    const std::string expr = emit_vt_read(printer, gen, cur, end);
     printer.print(
         "if (const auto rp_status = ::rapidproto::invoke_field(rp_dispatch, $f${}, $x$);"
         " !rp_status.ok()) {\n",
@@ -460,18 +445,17 @@ void emit_decode_and_invoke(Printer& printer, const std::string& fname, const Fi
 }
 
 // Emit the body of a packed (Len) arm of a repeated packable field: read the payload into
-// `rp_packed`, then decode it element by element, inline, with offsets relative to the span
-// (rp_pbeg). The arena decoder's packed-varint kernels aren't used: with a callback per element
-// there's no array store to speed up, so a kernel would help only wide values and is slower on
-// 1-byte elements such as small enums, the common case.
+// `rp_packed`, then decode it element by element, inline. The arena decoder's packed-varint
+// kernels aren't used: with a callback per element there's no array store to speed up, so a kernel
+// would help only wide values and is slower on 1-byte elements such as small enums, the common
+// case.
 void emit_packed_body(Printer& printer, const std::string& fname, const FieldGen& gen) {
     emit_vt_len_read(printer, "rp_packed");
     printer.print("const std::uint8_t* rp_pc = ::rapidproto::wire::byte_ptr(rp_packed);\n");
-    printer.print("const std::uint8_t* const rp_pbeg = rp_pc;\n");
     printer.print("const std::uint8_t* const rp_pe = rp_pc + rp_packed.size();\n");
     printer.print("while (rp_pc < rp_pe) {\n");
     printer.indent();
-    emit_decode_and_invoke(printer, fname, gen, "rp_pc", "rp_pe", "rp_pbeg");
+    emit_decode_and_invoke(printer, fname, gen, "rp_pc", "rp_pe");
     printer.outdent();
     printer.print("}\n");
 }
@@ -498,8 +482,7 @@ void emit_arm(Printer& printer, const std::string& fname, const FieldGen& gen, b
     printer.print("if (rp_tag.wire_type == ::rapidproto::WireType::$wt$) {\n",
                   {{"wt", gen.wire_type}});
     printer.indent();
-    emit_decode_and_invoke(printer, fname, gen, "rp_c", "rp_cend",
-                           "::rapidproto::wire::byte_ptr(rp_span)");
+    emit_decode_and_invoke(printer, fname, gen, "rp_c", "rp_cend");
     printer.print("continue;\n");
     printer.outdent();
     printer.print("}\n");
@@ -523,12 +506,11 @@ void emit_arm(Printer& printer, const std::string& fname, const FieldGen& gen, b
 // thread_wire, or Len for a packed payload), from the main cursor rp_c. The shared skip_value site
 // dispatches on the runtime tag's wire type; this needs no Tag and emits the one matching reader
 // inline, so skipping fields without a callback costs no per-value wire switch. On a malformed
-// read the emitted code returns the wire-error DecodeStatus at offset rp_c - begin, the reader's
-// own fail cursor. `wire` is Varint, Len, I32 or I64 here, since a threaded field is never a group.
+// read the emitted code returns the wire-error DecodeStatus. `wire` is Varint, Len, I32 or I64
+// here, since a threaded field is never a group.
 void emit_vt_skip(Printer& printer, std::string_view wire) {
     const std::string fail =
-        "if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false,"
-        " static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }\n";
+        "if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }\n";
     if (wire == "Len") {
         printer.print("::rapidproto::ByteView rp_skipview;\n");
         printer.print(
@@ -593,7 +575,7 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
         "[[maybe_unused]] auto rp_dispatch = "
         "::rapidproto::combine(static_cast<rp_Callbacks&&>(rp_callbacks)...);\n");
     // The cursor rp_c goes by value through the rapidproto::wire:: free functions, so it stays in
-    // registers. Fail offsets count from byte_ptr(rp_span); every arm shares the error slot rp_we.
+    // registers. Every arm shares the error slot rp_we.
     printer.print("const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(rp_span);\n");
     printer.print("const std::uint8_t* const rp_cend = rp_c + rp_span.size();\n");
     printer.print("::rapidproto::Tag rp_tag{};\n");
@@ -646,8 +628,7 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
             " ::rapidproto::handles_one<rp_Callbacks, $f$, $f$::Value>)) {\n",
             {{"f", fname}});
         printer.indent();
-        emit_decode_and_invoke(printer, fname, gen, "rp_c", "rp_cend",
-                               "::rapidproto::wire::byte_ptr(rp_span)");
+        emit_decode_and_invoke(printer, fname, gen, "rp_c", "rp_cend");
         printer.outdent();
         printer.print("} else {  // no handler for this field, so skip its value\n");
         printer.indent();
@@ -684,8 +665,7 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
         " return ::rapidproto::DecodeStatus::success(); }\n");
     printer.print(
         "if (rp_state == ::rapidproto::wire::TagState::Error) { return "
-        "::rapidproto::DecodeStatus{rp_we,"
-        " false, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span))}; }\n");
+        "::rapidproto::DecodeStatus{rp_we, false}; }\n");
     printer.print("rp_c = rp_tp;\n");
     printer.print("switch (rp_tag.field_number) {\n");
     printer.indent();
@@ -713,12 +693,10 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     printer.print(
         "const std::size_t rp_value_start ="
         " static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(rp_span));\n");
-    printer.print("std::size_t rp_ufo = 0;\n");
     printer.print(
-        "const std::uint8_t* const rp_usp = ::rapidproto::wire::skip_value(rp_c, rp_cend,"
-        " ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_ufo);\n");
-    printer.print(
-        "if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_ufo}; }\n");
+        "const std::uint8_t* const rp_usp ="
+        " ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);\n");
+    printer.print("if (rp_usp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }\n");
     printer.print("rp_c = rp_usp;\n");
     printer.print(
         "if (const auto rp_status = ::rapidproto::invoke_unknown(rp_dispatch,"
@@ -740,12 +718,10 @@ void emit_decode_def(Printer& printer, const CppNameTable& symbols, const Messag
     printer.print("}\n");  // switch
     // A field no case consumed (a known field with no callback or a non-matching wire type, or an
     // unknown field with no unknown-handler) is skipped here, at the one shared skip site.
-    printer.print("std::size_t rp_fo = 0;\n");
     printer.print(
-        "const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend,"
-        " ::rapidproto::wire::byte_ptr(rp_span), rp_tag, 0, &rp_we, &rp_fo);\n");
-    printer.print(
-        "if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false, rp_fo}; }\n");
+        "const std::uint8_t* const rp_sp ="
+        " ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);\n");
+    printer.print("if (rp_sp == nullptr) { return ::rapidproto::DecodeStatus{rp_we, false}; }\n");
     printer.print("rp_c = rp_sp;\n");
     printer.outdent();
     printer.print("}\n");  // for (;;), left only by a return (End, Error or a field's abort)

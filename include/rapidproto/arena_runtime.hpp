@@ -213,7 +213,9 @@ private:
         m_reserved += static_cast<std::size_t>(m_head.limit - m_head.data);
     }
 
-    void* allocate_slow(std::size_t bytes, std::size_t align) noexcept {
+    // allocate() when the current chunk is full. Not inlined: it runs once per chunk, and inlined
+    // it would copy the chunk refill into every allocation site, the flattened decoders' included.
+    RP_NOINLINE void* allocate_slow(std::size_t bytes, std::size_t align) noexcept {
         // Reuse the next already-allocated chunk (after a reset), else grow a fresh one.
         if (m_cursor + 1 < chunk_count() && fits(chunk(m_cursor + 1), bytes, align)) {
             advance_to(m_cursor + 1);
@@ -591,7 +593,7 @@ static_assert(sizeof(MapView<ArenaString>) == 12 && alignof(MapView<ArenaString>
 struct ArenaDecodeError {
     enum class Code : std::uint8_t {
         None,
-        Wire,              // the input breaks the wire format (see `wire` and `offset`)
+        Wire,              // the input breaks the wire format (see `wire`)
         OutOfMemory,       // the arena couldn't allocate (no memory, or past its capacity limit)
         RecursionTooDeep,  // sub-messages nested deeper than kMaxDecodeDepth
         MissingRequired,   // a `required` field is absent (see `field_number`)
@@ -604,27 +606,19 @@ struct ArenaDecodeError {
 
     Code code = Code::None;
     WireError wire = WireError::None;  // set when code == Wire
-    // Where a Wire failure is, counted from the start of the innermost message, packed field or
-    // map entry.
-    std::size_t offset = 0;
-    std::uint32_t field_number = 0;  // for MissingRequired and RepeatedSingularMessage
+    std::uint32_t field_number = 0;    // for MissingRequired and RepeatedSingularMessage
 
     [[nodiscard]] constexpr bool ok() const noexcept { return code == Code::None; }
 };
 
-// The error as a short lowercase phrase, such as "missing required field 3". Only a wire error
-// carries an offset.
+// The error as a short lowercase phrase, such as "missing required field 3".
 [[nodiscard]] inline std::string to_string(const ArenaDecodeError& error) {
     using Code = ArenaDecodeError::Code;
     switch (error.code) {
         case Code::None:
             return "no error";
-        case Code::Wire: {
-            std::string text = to_string(error.wire);
-            text += " at offset ";
-            text += std::to_string(error.offset);
-            return text;
-        }
+        case Code::Wire:
+            return to_string(error.wire);
         case Code::OutOfMemory:
             return "arena exhausted";
         case Code::RecursionTooDeep:
@@ -644,39 +638,42 @@ struct ArenaDecodeError {
 // ── Failure helpers for generated decoders ───────────────────────────────────────────────────────
 // Each records a failure in `*err` unless `err` is null, which means the caller doesn't need the
 // reason. The generated code returns false or nullptr right after.
+//
+// RP_COLD marks the branch to each call as the unlikely one, and RP_NOINLINE keeps the call, which
+// carries that hint, from being inlined away; a flattened decoder would otherwise inline it.
 
-// Records a wire failure at `offset`, which the decoder computes from the cursor it passed in.
-inline void rp_fail_wire_at(ArenaDecodeError* err, WireError code, std::size_t offset) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_wire(ArenaDecodeError* err, WireError code) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::Wire;
         err->wire = code;
-        err->offset = offset;
     }
 }
-inline void rp_fail_oom(ArenaDecodeError* err) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_oom(ArenaDecodeError* err) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::OutOfMemory;
     }
 }
 // The input is over UINT32_MAX bytes. The top-level decode checks this before anything else, which
 // keeps every element count and string length in the message within 32 bits.
-inline void rp_fail_input_too_large(ArenaDecodeError* err) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_input_too_large(ArenaDecodeError* err) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::InputTooLarge;
     }
 }
-inline void rp_fail_recursion(ArenaDecodeError* err) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_recursion(ArenaDecodeError* err) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::RecursionTooDeep;
     }
 }
-inline void rp_fail_missing_required(ArenaDecodeError* err, std::uint32_t field_number) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_missing_required(ArenaDecodeError* err,
+                                                         std::uint32_t field_number) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::MissingRequired;
         err->field_number = field_number;
     }
 }
-inline void rp_fail_repeated_singular(ArenaDecodeError* err, std::uint32_t field_number) noexcept {
+RP_COLD RP_NOINLINE inline void rp_fail_repeated_singular(ArenaDecodeError* err,
+                                                          std::uint32_t field_number) noexcept {
     if (err != nullptr) {
         err->code = ArenaDecodeError::Code::RepeatedSingularMessage;
         err->field_number = field_number;
@@ -725,9 +722,10 @@ template <class T>
 // one element at a time. It is wire::kIsLittleEndian, the one byte-order test.
 inline constexpr bool kFixedIsNativeLE = wire::kIsLittleEndian;
 
-// Decodes the packed-varint span [vp, ve), at least wire::kPackedKernelMinSpan bytes, into `dst`,
-// which has room for one element per byte, and returns the element count. On a malformed varint
-// returns SIZE_MAX with `*err` set and the offset counted from `vp`.
+// Decodes the packed-varint span [vp, ve) into `dst`, which has room for one element per byte, and
+// returns the element count. On a malformed varint returns SIZE_MAX with `*err` set. The generated
+// decoder calls it for a span of at least wire::kPackedKernelMinSpan bytes, and
+// decode_packed_varints_small calls it for a shorter span that ends inside a varint.
 //
 // RP_NOINLINE because the generated decoder (each message's rp_decode_into) is flattened, and
 // inlining this kernel at every packed field would grow it with the field count. One instantiation
@@ -738,38 +736,80 @@ template <class Elem, class Conv>
 RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, const std::uint8_t* ve,
                                                     Elem* dst, ArenaDecodeError* err) noexcept {
     WireError we = WireError::None;
-    std::size_t fo = 0;
     const std::size_t dc =
-        wire::decode_packed_varints(vp, ve, vp, &we, &fo, wire::array_sink<Elem, Conv>{dst});
+        wire::decode_packed_varints(vp, ve, &we, wire::array_sink<Elem, Conv>{dst});
     if (dc == static_cast<std::size_t>(-1)) {
-        rp_fail_wire_at(err, we, fo);
+        rp_fail_wire(err, we);
     }
     return dc;
 }
 
+// Reads a varint into `*out` like wire::read_varint, for decode_packed_varints_small, which knows
+// that a byte under 0x80 sits at or after `p` before the end of the span, so the varint can't run
+// past it and the reader needs no end. Fails on a varint longer than ten bytes or above 64 bits.
+// NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers,
+// cppcoreguidelines-pro-bounds-pointer-arithmetic): the wire format's masks and shifts, and cursor
+// arithmetic, as in the readers in runtime.hpp
+inline const std::uint8_t* read_varint_terminated(const std::uint8_t* p, std::uint64_t* out,
+                                                  WireError* err) noexcept {
+    if ((*p & 0x80U) == 0U) {  // 1-byte fast path
+        *out = *p;
+        return p + 1;
+    }
+    std::uint64_t result = 0;
+    for (unsigned shift = 0; shift < 63U; shift += 7U) {  // bytes 1 to 9
+        const std::uint8_t b = *p;
+        ++p;
+        result |= static_cast<std::uint64_t>(b & 0x7FU) << shift;
+        if ((b & 0x80U) == 0U) {
+            *out = result;
+            return p;
+        }
+    }
+    if (*p > 1U) {  // the 10th byte may only contribute bit 63, so it also ends the varint
+        *err = WireError::VarintOverflow;
+        return nullptr;
+    }
+    *out = result | (static_cast<std::uint64_t>(*p) << 63U);
+    return p + 1;
+}
+// NOLINTEND(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers,
+// cppcoreguidelines-pro-bounds-pointer-arithmetic)
+
 // decode_packed_varints_large for a span under wire::kPackedKernelMinSpan, with the same contract.
-// It is the validating byte loop alone, the same loop decode_packed_varints ends with, since the
-// kernels never run on a span this short. Short packed fields are the common case, and the
-// flattened rp_decode_into inlines this loop with no call and no kernel setup. RP_FLATTEN pulls
-// read_varint into the loop, which Clang's flatten on rp_decode_into alone wouldn't reach.
+// It is a validating byte loop, since the kernels never run on a span this short. Short packed
+// fields are the common case, and the flattened rp_decode_into inlines this loop with no call and
+// no kernel setup. RP_FLATTEN pulls read_varint_terminated into the loop, which Clang's flatten on
+// rp_decode_into alone wouldn't reach.
+//
+// When the span's last byte ends a varint, no varint in the span can run past the end, so the loop
+// tests for the end once per varint rather than once per byte. A span that ends inside a varint is
+// malformed, and decode_packed_varints_large finds its first error.
 template <class Elem, class Conv>
 RP_FLATTEN std::size_t decode_packed_varints_small(const std::uint8_t* vp, const std::uint8_t* ve,
                                                    Elem* dst, ArenaDecodeError* err) noexcept {
+    if (vp == ve) {
+        return 0;
+    }
+    // NOLINTNEXTLINE(*-pro-bounds-pointer-arithmetic, *-magic-numbers): the last byte's high bit
+    if ((ve[-1] & 0x80U) != 0U) {
+        return decode_packed_varints_large<Elem, Conv>(vp, ve, dst, err);
+    }
     const wire::array_sink<Elem, Conv> sink{dst};
-    const std::uint8_t* const begin = vp;
     std::size_t n = 0;
-    while (vp < ve) {
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-do-while): the span isn't empty here
+    do {
         std::uint64_t raw = 0;
         WireError we = WireError::None;
-        const std::uint8_t* const np = wire::read_varint(vp, ve, &raw, &we);
+        const std::uint8_t* const np = read_varint_terminated(vp, &raw, &we);
         if (np == nullptr) {
-            rp_fail_wire_at(err, we, static_cast<std::size_t>(vp - begin));
+            rp_fail_wire(err, we);
             return static_cast<std::size_t>(-1);
         }
         vp = np;
         sink.put(n, raw);
         ++n;
-    }
+    } while (vp < ve);
     return n;
 }
 }  // namespace arena_detail

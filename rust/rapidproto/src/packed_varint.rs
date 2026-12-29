@@ -210,20 +210,172 @@ unsafe fn put<T, F: FnMut(u64) -> T>(out: *mut T, i: usize, raw: u64, conv: &mut
     unsafe { ptr::write(out.add(i), conv(raw)) };
 }
 
-/// Decodes a run of `W`-byte varints (`W` in 3..=8) at a fixed stride. Each element is checked
-/// against the whole `W`-byte continuation pattern, and the loop stops at the first width change.
-/// Returns the advanced `q`; `*n` grows by one per element written.
+// The kernels' loops, one `#[inline(never)]` function each; `decode_kernel` says why.
+
+/// Decodes 1-byte varints 64 at a time while a whole 64-byte block holds nothing else. Returns the
+/// advanced `q` and the element count, `n` plus one per element written.
 ///
 /// # Safety
-/// `[q, end)` is a valid range in the span, and `out` has room for every index written: `*n`
-/// stays below the reserved capacity because the element count never exceeds the span's bytes.
+/// As [`fixed_fill`].
+#[inline(never)]
+unsafe fn bulk1_fill<T, F: FnMut(u64) -> T>(
+    mut q: *const u8,
+    end: *const u8,
+    mut n: usize,
+    out: *mut T,
+    conv: &mut F,
+) -> (*const u8, usize) {
+    while end.addr().wrapping_sub(q.addr()) >= 64 {
+        let mut any = 0u64;
+        for j in 0..8usize {
+            // SAFETY: >= 64 bytes remain at q, so 8 bytes at `q + 8j` (j < 8).
+            any |= unsafe { swar::load64(q.add(8 * j)) } & swar::MSB;
+        }
+        if any != 0 {
+            break;
+        }
+        for i in 0..64usize {
+            // SAFETY: byte `i < 64` of the 64 left is in range; the 64 1-byte varints fill slots
+            // `n..n + 64`, within capacity (<= span bytes).
+            unsafe { put(out, n + i, u64::from(*q.add(i)), conv) };
+        }
+        // SAFETY: the 64 bytes just decoded remain at q.
+        q = unsafe { q.add(64) };
+        n += 64;
+    }
+    (q, n)
+}
+
+/// Decodes 2-byte varints four at a time while a whole 8-byte word holds four of them. Returns the
+/// advanced `q` and the element count, `n` plus one per element written.
+///
+/// # Safety
+/// As [`fixed_fill`].
+#[inline(never)]
+unsafe fn bulk2_fill<T, F: FnMut(u64) -> T>(
+    mut q: *const u8,
+    end: *const u8,
+    mut n: usize,
+    out: *mut T,
+    conv: &mut F,
+) -> (*const u8, usize) {
+    while end.addr().wrapping_sub(q.addr()) >= 8 {
+        // SAFETY: >= 8 bytes remain at q.
+        let w = unsafe { swar::load64(q) };
+        if (w & swar::MSB) != 0x0080_0080_0080_0080 {
+            break;
+        }
+        let x = w & swar::LOW7;
+        let y = (x & 0x007F_007F_007F_007F) | ((x & 0x7F00_7F00_7F00_7F00) >> 1);
+        // SAFETY: the four 2-byte varints fill slots `n..n + 4`, within capacity (<= span bytes),
+        // and span the 8 bytes left at q.
+        unsafe {
+            put(out, n, u64::from(y as u16), conv);
+            put(out, n + 1, u64::from((y >> 16) as u16), conv);
+            put(out, n + 2, u64::from((y >> 32) as u16), conv);
+            put(out, n + 3, u64::from((y >> 48) as u16), conv);
+            q = q.add(8);
+        }
+        n += 4;
+    }
+    (q, n)
+}
+
+/// Decodes mixed-width varints a 64-byte block at a time: one terminator mask per block, then an
+/// independent `compact7` per varint of up to 8 bytes. Returns the advanced `q` and the element
+/// count, `n` plus one per element written, or the error kind of a malformed 9- or 10-byte varint.
+///
+/// # Safety
+/// As [`fixed_fill`].
+#[inline(never)]
+unsafe fn struct_fill<T, F: FnMut(u64) -> T>(
+    mut q: *const u8,
+    end: *const u8,
+    mut n: usize,
+    out: *mut T,
+    conv: &mut F,
+) -> Result<(*const u8, usize), ErrorKind> {
+    while end.addr().wrapping_sub(q.addr()) >= 72 {
+        // SAFETY: >= 72 bytes remain at q, so 64 are readable.
+        let mut t = unsafe { swar::stopmask64(q) };
+        if t == 0 {
+            break;
+        }
+        let mut start = 0i32;
+        loop {
+            let b = t.trailing_zeros() as i32;
+            t &= t - 1;
+            let len = (b - start + 1) as usize;
+            if len <= 8 {
+                let lenmask = swar::low_byte_mask(len);
+                // SAFETY: `start <= b < 64` and 72 bytes remain at q, so 8 remain at `q + start`.
+                let w = unsafe { swar::load64(q.add(start as usize)) };
+                let r = swar::compact7(w & lenmask & swar::LOW7);
+                // SAFETY: slot `n` is within capacity (<= span bytes).
+                unsafe { put(out, n, r, conv) };
+                n += 1;
+            } else {
+                // 9/10-byte varint: decode and validate with the scalar reader.
+                // SAFETY: `start <= b < 64`, so `q + start` is among the 72 bytes left.
+                let p = unsafe { q.add(start as usize) };
+                // SAFETY: `p <= end` in the span, `read_one`'s contract.
+                let (raw, _) = unsafe { read_one(p, end) }?;
+                // SAFETY: slot `n` is within capacity (<= span bytes).
+                unsafe { put(out, n, raw, conv) };
+                n += 1;
+            }
+            start = b + 1;
+            if t == 0 {
+                break;
+            }
+        }
+        // SAFETY: `start <= 64` and 72 bytes remain at q.
+        q = unsafe { q.add(start as usize) };
+    }
+    Ok((q, n))
+}
+
+/// Decodes mixed-width varints one at a time with [`read_one_swar`] while 8 bytes remain. Returns
+/// the advanced `q` and the element count, `n` plus one per element written, or the error kind of a
+/// malformed varint.
+///
+/// # Safety
+/// As [`fixed_fill`].
+#[inline(never)]
+unsafe fn swar_fill<T, F: FnMut(u64) -> T>(
+    mut q: *const u8,
+    end: *const u8,
+    mut n: usize,
+    out: *mut T,
+    conv: &mut F,
+) -> Result<(*const u8, usize), ErrorKind> {
+    while end.addr().wrapping_sub(q.addr()) >= 8 {
+        // SAFETY: `q <= end` with >= 8 bytes between, `read_one_swar`'s contract.
+        let (raw, next) = unsafe { read_one_swar(q, end) }?;
+        q = next;
+        // SAFETY: slot `n` is within capacity (<= span bytes).
+        unsafe { put(out, n, raw, conv) };
+        n += 1;
+    }
+    Ok((q, n))
+}
+
+/// Decodes a run of `W`-byte varints (`W` in 3..=8) at a fixed stride. Each element is checked
+/// against the whole `W`-byte continuation pattern, and the loop stops at the first width change.
+/// Returns the advanced `q` and the element count, `n` plus one per element written.
+///
+/// # Safety
+/// `[q, end)` is a valid range in the span, `n` is at most the number of span bytes before `q`, and
+/// `out` has room for one element per span byte. Each varint takes at least a byte, so every index
+/// written stays below that room.
+#[inline(never)]
 unsafe fn fixed_fill<const W: usize, T, F: FnMut(u64) -> T>(
     mut q: *const u8,
     end: *const u8,
-    n: &mut usize,
+    mut n: usize,
     out: *mut T,
     conv: &mut F,
-) -> *const u8 {
+) -> (*const u8, usize) {
     let len_mask = swar::low_byte_mask(W);
     let msb_w = swar::MSB & len_mask;
     // The one accepted pattern: bytes 0..W-2 continue (MSB set), byte W-1 terminates (MSB clear).
@@ -238,19 +390,19 @@ unsafe fn fixed_fill<const W: usize, T, F: FnMut(u64) -> T>(
             if (w & msb2) == two_varints {
                 let r0 = swar::compact7(w & len_mask & swar::LOW7);
                 let r1 = swar::compact7((w >> (8 * W)) & len_mask & swar::LOW7);
-                // SAFETY: *n and *n+1 are within capacity (<= span bytes).
+                // SAFETY: n and n+1 are within capacity (<= span bytes).
                 unsafe {
-                    put(out, *n, r0, conv);
-                    put(out, *n + 1, r1, conv);
+                    put(out, n, r0, conv);
+                    put(out, n + 1, r1, conv);
                 }
-                *n += 2;
+                n += 2;
                 // SAFETY: the two varints span `2W <= 8` of the bytes left.
                 q = unsafe { q.add(2 * W) };
             } else if (w & msb_w) == one_varint {
                 let r = swar::compact7(w & len_mask & swar::LOW7);
-                // SAFETY: *n is within capacity (<= span bytes).
-                unsafe { put(out, *n, r, conv) };
-                *n += 1;
+                // SAFETY: n is within capacity (<= span bytes).
+                unsafe { put(out, n, r, conv) };
+                n += 1;
                 // SAFETY: the varint spans `W <= 8` of the bytes left.
                 q = unsafe { q.add(W) };
             } else {
@@ -265,14 +417,14 @@ unsafe fn fixed_fill<const W: usize, T, F: FnMut(u64) -> T>(
                 break;
             }
             let r = swar::compact7(w & len_mask & swar::LOW7);
-            // SAFETY: *n is within capacity (<= span bytes).
-            unsafe { put(out, *n, r, conv) };
-            *n += 1;
+            // SAFETY: n is within capacity (<= span bytes).
+            unsafe { put(out, n, r, conv) };
+            n += 1;
             // SAFETY: the varint spans `W <= 8` of the bytes left.
             q = unsafe { q.add(W) };
         }
     }
-    q
+    (q, n)
 }
 
 /// Decodes a run of 9- or 10-byte varints at a fixed stride. Each spans more than one word, so the
@@ -281,13 +433,14 @@ unsafe fn fixed_fill<const W: usize, T, F: FnMut(u64) -> T>(
 ///
 /// # Safety
 /// As [`fixed_fill`].
+#[inline(never)]
 unsafe fn fixed_fill_wide<const W: usize, T, F: FnMut(u64) -> T>(
     mut q: *const u8,
     end: *const u8,
-    n: &mut usize,
+    mut n: usize,
     out: *mut T,
     conv: &mut F,
-) -> *const u8 {
+) -> (*const u8, usize) {
     debug_assert!(W == 9 || W == 10);
     while end.addr().wrapping_sub(q.addr()) >= W {
         // SAFETY: >= W >= 9 bytes remain, so the 8-byte load is in range.
@@ -316,29 +469,33 @@ unsafe fn fixed_fill_wide<const W: usize, T, F: FnMut(u64) -> T>(
             value |= u64::from(b8 & 0x7F) << 56;
             value |= u64::from(b9) << 63;
         }
-        // SAFETY: *n is within capacity (<= span bytes).
-        unsafe { put(out, *n, value, conv) };
-        *n += 1;
+        // SAFETY: n is within capacity (<= span bytes).
+        unsafe { put(out, n, value, conv) };
+        n += 1;
         // SAFETY: the varint spans the W bytes checked.
         q = unsafe { q.add(W) };
     }
-    q
+    (q, n)
 }
 
 /// Decodes a whole packed-varint span into `out`, applying `conv` to each raw value. Returns the
-/// element count, or `(kind, offset within span)` on a malformed varint. Only spans of at least
-/// `KERNEL_MIN_SPAN` bytes reach it.
+/// element count, or the error kind of a malformed varint. Only spans of at least `KERNEL_MIN_SPAN`
+/// bytes reach it.
 ///
 /// # Safety
 /// `out` must have room for at least `span.len()` elements (the element-count upper bound).
 // `#[inline(never)]`: the kernel is large, and an inline copy at every packed field would grow the
 // decoders. Smaller spans take `decode_scalar`, which inlines into `fill_packed_varints`.
+//
+// Each kernel's loop is a function of its own (the `*_fill` functions), kept out of line. It is
+// called once per run, not per element, and out of line only the loop's own values are live, so its
+// SWAR masks stay in registers.
 #[inline(never)]
 unsafe fn decode_kernel<T, F: FnMut(u64) -> T>(
     span: &[u8],
     out: *mut T,
     conv: &mut F,
-) -> Result<usize, (ErrorKind, usize)> {
+) -> Result<usize, ErrorKind> {
     let core::ops::Range { start: begin, end } = span.as_ptr_range();
     let mut q = begin;
     let mut n = 0usize;
@@ -350,115 +507,37 @@ unsafe fn decode_kernel<T, F: FnMut(u64) -> T>(
         let (kern, width) = unsafe { classify(q, avail(q)) };
         match kern {
             Kernel::Bulk1 => {
-                while avail(q) >= 64 {
-                    let mut any = 0u64;
-                    for j in 0..8usize {
-                        // SAFETY: >= 64 bytes remain at q, so 8 bytes at `q + 8j` (j < 8).
-                        any |= unsafe { swar::load64(q.add(8 * j)) } & swar::MSB;
-                    }
-                    if any == 0 {
-                        for i in 0..64usize {
-                            // SAFETY: byte `i < 64` of the 64 left is in range; the 64 1-byte
-                            // varints fill slots `n..n + 64`, within capacity (<= span bytes).
-                            unsafe { put(out, n + i, u64::from(*q.add(i)), conv) };
-                        }
-                        // SAFETY: the 64 bytes just decoded remain at q.
-                        q = unsafe { q.add(64) };
-                        n += 64;
-                    } else {
-                        break;
-                    }
-                }
+                // SAFETY: `[q, end)` is the rest of the span and `out` has a slot per span byte,
+                // the fill functions' contract.
+                (q, n) = unsafe { bulk1_fill(q, end, n, out, conv) };
             }
             Kernel::Bulk2 => {
-                while avail(q) >= 8 {
-                    // SAFETY: >= 8 bytes remain at q.
-                    let w = unsafe { swar::load64(q) };
-                    if (w & swar::MSB) == 0x0080_0080_0080_0080 {
-                        let x = w & swar::LOW7;
-                        let y = (x & 0x007F_007F_007F_007F) | ((x & 0x7F00_7F00_7F00_7F00) >> 1);
-                        // SAFETY: the four 2-byte varints fill slots `n..n + 4`, within capacity
-                        // (<= span bytes), and span the 8 bytes left at q.
-                        unsafe {
-                            put(out, n, u64::from(y as u16), conv);
-                            put(out, n + 1, u64::from((y >> 16) as u16), conv);
-                            put(out, n + 2, u64::from((y >> 32) as u16), conv);
-                            put(out, n + 3, u64::from((y >> 48) as u16), conv);
-                            q = q.add(8);
-                        }
-                        n += 4;
-                    } else {
-                        break;
-                    }
-                }
+                // SAFETY: as for `Bulk1`.
+                (q, n) = unsafe { bulk2_fill(q, end, n, out, conv) };
             }
             Kernel::Fixed => {
                 // SAFETY: `[q, end)` is the rest of the span and `out` has a slot per span byte,
                 // the fill functions' contract.
-                q = unsafe {
+                (q, n) = unsafe {
                     match width {
-                        3 => fixed_fill::<3, _, _>(q, end, &mut n, out, conv),
-                        4 => fixed_fill::<4, _, _>(q, end, &mut n, out, conv),
-                        5 => fixed_fill::<5, _, _>(q, end, &mut n, out, conv),
-                        6 => fixed_fill::<6, _, _>(q, end, &mut n, out, conv),
-                        7 => fixed_fill::<7, _, _>(q, end, &mut n, out, conv),
-                        8 => fixed_fill::<8, _, _>(q, end, &mut n, out, conv),
-                        9 => fixed_fill_wide::<9, _, _>(q, end, &mut n, out, conv),
-                        _ => fixed_fill_wide::<10, _, _>(q, end, &mut n, out, conv),
+                        3 => fixed_fill::<3, _, _>(q, end, n, out, conv),
+                        4 => fixed_fill::<4, _, _>(q, end, n, out, conv),
+                        5 => fixed_fill::<5, _, _>(q, end, n, out, conv),
+                        6 => fixed_fill::<6, _, _>(q, end, n, out, conv),
+                        7 => fixed_fill::<7, _, _>(q, end, n, out, conv),
+                        8 => fixed_fill::<8, _, _>(q, end, n, out, conv),
+                        9 => fixed_fill_wide::<9, _, _>(q, end, n, out, conv),
+                        _ => fixed_fill_wide::<10, _, _>(q, end, n, out, conv),
                     }
                 };
             }
             Kernel::Struct => {
-                while avail(q) >= 72 {
-                    // SAFETY: >= 72 bytes remain at q, so 64 are readable.
-                    let mut t = unsafe { swar::stopmask64(q) };
-                    if t == 0 {
-                        break;
-                    }
-                    let mut start = 0i32;
-                    loop {
-                        let b = t.trailing_zeros() as i32;
-                        t &= t - 1;
-                        let len = (b - start + 1) as usize;
-                        if len <= 8 {
-                            let lenmask = swar::low_byte_mask(len);
-                            // SAFETY: `start <= b < 64` and 72 bytes remain at q, so 8 remain at
-                            // `q + start`.
-                            let w = unsafe { swar::load64(q.add(start as usize)) };
-                            let r = swar::compact7(w & lenmask & swar::LOW7);
-                            // SAFETY: slot `n` is within capacity (<= span bytes).
-                            unsafe { put(out, n, r, conv) };
-                            n += 1;
-                        } else {
-                            // 9/10-byte varint: decode and validate with the scalar reader.
-                            // SAFETY: `start <= b < 64`, so `q + start` is among the 72 bytes left.
-                            let p = unsafe { q.add(start as usize) };
-                            // SAFETY: `p <= end` in the span, `read_one`'s contract.
-                            let (raw, _) = unsafe { read_one(p, end) }
-                                .map_err(|k| (k, p.addr() - begin.addr()))?;
-                            // SAFETY: slot `n` is within capacity (<= span bytes).
-                            unsafe { put(out, n, raw, conv) };
-                            n += 1;
-                        }
-                        start = b + 1;
-                        if t == 0 {
-                            break;
-                        }
-                    }
-                    // SAFETY: `start <= 64` and 72 bytes remain at q.
-                    q = unsafe { q.add(start as usize) };
-                }
+                // SAFETY: as for `Bulk1`.
+                (q, n) = unsafe { struct_fill(q, end, n, out, conv) }?;
             }
             Kernel::Swar => {
-                while avail(q) >= 8 {
-                    // SAFETY: `q <= end` with >= 8 bytes between, `read_one_swar`'s contract.
-                    let (raw, next) = unsafe { read_one_swar(q, end) }
-                        .map_err(|k| (k, q.addr() - begin.addr()))?;
-                    q = next;
-                    // SAFETY: slot `n` is within capacity (<= span bytes).
-                    unsafe { put(out, n, raw, conv) };
-                    n += 1;
-                }
+                // SAFETY: as for `Bulk1`.
+                (q, n) = unsafe { swar_fill(q, end, n, out, conv) }?;
             }
             Kernel::ByteLoop => {}
         }
@@ -475,14 +554,13 @@ unsafe fn decode_kernel<T, F: FnMut(u64) -> T>(
     let consumed = q.addr() - begin.addr();
     // SAFETY: `out + n` has room for the remaining elements (<= span.len() total); `consumed` bytes
     // were consumed, so the remaining span is `span[consumed..]`.
-    let tail = unsafe { decode_scalar(&span[consumed..], out.add(n), conv) }
-        .map_err(|(k, off)| (k, consumed + off))?;
+    let tail = unsafe { decode_scalar(&span[consumed..], out.add(n), conv) }?;
     Ok(n + tail)
 }
 
 /// The validating scalar varint loop over a whole span: the small-span path of
 /// `fill_packed_varints`, which it inlines into, and the tail of [`decode_kernel`]. Returns the
-/// element count or `(kind, offset within span)`.
+/// element count or the error kind of a malformed varint.
 ///
 /// # Safety
 /// `out` must have room for at least `span.len()` elements (the element-count upper bound).
@@ -491,9 +569,8 @@ unsafe fn decode_scalar<T, F: FnMut(u64) -> T>(
     span: &[u8],
     out: *mut T,
     conv: &mut F,
-) -> Result<usize, (ErrorKind, usize)> {
-    let core::ops::Range { start: begin, end } = span.as_ptr_range();
-    let mut q = begin;
+) -> Result<usize, ErrorKind> {
+    let core::ops::Range { start: mut q, end } = span.as_ptr_range();
     let mut n = 0usize;
     while q < end {
         // A 1-byte value is read here directly; `read_one`'s slice-based reader would re-check the
@@ -506,8 +583,7 @@ unsafe fn decode_scalar<T, F: FnMut(u64) -> T>(
             u64::from(b)
         } else {
             // SAFETY: `q < end` in the span, `read_one`'s contract.
-            let (raw, next) =
-                unsafe { read_one(q, end) }.map_err(|k| (k, q.addr() - begin.addr()))?;
+            let (raw, next) = unsafe { read_one(q, end) }?;
             q = next;
             raw
         };
@@ -520,7 +596,6 @@ unsafe fn decode_scalar<T, F: FnMut(u64) -> T>(
 
 impl<'a, T> DecodeVec<'a, T> {
     /// Decodes a whole packed-varint `span` into `self`, applying `conv` to each raw value.
-    /// `base_off` is the span's byte offset in the message body, for error offsets.
     ///
     /// Reserves the span's element upper bound (each varint is at least 1 byte), fills it with the
     /// SWAR kernel (large spans) or the scalar loop (small spans), then trims the over-estimate.
@@ -528,12 +603,7 @@ impl<'a, T> DecodeVec<'a, T> {
     // A plain `#[inline]`: forcing this into the generated decoders measured slower on small packed
     // arrays.
     #[inline]
-    pub fn fill_packed_varints<F>(
-        &mut self,
-        span: &[u8],
-        base_off: usize,
-        mut conv: F,
-    ) -> Result<(), DecodeError>
+    pub fn fill_packed_varints<F>(&mut self, span: &[u8], mut conv: F) -> Result<(), DecodeError>
     where
         F: FnMut(u64) -> T,
     {
@@ -543,7 +613,7 @@ impl<'a, T> DecodeVec<'a, T> {
         // Counting the varints first would size the array exactly, but that second pass over the
         // span measured slower on long arrays of multibyte varints.
         self.reserve(span.len())
-            .map_err(|_| DecodeError::new(ErrorKind::ArenaExhausted, 0))?;
+            .map_err(|_| DecodeError::new(ErrorKind::ArenaExhausted))?;
         let tail = self.spare_capacity_ptr();
         // Small spans take the inline scalar loop, large ones the out-of-line kernel.
         // `reserve(span.len())` left `span.len()` free slots at `tail`, and the element count never
@@ -555,7 +625,7 @@ impl<'a, T> DecodeVec<'a, T> {
             // SAFETY: `tail` has room for `span.len()` elements (above).
             unsafe { decode_scalar(span, tail, &mut conv) }
         }
-        .map_err(|(k, off)| DecodeError::new(k, base_off + off))?;
+        .map_err(DecodeError::new)?;
         // SAFETY: `written` elements were initialized contiguously at `tail`.
         unsafe { self.advance_len(written) };
         self.shrink_to_fit();
@@ -585,7 +655,7 @@ mod tests {
     fn decode_u64(span: &[u8]) -> alloc::vec::Vec<u64> {
         let arena = Arena::new();
         let mut v = DecodeVec::<u64>::new(&arena);
-        v.fill_packed_varints(span, 0, |raw| raw).unwrap();
+        v.fill_packed_varints(span, |raw| raw).unwrap();
         v.into_slice().to_vec()
     }
 
@@ -718,46 +788,42 @@ mod tests {
         assert_eq!(decode_u64(&span), vals);
     }
 
-    // The error `fill_packed_varints` reports for `span`, as (kind, offset).
-    fn decode_err(span: &[u8]) -> (ErrorKind, usize) {
+    // The error kind `fill_packed_varints` reports for `span`.
+    fn decode_err(span: &[u8]) -> ErrorKind {
         let arena = Arena::new();
         let mut v = DecodeVec::<u64>::new(&arena);
-        let err = v.fill_packed_varints(span, 0, |raw| raw).unwrap_err();
-        (err.kind(), err.offset())
+        v.fill_packed_varints(span, |raw| raw).unwrap_err().kind()
     }
 
     #[test]
-    fn swar_overflow_reports_offset() {
+    fn swar_overflow_fails() {
         // A 10-byte varint whose last byte is > 1 overflows. At least 8 bytes remain at it, so the
-        // Swar loop's fallback reads it and reports it at its own offset.
+        // Swar loop's fallback reads it.
         let mut span = swar_prefix();
-        let overflow_at = span.len();
         span.resize(span.len() + 9, 0x80);
         span.push(0x02);
-        assert_eq!(decode_err(&span), (ErrorKind::VarintOverflow, overflow_at));
+        assert_eq!(decode_err(&span), ErrorKind::VarintOverflow);
     }
 
     #[test]
-    fn swar_truncation_reports_offset() {
+    fn swar_truncation_fails() {
         // A varint cut off at the end of the span: with 9 bytes left the Swar loop's fallback reads
-        // it, with 7 the scalar tail does. Both report it at its start.
+        // it, with 7 the scalar tail does.
         for left in [9usize, 7] {
             let mut span = swar_prefix();
-            let truncated_at = span.len();
             span.resize(span.len() + left, 0x80);
-            assert_eq!(decode_err(&span), (ErrorKind::Truncated, truncated_at));
+            assert_eq!(decode_err(&span), ErrorKind::Truncated);
         }
     }
 
     #[test]
-    fn scalar_loop_reports_offset_after_one_byte_values() {
-        // A small span (the scalar loop) whose bad varint follows 1-byte values: it is reported at
-        // its own offset.
-        assert_eq!(decode_err(&[1, 2, 0x80]), (ErrorKind::Truncated, 2));
+    fn scalar_loop_fails_on_a_bad_varint() {
+        // Small spans, which the scalar loop decodes: a truncated and an overflowing varint.
+        assert_eq!(decode_err(&[1, 2, 0x80]), ErrorKind::Truncated);
         let mut span = alloc::vec![5, 0x7f];
         span.resize(span.len() + 9, 0xff);
         span.push(0x02);
-        assert_eq!(decode_err(&span), (ErrorKind::VarintOverflow, 2));
+        assert_eq!(decode_err(&span), ErrorKind::VarintOverflow);
     }
 
     #[test]
@@ -792,7 +858,7 @@ mod tests {
         for i in 0..1000u64 {
             put_varint(&mut span, i);
         }
-        v.fill_packed_varints(&span, 0, |raw| raw as i32).unwrap();
+        v.fill_packed_varints(&span, |raw| raw as i32).unwrap();
         let got = v.into_slice();
         assert_eq!(got.len(), 1000);
         for (i, &x) in got.iter().enumerate() {
@@ -808,12 +874,7 @@ mod tests {
             put_varint(&mut span, 300); // 2-byte each
         }
         span.push(0x80); // continuation with no terminator
-        let arena = Arena::new();
-        let mut v = DecodeVec::<u64>::new(&arena);
-        let err = v.fill_packed_varints(&span, 10, |raw| raw).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::Truncated);
-        // Offset is base_off + position of the dangling byte within the span.
-        assert_eq!(err.offset(), 10 + (span.len() - 1));
+        assert_eq!(decode_err(&span), ErrorKind::Truncated);
     }
 
     #[test]
@@ -836,14 +897,9 @@ mod tests {
         for _ in 0..40 {
             put_varint(&mut span, 1u64 << 63); // 10 bytes each, 400 in all: Fixed(10)
         }
-        let overflow_at = span.len();
         span.resize(span.len() + 9, 0x80); // nine continuation bytes
         span.push(0x02); // a 10th byte over 1: overflow
-        let arena = Arena::new();
-        let mut v = DecodeVec::<u64>::new(&arena);
-        let err = v.fill_packed_varints(&span, 0, |raw| raw).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::VarintOverflow);
-        assert_eq!(err.offset(), overflow_at);
+        assert_eq!(decode_err(&span), ErrorKind::VarintOverflow);
     }
 
     #[test]
@@ -862,8 +918,8 @@ mod tests {
         for &x in &seg2 {
             put_varint(&mut b2, x);
         }
-        v.fill_packed_varints(&b1, 0, |raw| raw).unwrap();
-        v.fill_packed_varints(&b2, 0, |raw| raw).unwrap();
+        v.fill_packed_varints(&b1, |raw| raw).unwrap();
+        v.fill_packed_varints(&b2, |raw| raw).unwrap();
         let got = v.into_slice();
         let mut expected = seg1.clone();
         expected.extend(seg2);

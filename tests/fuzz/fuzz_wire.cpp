@@ -16,7 +16,6 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const rapidproto::ByteView input(reinterpret_cast<const char*>(data), size);
 
     const std::uint8_t* p = wire::byte_ptr(input);
-    const std::uint8_t* const begin = p;
     const std::uint8_t* const end = p + size;
     rapidproto::WireError err = rapidproto::WireError::None;
     while (true) {
@@ -26,8 +25,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         if (state != wire::TagState::Tag) {
             break;
         }
-        std::size_t fail_off = 0;
-        p = wire::skip_value(p, end, begin, tag, 0, &err, &fail_off);
+        p = wire::skip_value(p, end, tag, 0, &err);
         if (p == nullptr) {
             break;
         }

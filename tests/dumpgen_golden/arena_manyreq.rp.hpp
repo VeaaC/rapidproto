@@ -202,7 +202,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::Small::rp_decode_into([[maybe_unused]] :
     rp_do_1: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_x = ::rapidproto::varint_to_int32(rp_raw);
       out.m_rp_mask = static_cast<std::uint8_t>(out.m_rp_mask | (std::uint8_t{1} << 0));
@@ -212,7 +212,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::Small::rp_decode_into([[maybe_unused]] :
     rp_do_2: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_y = ::rapidproto::varint_to_int32(rp_raw);
       out.m_rp_mask = static_cast<std::uint8_t>(out.m_rp_mask | (std::uint8_t{1} << 1));
@@ -222,16 +222,15 @@ RP_FLATTEN inline bool ::rp::arena::mr::Small::rp_decode_into([[maybe_unused]] :
     ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
     const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
     if (rp_state == ::rapidproto::wire::TagState::End) { break; }
-    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
     rp_c = rp_tp;
     switch (rp_tag.field_number) {
       case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_1; } break; }
       case 2: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_2; } break; }
       default: break;
     }
-    std::size_t rp_fo = 0;
-    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(body), rp_tag, 0, &rp_we, &rp_fo);
-    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; }
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
     rp_c = rp_sp;
   }
   return true;
@@ -263,7 +262,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ReqInline::rp_decode_into([[maybe_unused
     rp_do_1: {
       if ((rp_req & (std::uint64_t{1} << 0)) != 0) { ::rapidproto::rp_fail_repeated_singular(err, 1); return false; }
       ::rapidproto::ByteView rp_v;
-      { const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_v, &rp_we); if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; } rp_c = rp_np; }
+      { const std::uint8_t* const rp_np = ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &rp_v, &rp_we); if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; } rp_c = rp_np; }
       if (!::rapidproto::arena_detail::decode_into(out.m_s, rp_v, arena, depth + 1, err)) { return false; }
       rp_req |= std::uint64_t{1} << 0;
       if (rp_c < rp_cend && *rp_c == ::rapidproto::raw_tag(2, ::rapidproto::WireType::Varint)) { ++rp_c; goto rp_do_2; }
@@ -272,7 +271,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ReqInline::rp_decode_into([[maybe_unused
     rp_do_2: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_tag = ::rapidproto::varint_to_int32(rp_raw);
       out.m_rp_mask = static_cast<std::uint8_t>(out.m_rp_mask | (std::uint8_t{1} << 0));
@@ -282,16 +281,15 @@ RP_FLATTEN inline bool ::rp::arena::mr::ReqInline::rp_decode_into([[maybe_unused
     ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
     const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
     if (rp_state == ::rapidproto::wire::TagState::End) { break; }
-    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
     rp_c = rp_tp;
     switch (rp_tag.field_number) {
       case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Len) { goto rp_do_1; } break; }
       case 2: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_2; } break; }
       default: break;
     }
-    std::size_t rp_fo = 0;
-    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(body), rp_tag, 0, &rp_we, &rp_fo);
-    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; }
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
     rp_c = rp_sp;
   }
   if ((rp_req & (std::uint64_t{1} << 0)) == 0) { ::rapidproto::rp_fail_missing_required(err, 1); return false; }
@@ -337,7 +335,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_1: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f1 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 0;
@@ -348,7 +346,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_2: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f2 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 1;
@@ -359,7 +357,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_3: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f3 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 2;
@@ -370,7 +368,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_4: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f4 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 3;
@@ -381,7 +379,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_5: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f5 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 4;
@@ -392,7 +390,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_6: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f6 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 5;
@@ -403,7 +401,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_7: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f7 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 6;
@@ -414,7 +412,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_8: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f8 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 7;
@@ -425,7 +423,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_9: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f9 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 8;
@@ -436,7 +434,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_10: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f10 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 9;
@@ -447,7 +445,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_11: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f11 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 10;
@@ -458,7 +456,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_12: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f12 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 11;
@@ -469,7 +467,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_13: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f13 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 12;
@@ -480,7 +478,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_14: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f14 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 13;
@@ -491,7 +489,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_15: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f15 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 14;
@@ -502,7 +500,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_16: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f16 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 15;
@@ -513,7 +511,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_17: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f17 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 16;
@@ -524,7 +522,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_18: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f18 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 17;
@@ -535,7 +533,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_19: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f19 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 18;
@@ -546,7 +544,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_20: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f20 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 19;
@@ -557,7 +555,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_21: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f21 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 20;
@@ -568,7 +566,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_22: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f22 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 21;
@@ -579,7 +577,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_23: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f23 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 22;
@@ -590,7 +588,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_24: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f24 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 23;
@@ -601,7 +599,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_25: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f25 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 24;
@@ -612,7 +610,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_26: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f26 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 25;
@@ -623,7 +621,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_27: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f27 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 26;
@@ -634,7 +632,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_28: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f28 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 27;
@@ -645,7 +643,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_29: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f29 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 28;
@@ -656,7 +654,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_30: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f30 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 29;
@@ -667,7 +665,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_31: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f31 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 30;
@@ -678,7 +676,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_32: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f32 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 31;
@@ -689,7 +687,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_33: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f33 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 32;
@@ -700,7 +698,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_34: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f34 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 33;
@@ -711,7 +709,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_35: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f35 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 34;
@@ -722,7 +720,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_36: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f36 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 35;
@@ -733,7 +731,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_37: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f37 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 36;
@@ -744,7 +742,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_38: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f38 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 37;
@@ -755,7 +753,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_39: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f39 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 38;
@@ -766,7 +764,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_40: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f40 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 39;
@@ -777,7 +775,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_41: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f41 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 40;
@@ -788,7 +786,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_42: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f42 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 41;
@@ -799,7 +797,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_43: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f43 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 42;
@@ -810,7 +808,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_44: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f44 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 43;
@@ -821,7 +819,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_45: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f45 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 44;
@@ -832,7 +830,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_46: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f46 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 45;
@@ -843,7 +841,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_47: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f47 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 46;
@@ -854,7 +852,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_48: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f48 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 47;
@@ -865,7 +863,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_49: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f49 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 48;
@@ -876,7 +874,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_50: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f50 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 49;
@@ -887,7 +885,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_51: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f51 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 50;
@@ -898,7 +896,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_52: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f52 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 51;
@@ -909,7 +907,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_53: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f53 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 52;
@@ -920,7 +918,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_54: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f54 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 53;
@@ -931,7 +929,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_55: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f55 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 54;
@@ -942,7 +940,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_56: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f56 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 55;
@@ -953,7 +951,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_57: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f57 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 56;
@@ -964,7 +962,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_58: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f58 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 57;
@@ -975,7 +973,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_59: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f59 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 58;
@@ -986,7 +984,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_60: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f60 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 59;
@@ -997,7 +995,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_61: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f61 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 60;
@@ -1008,7 +1006,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_62: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f62 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 61;
@@ -1019,7 +1017,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_63: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f63 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 62;
@@ -1030,7 +1028,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_64: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f64 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[0] |= std::uint64_t{1} << 63;
@@ -1040,7 +1038,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     rp_do_65: {
       std::uint64_t rp_raw = 0;
       const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend, &rp_raw, &rp_we);
-      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+      if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
       rp_c = rp_np;
       out.m_f65 = ::rapidproto::varint_to_int32(rp_raw);
       rp_req[1] |= std::uint64_t{1} << 0;
@@ -1050,7 +1048,7 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
     ::rapidproto::wire::TagState rp_state = ::rapidproto::wire::TagState::End;
     const std::uint8_t* const rp_tp = ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);
     if (rp_state == ::rapidproto::wire::TagState::End) { break; }
-    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, rp_we, static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }
+    if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
     rp_c = rp_tp;
     switch (rp_tag.field_number) {
       case 1: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_1; } break; }
@@ -1120,9 +1118,8 @@ RP_FLATTEN inline bool ::rp::arena::mr::ManyRequired::rp_decode_into([[maybe_unu
       case 65: { if (rp_tag.wire_type == ::rapidproto::WireType::Varint) { goto rp_do_65; } break; }
       default: break;
     }
-    std::size_t rp_fo = 0;
-    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(body), rp_tag, 0, &rp_we, &rp_fo);
-    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; }
+    const std::uint8_t* const rp_sp = ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);
+    if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }
     rp_c = rp_sp;
   }
   if ((rp_req[0] & (std::uint64_t{1} << 0)) == 0) { ::rapidproto::rp_fail_missing_required(err, 1); return false; }

@@ -1053,9 +1053,9 @@ int req_bit_no(int index, std::size_t total) {
 // Forward declarations: the value-threaded read emitters live with the map-entry emitter below.
 void emit_vt_scalar_read(const Emit& emit, FieldKind kind, std::string_view proto_type,
                          const std::string& enum_fqn, const std::string& target,
-                         const std::string& cur, const std::string& end, const std::string& beg);
+                         const std::string& cur, const std::string& end);
 void emit_vt_value_read(const Emit& emit, const FieldNode& field, const std::string& target,
-                        const std::string& cur, const std::string& end, const std::string& beg);
+                        const std::string& cur, const std::string& end);
 void emit_vt_len_read(const Emit& emit, const std::string& view);
 void emit_vt_message_read(const Emit& emit, const FieldNode& field, const std::string& view);
 
@@ -1148,10 +1148,8 @@ void emit_singular_arm(const Emit& emit, const MessageLayout& layout, const Memb
             "const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend,"
             " &rp_raw, &rp_we);\n");
         p.print(
-            "if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we,"
-            " static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; "
-            "} rp_c "
-            "= rp_np;\n");
+            "if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }"
+            " rp_c = rp_np;\n");
         p.print("if (::rapidproto::varint_to_bool(rp_raw)) { $set$ } else { $clr$ }\n",
                 {{"set", set_bit_stmt(emit.synth.mask.at(layout.fqn), layout, m.value_bit)},
                  {"clr", clear_bit_stmt(emit.synth.mask.at(layout.fqn), layout, m.value_bit)}});
@@ -1171,8 +1169,7 @@ void emit_singular_arm(const Emit& emit, const MessageLayout& layout, const Memb
         }
         p.print("if (rp_tag.wire_type == ::rapidproto::WireType::$w$) {\n", {{"w", wire}});
         p.indent();
-        emit_vt_value_read(emit, field, "out." + storage_id(emit, m), "rp_c", "rp_cend",
-                           "::rapidproto::wire::byte_ptr(body)");
+        emit_vt_value_read(emit, field, "out." + storage_id(emit, m), "rp_c", "rp_cend");
         emit_presence_set(emit, layout, m, required_bit);
         p.print("continue;\n");
         p.outdent();
@@ -1214,8 +1211,7 @@ void emit_repeated_element(const Emit& emit, const FieldNode& field) {
             "if (!::rapidproto::arena_detail::decode_into(*rp_slot, rp_v, arena, depth + 1, err)) "
             "{ return false; }\n");
     } else {
-        emit_vt_value_read(emit, field, "*rp_slot", "rp_c", "rp_cend",
-                           "::rapidproto::wire::byte_ptr(body)");
+        emit_vt_value_read(emit, field, "*rp_slot", "rp_c", "rp_cend");
     }
 }
 
@@ -1308,8 +1304,8 @@ void emit_packed_fill(const Emit& emit, const FieldNode& field) {
     p.print("}\n");
     // Fixed-width values are little-endian on the wire, so on a little-endian host the packed span
     // is the array's bytes, copied with one memcpy. Only a span of whole elements is copied; a
-    // partial last element falls through to the per-element loop, which reports the truncation at
-    // its offset. A big-endian host always takes that loop, which swaps the bytes.
+    // partial last element falls through to the per-element loop, which reports the truncation. A
+    // big-endian host always takes that loop, which swaps the bytes.
     p.print("if constexpr (::rapidproto::arena_detail::kFixedIsNativeLE) {\n");
     p.indent();
     p.print("if (rp_p.size() % sizeof($E$) == 0) {\n", {{"E", elem}});
@@ -1327,12 +1323,10 @@ void emit_packed_fill(const Emit& emit, const FieldNode& field) {
     // Packed fixed on a big-endian host or a partial span: read element by element from the span,
     // the cursor passed by value.
     p.print("const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);\n");
-    p.print("const std::uint8_t* const rp_vbeg = rp_vp;\n");
     p.print("const std::uint8_t* const rp_ve = rp_vp + rp_p.size();\n");
     p.print("while (rp_vp < rp_ve) {\n");
     p.indent();
-    emit_vt_value_read(emit, field, "rp_acc_" + id + "[rp_n_" + id + "]", "rp_vp", "rp_ve",
-                       "rp_vbeg");
+    emit_vt_value_read(emit, field, "rp_acc_" + id + "[rp_n_" + id + "]", "rp_vp", "rp_ve");
     p.print("++rp_n_$id$;\n", {{"id", id}});
     p.outdent();
     p.print("}\n");
@@ -1466,20 +1460,18 @@ void emit_map_setup(const Emit& emit, const MemberPlan& m) {
 
 // Emits the read of one scalar, enum or string value at `cur`. The rapidproto::wire:: free
 // functions take the cursor by value and return the advanced one, so `cur` and `end` stay in
-// registers. On failure the read reports the wire error at `cur - beg`, where it started; only on
-// success does `cur` advance. The caller puts it in a scope of its own (an if or else-if arm), so
-// the rp_raw/rp_v/rp_np temporaries don't collide across reads.
-// NOLINTBEGIN(bugprone-easily-swappable-parameters): enum FQN, target lvalue, and the cursor triple
-// cur/end/beg are distinct string operands of the emitted read.
+// registers. On failure the read reports the wire error; only on success does `cur` advance. The
+// caller puts it in a scope of its own (an if or else-if arm), so the rp_raw/rp_v/rp_np temporaries
+// don't collide across reads.
+// NOLINTBEGIN(bugprone-easily-swappable-parameters): enum FQN, target lvalue, and the cursor pair
+// cur/end are distinct string operands of the emitted read.
 void emit_vt_scalar_read(const Emit& emit, FieldKind kind, std::string_view proto_type,
                          const std::string& enum_fqn, const std::string& target,
-                         const std::string& cur, const std::string& end, const std::string& beg) {
+                         const std::string& cur, const std::string& end) {
     // NOLINTEND(bugprone-easily-swappable-parameters)
     Printer& p = emit.printer;
     const std::string fail =
-        "if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we,"
-        " static_cast<std::size_t>(" +
-        cur + " - " + beg + ")); return false; }\n";
+        "if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }\n";
     if (kind == FieldKind::BorrowString) {
         p.print("::rapidproto::ByteView rp_v;\n");
         p.print(
@@ -1518,21 +1510,21 @@ void emit_vt_scalar_read(const Emit& emit, FieldKind kind, std::string_view prot
     }
 }
 
-// Emits a scalar, enum or string read (emit_vt_scalar_read) on the cursor names cur/end/beg: the
-// main loop's rp_c/rp_cend/byte_ptr(body), or a packed span's cursor.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): target lvalue and cursor triple
+// Emits a scalar, enum or string read (emit_vt_scalar_read) on the cursor names cur/end: the main
+// loop's rp_c/rp_cend, or a packed span's cursor.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): target lvalue and cursor pair
 void emit_vt_value_read(const Emit& emit, const FieldNode& field, const std::string& target,
-                        const std::string& cur, const std::string& end, const std::string& beg) {
+                        const std::string& cur, const std::string& end) {
     if (!field.is_message_type && !field.is_enum_type &&
         (field.type_name == "string" || field.type_name == "bytes")) {
         emit_vt_scalar_read(emit, FieldKind::BorrowString, field.type_name, /*enum_fqn=*/"", target,
-                            cur, end, beg);
+                            cur, end);
     } else if (field.is_enum_type) {
         emit_vt_scalar_read(emit, FieldKind::InlineEnum, field.type_name, field.resolved_type_fqn,
-                            target, cur, end, beg);
+                            target, cur, end);
     } else {
         emit_vt_scalar_read(emit, FieldKind::InlineScalar, field.type_name, /*enum_fqn=*/"", target,
-                            cur, end, beg);
+                            cur, end);
     }
 }
 
@@ -1543,10 +1535,8 @@ void emit_vt_len_read(const Emit& emit, const std::string& view) {
         "::rapidproto::ByteView $v$;\n"
         "{ const std::uint8_t* const rp_np ="
         " ::rapidproto::wire::read_length_delimited(rp_c, rp_cend, &$v$, &rp_we);"
-        " if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we,"
-        " static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; } "
-        "rp_c = "
-        "rp_np; }\n",
+        " if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; } "
+        "rp_c = rp_np; }\n",
         {{"v", view}});
 }
 
@@ -1559,11 +1549,10 @@ void emit_vt_message_read(const Emit& emit, const FieldNode& field, const std::s
     }
     emit.printer.print(
         "::rapidproto::ByteView $v$;\n"
-        "{ std::size_t rp_fo = 0; const std::uint8_t* const rp_np ="
-        " ::rapidproto::wire::read_group(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(body), "
-        "rp_tag.field_number, &$v$, &rp_we,"
-        " &rp_fo); if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo);"
-        " return false; } rp_c = rp_np; }\n",
+        "{ const std::uint8_t* const rp_np ="
+        " ::rapidproto::wire::read_group(rp_c, rp_cend, rp_tag.field_number, &$v$, &rp_we);"
+        " if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }"
+        " rp_c = rp_np; }\n",
         {{"v", view}});
 }
 
@@ -1595,12 +1584,9 @@ void emit_map_arm(const Emit& emit, const MemberPlan& m) {
     p.print("if (rp_slot == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }\n");
     p.print("*rp_slot = $ET${};\n", {{"ET", et}});
     // The entry loop passes its own cursor over the entry payload by value, so it stays in a
-    // register. Offsets count from the entry payload; rp_we is the main loop's shared error slot.
+    // register. rp_we is the main loop's shared error slot.
     p.print("const std::uint8_t* rp_ec = ::rapidproto::wire::byte_ptr(rp_ent);\n");
     p.print("const std::uint8_t* const rp_ee = rp_ec + rp_ent.size();\n");
-    // The offset base is byte_ptr(rp_ent), rp_ec's initial value. The cold fail paths recompute
-    // it, a free reinterpret_cast, rather than hold it live across the hot loop.
-    const std::string beg = "::rapidproto::wire::byte_ptr(rp_ent)";
     p.print("::rapidproto::Tag rp_et{};\n");
     if (e.value_kind == FieldKind::InlineFixedSubMsg || e.value_kind == FieldKind::PointerSubMsg) {
         // A message value that appears twice in one entry is a singular sub-message protobuf
@@ -1616,16 +1602,14 @@ void emit_map_arm(const Emit& emit, const MemberPlan& m) {
         " ::rapidproto::wire::read_tag_or_end(rp_ec, rp_ee, &rp_et, &rp_we, &rp_st);\n");
     p.print("if (rp_st == ::rapidproto::wire::TagState::End) { break; }\n");
     p.print(
-        "if (rp_st == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, "
-        "rp_we,"
-        " static_cast<std::size_t>(rp_ec - " +
-        beg + ")); return false; }\n");
+        "if (rp_st == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire(err, "
+        "rp_we); return false; }\n");
     p.print("rp_ec = rp_etp;\n");
     p.print("if (rp_et.field_number == 1 && rp_et.wire_type == ::rapidproto::WireType::$kw$) {\n",
             {{"kw", kv_wire(e.key_kind, map.key_type)}});
     p.indent();
     emit_vt_scalar_read(emit, e.key_kind, map.key_type, /*enum_fqn=*/"", "rp_slot->rp_key", "rp_ec",
-                        "rp_ee", beg);
+                        "rp_ee");
     p.outdent();
     p.print(
         "} else if (rp_et.field_number == 2 && rp_et.wire_type == ::rapidproto::WireType::$vw$) "
@@ -1644,9 +1628,8 @@ void emit_map_arm(const Emit& emit, const MemberPlan& m) {
         p.print(
             "{ const std::uint8_t* const rp_np ="
             " ::rapidproto::wire::read_length_delimited(rp_ec, rp_ee, &rp_v, &rp_we);"
-            " if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we,"
-            " static_cast<std::size_t>(rp_ec - " +
-            beg + ")); return false; } rp_ec = rp_np; }\n");
+            " if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }"
+            " rp_ec = rp_np; }\n");
         if (e.value_kind == FieldKind::InlineFixedSubMsg) {
             p.print(
                 "if (!::rapidproto::arena_detail::decode_into(rp_slot->rp_value, rp_v, arena, "
@@ -1661,19 +1644,15 @@ void emit_map_arm(const Emit& emit, const MemberPlan& m) {
         }
     } else {
         emit_vt_scalar_read(emit, e.value_kind, map.value_type, e.value_fqn, "rp_slot->rp_value",
-                            "rp_ec", "rp_ee", beg);
+                            "rp_ec", "rp_ee");
     }
     p.outdent();
     p.print("} else {\n");
     p.indent();
-    p.print("std::size_t rp_fo = 0;\n");
     p.print(
         "const std::uint8_t* const rp_sp ="
-        " ::rapidproto::wire::skip_value(rp_ec, rp_ee, " +
-        beg + ", rp_et, 0, &rp_we, &rp_fo);\n");
-    p.print(
-        "if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; "
-        "}\n");
+        " ::rapidproto::wire::skip_value(rp_ec, rp_ee, rp_et, 0, &rp_we);\n");
+    p.print("if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }\n");
     p.print("rp_ec = rp_sp;\n");
     p.outdent();
     p.print("}\n");
@@ -1747,8 +1726,7 @@ void emit_oneof_member_body(const Emit& emit, const OneofPlan& o, const OneofMem
             p.print("$of$ = rp_sub;\n", {{"of", ofield}});
         }
     } else {
-        emit_vt_value_read(emit, field, ofield, "rp_c", "rp_cend",
-                           "::rapidproto::wire::byte_ptr(body)");
+        emit_vt_value_read(emit, field, ofield, "rp_c", "rp_cend");
     }
     p.print("out.$c$ = $i$;\n",
             {{"c", emit.synth.case_member.at(o.oneof)}, {"i", std::to_string(index)}});
@@ -1830,16 +1808,13 @@ void emit_fast_singular_value(const Emit& emit, const MessageLayout& layout, con
             "const std::uint8_t* const rp_np = ::rapidproto::wire::read_varint(rp_c, rp_cend,"
             " &rp_raw, &rp_we);\n");
         p.print(
-            "if (rp_np == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we,"
-            " static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; "
-            "} rp_c "
-            "= rp_np;\n");
+            "if (rp_np == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }"
+            " rp_c = rp_np;\n");
         p.print("if (::rapidproto::varint_to_bool(rp_raw)) { $set$ } else { $clr$ }\n",
                 {{"set", set_bit_stmt(emit.synth.mask.at(layout.fqn), layout, m.value_bit)},
                  {"clr", clear_bit_stmt(emit.synth.mask.at(layout.fqn), layout, m.value_bit)}});
     } else {
-        emit_vt_value_read(emit, field, "out." + storage_id(emit, m), "rp_c", "rp_cend",
-                           "::rapidproto::wire::byte_ptr(body)");
+        emit_vt_value_read(emit, field, "out." + storage_id(emit, m), "rp_c", "rp_cend");
     }
     emit_presence_set(emit, layout, m, required_bit);
 }
@@ -1890,8 +1865,8 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
         p.print("std::uint64_t rp_req = 0;\n");
     }
     // The wire loop. The cursor rp_c goes by value through the rapidproto::wire:: read and skip
-    // functions, so it stays in a register. Fail offsets count from byte_ptr(body), and rp_we is
-    // the error slot every arm and entry loop shares.
+    // functions, so it stays in a register. rp_we is the error slot every arm and entry loop
+    // shares.
     p.print("const std::uint8_t* rp_c = ::rapidproto::wire::byte_ptr(body);\n");
     p.print("const std::uint8_t* const rp_cend = rp_c + body.size();\n");
     p.print("::rapidproto::Tag rp_tag{};\n");
@@ -1980,9 +1955,8 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
         " ::rapidproto::wire::read_tag_or_end(rp_c, rp_cend, &rp_tag, &rp_we, &rp_state);\n");
     p.print("if (rp_state == ::rapidproto::wire::TagState::End) { break; }\n");
     p.print(
-        "if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire_at(err, "
-        "rp_we,"
-        " static_cast<std::size_t>(rp_c - ::rapidproto::wire::byte_ptr(body))); return false; }\n");
+        "if (rp_state == ::rapidproto::wire::TagState::Error) { ::rapidproto::rp_fail_wire(err, "
+        "rp_we); return false; }\n");
     p.print("rp_c = rp_tp;\n");
     p.print("switch (rp_tag.field_number) {\n");
     p.indent();
@@ -2038,15 +2012,10 @@ void emit_decode_into_body(const Emit& emit, const MessageNode& message,
     }
     p.outdent();
     p.print("}\n");  // switch
-    p.print("std::size_t rp_fo = 0;\n");
     p.print(
         "const std::uint8_t* const rp_sp ="
-        " ::rapidproto::wire::skip_value(rp_c, rp_cend, ::rapidproto::wire::byte_ptr(body), "
-        "rp_tag, 0, "
-        "&rp_we, &rp_fo);\n");
-    p.print(
-        "if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire_at(err, rp_we, rp_fo); return false; "
-        "}\n");
+        " ::rapidproto::wire::skip_value(rp_c, rp_cend, rp_tag, 0, &rp_we);\n");
+    p.print("if (rp_sp == nullptr) { ::rapidproto::rp_fail_wire(err, rp_we); return false; }\n");
     p.print("rp_c = rp_sp;\n");
     p.outdent();
     p.print("}\n");  // for (;;)

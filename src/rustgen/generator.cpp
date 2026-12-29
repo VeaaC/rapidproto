@@ -1094,38 +1094,17 @@ void emit_oneof_accessor(Printer& printer, const NameTable& table, const Message
     printer.print("}\n");
 }
 
-// A wire read in a decode frame: `src` is the slice variable to read from and advance, and `off`
-// the frame-relative offset expression to report on error. The readers leave `src` unadvanced on
-// `Err`, so its position is where the failing item began.
-struct ReadAt {
-    std::string src;
-    std::string off;
-};
-
-// The main message loop's body-relative offset: the readers leave `rp_rest` at the failing item.
-constexpr const char* kLoopOff = "rp_body.len() - rp_rest.len()";
-
-// The read context for the main message loop: read from `rp_rest`, fail at its offset in `rp_body`.
-ReadAt loop_read() {
-    return {"rp_rest", kLoopOff};
-}
-
-// The read context for one element inside a packed run: read from the payload suffix `rp_p`.
-// `rp_rest` is already past the whole payload and `rp_p` shrinks as elements are read, so this
-// offset points at the element being read, where `loop_read`'s would point at the field's end.
-ReadAt packed_read() {
-    return {"rp_p", "rp_body.len() - rp_rest.len() - rp_p.len()"};
-}
+// The read helpers below take `src`, the slice variable they read from and advance: `rp_rest` in
+// the message loop, `rp_ent` in a map entry's loop, or `rp_p` for an element of a packed run.
 
 // Close a `<slice> = match <wire read> {` the caller opened: the advanced slice on success, else an
-// early return of the error at `off`.
-void emit_read_arms(Printer& printer, const std::string& off) {
+// early return of the error.
+void emit_read_arms(Printer& printer) {
     printer.indent();
     printer.print("::core::result::Result::Ok(r) => r,\n");
     printer.print(
         "::core::result::Result::Err(k) => return "
-        "::core::result::Result::Err(::rapidproto::DecodeError::new(k, $off$)),\n",
-        {{"off", off}});
+        "::core::result::Result::Err(::rapidproto::DecodeError::new(k)),\n");
     printer.outdent();
     printer.print("};\n");
 }
@@ -1136,34 +1115,34 @@ void emit_read_arms(Printer& printer, const std::string& off) {
 // only the selected fields' reads remain.
 enum class VarintRead : std::uint8_t { Split, Inline };
 
-// Emit a scalar (Varint/I32/I64) value read from `at.src` into `rp_v`, erroring at `at.off`. After
-// it `scalar_convert_expr` yields the typed value.
-void emit_scalar_value_read(Printer& printer, const FieldNode& field, const ReadAt& at,
+// Emit a scalar (Varint/I32/I64) value read from `src` into `rp_v`. After it, `scalar_convert_expr`
+// yields the typed value.
+void emit_scalar_value_read(Printer& printer, const FieldNode& field, const std::string& src,
                             VarintRead varint = VarintRead::Split) {
     const std::string wire = scalar_wire_variant(field);
     if (wire == "I32") {
         printer.print("let mut rp_v = 0u32;\n");
         printer.print("$s$ = match ::rapidproto::wire::read_fixed32($s$, &mut rp_v) {\n",
-                      {{"s", at.src}});
+                      {{"s", src}});
     } else if (wire == "I64") {
         printer.print("let mut rp_v = 0u64;\n");
         printer.print("$s$ = match ::rapidproto::wire::read_fixed64($s$, &mut rp_v) {\n",
-                      {{"s", at.src}});
+                      {{"s", src}});
     } else {
         printer.print("let mut rp_v = 0u64;\n");
         printer.print("$s$ = match ::rapidproto::wire::$r$($s$, &mut rp_v) {\n",
-                      {{"s", at.src},
+                      {{"s", src},
                        {"r", varint == VarintRead::Inline ? "read_varint_inline" : "read_varint"}});
     }
-    emit_read_arms(printer, at.off);
+    emit_read_arms(printer);
 }
 
-// Emit a length-delimited payload read from `at.src` into `rp_p`, erroring at `at.off`.
-void emit_len_read(Printer& printer, const ReadAt& at) {
+// Emit a length-delimited payload read from `src` into `rp_p`.
+void emit_len_read(Printer& printer, const std::string& src) {
     printer.print("let mut rp_p: &[u8] = &[];\n");
     printer.print("$s$ = match ::rapidproto::wire::read_length_delimited($s$, &mut rp_p) {\n",
-                  {{"s", at.src}});
-    emit_read_arms(printer, at.off);
+                  {{"s", src}});
+    emit_read_arms(printer);
 }
 
 // The wire form a message field arrives in: a delimited field (a proto2 group, or editions
@@ -1173,25 +1152,25 @@ std::string message_field_wire(const FieldNode& field) {
     return field.message_encoding == MessageEncoding::Delimited ? "SGroup" : "Len";
 }
 
-// Read a message field's payload from `at.src` into `rp_p`: a length-delimited body, or for a
+// Read a message field's payload from `src` into `rp_p`: a length-delimited body, or for a
 // delimited field the group body via `read_group` (start tag already consumed, scanned to the
 // matching end-group). Either way `rp_p` is the message body to decode.
-void emit_msg_payload_read(Printer& printer, const FieldNode& field, const ReadAt& at) {
+void emit_msg_payload_read(Printer& printer, const FieldNode& field, const std::string& src) {
     if (field.message_encoding != MessageEncoding::Delimited) {
-        emit_len_read(printer, at);
+        emit_len_read(printer, src);
         return;
     }
     printer.print("let mut rp_p: &[u8] = &[];\n");
     printer.print("$s$ = match ::rapidproto::wire::read_group($s$, $n$, &mut rp_p) {\n",
-                  {{"s", at.src}, {"n", std::to_string(field.number)}});
-    emit_read_arms(printer, at.off);
+                  {{"s", src}, {"n", std::to_string(field.number)}});
+    emit_read_arms(printer);
 }
 
 // A `DecodeVec::push`, mapping arena exhaustion to a DecodeError.
 void emit_push(Printer& printer, const std::string& acc, const std::string& value) {
     printer.print(
         "$acc$.push($v$).map_err(|_| "
-        "::rapidproto::DecodeError::new(::rapidproto::ErrorKind::ArenaExhausted, 0))?;\n",
+        "::rapidproto::DecodeError::new(::rapidproto::ErrorKind::ArenaExhausted))?;\n",
         {{"acc", acc}, {"v", value}});
 }
 
@@ -1200,31 +1179,31 @@ void emit_push(Printer& printer, const std::string& acc, const std::string& valu
 void emit_reserve(Printer& printer, const std::string& acc, const std::string& count) {
     printer.print(
         "$acc$.reserve($c$).map_err(|_| "
-        "::rapidproto::DecodeError::new(::rapidproto::ErrorKind::ArenaExhausted, 0))?;\n",
+        "::rapidproto::DecodeError::new(::rapidproto::ErrorKind::ArenaExhausted))?;\n",
         {{"acc", acc}, {"c", count}});
 }
 
-// Advance `at.src` past the current field with `skip_field`, given its raw tag key `key`, erroring
-// at `at.off`. The loop's `_` catch-all passes `rp_tagkey`: the hub dispatches on the raw key, so
-// an unknown or wrong-wire field arrives with only the key, and `skip_field` rebuilds the wire
-// type. It rejects a malformed one-byte tag (field 0, or wire type 6 or 7) as InvalidTag, as a full
-// tag read would. A probe that skips (a stream decoder's unselected field, an arena decoder's
-// dropped field) passes its field's constant key, and `skip_field` folds to that wire type's skip.
-void emit_skip_field_body(Printer& printer, const ReadAt& at,
+// Advance `src` past the current field with `skip_field`, given its raw tag key `key`. The loop's
+// `_` catch-all passes `rp_tagkey`: the hub dispatches on the raw key, so an unknown or wrong-wire
+// field arrives with only the key, and `skip_field` rebuilds the wire type. It rejects a malformed
+// one-byte tag (field 0, or wire type 6 or 7) as InvalidTag, as a full tag read would. A probe that
+// skips (a stream decoder's unselected field, an arena decoder's dropped field) passes its field's
+// constant key, and `skip_field` folds to that wire type's skip.
+void emit_skip_field_body(Printer& printer, const std::string& src,
                           const std::string& key = "rp_tagkey") {
     printer.print("$s$ = match ::rapidproto::wire::skip_field($s$, $k$) {\n",
-                  {{"s", at.src}, {"k", key}});
-    emit_read_arms(printer, at.off);
+                  {{"s", src}, {"k", key}});
+    emit_read_arms(printer);
 }
 
 // Emit the peek that feeds the hub: read the next tag's raw key into `rp_tagkey` (u32), or `break`
-// at the end of `at.src`. A one-byte tag (high bit clear) is consumed and is the key as is, with no
+// at the end of `src`. A one-byte tag (high bit clear) is consumed and is the key as is, with no
 // Tag built and no validation; a malformed one reaches the `_` arm's `skip_field`, which rejects
 // it. A multi-byte tag goes through `read_tag` and is rebuilt as `(field << 3) | wire`. The caller
 // then matches `rp_tagkey` against each field's raw key (see `raw_tag_key`). `tag` is the scratch
-// Tag local (`rp_tag` or `rp_etag`); `at.off` is the error offset for a malformed multi-byte tag.
-void emit_peek_hub(Printer& printer, const ReadAt& at, const std::string& tag) {
-    printer.print("let rp_b = match $s$.first() {\n", {{"s", at.src}});
+// Tag local (`rp_tag` or `rp_etag`).
+void emit_peek_hub(Printer& printer, const std::string& src, const std::string& tag) {
+    printer.print("let rp_b = match $s$.first() {\n", {{"s", src}});
     printer.indent();
     printer.print("::core::option::Option::Some(&rp_b) => rp_b,\n");
     printer.print("::core::option::Option::None => break,\n");
@@ -1232,7 +1211,7 @@ void emit_peek_hub(Printer& printer, const ReadAt& at, const std::string& tag) {
     printer.print("};\n");
     printer.print("let rp_tagkey: u32 = if rp_b < 0x80 {\n");
     printer.indent();
-    printer.print("$s$ = &$s$[1..];\n", {{"s", at.src}});
+    printer.print("$s$ = &$s$[1..];\n", {{"s", src}});
     printer.print("rp_b as u32\n");  // a lossless widening; `u32::from` needs the prelude's `From`
     printer.outdent();
     printer.print("} else {\n");
@@ -1242,8 +1221,8 @@ void emit_peek_hub(Printer& printer, const ReadAt& at, const std::string& tag) {
         "::rapidproto::wire::WireType::Varint };\n",
         {{"t", tag}});
     printer.print("$s$ = match ::rapidproto::wire::read_tag($s$, &mut $t$) {\n",
-                  {{"s", at.src}, {"t", tag}});
-    emit_read_arms(printer, at.off);
+                  {{"s", src}, {"t", tag}});
+    emit_read_arms(printer);
     printer.print("($t$.field << 3) | $t$.wire as u32\n", {{"t", tag}});
     printer.outdent();
     printer.print("};\n");
@@ -1256,25 +1235,24 @@ void emit_packed_body(Printer& printer, const NameTable& table, const FieldNode&
     const std::string acc = "rp_acc_" + std::to_string(field.number);
     const std::string wire = scalar_wire_variant(field);
     const std::string conv = scalar_convert_expr(table, field);
-    emit_len_read(printer, loop_read());
+    emit_len_read(printer, "rp_rest");
     if (wire == "Varint") {
         // `fill_packed_varints` reserves one element per span byte (a varint takes at least one),
-        // fills with the SWAR kernel or the scalar loop, then trims the rest. `$off$` is the span's
-        // offset in the body, to which the kernel adds a malformed varint's offset in the span.
-        // `conv` reads the raw value as `rp_v`.
-        printer.print("$acc$.fill_packed_varints(rp_p, $off$, |rp_v| $conv$)?;\n",
-                      {{"acc", acc}, {"off", packed_read().off}, {"conv", conv}});
+        // fills with the SWAR kernel or the scalar loop, then trims the rest. `conv` reads the raw
+        // value as `rp_v`.
+        printer.print("$acc$.fill_packed_varints(rp_p, |rp_v| $conv$)?;\n",
+                      {{"acc", acc}, {"conv", conv}});
     } else {
         // On a little-endian host a span of whole elements is their native image, copied in one
         // go. Otherwise reserve `span / width` elements and read them one by one, so a truncated
-        // last element fails at its own offset.
+        // last element fails.
         const std::string width = wire == "I32" ? "4" : "8";
         printer.print("if ::core::cfg!(target_endian = \"little\") && rp_p.len() % $w$ == 0 {\n",
                       {{"w", width}});
         printer.indent();
         printer.print(
             "$acc$.extend_from_le_bytes(rp_p).map_err(|_| "
-            "::rapidproto::DecodeError::new(::rapidproto::ErrorKind::ArenaExhausted, 0))?;\n",
+            "::rapidproto::DecodeError::new(::rapidproto::ErrorKind::ArenaExhausted))?;\n",
             {{"acc", acc}});
         printer.outdent();
         printer.print("} else {\n");
@@ -1282,7 +1260,7 @@ void emit_packed_body(Printer& printer, const NameTable& table, const FieldNode&
         emit_reserve(printer, acc, "rp_p.len() / " + width);
         printer.print("while !rp_p.is_empty() {\n");
         printer.indent();
-        emit_scalar_value_read(printer, field, packed_read());
+        emit_scalar_value_read(printer, field, "rp_p");
         emit_push(printer, acc, conv);
         printer.outdent();
         printer.print("}\n");
@@ -1303,12 +1281,12 @@ void emit_packed_arm(Printer& printer, const NameTable& table, const FieldNode& 
 // Decode one element of a repeated field, without the arm around it, and push it onto the
 // accumulator: a numeric value, a string or bytes payload, or a sub-message decoded in place into
 // the array's next slot. The hub arm and the threaded prologue's self-loop share it, both reading
-// `rp_rest` (`loop_read()`).
+// `rp_rest`.
 void emit_repeated_native_body(Printer& printer, const NameTable& table, const FieldNode& field) {
     const std::string acc = "rp_acc_" + std::to_string(field.number);
     if (field.is_message_type) {
         const std::string path = message_path(table, field.resolved_type_fqn);
-        emit_msg_payload_read(printer, field, loop_read());
+        emit_msg_payload_read(printer, field, "rp_rest");
         printer.print(
             "$acc$.emplace(|rp_out| $p$::rp_decode_into(rp_out, rp_p, rp_arena, rp_depth + 1))?;\n",
             {{"acc", acc}, {"p", path}});
@@ -1317,9 +1295,9 @@ void emit_repeated_native_body(Printer& printer, const NameTable& table, const F
     const std::string wire = scalar_wire_variant(field);
     const std::string conv = scalar_convert_expr(table, field);
     if (wire == "Len") {
-        emit_len_read(printer, loop_read());
+        emit_len_read(printer, "rp_rest");
     } else {
-        emit_scalar_value_read(printer, field, loop_read());
+        emit_scalar_value_read(printer, field, "rp_rest");
     }
     emit_push(printer, acc, conv);
 }
@@ -1365,11 +1343,11 @@ void emit_singular_message_body(Printer& printer, const NameTable& table, const 
     printer.indent();
     printer.print(
         "return ::core::result::Result::Err(::rapidproto::DecodeError::new("
-        "::rapidproto::ErrorKind::RepeatedSingularMessage, $off$).with_field($n$));\n",
-        {{"off", kLoopOff}, {"n", nstr}});
+        "::rapidproto::ErrorKind::RepeatedSingularMessage).with_field($n$));\n",
+        {{"n", nstr}});
     printer.outdent();
     printer.print("}\n");
-    emit_msg_payload_read(printer, field, loop_read());
+    emit_msg_payload_read(printer, field, "rp_rest");
     if (inlined) {
         // By value: `decode_value` decodes into a stack slot and moves the message into the local,
         // with no arena allocation.
@@ -1406,13 +1384,13 @@ void emit_singular_message_arm(Printer& printer, const NameTable& table, const F
     printer.print("}\n");
 }
 
-// Read a singular scalar, enum, string, bytes or bool value at `at` and store it as the field's
+// Read a singular scalar, enum, string, bytes or bool value from `src` and store it as the field's
 // layout says: a bare value, a value plus presence bit, or a bool held in a value bit (and, if
 // Explicit, a presence bit). Then set the `required` seen-flag. `member` and `mask_bits` locate the
 // bits. The hub arm and the threaded prologue share it, so they store alike.
 void emit_singular_scalar_store(Printer& printer, const NameTable& table, const FieldNode& field,
                                 bool required, const arenagen::MemberPlan* member, int mask_bits,
-                                const ReadAt& at) {
+                                const std::string& src) {
     const std::string local = field_local(field);
     // A string/bytes local holds the slice it read (see `slice_local`).
     const std::string conv = slice_local(field) ? "rp_p" : scalar_convert_expr(table, field);
@@ -1425,9 +1403,9 @@ void emit_singular_scalar_store(Printer& printer, const NameTable& table, const 
                std::to_string(mask_bit_pos(bit, mask_bits)) + ");\n";
     };
     if (scalar_wire_variant(field) == "Len") {
-        emit_len_read(printer, at);
+        emit_len_read(printer, src);
     } else {
-        emit_scalar_value_read(printer, field, at);
+        emit_scalar_value_read(printer, field, src);
     }
     switch (rust_store(member)) {
         case RustStore::MaskedBool:
@@ -1486,7 +1464,7 @@ void emit_field_arms(Printer& printer, const NameTable& table, const FieldNode& 
         printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, message_field_wire(field))}});
         printer.indent();
         if (field.is_repeated) {
-            emit_msg_payload_read(printer, field, loop_read());
+            emit_msg_payload_read(printer, field, "rp_rest");
             emit_push(printer, acc, "::rapidproto::ProtoBytes::new_truncating(rp_p)");
         } else {
             const std::string local = field_local(field);
@@ -1494,11 +1472,11 @@ void emit_field_arms(Printer& printer, const NameTable& table, const FieldNode& 
             printer.indent();
             printer.print(
                 "return ::core::result::Result::Err(::rapidproto::DecodeError::new("
-                "::rapidproto::ErrorKind::RepeatedSingularMessage, $off$).with_field($n$));\n",
-                {{"off", kLoopOff}, {"n", nstr}});
+                "::rapidproto::ErrorKind::RepeatedSingularMessage).with_field($n$));\n",
+                {{"n", nstr}});
             printer.outdent();
             printer.print("}\n");
-            emit_msg_payload_read(printer, field, loop_read());
+            emit_msg_payload_read(printer, field, "rp_rest");
             printer.print("$l$ = ::core::option::Option::Some(rp_p);\n", {{"l", local}});
             if (required) {
                 printer.print("rp_req_$n$ = true;\n", {{"n", nstr}});
@@ -1545,7 +1523,7 @@ void emit_field_arms(Printer& printer, const NameTable& table, const FieldNode& 
     // Singular scalar / enum / string / bytes.
     printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, wire)}});
     printer.indent();
-    emit_singular_scalar_store(printer, table, field, required, member, mask_bits, loop_read());
+    emit_singular_scalar_store(printer, table, field, required, member, mask_bits, "rp_rest");
     printer.outdent();
     printer.print("}\n");
 }
@@ -1573,7 +1551,7 @@ FieldNode map_value_field(const MapFieldNode& map) {
 }
 
 // Decode one oneof member, without the arm around it; the hub arm and the threaded prologue share
-// it, both reading `rp_rest` (`loop_read()`).
+// it, both reading `rp_rest`.
 void emit_oneof_body(Printer& printer, const NameTable& table, const FieldNode& field,
                      const std::string& oneof_local, const std::string& enum_path,
                      const std::string& variant) {
@@ -1585,11 +1563,11 @@ void emit_oneof_body(Printer& printer, const NameTable& table, const FieldNode& 
         printer.indent();
         printer.print(
             "return ::core::result::Result::Err(::rapidproto::DecodeError::new("
-            "::rapidproto::ErrorKind::RepeatedSingularMessage, $off$).with_field($n$));\n",
-            {{"off", kLoopOff}, {"n", nstr}});
+            "::rapidproto::ErrorKind::RepeatedSingularMessage).with_field($n$));\n",
+            {{"n", nstr}});
         printer.outdent();
         printer.print("}\n");
-        emit_msg_payload_read(printer, field, loop_read());
+        emit_msg_payload_read(printer, field, "rp_rest");
         // Decode the oneof's message member directly into its arena slot (no by-value copy).
         printer.print(
             "let rp_ptr = rp_arena.emplace(|rp_out| $p$::rp_decode_into(rp_out, rp_p, rp_arena, "
@@ -1603,9 +1581,9 @@ void emit_oneof_body(Printer& printer, const NameTable& table, const FieldNode& 
     const std::string wire = scalar_wire_variant(field);
     const std::string conv = scalar_convert_expr(table, field);
     if (wire == "Len") {
-        emit_len_read(printer, loop_read());
+        emit_len_read(printer, "rp_rest");
     } else {
-        emit_scalar_value_read(printer, field, loop_read());
+        emit_scalar_value_read(printer, field, "rp_rest");
     }
     printer.print("$l$ = ::core::option::Option::Some($e$::$v$($c$));\n",
                   {{"l", oneof_local}, {"e", enum_path}, {"v", variant}, {"c", conv}});
@@ -1629,12 +1607,12 @@ void emit_oneof_arm(Printer& printer, const NameTable& table, const FieldNode& f
     printer.print("}\n");
 }
 
-// Emit the key (field 1) or value (field 2) arm inside a map entry's loop, reading into `local`
-// (`rp_key` or `rp_val`) at `at`, with entry-relative offsets. A message value decodes by value and
-// fails with `RepeatedSingularMessage`, keyed to the map field `map_number`, if it appears twice in
-// one entry; a scalar key or value keeps the last occurrence.
+// Emit the key (field 1) or value (field 2) arm inside a map entry's loop, reading from `rp_ent`
+// into `local` (`rp_key` or `rp_val`). A message value decodes by value and fails with
+// `RepeatedSingularMessage`, keyed to the map field `map_number`, if it appears twice in one entry;
+// a scalar key or value keeps the last occurrence.
 void emit_map_component(Printer& printer, const NameTable& table, const FieldNode& field,
-                        const std::string& local, const ReadAt& at, std::int32_t map_number) {
+                        const std::string& local, std::int32_t map_number) {
     if (field.is_message_type) {  // the value field; held in an `Option` (None = not yet seen)
         const std::string path = message_path(table, field.resolved_type_fqn);
         printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, "Len")}});
@@ -1643,11 +1621,11 @@ void emit_map_component(Printer& printer, const NameTable& table, const FieldNod
         printer.indent();
         printer.print(
             "return ::core::result::Result::Err(::rapidproto::DecodeError::new("
-            "::rapidproto::ErrorKind::RepeatedSingularMessage, $o$).with_field($m$));\n",
-            {{"o", at.off}, {"m", std::to_string(map_number)}});
+            "::rapidproto::ErrorKind::RepeatedSingularMessage).with_field($m$));\n",
+            {{"m", std::to_string(map_number)}});
         printer.outdent();
         printer.print("}\n");
-        emit_len_read(printer, at);
+        emit_len_read(printer, "rp_ent");
         // The value message is stored by value in the entry's `Option`; `decode_value` runs the
         // in-place decode and moves the result out, keeping its `unsafe` in the runtime.
         printer.print(
@@ -1663,9 +1641,9 @@ void emit_map_component(Printer& printer, const NameTable& table, const FieldNod
     printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, wire)}});
     printer.indent();
     if (wire == "Len") {
-        emit_len_read(printer, at);
+        emit_len_read(printer, "rp_ent");
     } else {
-        emit_scalar_value_read(printer, field, at);
+        emit_scalar_value_read(printer, field, "rp_ent");
     }
     printer.print("$l$ = $c$;\n", {{"l", local}, {"c", conv}});
     printer.outdent();
@@ -1674,14 +1652,12 @@ void emit_map_component(Printer& printer, const NameTable& table, const FieldNod
 
 // Decode one map entry, without the arm around it: read the length-delimited entry, decode its key
 // and value in an inner loop (skipping unknown entry fields), and push `(key, value)` onto the
-// map's `DecodeVec`. The entry is its own decode frame, so offsets inside it are entry-relative.
-// The hub arm and the threaded prologue's self-loop share it; a call reads one entry.
+// map's `DecodeVec`. The hub arm and the threaded prologue's self-loop share it; a call reads one
+// entry.
 void emit_map_body(Printer& printer, const NameTable& table, const MapFieldNode& map) {
     const FieldNode key = map_key_field(map);
     const FieldNode val = map_value_field(map);
-    const ReadAt entry_at{"rp_ent", "rp_ent_body.len() - rp_ent.len()"};
-    emit_len_read(printer, loop_read());  // the entry payload -> rp_p
-    printer.print("let rp_ent_body: &'a [u8] = rp_p;\n");
+    emit_len_read(printer, "rp_rest");  // the entry payload -> rp_p
     printer.print("let mut rp_key: $t$ = $d$;\n", {{"t", field_value_type(table, key)},
                                                    {"d", field_default_expr(table, key, nullptr)}});
     // A message value is stored without an `Option`, so here it waits in one (`None` until seen)
@@ -1695,17 +1671,17 @@ void emit_map_body(Printer& printer, const NameTable& table, const MapFieldNode&
             "let mut rp_val: $t$ = $d$;\n",
             {{"t", field_value_type(table, val)}, {"d", field_default_expr(table, val, nullptr)}});
     }
-    printer.print("let mut rp_ent: &'a [u8] = rp_ent_body;\n");
+    printer.print("let mut rp_ent: &'a [u8] = rp_p;\n");
     printer.print("loop {\n");
     printer.indent();
-    emit_peek_hub(printer, entry_at, "rp_etag");
+    emit_peek_hub(printer, "rp_ent", "rp_etag");
     printer.print("match rp_tagkey {\n");
     printer.indent();
-    emit_map_component(printer, table, key, "rp_key", entry_at, map.number);
-    emit_map_component(printer, table, val, "rp_val", entry_at, map.number);
+    emit_map_component(printer, table, key, "rp_key", map.number);
+    emit_map_component(printer, table, val, "rp_val", map.number);
     printer.print("_ => {\n");
     printer.indent();
-    emit_skip_field_body(printer, entry_at);
+    emit_skip_field_body(printer, "rp_ent");
     printer.outdent();
     printer.print("}\n");
     printer.outdent();
@@ -1855,7 +1831,7 @@ void emit_decode_arms(Printer& printer, const NameTable& table, const MessageNod
             printer.print("}\n");
         }
     }
-    emit_skip_field_body(printer, loop_read());
+    emit_skip_field_body(printer, "rp_rest");
     printer.outdent();
     printer.print("}\n");
 }
@@ -2076,7 +2052,7 @@ void emit_threaded_prologue(Printer& printer, const NameTable& table, const Mess
         switch (it.kind) {
             case ThreadKind::Scalar:
                 emit_singular_scalar_store(printer, table, *it.field, it.required, it.member,
-                                           mask_bits, loop_read());
+                                           mask_bits, "rp_rest");
                 break;
             case ThreadKind::Message:
                 emit_singular_message_body(printer, table, *it.field, it.required, it.member,
@@ -2093,7 +2069,7 @@ void emit_threaded_prologue(Printer& printer, const NameTable& table, const Mess
                 emit_map_body(printer, table, *it.map);
                 break;
             case ThreadKind::Skip:
-                emit_skip_field_body(printer, loop_read(), raw_tag_key(it.number, it.wire));
+                emit_skip_field_body(printer, "rp_rest", raw_tag_key(it.number, it.wire));
                 break;
         }
         emit_probe_close(printer);
@@ -2101,7 +2077,7 @@ void emit_threaded_prologue(Printer& printer, const NameTable& table, const Mess
             // A packed run of the field, probed once; a second run falls to the hub loop.
             emit_probe_open(printer, it.number, "Len", /*self_loop=*/false);
             if (it.kind == ThreadKind::Skip) {
-                emit_skip_field_body(printer, loop_read(), raw_tag_key(it.number, "Len"));
+                emit_skip_field_body(printer, "rp_rest", raw_tag_key(it.number, "Len"));
             } else {
                 emit_packed_body(printer, table, *it.field);
             }
@@ -2118,7 +2094,7 @@ void emit_input_size_check(Printer& printer, const std::string& input) {
     printer.indent();
     printer.print(
         "return ::core::result::Result::Err(::rapidproto::DecodeError::new("
-        "::rapidproto::ErrorKind::InputTooLarge, 0));\n");
+        "::rapidproto::ErrorKind::InputTooLarge));\n");
     printer.outdent();
     printer.print("}\n");
 }
@@ -2164,8 +2140,7 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
     // tree, which decodes sub-messages through it, and to nothing else.
     printer.print(
         "pub(in $root$::arena) fn rp_decode_into<'id>(rp_out: ::rapidproto::Slot<'id, $M$<'a>>, "
-        "rp_body: "
-        "&'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> "
+        "mut rp_rest: &'a [u8], rp_arena: &'a ::rapidproto::Arena<'a>, rp_depth: u32) -> "
         "::core::result::Result<::rapidproto::Init<'id>, ::rapidproto::DecodeError> {\n",
         {{"root", table.root}});
     printer.indent();
@@ -2173,15 +2148,14 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
     printer.indent();
     printer.print(
         "return ::core::result::Result::Err(::rapidproto::DecodeError::new("
-        "::rapidproto::ErrorKind::DepthLimitExceeded, 0));\n");
+        "::rapidproto::ErrorKind::DepthLimitExceeded));\n");
     printer.outdent();
     printer.print("}\n");
     emit_decode_locals(printer, table, msg, modes, layout);
-    printer.print("let mut rp_rest: &'a [u8] = rp_body;\n");
     emit_threaded_prologue(printer, table, msg, modes, layout);
     printer.print("loop {\n");
     printer.indent();
-    emit_peek_hub(printer, loop_read(), "rp_tag");
+    emit_peek_hub(printer, "rp_rest", "rp_tag");
     printer.print("match rp_tagkey {\n");
     printer.indent();
     emit_decode_arms(printer, table, msg, modes, layout);
@@ -2197,7 +2171,7 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
             printer.indent();
             printer.print(
                 "return ::core::result::Result::Err(::rapidproto::DecodeError::new("
-                "::rapidproto::ErrorKind::MissingRequired, 0).with_field($n$));\n",
+                "::rapidproto::ErrorKind::MissingRequired).with_field($n$));\n",
                 {{"n", nstr}});
             printer.outdent();
             printer.print("}\n");
@@ -2977,8 +2951,7 @@ void emit_stream_dispatch(Printer& printer, const std::string& name, const std::
 }
 
 // Deliver each varint of the packed payload `rp_p` to `on_<name>`, as `conv` of the raw value
-// `rp_v`, read with `wire::PackedVarints`. A malformed varint errors at its own offset (`remaining`
-// starts at it after the error).
+// `rp_v`, read with `wire::PackedVarints`.
 void emit_packed_varints_loop(Printer& printer, const std::string& name, const std::string& conv) {
     printer.print("let mut rp_pv = ::rapidproto::wire::PackedVarints::new(rp_p);\n");
     printer.print("loop {\n");
@@ -2989,8 +2962,7 @@ void emit_packed_varints_loop(Printer& printer, const std::string& name, const s
     printer.print("::core::result::Result::Ok(::core::option::Option::None) => break,\n");
     printer.print(
         "::core::result::Result::Err(k) => return ::core::result::Result::Err("
-        "::rapidproto::DecodeError::new(k, rp_body.len() - rp_rest.len() - "
-        "rp_pv.remaining().len())),\n");
+        "::rapidproto::DecodeError::new(k)),\n");
     printer.outdent();
     printer.print("};\n");
     emit_stream_dispatch(printer, name, conv);
@@ -3002,13 +2974,13 @@ void emit_packed_varints_loop(Printer& printer, const std::string& name, const s
 // length-delimited key or value (string, bytes) or a scalar or enum, the last one winning. A
 // message value isn't read here; the caller's own arm captures its payload bytes.
 void emit_stream_map_component(Printer& printer, const NameTable& table, const FieldNode& field,
-                               const std::string& local, const ReadAt& at) {
+                               const std::string& local) {
     printer.print("$k$ => {\n", {{"k", raw_tag_key(field.number, scalar_wire_variant(field))}});
     printer.indent();
     if (scalar_wire_variant(field) == "Len") {
-        emit_len_read(printer, at);
+        emit_len_read(printer, "rp_ent");
     } else {
-        emit_scalar_value_read(printer, field, at, VarintRead::Inline);
+        emit_scalar_value_read(printer, field, "rp_ent", VarintRead::Inline);
     }
     printer.print("$l$ = $c$;\n", {{"l", local}, {"c", scalar_convert_expr(table, field)}});
     printer.outdent();
@@ -3029,18 +3001,16 @@ void emit_stream_arm_close(Printer& printer) {
 }
 
 // Decode one map entry, its tag consumed, and deliver `(key, value)` to the handler; the map's arm
-// and probe share it. An inner loop reads the key (1) and value (2) with entry-relative offsets: an
-// absent key or value is zero, unknown entry fields are skipped, and a repeated key or value keeps
-// the last, a message value included (the arena decoder fails there). A message value is delivered
-// as the child's stream struct over its payload, possibly empty, any other value by value.
+// and probe share it. An inner loop reads the key (1) and value (2): an absent key or value is
+// zero, unknown entry fields are skipped, and a repeated key or value keeps the last, a message
+// value included (the arena decoder fails there). A message value is delivered as the child's
+// stream struct over its payload, possibly empty, any other value by value.
 void emit_stream_map_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const MapFieldNode& map = *slot.map;
     const FieldNode key = map_key_field(map);
     const FieldNode val = map_value_field(map);
-    const ReadAt entry_at{"rp_ent", "rp_ent_body.len() - rp_ent.len()"};
 
-    emit_len_read(printer, loop_read());  // the entry payload -> rp_p
-    printer.print("let rp_ent_body: &'a [u8] = rp_p;\n");
+    emit_len_read(printer, "rp_rest");  // the entry payload -> rp_p
     printer.print("let mut rp_key: $t$ = $d$;\n",
                   {{"t", stream_value_type(table, key, "'a", false)},
                    {"d", field_default_expr(table, key, nullptr)}});
@@ -3051,26 +3021,26 @@ void emit_stream_map_body(Printer& printer, const NameTable& table, const Stream
                       {{"t", stream_value_type(table, val, "'a", false)},
                        {"d", field_default_expr(table, val, nullptr)}});
     }
-    printer.print("let mut rp_ent: &'a [u8] = rp_ent_body;\n");
+    printer.print("let mut rp_ent: &'a [u8] = rp_p;\n");
     printer.print("loop {\n");
     printer.indent();
-    emit_peek_hub(printer, entry_at, "rp_etag");
+    emit_peek_hub(printer, "rp_ent", "rp_etag");
     printer.print("match rp_tagkey {\n");
     printer.indent();
-    emit_stream_map_component(printer, table, key, "rp_key", entry_at);
+    emit_stream_map_component(printer, table, key, "rp_key");
     if (val.is_message_type) {
         printer.print("$k$ => {\n", {{"k", raw_tag_key(val.number, message_field_wire(val))}});
         printer.indent();
-        emit_msg_payload_read(printer, val, entry_at);  // -> rp_p
+        emit_msg_payload_read(printer, val, "rp_ent");  // -> rp_p
         printer.print("rp_val = rp_p;\n");
         printer.outdent();
         printer.print("}\n");
     } else {
-        emit_stream_map_component(printer, table, val, "rp_val", entry_at);
+        emit_stream_map_component(printer, table, val, "rp_val");
     }
     printer.print("_ => {\n");
     printer.indent();
-    emit_skip_field_body(printer, entry_at);
+    emit_skip_field_body(printer, "rp_ent");
     printer.outdent();
     printer.print("}\n");
     printer.outdent();
@@ -3089,14 +3059,14 @@ void emit_stream_value_body(Printer& printer, const NameTable& table, const Stre
     const FieldNode& field = *slot.field;
     if (field.is_message_type) {
         const std::string path = message_path(table, field.resolved_type_fqn);
-        emit_msg_payload_read(printer, field, loop_read());
+        emit_msg_payload_read(printer, field, "rp_rest");
         emit_stream_dispatch(printer, slot.name, path + "::rp_new(rp_p)");
         return;
     }
     if (scalar_wire_variant(field) == "Len") {
-        emit_len_read(printer, loop_read());
+        emit_len_read(printer, "rp_rest");
     } else {
-        emit_scalar_value_read(printer, field, loop_read(), VarintRead::Inline);
+        emit_scalar_value_read(printer, field, "rp_rest", VarintRead::Inline);
     }
     emit_stream_dispatch(printer, slot.name, scalar_convert_expr(table, field));
 }
@@ -3106,14 +3076,14 @@ void emit_stream_value_body(Printer& printer, const NameTable& table, const Stre
 void emit_stream_packed_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const FieldNode& field = *slot.field;
     const std::string conv = scalar_convert_expr(table, field);
-    emit_len_read(printer, loop_read());
+    emit_len_read(printer, "rp_rest");
     if (scalar_wire_variant(field) == "Varint") {
         emit_packed_varints_loop(printer, slot.name, conv);
         return;
     }
     printer.print("while !rp_p.is_empty() {\n");
     printer.indent();
-    emit_scalar_value_read(printer, field, packed_read());
+    emit_scalar_value_read(printer, field, "rp_p");
     emit_stream_dispatch(printer, slot.name, conv);
     printer.outdent();
     printer.print("}\n");
@@ -3193,7 +3163,7 @@ void emit_stream_prologue(Printer& printer, const NameTable& table,
         printer.outdent();
         printer.print("} else {\n");
         printer.indent();
-        emit_skip_field_body(printer, loop_read(), raw_tag_key(number, wire));
+        emit_skip_field_body(printer, "rp_rest", raw_tag_key(number, wire));
         printer.outdent();
         printer.print("}\n");
         emit_probe_close(printer);
@@ -3250,7 +3220,7 @@ void emit_stream_unknown_arm(Printer& printer, const MessageNode& msg) {
     }
     printer.indent();
     printer.print("let rp_before = rp_rest;\n");
-    emit_skip_field_body(printer, loop_read());
+    emit_skip_field_body(printer, "rp_rest");
     printer.print(
         "let rp_u = ::rapidproto::stream::UnknownField::new(rp_tagkey, "
         "&rp_before[..rp_before.len() - rp_rest.len()]);\n");
@@ -3258,7 +3228,7 @@ void emit_stream_unknown_arm(Printer& printer, const MessageNode& msg) {
     printer.outdent();
     printer.print("} else {\n");
     printer.indent();
-    emit_skip_field_body(printer, loop_read());
+    emit_skip_field_body(printer, "rp_rest");
     printer.outdent();
     printer.print("}\n");
     printer.outdent();
@@ -3328,12 +3298,11 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
         "pub fn decode<V: $Vis$<'a>>(self, mut visitor: V) "
         "-> ::core::result::Result<::rapidproto::stream::Flow, ::rapidproto::DecodeError> {\n");
     printer.indent();
-    printer.print("let rp_body: &'a [u8] = self.rp_input;\n");
-    printer.print("let mut rp_rest: &'a [u8] = rp_body;\n");
+    printer.print("let mut rp_rest: &'a [u8] = self.rp_input;\n");
     emit_stream_prologue(printer, table, slots);
     printer.print("loop {\n");
     printer.indent();
-    emit_peek_hub(printer, loop_read(), "rp_tag");
+    emit_peek_hub(printer, "rp_rest", "rp_tag");
     printer.print("match rp_tagkey {\n");
     printer.indent();
     for (const StreamSlot& slot : slots) {
@@ -3498,7 +3467,7 @@ constexpr const char* kModuleLints =
 
 // The version of the contract between generated code and the runtime. The runtime's `rp_abi!` macro
 // accepts only this number, and its comment in rust/rapidproto/src/lib.rs says when to bump both.
-constexpr int kGeneratedAbi = 1;
+constexpr int kGeneratedAbi = 2;
 
 // A module of compile-time checks on the file.
 std::string file_checks(const std::string& module_path) {
