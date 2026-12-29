@@ -18,9 +18,9 @@ fn fell_back_when_expected() {
     }
 }
 
-// `request` through every backend, which must agree: the same output and warnings, or the same
-// error code and message.
-fn generate_each(request: &Request) -> Vec<Result<Generated, GenError>> {
+// `request` through every backend, which must agree: the same output, warnings and sources read,
+// or the same error code and message.
+fn generate_each(request: &Request) -> Vec<Result<(Generated, Vec<String>), GenError>> {
     let results: Vec<_> = BACKENDS
         .iter()
         .map(|&b| generate_with(b, request))
@@ -29,7 +29,7 @@ fn generate_each(request: &Request) -> Vec<Result<Generated, GenError>> {
         .iter()
         .map(|r| {
             r.as_ref()
-                .map(|g| (g.code.as_str(), &g.warnings))
+                .map(|(g, read)| (g.code.as_str(), &g.warnings, read))
                 .map_err(|e| (e.code, e.message.as_str()))
         })
         .collect();
@@ -59,9 +59,27 @@ fn generates_rust_for_the_consumer_example() {
         ..Request::default()
     };
     for result in generate_each(&request) {
-        let generated = result.expect("generation succeeds");
+        let (generated, _) = result.expect("generation succeeds");
         check_consumer_output(&generated.code);
         assert!(generated.warnings.is_empty(), "{:?}", generated.warnings);
+    }
+}
+
+#[test]
+fn the_generator_reports_the_sources_it_read() {
+    // message.proto imports types.proto. The frame also offers a schema nothing imports.
+    let unrelated = SourceFile {
+        name: "unrelated.proto".to_owned(),
+        body: "syntax = \"proto3\"; package other; message Other {}".to_owned(),
+    };
+    let request = Request {
+        entries: vec!["message.proto".to_owned()],
+        sources: vec![proto("message.proto"), proto("types.proto"), unrelated],
+        ..Request::default()
+    };
+    for result in generate_each(&request) {
+        let (_, read) = result.expect("generation succeeds");
+        assert_eq!(read, ["message.proto", "types.proto"]);
     }
 }
 
@@ -111,7 +129,7 @@ fn warnings_come_with_the_code() {
         ..Request::default()
     };
     for result in generate_each(&request) {
-        let generated = result.expect("generation succeeds");
+        let (generated, _) = result.expect("generation succeeds");
         assert_eq!(
             generated.warnings,
             ["ms.proto:3:9: warning: 'ms.Container' uses the MessageSet wire format, so all of it \
@@ -130,11 +148,11 @@ fn serialize_impls_are_opt_in() {
         ..Request::default()
     };
     for result in generate_each(&request(false)) {
-        let rust = result.expect("generation succeeds").code;
+        let rust = result.expect("generation succeeds").0.code;
         assert!(!rust.contains("serde"), "no serde by default:\n{rust}");
     }
     for result in generate_each(&request(true)) {
-        let rust = result.expect("generation succeeds").code;
+        let rust = result.expect("generation succeeds").0.code;
         assert!(
             rust.contains("::rapidproto::serde::Serialize for"),
             "expected the Serialize impls:\n{rust}"

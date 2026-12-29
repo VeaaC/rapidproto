@@ -2,9 +2,9 @@
 // Copyright 2026 Christian Vetter
 //
 // The Rust generator as a standalone wasm32-wasi command: the request frame
-// (rapidproto/rustgen/frame.hpp) on stdin, its output (frame_output: the warnings, then the
-// generated Rust) on stdout. On an error, stdout stays empty, stderr gets the message and a
-// newline, and the exit code is the frame status.
+// (rapidproto/rustgen/frame.hpp) on stdin, its output (frame_output: the warnings and the names of
+// the sources read, then the generated Rust) on stdout. On an error, stdout stays empty, stderr
+// gets the message and a newline, and the exit code is the frame status.
 //
 // It runs the same frame decode and generate_rust as the native build, so both write the same
 // bytes for a frame. check-wasm.sh checks that the committed blob is current, and

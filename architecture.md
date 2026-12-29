@@ -469,15 +469,15 @@ the flatten-budget mark gets `#[inline(never)]`.
 
 [rapidproto-build](rust/rapidproto-build/) sends the generator a request frame with the sources,
 profiles and flags, laid out in [frame.hpp](include/rapidproto/rustgen/frame.hpp), and gets back a
-status, warnings and code. Its [build.rs](rust/rapidproto-build/build.rs) compiles the committed
-C++ copy in `cpp/`, and the crate calls that copy through
-[native_entry.cpp](src/rustgen/native_entry.cpp) when it generates code. If the native build
-fails or the `native` feature is off, and the default `wasm` feature is on, the crate runs
-`wasm/rustgen.wasm`, built
-from [wasm_entry.cpp](src/rustgen/wasm_entry.cpp), in wasmi. After a change to the generator's
-sources, [`build-wasm.sh`](rust/rapidproto-build/wasm/build-wasm.sh) rebuilds both copies. They
-must write the same bytes for the same frame, which
-[tests/goldens.rs](rust/rapidproto-build/tests/goldens.rs) checks.
+status, the warnings, the names of the sources it read and the code. Its
+[build.rs](rust/rapidproto-build/build.rs) compiles the committed C++ copy in `cpp/`, and the crate
+calls that copy through [native_entry.cpp](src/rustgen/native_entry.cpp) when it generates code. If
+the native build fails or the `native` feature is off, and the default `wasm` feature is on, the
+crate runs `wasm/rustgen.wasm`, built from [wasm_entry.cpp](src/rustgen/wasm_entry.cpp), in wasmi.
+After a change to the generator's sources,
+[`build-wasm.sh`](rust/rapidproto-build/wasm/build-wasm.sh) rebuilds both copies. They must write
+the same bytes for the same frame, which [tests/goldens.rs](rust/rapidproto-build/tests/goldens.rs)
+checks.
 
 [tests/test_rustgen.cpp](tests/test_rustgen.cpp) pins the Rust goldens in
 [rust/rustgen-golden/goldens/](rust/rustgen-golden/goldens/), which the `rustgen-golden` crate

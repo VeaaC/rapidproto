@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -41,10 +42,10 @@ public:
     explicit FrameReader(std::string_view data) : m_data(data) {}
 
     void expect_magic() {
-        static constexpr std::string_view kMagic = "RPWF6\n";
+        static constexpr std::string_view kMagic = "RPWF7\n";
         // substr clamps to what is present, so a short input compares unequal instead of throwing.
         if (m_data.substr(m_pos, kMagic.size()) != kMagic) {
-            fail("input is not a RPWF6 frame");
+            fail("input is not a RPWF7 frame");
             return;
         }
         m_pos += kMagic.size();
@@ -143,7 +144,7 @@ bool is_module_path(std::string_view path) {
 
 // A failure whose `rendered` diagnostic is ready to print.
 FrameResult failure(FrameStatus status, std::string rendered) {
-    return FrameResult{status, std::move(rendered), {}};
+    return FrameResult{status, std::move(rendered), {}, {}};
 }
 
 // A failure with no location, rendered as "error: <message>".
@@ -268,13 +269,17 @@ std::optional<std::string> resolve_modes(const Request& request, const ResolvedF
 
 FrameResult generate(const Request& request) {
     // The resolver reads every source through this map; the embedded well-known types are still
-    // consulted as a fallback (the host need not carry them).
+    // consulted as a fallback (the host need not carry them). It parses each source it finds here,
+    // so `read` collects the sources of the entries' import closure.
+    std::set<std::string> read;
     ResolverConfig config;
-    config.source_provider = [&request](const std::string& name) -> std::optional<std::string> {
+    config.source_provider = [&request,
+                              &read](const std::string& name) -> std::optional<std::string> {
         const auto it = request.sources.find(name);
         if (it == request.sources.end()) {
             return std::nullopt;
         }
+        read.insert(name);
         return it->second;
     };
 
@@ -301,12 +306,17 @@ FrameResult generate(const Request& request) {
         warnings += render_warning(warning, registry);
         warnings += '\n';
     }
+    std::string sources_read;
+    for (const std::string& name : read) {
+        sources_read += name;
+        sources_read += '\n';
+    }
 
     // The golden test runs the same generate_rust (rustgen/pipeline.hpp).
     const RustOptions options{request.emit_arena, request.emit_stream, request.module_path,
                               request.emit_serde};
     return FrameResult{FrameStatus::kOk, generate_rust(set, symbols, modes, options),
-                       std::move(warnings)};
+                       std::move(warnings), std::move(sources_read)};
 }
 
 }  // namespace
@@ -327,12 +337,15 @@ std::string frame_output(const FrameResult& result) {
         return result.text;
     }
     std::string out;
-    out.reserve(kU32Bytes + result.warnings.size() + result.text.size());
-    const auto length = static_cast<std::uint32_t>(result.warnings.size());
-    for (std::size_t i = 0; i < kU32Bytes; ++i) {
-        out.push_back(static_cast<char>((length >> (kBitsPerByte * i)) & kByteMask));
+    out.reserve(kU32Bytes + result.warnings.size() + kU32Bytes + result.sources_read.size() +
+                result.text.size());
+    for (const std::string* section : {&result.warnings, &result.sources_read}) {
+        const auto length = static_cast<std::uint32_t>(section->size());
+        for (std::size_t i = 0; i < kU32Bytes; ++i) {
+            out.push_back(static_cast<char>((length >> (kBitsPerByte * i)) & kByteMask));
+        }
+        out += *section;
     }
-    out += result.warnings;
     out += result.text;
     return out;
 }
