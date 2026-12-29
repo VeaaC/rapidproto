@@ -188,11 +188,9 @@ impl<'a> PackedVarints<'a> {
         if b0 & 0x80 == 0 {
             return Ok(Some(u64::from(b0)));
         }
-        // Bytes 2 to 9. The 10th, with its own overflow rule, is read after the loop: with it
-        // inside, LLVM leaves the loop rolled and shifts by a variable amount on every byte.
+        // Bytes 2 to 9. The 10th, which may hold only bit 63, is read after the loop.
         //
-        // The exits for a malformed varint are marked cold, since one ends the decode. Unmarked,
-        // they skew LLVM's register allocation in the caller's loop.
+        // The exits for a malformed varint are marked cold, since one ends the decode.
         let mut value = u64::from(b0 & 0x7f);
         for i in 1..9 {
             let Some(&byte) = self.rest.next() else {
@@ -614,6 +612,15 @@ mod tests {
             packed_varints(&run),
             (vec![127, 128, 300, u64::MAX, 0], None)
         );
+    }
+
+    #[test]
+    fn packed_varints_tenth_byte_holds_only_bit_63() {
+        let mut run = vec![0x80; 9];
+        run.push(0x00); // ten bytes, value 0
+        run.extend([0x80; 9]);
+        run.push(0x01); // ten bytes, value 1 << 63
+        assert_eq!(packed_varints(&run), (vec![0, 1u64 << 63], None));
     }
 
     #[test]

@@ -365,8 +365,9 @@ unsafe fn swar_fill<T, F: FnMut(u64) -> T>(
 /// Returns the advanced `q` and the element count, `n` plus one per element written.
 ///
 /// # Safety
-/// `[q, end)` is a valid range in the span, and `out` has room for every index written: the count
-/// stays below the reserved capacity because the element count never exceeds the span's bytes.
+/// `[q, end)` is a valid range in the span, `n` is at most the number of span bytes before `q`, and
+/// `out` has room for one element per span byte. Each varint takes at least a byte, so every index
+/// written stays below that room.
 #[inline(never)]
 unsafe fn fixed_fill<const W: usize, T, F: FnMut(u64) -> T>(
     mut q: *const u8,
@@ -486,9 +487,9 @@ unsafe fn fixed_fill_wide<const W: usize, T, F: FnMut(u64) -> T>(
 // `#[inline(never)]`: the kernel is large, and an inline copy at every packed field would grow the
 // decoders. Smaller spans take `decode_scalar`, which inlines into `fill_packed_varints`.
 //
-// Each kernel's loop is a function of its own (the `*_fill` functions), kept out of line so that it
-// holds its SWAR masks in registers. Inlined into this dispatch loop, LLVM rebuilds some of them
-// with a 10-byte `movabs` on every element.
+// Each kernel's loop is a function of its own (the `*_fill` functions), kept out of line. It is
+// called once per run, not per element, and out of line only the loop's own values are live, so its
+// SWAR masks stay in registers.
 #[inline(never)]
 unsafe fn decode_kernel<T, F: FnMut(u64) -> T>(
     span: &[u8],
@@ -816,8 +817,8 @@ mod tests {
     }
 
     #[test]
-    fn scalar_loop_fails_on_a_bad_varint_after_one_byte_values() {
-        // A small span (the scalar loop) whose bad varint follows 1-byte values.
+    fn scalar_loop_fails_on_a_bad_varint() {
+        // Small spans, which the scalar loop decodes: a truncated and an overflowing varint.
         assert_eq!(decode_err(&[1, 2, 0x80]), ErrorKind::Truncated);
         let mut span = alloc::vec![5, 0x7f];
         span.resize(span.len() + 9, 0xff);
@@ -873,10 +874,7 @@ mod tests {
             put_varint(&mut span, 300); // 2-byte each
         }
         span.push(0x80); // continuation with no terminator
-        let arena = Arena::new();
-        let mut v = DecodeVec::<u64>::new(&arena);
-        let err = v.fill_packed_varints(&span, |raw| raw).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::Truncated);
+        assert_eq!(decode_err(&span), ErrorKind::Truncated);
     }
 
     #[test]
@@ -901,10 +899,7 @@ mod tests {
         }
         span.resize(span.len() + 9, 0x80); // nine continuation bytes
         span.push(0x02); // a 10th byte over 1: overflow
-        let arena = Arena::new();
-        let mut v = DecodeVec::<u64>::new(&arena);
-        let err = v.fill_packed_varints(&span, |raw| raw).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::VarintOverflow);
+        assert_eq!(decode_err(&span), ErrorKind::VarintOverflow);
     }
 
     #[test]
