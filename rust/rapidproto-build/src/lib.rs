@@ -696,8 +696,9 @@ impl Config {
     /// `lean.modes:3:6: no field or type named 'shop.Order.note'`. [`compile`](Config::compile)
     /// tells cargo to run the build script again when it changes. Several profiles, and the entries
     /// that [`drop`](Config::drop), [`raw`](Config::raw) and
-    /// [`unknown_fields`](Config::unknown_fields) add, combine into one. Generating with a profile
-    /// fails while [`arena`](Config::arena) is off.
+    /// [`unknown_fields`](Config::unknown_fields) add, combine into one. A profile leaves the
+    /// streaming decoders as they are, and generating with one fails while
+    /// [`arena`](Config::arena) is off.
     ///
     /// ```no_run
     /// // build.rs

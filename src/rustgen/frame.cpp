@@ -212,7 +212,6 @@ std::optional<std::string> read_request(std::string_view frame, Request& request
     return std::nullopt;
 }
 
-// Whether the request carries a decode profile, in its profiles, its lines or unknown_all.
 bool has_profile(const Request& request) {
     return !request.profiles.empty() || !request.lines.empty() || request.unknown_all;
 }
