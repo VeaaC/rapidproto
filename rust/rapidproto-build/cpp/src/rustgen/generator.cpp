@@ -3127,12 +3127,12 @@ void emit_stream_arm(Printer& printer, const NameTable& table, const StreamSlot&
     }
 }
 
-// Field-order threading for the streaming decoder's loop: the arena prologue's probe chain over the
-// same fields (see `emit_threaded_prologue` for the scope, why it is straight-line and why it
-// threads more than the C++ decoders). A probed field the visitor selects is delivered; one it
-// doesn't is skipped through `skip_field` with its constant tag, which folds to that wire type's
-// skip. A well-ordered message with few selected fields then costs one tag compare per field, with
-// no `match` and no wire-type switch at run time. The hub loop after it decodes whatever the chain
+// Field-order threading for the streaming decoder: the arena prologue's probe chain over the same
+// fields (see `emit_threaded_prologue` for the scope, why it is straight-line and why it threads
+// more than the C++ decoders). A probed field the visitor selects is delivered; one it doesn't is
+// skipped through `skip_field` with its constant tag, which folds to that wire type's skip. A
+// well-ordered message with few selected fields then costs one tag compare per field, with no
+// `match` and no wire-type switch at run time. The hub loop after it decodes whatever the chain
 // didn't consume.
 void emit_stream_prologue(Printer& printer, const NameTable& table,
                           const std::vector<StreamSlot>& slots) {
