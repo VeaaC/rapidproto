@@ -20,7 +20,8 @@ in any release, a patch release too.
   `wire::skip_value`, `wire::scan_group_end`, `wire::read_group` and `wire::decode_packed_varints`
   no longer take the `begin` and `fail_off` arguments that computed it. Remove any read of
   `offset`, build a failed `DecodeStatus` as `{wire, false}`, and drop those two arguments from
-  calls to the wire readers.
+  calls to the wire readers. An initializer `ArenaDecodeError{code, wire, offset}` can still
+  compile, its third value now setting `field_number`, so drop that value too.
 
 The other breaking changes need no change to your C++ code. They change how `rapidprotoc` reads
 its command line and your schemas, and how `rapidproto_generate()` reads its arguments.
@@ -48,6 +49,10 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
   short description such as `truncated varint` or `missing required field 3`. The
   [arena](docs/arena.md#errors) and
   [streaming](docs/streaming.md#errors-and-stopping-early) decoder pages describe it.
+- `wire::skip_varint` skips a varint without decoding it, and `wire::skip_group` skips a group
+  whose start-group tag is read. `wire::skip_value` uses both.
+- The runtime header defines `RP_COLD` unless it's already defined, as it does `RP_FLATTEN` and
+  `RP_NOINLINE`. The arena decoder's failure helpers carry it.
 
 ### Changed
 
@@ -81,13 +86,11 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
   `a handler for field 'Person::id' has the wrong value type (expected Person::id::Value)`.
 - The `static_assert`s in `Arena::create` and `Arena::allocate_array` say that the call takes only
   trivially destructible types, where they used to say that arena objects are never destructed.
-- `wire::skip_value` skips a varint with the new `wire::skip_varint`, which doesn't decode it, and
-  a group with the new `wire::skip_group`, which stays out of line. The generated decoders no
-  longer carry a copy of the group scan each, so they're smaller.
+- `wire::skip_value` skips a group through `wire::skip_group`, which stays out of line, so a
+  generated decoder that reads no group field no longer carries a copy of the group scan.
 - The arena decoders check for the end of a packed varint field under 256 bytes once per varint
   instead of once per byte when the field's last byte ends a varint, as it does in every
-  well-formed field. They read each varint with the new `wire::read_varint_terminated`, which
-  takes no end. Short fields of multi-byte values decode faster.
+  well-formed field. Short fields of multi-byte values decode faster.
 
 ### Fixed
 

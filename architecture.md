@@ -299,7 +299,7 @@ mismatch fails with a `WireError`. The reads are free functions in `rapidproto::
 `RP_FLATTEN`, `RP_NOINLINE` and `RP_COLD` unless the including file already has. `RP_FLATTEN`
 forces the inlining that the [flatten budget](#tuned-constants) bounds, `RP_NOINLINE` keeps marked
 decoders and the packed kernels out of line, and `RP_COLD` marks the arena decoder's failure helpers
-as the unlikely path.
+cold, so the branches to them are the unlikely ones.
 
 ## Shared code generation
 

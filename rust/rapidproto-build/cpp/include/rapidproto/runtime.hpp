@@ -39,10 +39,8 @@
 // one copy of the packed-varint kernel per protobuf scalar type and per enum serves every packed
 // field of that type; with GCC, flatten would otherwise copy the kernel into each. The decoders of
 // messages the arena generator's flatten budget marks carry it too, which bounds how much of a
-// large schema ends up in one decode function. Arena::coalesce carries it to keep reset() small,
-// Arena::allocate_slow to keep the chunk refill out of every allocation site, and wire::skip_group
-// to keep the group scan out of every loop that inlines wire::skip_value. Override it like
-// RP_FLATTEN.
+// large schema ends up in one decode function. The other functions that carry it say why. Override
+// it like RP_FLATTEN.
 #ifndef RP_NOINLINE
 #if defined(__GNUC__) || defined(__clang__)
 #define RP_NOINLINE __attribute__((noinline))
@@ -203,33 +201,6 @@ inline const std::uint8_t* read_varint(const std::uint8_t* p, const std::uint8_t
     }
     *err = WireError::VarintOverflow;  // continuation bit still set after 10 bytes
     return nullptr;
-}
-
-// Reads a varint into `*out` like read_varint, for a caller that knows a byte under 0x80 sits at
-// or after `p` before the end of the input, so the varint can't run past it and the reader needs
-// no end. Fails on a varint longer than ten bytes or above 64 bits.
-inline const std::uint8_t* read_varint_terminated(const std::uint8_t* p, std::uint64_t* out,
-                                                  WireError* err) noexcept {
-    if ((*p & 0x80U) == 0U) {  // 1-byte fast path
-        *out = *p;
-        return p + 1;
-    }
-    std::uint64_t result = 0;
-    for (unsigned shift = 0; shift < 63U; shift += 7U) {  // bytes 1 to 9
-        const std::uint8_t b = *p;
-        ++p;
-        result |= static_cast<std::uint64_t>(b & 0x7FU) << shift;
-        if ((b & 0x80U) == 0U) {
-            *out = result;
-            return p;
-        }
-    }
-    if (*p > 1U) {  // the 10th byte may only contribute bit 63, so it also ends the varint
-        *err = WireError::VarintOverflow;
-        return nullptr;
-    }
-    *out = result | (static_cast<std::uint64_t>(*p) << 63U);
-    return p + 1;
 }
 
 // Skips a varint without assembling its value, and fails where read_varint would: on a varint that

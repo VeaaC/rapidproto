@@ -725,7 +725,7 @@ inline constexpr bool kFixedIsNativeLE = wire::kIsLittleEndian;
 // Decodes the packed-varint span [vp, ve) into `dst`, which has room for one element per byte, and
 // returns the element count. On a malformed varint returns SIZE_MAX with `*err` set. The generated
 // decoder calls it for a span of at least wire::kPackedKernelMinSpan bytes, and
-// decode_packed_varints_small for a shorter span that ends inside a varint.
+// decode_packed_varints_small calls it for a shorter span that ends inside a varint.
 //
 // RP_NOINLINE because the generated decoder (each message's rp_decode_into) is flattened, and
 // inlining this kernel at every packed field would grow it with the field count. One instantiation
@@ -743,6 +743,38 @@ RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, cons
     }
     return dc;
 }
+
+// Reads a varint into `*out` like wire::read_varint, for decode_packed_varints_small, which knows
+// that a byte under 0x80 sits at or after `p` before the end of the span, so the varint can't run
+// past it and the reader needs no end. Fails on a varint longer than ten bytes or above 64 bits.
+// NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers,
+// cppcoreguidelines-pro-bounds-pointer-arithmetic): the wire format's masks and shifts, and cursor
+// arithmetic, as in the readers in runtime.hpp
+inline const std::uint8_t* read_varint_terminated(const std::uint8_t* p, std::uint64_t* out,
+                                                  WireError* err) noexcept {
+    if ((*p & 0x80U) == 0U) {  // 1-byte fast path
+        *out = *p;
+        return p + 1;
+    }
+    std::uint64_t result = 0;
+    for (unsigned shift = 0; shift < 63U; shift += 7U) {  // bytes 1 to 9
+        const std::uint8_t b = *p;
+        ++p;
+        result |= static_cast<std::uint64_t>(b & 0x7FU) << shift;
+        if ((b & 0x80U) == 0U) {
+            *out = result;
+            return p;
+        }
+    }
+    if (*p > 1U) {  // the 10th byte may only contribute bit 63, so it also ends the varint
+        *err = WireError::VarintOverflow;
+        return nullptr;
+    }
+    *out = result | (static_cast<std::uint64_t>(*p) << 63U);
+    return p + 1;
+}
+// NOLINTEND(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers,
+// cppcoreguidelines-pro-bounds-pointer-arithmetic)
 
 // decode_packed_varints_large for a span under wire::kPackedKernelMinSpan, with the same contract.
 // It is a validating byte loop, since the kernels never run on a span this short. Short packed
@@ -769,7 +801,7 @@ RP_FLATTEN std::size_t decode_packed_varints_small(const std::uint8_t* vp, const
     do {
         std::uint64_t raw = 0;
         WireError we = WireError::None;
-        const std::uint8_t* const np = wire::read_varint_terminated(vp, &raw, &we);
+        const std::uint8_t* const np = read_varint_terminated(vp, &raw, &we);
         if (np == nullptr) {
             rp_fail_wire(err, we);
             return static_cast<std::size_t>(-1);
