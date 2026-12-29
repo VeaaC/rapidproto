@@ -205,9 +205,9 @@ inline const std::uint8_t* read_varint(const std::uint8_t* p, const std::uint8_t
     return nullptr;
 }
 
-// Reads a varint into `*out` like read_varint, for a caller that knows a byte under 0x80 follows
-// `p` before the end of the input, so the varint can't run past it and the reader needs no end.
-// Fails on a varint longer than ten bytes or above 64 bits.
+// Reads a varint into `*out` like read_varint, for a caller that knows a byte under 0x80 sits at
+// or after `p` before the end of the input, so the varint can't run past it and the reader needs
+// no end. Fails on a varint longer than ten bytes or above 64 bits.
 inline const std::uint8_t* read_varint_terminated(const std::uint8_t* p, std::uint64_t* out,
                                                   WireError* err) noexcept {
     if ((*p & 0x80U) == 0U) {  // 1-byte fast path

@@ -84,10 +84,10 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
 - `wire::skip_value` skips a varint with the new `wire::skip_varint`, which doesn't decode it, and
   a group with the new `wire::skip_group`, which stays out of line. The generated decoders no
   longer carry a copy of the group scan each, so they're smaller.
-- When a packed varint field under 256 bytes ends on the last byte of a varint, the arena decoders
-  check for the end of the field once per varint instead of once per byte. They read each varint
-  with the new `wire::read_varint_terminated`, which takes no end. Short fields of multi-byte
-  values decode faster.
+- The arena decoders check for the end of a packed varint field under 256 bytes once per varint
+  instead of once per byte when the field's last byte ends a varint, as it does in every
+  well-formed field. They read each varint with the new `wire::read_varint_terminated`, which
+  takes no end. Short fields of multi-byte values decode faster.
 
 ### Fixed
 
