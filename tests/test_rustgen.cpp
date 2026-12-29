@@ -1435,27 +1435,6 @@ TEST_CASE("rustgen frame: bad options, an unresolved schema and a bad profile ea
     CHECK(none.status == FrameStatus::kBadFrame);
     CHECK(none.text == "error: the arena and the streaming decoders are both turned off");
 
-    // Without the arena decoder, a profile, a line and the flag for every message are refused.
-    FrameOptions stream_only;
-    stream_only.arena = false;
-    stream_only.stream = true;
-    REQUIRE(run_frame(frame_for(kFrameSchema, stream_only)).status == FrameStatus::kOk);
-    const auto refused = [](const FrameOptions& options) {
-        const auto result = run_frame(frame_for(kFrameSchema, options));
-        CHECK(result.status == FrameStatus::kBadFrame);
-        CHECK(result.text ==
-              "error: a decode profile applies only to the arena decoder, which is turned off");
-    };
-    FrameOptions with_profile = stream_only;
-    with_profile.modes = "drop t.M.x\n";
-    refused(with_profile);
-    FrameOptions with_line = stream_only;
-    with_line.lines = {{"unknown-fields", "t.M"}};
-    refused(with_line);
-    FrameOptions with_unknown_all = stream_only;
-    with_unknown_all.unknown_all = true;
-    refused(with_unknown_all);
-
     const auto missing = run_frame(frame_for(R"(syntax = "proto3"; import "b.proto";)"));
     CHECK(missing.status == FrameStatus::kResolveError);
     CHECK(missing.text ==
@@ -1475,6 +1454,29 @@ TEST_CASE("rustgen frame: bad options, an unresolved schema and a bad profile ea
     single.lines = {{"keep", "t.M.x"}};
     CHECK(run_frame(frame_for(kFrameSchema, single)).text ==
           "error: unknown profile directive 'keep'");
+}
+
+TEST_CASE("rustgen frame: a decode profile needs the arena decoder") {
+    FrameOptions stream_only;
+    stream_only.arena = false;
+    stream_only.stream = true;
+    REQUIRE(run_frame(frame_for(kFrameSchema, stream_only)).status == FrameStatus::kOk);
+    // A profile, a line and the flag for every message, each refused with the streaming decoder
+    // alone and accepted next to the arena decoder.
+    FrameOptions with_profile = stream_only;
+    with_profile.modes = "drop t.M.x\n";
+    FrameOptions with_line = stream_only;
+    with_line.lines = {{"unknown-fields", "t.M"}};
+    FrameOptions with_unknown_all = stream_only;
+    with_unknown_all.unknown_all = true;
+    for (FrameOptions options : {with_profile, with_line, with_unknown_all}) {
+        const auto refused = run_frame(frame_for(kFrameSchema, options));
+        CHECK(refused.status == FrameStatus::kBadFrame);
+        CHECK(refused.text ==
+              "error: a decode profile applies only to the arena decoder, which is turned off");
+        options.arena = true;
+        CHECK(run_frame(frame_for(kFrameSchema, options)).status == FrameStatus::kOk);
+    }
 }
 
 TEST_CASE("rustgen frame: warnings come ahead of the generated code") {

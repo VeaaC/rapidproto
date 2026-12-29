@@ -690,14 +690,14 @@ impl Config {
     /// `drop` takes an enum type the same way. A directive for a field wins over one for its type.
     /// Neither applies to a `oneof` member, `raw` does not apply to a `map` field, and `drop` does
     /// not apply to a `required` field. Naming such a field fails, and a directive for its type
-    /// leaves it as it is. The profile changes only the arena decoders, so generating fails if
-    /// [`arena`](Config::arena) is off.
+    /// leaves it as it is.
     ///
     /// The file is read when the code is generated, and its errors name it, as in
     /// `lean.modes:3:6: no field or type named 'shop.Order.note'`. [`compile`](Config::compile)
     /// tells cargo to run the build script again when it changes. Several profiles, and the entries
     /// that [`drop`](Config::drop), [`raw`](Config::raw) and
-    /// [`unknown_fields`](Config::unknown_fields) add, combine into one.
+    /// [`unknown_fields`](Config::unknown_fields) add, combine into one. Generating with a profile
+    /// fails while [`arena`](Config::arena) is off.
     ///
     /// ```no_run
     /// // build.rs
@@ -759,8 +759,7 @@ impl Config {
     ///
     /// It returns `true` if the encoded message had a field the schema does not declare. Unknown
     /// fields inside a sub-message do not count. It is part of the
-    /// [decode profile](Config::field_modes_file), so generating fails if [`arena`](Config::arena)
-    /// is off.
+    /// [decode profile](Config::field_modes_file), which needs the arena decoders.
     pub fn unknown_present(mut self, yes: bool) -> Self {
         self.unknown_present = yes;
         self
@@ -768,7 +767,8 @@ impl Config {
 
     /// Generates arena decoders, which decode the whole message into an [`Arena`].
     ///
-    /// They are on by default. At least one of `arena` and [`stream`](Config::stream) must be on.
+    /// They are on by default. At least one of `arena` and [`stream`](Config::stream) must be on,
+    /// and a [decode profile](Config::field_modes_file) needs `arena`.
     ///
     /// [`Arena`]: https://docs.rs/rapidproto/latest/rapidproto/struct.Arena.html
     pub fn arena(mut self, yes: bool) -> Self {
