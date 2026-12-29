@@ -230,8 +230,9 @@ steps.
 
 [rust/README.md](rust/README.md) describes the crates in the [`rust/`](rust/) Cargo workspace.
 [`rust-ci.yml`](.github/workflows/rust-ci.yml) checks them on every pull request and push to
-`main`. The only Rust that `check.sh` touches is the differential stage's build, and a failure
-there fails the stage.
+`main`. The only Rust that the default gate touches is the differential stage's build, and a
+failure there fails the stage. `./check.sh deep` adds the [Rust compile sample](#the-fetched-corpus)
+over the fetched corpus.
 
 Changing only C++ can still break Rust CI, because the Rust generator in
 [`src/rustgen/`](src/rustgen/) is C++. It's built from the same schema-reader sources as
@@ -242,10 +243,11 @@ runtime headers `runtime.hpp` and `arena_runtime.hpp`.
 [`rust/rapidproto-build/cpp/`](rust/rapidproto-build/cpp/) holds copies of its C++ sources and the
 project headers they include, with a `version.hpp` made from `project(VERSION)` in
 [`CMakeLists.txt`](CMakeLists.txt). [`rustgen.wasm`](rust/rapidproto-build/wasm/) is the same
-generator built for WebAssembly. The crates' tests run these committed copies, so they don't see a
-change until you rebuild them. After you change a file that `cpp/` copies,
-[`src/rustgen/wasm_entry.cpp`](src/rustgen/wasm_entry.cpp) or the project version, regenerate the
-goldens, rebuild both copies, then run Rust CI's main test step and its format check:
+generator built for WebAssembly. The crates' tests and the Rust compile sample run these committed
+copies, so they don't see a change until you rebuild them. After you change a file that `cpp/`
+copies, [`src/rustgen/wasm_entry.cpp`](src/rustgen/wasm_entry.cpp) or the project version,
+regenerate the goldens, rebuild both copies, then run Rust CI's main test step and its format
+check:
 
 ```sh
 tests/regen_goldens.sh
@@ -358,14 +360,19 @@ RAPIDPROTO_GATE_STAGES='corpus' ./check.sh
 
 The sweep runs every fetched schema through `rapidprotoc` to generated arena, streaming and dump
 headers and compares the failures with the expected list. It also runs the `[corpus]` resolver
-cases in `rapidproto_tests`, for about 48 CPU-minutes in all. The compile sample,
-[`tests/corpus_compile.py`](tests/corpus_compile.py), adds about 13 more by compiling 150 sampled
-schemas with both decoders in one file. `deep` and CI's corpus job run it.
+cases in `rapidproto_tests`, for about 48 CPU-minutes in all. The C++ compile sample,
+[`tests/corpus_compile.py`](tests/corpus_compile.py), adds about 13 more by compiling a sample of
+175 schemas with both decoders in one file.
+[`tests/corpus_compile_rust.py`](tests/corpus_compile_rust.py) builds `rapidproto-rust`, generates
+Rust for the same schemas, and type-checks each schema's arena and streaming decoders and serde
+impls as a crate of its own with `rustc`, for about 5 more CPU-minutes. It skips without
+`cargo` and `rustc`. `deep` and CI's corpus job run both samples.
 
 [`tests/corpus_expected_failures.txt`](tests/corpus_expected_failures.txt) lists the known
 failures, one `path<TAB>error substring` per line. Any failure the file doesn't list fails the
-sweep, and so does a listed schema that now passes or fails with a different message. If your
-change fixes one, delete its line in the same change.
+sweep, and so does a listed schema that now passes or fails with a different message. The Rust
+compile sample fails, too, when `rapidproto-rust` rejects a sampled schema the file doesn't list,
+or gives a listed one another reason. If your change fixes one, delete its line in the same change.
 
 The parse sweep, which no tier runs, lexes and parses each schema on its own and reports errors
 file by file in under a minute:

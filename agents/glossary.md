@@ -265,8 +265,8 @@ fuzzers' input sets under `build/fuzz/corpus/` are "the fuzz corpus".
 
 **sweep**. Running a check over every schema in the fetched corpus, each schema separately. The
 `corpus` stage's sweep, also part of `deep`, puts each through `rapidprotoc`; the parse sweep only
-parses them. The compile sample, which `deep` runs as well, compiles only 150 of them. Avoid: scan
-(reserved for the doc rot scans). Introduced on:
+parses them. The compile samples, which `deep` runs as well, compile only 175 of them, as C++ and
+as Rust. Avoid: scan (reserved for the doc rot scans). Introduced on:
 [CONTRIBUTING.md](../CONTRIBUTING.md#the-fetched-corpus). In the
 [review process](review-process.md#a-sweep-of-comments-or-messages), a sweep is a pass over the
 comments or messages of one area.

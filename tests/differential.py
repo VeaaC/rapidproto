@@ -637,13 +637,13 @@ fn main() {
 """
 
 
-def rust_link_args(cargo_json: str) -> list[str]:
-    """rustc flags linking a harness against the libraries in cargo's JSON build messages: --extern
-    to the .rlib and .rmeta of rapidproto and rapidproto_diff, and -L dependency= to every library's
-    directory, so rustc finds serde and the rest. Newer cargo gives each library its own
-    build/<pkg>/<hash>/out/ and keeps the full metadata only in the .rmeta, so none of these paths
-    is fixed."""
-    externs: dict[str, list[str]] = {"rapidproto": [], "rapidproto_diff": []}
+def rust_link_args(cargo_json: str, crates: tuple[str, ...]) -> list[str]:
+    """rustc flags compiling against the libraries in cargo's JSON build messages: --extern to the
+    .rlib and .rmeta of each of `crates`, and -L dependency= to every library's directory, so rustc
+    finds serde and the rest. Newer cargo gives each library its own build/<pkg>/<hash>/out/ and
+    keeps the full metadata only in the .rmeta, so none of these paths is fixed.
+    tests/corpus_compile_rust.py uses it too."""
+    externs: dict[str, list[str]] = {name: [] for name in crates}
     dirs: set[str] = set()
     for line in cargo_json.splitlines():
         # rustc's own stdout, a RUSTC_WRAPPER's or a proc-macro's, reaches cargo's stdout as is.
@@ -660,8 +660,7 @@ def rust_link_args(cargo_json: str) -> list[str]:
                 f for f in message["filenames"] if f.endswith((".rlib", ".rmeta"))]
     missing = [name for name, files in externs.items() if not files]
     if missing:
-        raise SystemExit("differential: error: cargo reported no library for %s"
-                         % ", ".join(missing))
+        raise SystemExit("error: cargo reported no library for %s" % ", ".join(missing))
     args = []
     for name, files in externs.items():
         for f in files:
@@ -989,7 +988,8 @@ def main() -> int:
                      "--message-format=json-render-diagnostics"])
         if built.returncode == 0:
             tools["rustc"] = Path(rustc)
-            tools["rust_link_args"] = rust_link_args(built.stdout)
+            tools["rust_link_args"] = rust_link_args(built.stdout,
+                                                     ("rapidproto", "rapidproto_diff"))
         else:
             # The toolchain is present, so a prebuild failure is a Rust-side regression (a broken
             # serde impl or rapidproto-diff), not a reason to skip.
