@@ -1347,6 +1347,7 @@ struct FrameOptions {
     std::string_view module_path = "crate";
     std::string_view modes;  // one profile, `p.modes`, unless empty
     bool serde = false;
+    bool unknown_all = false;
     // Directive, name. Initialized, or the aggregate inits that leave it out trip
     // -Wmissing-field-initializers.
     // NOLINTNEXTLINE(readability-redundant-member-init): see above
@@ -1367,7 +1368,7 @@ std::string frame_for(std::string_view body, const FrameOptions& options = {}) {
     for (const auto& [directive, name] : options.lines) {
         frame.str(directive).str(name);
     }
-    frame.u8(false).u8(options.arena).u8(options.stream).u8(options.serde);
+    frame.u8(options.unknown_all).u8(options.arena).u8(options.stream).u8(options.serde);
     frame.str(options.module_path);
     return frame.bytes;
 }
@@ -1433,6 +1434,27 @@ TEST_CASE("rustgen frame: bad options, an unresolved schema and a bad profile ea
     const auto none = run_frame(frame_for(kFrameSchema, {false, false, "crate", ""}));
     CHECK(none.status == FrameStatus::kBadFrame);
     CHECK(none.text == "error: the arena and the streaming decoders are both turned off");
+
+    // Without the arena decoder, a profile, a line and the flag for every message are refused.
+    FrameOptions stream_only;
+    stream_only.arena = false;
+    stream_only.stream = true;
+    REQUIRE(run_frame(frame_for(kFrameSchema, stream_only)).status == FrameStatus::kOk);
+    const auto refused = [](const FrameOptions& options) {
+        const auto result = run_frame(frame_for(kFrameSchema, options));
+        CHECK(result.status == FrameStatus::kBadFrame);
+        CHECK(result.text ==
+              "error: a decode profile applies only to the arena decoder, which is turned off");
+    };
+    FrameOptions with_profile = stream_only;
+    with_profile.modes = "drop t.M.x\n";
+    refused(with_profile);
+    FrameOptions with_line = stream_only;
+    with_line.lines = {{"unknown-fields", "t.M"}};
+    refused(with_line);
+    FrameOptions with_unknown_all = stream_only;
+    with_unknown_all.unknown_all = true;
+    refused(with_unknown_all);
 
     const auto missing = run_frame(frame_for(R"(syntax = "proto3"; import "b.proto";)"));
     CHECK(missing.status == FrameStatus::kResolveError);

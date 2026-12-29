@@ -220,6 +220,10 @@ std::optional<std::string> check_options(const Request& request) {
     if (!request.emit_arena && !request.emit_stream) {
         return "the arena and the streaming decoders are both turned off";
     }
+    if (!request.emit_arena &&
+        (!request.profiles.empty() || !request.lines.empty() || request.unknown_all)) {
+        return "a decode profile applies only to the arena decoder, which is turned off";
+    }
     for (const auto& [directive, name] : request.lines) {
         if (directive != "drop" && directive != "raw" && directive != "unknown-fields") {
             return "unknown profile directive '" + directive + "'";

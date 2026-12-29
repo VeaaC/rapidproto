@@ -62,3 +62,20 @@ fn profiles_are_read_before_the_schemas() {
         )
     );
 }
+
+#[test]
+fn a_profile_needs_the_arena_decoders() {
+    let stream_only = || Config::new("crate").arena(false).stream(true);
+    for config in [
+        stream_only().field_modes("drop demo.Shape.sides"),
+        stream_only().drop("demo.Shape.sides"),
+        stream_only().raw("demo.Shape.origin"),
+        stream_only().unknown_fields("demo.Shape"),
+        stream_only().unknown_present(true),
+    ] {
+        assert_eq!(
+            error_of(config),
+            "error: a decode profile applies only to the arena decoder, which is turned off"
+        );
+    }
+}
