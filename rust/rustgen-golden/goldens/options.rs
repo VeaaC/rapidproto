@@ -8,7 +8,7 @@ mod rp_check {
   const _: () = crate::options::rp_check::C; // This path must be where this file is included.
 }
 
-/// Arena decoders, which decode a whole message into an arena.
+/// Arena decoders, which decode the whole message into an arena.
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 pub mod arena {
 

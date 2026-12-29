@@ -1111,8 +1111,8 @@ void emit_read_arms(Printer& printer) {
 
 // How a varint value is read: `Split` (`read_varint`) inlines only the one-byte case and calls out
 // of line for the rest, which keeps a decoder that reads every field compact (the arena's);
-// `Inline` (`read_varint_inline`) inlines the multibyte decode too, for the stream decoders, where
-// only the selected fields' reads remain.
+// `Inline` (`read_varint_inline`) inlines the multibyte decode too, for the streaming decoders,
+// where only the selected fields' reads remain.
 enum class VarintRead : std::uint8_t { Split, Inline };
 
 // Emit a scalar (Varint/I32/I64) value read from `src` into `rp_v`. After it, `scalar_convert_expr`
@@ -1187,8 +1187,8 @@ void emit_reserve(Printer& printer, const std::string& acc, const std::string& c
 // `_` catch-all passes `rp_tagkey`: the hub dispatches on the raw key, so an unknown or wrong-wire
 // field arrives with only the key, and `skip_field` rebuilds the wire type. It rejects a malformed
 // one-byte tag (field 0, or wire type 6 or 7) as InvalidTag, as a full tag read would. A probe that
-// skips (a stream decoder's unselected field, an arena decoder's dropped field) passes its field's
-// constant key, and `skip_field` folds to that wire type's skip.
+// skips (a streaming decoder's unselected field, an arena decoder's dropped field) passes its
+// field's constant key, and `skip_field` folds to that wire type's skip.
 void emit_skip_field_body(Printer& printer, const std::string& src,
                           const std::string& key = "rp_tagkey") {
     printer.print("$s$ = match ::rapidproto::wire::skip_field($s$, $k$) {\n",
@@ -2087,8 +2087,8 @@ void emit_threaded_prologue(Printer& printer, const NameTable& table, const Mess
 }
 
 // Reject an `input` over `u32::MAX` bytes, the most a `ProtoStr`, `ProtoBytes` or `PackedSlice`
-// holds. It runs once per root, in the arena `decode` and the stream `new`. Every nested message
-// and value is a part of that input, so they need no check of their own and are built unchecked.
+// holds. It runs once per root, in the arena `decode` and the stream `new`. Every sub-message and
+// value is a part of that input, so they need no check of their own and are built unchecked.
 void emit_input_size_check(Printer& printer, const std::string& input) {
     printer.print("if $i$.len() > u32::MAX as usize {\n", {{"i", input}});
     printer.indent();
@@ -2842,7 +2842,7 @@ std::string stream_runtime_path(const NameTable& table) {
 }
 
 // The handler value type for a field, with its borrow written as lifetime `lt`: message or group ->
-// the child's stream struct `Child<lt>`; enum -> the newtype (no lifetime); string ->
+// the sub-message's stream struct `Sub<lt>`; enum -> the newtype (no lifetime); string ->
 // `ProtoStr<lt>`; bytes -> `ProtoBytes<lt>`; scalar -> a primitive. `in_macro` is for the macro,
 // which expands at the caller's call site: a generated type's path starts at `$crate`, the runtime
 // is reached through the `rp_rt` re-export (see generate_stream), since the caller's crate may not
@@ -3003,8 +3003,8 @@ void emit_stream_arm_close(Printer& printer) {
 // Decode one map entry, its tag consumed, and deliver `(key, value)` to the handler; the map's arm
 // and probe share it. An inner loop reads the key (1) and value (2): an absent key or value is
 // zero, unknown entry fields are skipped, and a repeated key or value keeps the last, a message
-// value included (the arena decoder fails there). A message value is delivered as the child's
-// stream struct over its payload, possibly empty, any other value by value.
+// value included (the arena decoder fails there). A message value is delivered as its type's stream
+// struct over its payload, possibly empty, any other value by value.
 void emit_stream_map_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const MapFieldNode& map = *slot.map;
     const FieldNode key = map_key_field(map);
@@ -3054,7 +3054,7 @@ void emit_stream_map_body(Printer& printer, const NameTable& table, const Stream
 }
 
 // One occurrence of a non-map field, its tag consumed: read the value and deliver it, a message or
-// group as the child's stream struct `<Child>::rp_new(payload)`. The arm and the probe share it.
+// group as its type's stream struct `<Sub>::rp_new(payload)`. The arm and the probe share it.
 void emit_stream_value_body(Printer& printer, const NameTable& table, const StreamSlot& slot) {
     const FieldNode& field = *slot.field;
     if (field.is_message_type) {
@@ -3127,7 +3127,7 @@ void emit_stream_arm(Printer& printer, const NameTable& table, const StreamSlot&
     }
 }
 
-// Field-order threading for the stream driver: the arena prologue's probe chain over the same
+// Field-order threading for the streaming decoder: the arena prologue's probe chain over the same
 // fields (see `emit_threaded_prologue` for the scope, why it is straight-line and why it threads
 // more than the C++ decoders). A probed field the visitor selects is delivered; one it doesn't is
 // skipped through `skip_field` with its constant tag, which folds to that wire type's skip. A
@@ -3261,8 +3261,8 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
     printer.print("}\n\n");
     printer.print("impl<'a> $M$<'a> {\n");
     printer.indent();
-    // The size check sits here, not in `decode`: a handler decodes a nested message through the
-    // same `decode`, so a check there would run at every level.
+    // The size check sits here, not in `decode`: a handler decodes a sub-message through the same
+    // `decode`, so a check there would run at every level.
     printer.print(
         "/// Wraps an encoded message.\n"
         "///\n"
@@ -3276,7 +3276,7 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
     printer.print("::core::result::Result::Ok($M$ { rp_input: input })\n");
     printer.outdent();
     printer.print("}\n\n");
-    // The stream struct a parent hands its handler for a nested message, part of an input `new`
+    // The stream struct a parent hands its handler for a sub-message, part of an input `new`
     // already checked. Visible to the whole stream tree, so parents in other modules can build it,
     // and to nothing else.
     printer.print("#[inline(always)]\n");
@@ -3410,8 +3410,8 @@ void emit_stream_message(Printer& printer, const NameTable& table, const Message
     emit_stream_macro(printer, table, msg, slots, macro_name);
 }
 
-// Recursively emit the stream decoders for a list of sibling messages: each message, followed, when
-// it has nested messages, by a `pub mod <submodule>` (the table's name, as in the arena tree)
+// Recursively emit the streaming decoders for a list of sibling messages: each message, followed,
+// when it has nested messages, by a `pub mod <submodule>` (the table's name, as in the arena tree)
 // holding the nested decoders. Builder-macro names (`<snake>_stream`) are deduped among siblings,
 // since macros share one namespace.
 void emit_stream_messages(Printer& printer, const NameTable& table,
@@ -3542,7 +3542,7 @@ std::string generate_arena(const std::vector<const FileNode*>& files, const Layo
     table.root = module_path;
     table.tree = "arena";
     Printer printer;
-    printer.print("/// Arena decoders, which decode a whole message into an arena.\n");
+    printer.print("/// Arena decoders, which decode the whole message into an arena.\n");
     printer.print(kModuleLints);
     printer.print("pub mod arena {\n");
     printer.indent();

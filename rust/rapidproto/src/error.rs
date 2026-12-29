@@ -41,8 +41,8 @@ pub enum ErrorKind {
     InputTooLarge,
     /// A `string` is not valid UTF-8.
     ///
-    /// A decoder never returns this, since it does not check strings. It comes from `From<Utf8Error>`,
-    /// so `?` on [`ProtoStr::to_str`](crate::ProtoStr::to_str) works in a stream handler.
+    /// A decoder never returns this, since it does not check strings. A handler gets it from `?` on
+    /// [`ProtoStr::to_str`](crate::ProtoStr::to_str), through `From<Utf8Error>`.
     InvalidUtf8,
 }
 
@@ -58,7 +58,7 @@ pub struct DecodeError {
 impl DecodeError {
     /// Creates an error of `kind`, with no field number.
     ///
-    /// A stream handler can return one to end the decode.
+    /// A handler can return one to end the decode.
     #[inline]
     pub fn new(kind: ErrorKind) -> Self {
         Self { kind, field: None }

@@ -114,8 +114,8 @@ fn read_varint_cold(rest: &[u8]) -> Result<(&[u8], u64), ErrorKind> {
 
 /// [`read_varint`] with the multibyte decode inline too, so a multibyte value costs no call. It
 /// makes every call site larger, which pays off in a decode loop with few of them: the generated
-/// stream decoders read values with it, since only the fields a visitor selects keep their reads,
-/// and [`skip_field`] skips varints with it. The arena decoders read every field and use
+/// streaming decoders read values with it, since only the fields a visitor selects keep their
+/// reads, and [`skip_field`] skips varints with it. The arena decoders read every field and use
 /// [`read_varint`].
 #[inline(always)]
 pub fn read_varint_inline<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a [u8], ErrorKind> {
@@ -162,10 +162,10 @@ pub(crate) fn read_varint_full<'a>(rest: &'a [u8], out: &mut u64) -> Result<&'a 
 }
 
 /// The varints of a packed run (a packed repeated varint field's payload), read front to back; the
-/// generated stream decoders read packed varint fields with it. Use it rather than [`read_varint`]
-/// in a loop: it decodes multibyte varints inline, where `read_varint` calls out of line, and it
-/// walks the run with one pointer against an end pointer, where a `&[u8]` advances a pointer and a
-/// length.
+/// generated streaming decoders read packed varint fields with it. Use it rather than
+/// [`read_varint`] in a loop: it decodes multibyte varints inline, where `read_varint` calls out of
+/// line, and it walks the run with one pointer against an end pointer, where a `&[u8]` advances a
+/// pointer and a length.
 pub struct PackedVarints<'a> {
     rest: core::slice::Iter<'a, u8>,
 }
@@ -448,7 +448,7 @@ pub fn read_group<'a>(
 
 /// Skips a field the generated decoder doesn't read, given its raw tag key
 /// (`field << 3 | wire_code`): the key the decode loop dispatches on after peeking one tag byte, or
-/// the constant key of a stream decoder's unselected field or an arena decoder's dropped field.
+/// the constant key of a streaming decoder's unselected field or an arena decoder's dropped field.
 /// Recovers the wire type from the key and returns the slice past the field's value.
 ///
 /// `rest` starts at the field's value, after the tag, as for [`skip`]. The key may be unvalidated:
