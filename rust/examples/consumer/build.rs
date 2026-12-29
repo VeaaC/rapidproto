@@ -1,6 +1,6 @@
 // Generates the decoders for `proto/message.proto` into `OUT_DIR`, where `src/main.rs` includes
-// them. rapidproto-build tells Cargo to re-run this script when any `.proto` under `proto/`
-// changes.
+// them. rapidproto-build tells Cargo to re-run this script when `message.proto` or `types.proto`,
+// which it imports, changes.
 
 fn main() {
     // The path of `mod schema` in `main.rs`, which includes the output. Generated code spells

@@ -1323,7 +1323,7 @@ namespace {
 
 // Builds a frame field by field, as the rapidproto-build crate encodes one.
 struct FrameBuilder {
-    std::string bytes = "RPWF6\n";
+    std::string bytes = "RPWF7\n";
     FrameBuilder& u32(std::uint32_t value) {
         for (unsigned i = 0; i < 4; ++i) {
             bytes.push_back(static_cast<char>((value >> (8U * i)) & 0xFFU));
@@ -1372,15 +1372,28 @@ std::string frame_for(std::string_view body, const FrameOptions& options = {}) {
     return frame.bytes;
 }
 
-// The parts of frame_output's success form: the warnings, then the generated Rust.
-std::pair<std::string, std::string> split_output(const std::string& output) {
-    REQUIRE(output.size() >= 4);
-    std::size_t length = 0;
-    for (std::size_t i = 0; i < 4; ++i) {
-        length |= static_cast<std::size_t>(static_cast<unsigned char>(output[i])) << (8U * i);
-    }
-    REQUIRE(output.size() >= 4 + length);
-    return {output.substr(4, length), output.substr(4 + length)};
+// The parts of frame_output's success form.
+struct Output {
+    std::string warnings;
+    std::string sources_read;
+    std::string code;
+};
+
+Output split_output(std::string_view output) {
+    const auto section = [&output] {
+        REQUIRE(output.size() >= 4);
+        std::size_t length = 0;
+        for (std::size_t i = 0; i < 4; ++i) {
+            length |= static_cast<std::size_t>(static_cast<unsigned char>(output[i])) << (8U * i);
+        }
+        REQUIRE(output.size() >= 4 + length);
+        std::string bytes(output.substr(4, length));
+        output.remove_prefix(4 + length);
+        return bytes;
+    };
+    std::string warnings = section();
+    std::string sources_read = section();
+    return {std::move(warnings), std::move(sources_read), std::string(output)};
 }
 
 constexpr std::string_view kFrameSchema =
@@ -1404,8 +1417,8 @@ TEST_CASE("rustgen frame: a malformed frame fails with its first error") {
         CHECK(result.status == FrameStatus::kBadFrame);
         CHECK(has(result.text, message));
     };
-    bad_frame("", "error: input is not a RPWF6 frame");
-    bad_frame("RPWF5\n", "not a RPWF6 frame");
+    bad_frame("", "error: input is not a RPWF7 frame");
+    bad_frame("RPWF6\n", "not a RPWF7 frame");
     bad_frame(valid.substr(0, valid.size() - 1), "truncated");  // the module path one byte short
     bad_frame(valid + "x", "trailing bytes");
     // A count far past the data stops at the first failed read (and reserves only what fits), for
@@ -1449,12 +1462,34 @@ TEST_CASE("rustgen frame: warnings come ahead of the generated code") {
     CHECK(result.warnings ==
           "a.proto:2:17: warning: 't.M' uses the MessageSet wire format, so all of it decodes as "
           "unknown fields\n");
-    const auto [warnings, code] = split_output(rapidproto::rustgen::frame_output(result));
-    CHECK(warnings == result.warnings);
-    CHECK(code == result.text);
+    const Output output = split_output(rapidproto::rustgen::frame_output(result));
+    CHECK(output.warnings == result.warnings);
+    CHECK(output.code == result.text);
     // No warnings: an empty section, still with its length.
     const auto plain = rapidproto::rustgen::frame_output(run_frame(frame_for(kFrameSchema)));
-    CHECK(split_output(plain).first.empty());
+    CHECK(split_output(plain).warnings.empty());
+}
+
+TEST_CASE("rustgen frame: the output names the sources the resolver read") {
+    // `a.proto` imports `b.proto` and a well-known type, which the frame doesn't carry; `c.proto`
+    // is offered and never imported.
+    FrameBuilder frame;
+    frame.u32(1).str("a.proto");
+    frame.u32(3);
+    frame.str("a.proto").str(R"(syntax = "proto3"; package t;
+        import "b.proto"; import "google/protobuf/empty.proto";
+        message A { B b = 1; google.protobuf.Empty e = 2; })");
+    frame.str("b.proto").str(R"(syntax = "proto3"; package t; message B {})");
+    frame.str("c.proto").str(R"(syntax = "proto3"; package t; message C {})");
+    frame.u32(0).u32(0).u8(false).u8(true).u8(false).u8(false).str("crate");
+
+    const auto result = run_frame(frame.bytes);
+    REQUIRE(result.status == FrameStatus::kOk);
+    CHECK(result.sources_read == "a.proto\nb.proto\n");
+    const Output output = split_output(rapidproto::rustgen::frame_output(result));
+    CHECK(output.warnings.empty());
+    CHECK(output.sources_read == result.sources_read);
+    CHECK(output.code == result.text);
 }
 
 TEST_CASE("rustgen frame: the module path is a path from the crate root") {

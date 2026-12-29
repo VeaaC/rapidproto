@@ -9,7 +9,7 @@
 // the same bytes and the same errors.
 //
 // Frame (every count and length a little-endian u32, every body raw bytes):
-//   "RPWF6\n"                                     magic
+//   "RPWF7\n"                                     magic
 //   u32 n_entries   { u32 len, bytes }*n_entries  entry names (the import-closure roots)
 //   u32 n_files     { u32 len, name,              every source the host could offer, a superset
 //                     u32 len, body }*n_files      of the closure the resolver reads
@@ -26,9 +26,11 @@
 // check_options in frame.cpp validates them: at least one entry, arena or stream set, known
 // directives and a well-formed module path.
 //
-// Output (frame_output): on kOk, a little-endian u32 length and that many bytes of warnings, each a
-// rendered diagnostic line, then the generated Rust; otherwise the rendered error, with any `note:`
-// lines.
+// Output (frame_output): on kOk, two sections, each a little-endian u32 length and that many bytes,
+// then the generated Rust. The first holds the warnings, each a rendered diagnostic line, and the
+// second the names of the request's sources the resolver read, one per line: the entries and their
+// imports, except an import that only the embedded well-known types have. On a failure the output
+// is the rendered error, with any `note:` lines.
 
 #include <cstdint>
 #include <string>
@@ -40,15 +42,16 @@ namespace rapidproto::rustgen {
 // parsing the message. The wasm command exits with these, and rapidproto_rustgen_run returns them.
 enum class FrameStatus : std::uint8_t {
     kOk = 0,
-    kBadFrame = 2,      // not a well-formed RPWF6 frame, or its options are invalid
+    kBadFrame = 2,      // not a well-formed RPWF7 frame, or its options are invalid
     kResolveError = 3,  // an entry/import was missing or the schema failed to parse/analyze
     kModesError = 4,    // a decode profile was malformed or named something that does not exist
 };
 
 struct FrameResult {
     FrameStatus status = FrameStatus::kOk;
-    std::string text;      // the generated Rust on kOk, else the rendered error
-    std::string warnings;  // on kOk, the rendered warnings, one line each
+    std::string text;          // the generated Rust on kOk, else the rendered error
+    std::string warnings;      // on kOk, the rendered warnings, one line each
+    std::string sources_read;  // on kOk, the names of the sources the resolver read, one line each
 };
 
 // Decode one frame and generate. Never exits or throws for a bad frame or schema: the failure comes

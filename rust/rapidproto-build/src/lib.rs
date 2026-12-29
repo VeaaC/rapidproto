@@ -285,7 +285,7 @@ impl std::error::Error for GenError {}
 
 /// Encodes a [`Request`] into the byte frame the generator takes, through either backend.
 /// include/rapidproto/rustgen/frame.hpp in the repository documents the layout and decodes it, and
-/// the generator validates the options. A layout change bumps the `RPWF6` magic on both sides and
+/// the generator validates the options. A layout change bumps the `RPWF7` magic on both sides and
 /// needs the wasm blob and the cpp/ copy rebuilt with wasm/build-wasm.sh; CI checks both.
 mod frame {
     use super::{GenError, Request};
@@ -311,7 +311,7 @@ mod frame {
 
     pub(super) fn encode(request: &Request) -> Result<Vec<u8>, GenError> {
         let mut buf = Vec::new();
-        buf.extend_from_slice(b"RPWF6\n");
+        buf.extend_from_slice(b"RPWF7\n");
         put_len(&mut buf, request.entries.len())?;
         for entry in &request.entries {
             put_bytes(&mut buf, entry.as_bytes())?;
@@ -374,10 +374,13 @@ pub struct Generated {
     pub warnings: Vec<String>,
 }
 
-/// Runs the generator on `request` through `backend`. Public so the tests can check that the
-/// backends agree.
+/// Runs the generator on `request` through `backend`, and returns what it generated with the names
+/// of the request's sources it read. Public so the tests can check that the backends agree.
 #[doc(hidden)]
-pub fn generate_with(backend: Backend, request: &Request) -> Result<Generated, GenError> {
+pub fn generate_with(
+    backend: Backend,
+    request: &Request,
+) -> Result<(Generated, Vec<String>), GenError> {
     let frame = frame::encode(request)?;
     let (status, text) = match backend {
         #[cfg(rp_native)]
@@ -391,20 +394,28 @@ pub fn generate_with(backend: Backend, request: &Request) -> Result<Generated, G
             message: String::from_utf8_lossy(&text).trim_end().to_owned(),
         });
     }
-    // A little-endian u32 length and that many bytes of warnings, then the code.
-    let split = text.get(..4).and_then(|len| {
-        let len = usize::try_from(u32::from_le_bytes(len.try_into().ok()?)).ok()?;
-        let end = len.checked_add(4)?;
-        Some((text.get(4..end)?, text.get(end..)?))
-    });
-    let (warnings, code) = split.ok_or_else(|| internal("the generator's output is cut short"))?;
-    Ok(Generated {
-        code: String::from_utf8_lossy(code).into_owned(),
-        warnings: String::from_utf8_lossy(warnings)
+    // The warnings and the names of the sources read, one per line, then the code.
+    let cut_short = || internal("the generator's output is cut short");
+    let (warnings, rest) = section(&text).ok_or_else(cut_short)?;
+    let (read, code) = section(rest).ok_or_else(cut_short)?;
+    let lines = |bytes: &[u8]| -> Vec<String> {
+        String::from_utf8_lossy(bytes)
             .lines()
             .map(str::to_owned)
-            .collect(),
-    })
+            .collect()
+    };
+    let generated = Generated {
+        code: String::from_utf8_lossy(code).into_owned(),
+        warnings: lines(warnings),
+    };
+    Ok((generated, lines(read)))
+}
+
+/// The section at the start of `text`, a little-endian u32 length and that many bytes, and the
+/// bytes after it.
+fn section(text: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (len, rest) = text.split_first_chunk::<4>()?;
+    rest.split_at_checked(usize::try_from(u32::from_le_bytes(*len)).ok()?)
 }
 
 /// The generator compiled by the build script, called in-process through its C ABI
@@ -813,10 +824,22 @@ impl Config {
     /// Generates decoders for `entries` and everything they import, and returns the code with the
     /// schema's warnings, such as one for a message in the MessageSet wire format.
     ///
-    /// Imports resolve against every `.proto` file under the include directories. An entry is named by
-    /// its path relative to the first include directory that holds it, or by its file name if none
-    /// does. [`Config::compile`] also writes the file and tells cargo when to re-run the build script.
+    /// Imports resolve against every `.proto` file under the include directories. Symbolic links
+    /// are followed, so a file in a linked directory can be imported by its path through the link.
+    /// A link that leads back into a directory already being searched is skipped, so a loop ends.
+    /// An entry is named by its path relative to the first include directory that holds it, or by
+    /// its file name if none does. [`Config::compile`] also writes the file and tells cargo when to
+    /// re-run the build script.
     pub fn generate(&self, entries: &[impl AsRef<Path>]) -> Result<Generated, GenError> {
+        self.generate_reading(entries)
+            .map(|(generated, _)| generated)
+    }
+
+    /// [`Config::generate`], which also returns the paths of the `.proto` files the generator read.
+    fn generate_reading(
+        &self,
+        entries: &[impl AsRef<Path>],
+    ) -> Result<(Generated, Vec<PathBuf>), GenError> {
         // The profiles first, as rapidprotoc reads them, so an unreadable profile is reported
         // before any include directory or entry.
         let mut profiles = Vec::with_capacity(self.profiles.len());
@@ -858,9 +881,10 @@ impl Config {
             .map(|dir| dir.canonicalize().map_err(|e| cannot_read_dir(dir, e)))
             .collect::<Result<_, _>>()?;
 
-        let mut sources: BTreeMap<String, String> = BTreeMap::new();
+        let mut sources = BTreeMap::new();
         for (include, dir) in includes.iter().zip(&given) {
-            collect_protos(include, include, &mut sources).map_err(|e| cannot_read_dir(dir, e))?;
+            collect_protos(include, include, &mut vec![include.clone()], &mut sources)
+                .map_err(|e| cannot_read_dir(dir, e))?;
         }
         let mut entry_names = Vec::with_capacity(entries.len());
         for entry in entries {
@@ -868,15 +892,16 @@ impl Config {
             let canonical = entry.canonicalize().map_err(|e| cannot_read(entry, &e))?;
             let name = import_relative_name(&canonical, &includes);
             let body = std::fs::read_to_string(&canonical).map_err(|e| cannot_read(entry, &e))?;
-            sources.insert(name.clone(), body);
+            sources.insert(name.clone(), (entry.to_path_buf(), body));
             entry_names.push(name);
         }
+        let (mut paths, sources): (BTreeMap<String, PathBuf>, Vec<SourceFile>) = sources
+            .into_iter()
+            .map(|(name, (path, body))| ((name.clone(), path), SourceFile { name, body }))
+            .unzip();
         let request = Request {
             entries: entry_names,
-            sources: sources
-                .into_iter()
-                .map(|(name, body)| SourceFile { name, body })
-                .collect(),
+            sources,
             profiles,
             lines: self.lines.clone(),
             unknown_present: self.unknown_present,
@@ -885,7 +910,9 @@ impl Config {
             serde: self.serde,
             module_path: self.module_path.clone(),
         };
-        generate_with(self.backend, &request)
+        let (generated, read) = generate_with(self.backend, &request)?;
+        let read = read.iter().filter_map(|name| paths.remove(name)).collect();
+        Ok((generated, read))
     }
 
     /// Generates decoders for `entries` and everything they import, writes them to `OUT_DIR`, and
@@ -895,8 +922,8 @@ impl Config {
     /// call whose first entry has the same name, such as `other/message.proto`, fails. Use
     /// [`Config::generate`] to write such files under names of your own.
     ///
-    /// Cargo re-runs the build script when an entry, a `.proto` file under the include directories
-    /// or a [profile file](Config::field_modes_file) changes. `compile` arranges this with
+    /// Cargo re-runs the build script when an entry, a `.proto` file the entries import or a
+    /// [profile file](Config::field_modes_file) changes. `compile` arranges this with
     /// `cargo:rerun-if-changed` lines, which stop Cargo from watching the rest of the package; if
     /// the build script reads another file, print a `cargo:rerun-if-changed` line for it too.
     ///
@@ -946,7 +973,7 @@ impl Config {
                 ),
             ));
         }
-        let generated = self.generate(entries)?;
+        let (generated, read) = self.generate_reading(entries)?;
         for warning in &generated.warnings {
             println!("cargo:warning={}", without_severity(warning, "warning"));
         }
@@ -957,14 +984,10 @@ impl Config {
             )
         })?;
 
-        // Rebuild tracking: the entries, every proto on the include path, and the profile files.
-        // The whole include path, since the generator doesn't report the import closure; a change
-        // to an unrelated proto there reruns the build script.
-        for entry in entries {
-            println!("cargo:rerun-if-changed={}", entry.as_ref().display());
-        }
-        for dir in &self.include_dirs() {
-            track_protos(dir);
+        // Rebuild tracking: the schemas the generator read, the entries among them, and the profile
+        // files.
+        for path in &read {
+            println!("cargo:rerun-if-changed={}", path.display());
         }
         for profile in &self.profiles {
             if let Profile::File(path) = profile {
@@ -1021,23 +1044,6 @@ fn io_reason(error: &std::io::Error) -> String {
     }
 }
 
-/// Prints `cargo:rerun-if-changed` for every `.proto` under `dir`, recursively. An unreadable
-/// directory is skipped: nothing in it is tracked, and a missing include shows up as a generation
-/// error instead.
-fn track_protos(dir: &Path) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            track_protos(&path);
-        } else if path.extension().is_some_and(|e| e == "proto") {
-            println!("cargo:rerun-if-changed={}", path.display());
-        }
-    }
-}
-
 /// The name an `import` would use for `entry`: its path relative to the first `includes` directory
 /// that contains it, otherwise its file name. `entry` and `includes` must already be canonicalized
 /// (see [`Config::generate`]) so the prefix comparison is done in matching terms.
@@ -1053,31 +1059,53 @@ fn import_relative_name(entry: &Path, includes: &[PathBuf]) -> String {
         .unwrap_or_default()
 }
 
-/// Adds every `.proto` under `dir`, recursively, keyed by its path relative to `root` (the include
-/// dir) with forward slashes, so the key matches an `import` string on any platform. Only `dir`
-/// itself must be readable. Below it, a directory or file that can't be read, or isn't UTF-8, is
-/// skipped: an import that needs it fails as a missing import, or finds a file of the same name in
-/// a later include dir. So an include path over a large tree (the CLI's default, the current
-/// directory) doesn't fail on an unrelated file.
+/// Adds the path and text of every `.proto` under `dir`, recursively, keyed by its path relative to
+/// `root` (the include dir) with forward slashes, so the key matches an `import` string on any
+/// platform. `chain` holds the canonical paths of the directories from `root` down to `dir`, which
+/// comes last.
+///
+/// Symbolic links are followed, as protoc follows them when it opens an import, and a file is keyed
+/// by its path through the link. A directory whose canonical path is on `chain` is skipped, since a
+/// link has led back into the walk. One reached by two paths is walked under each.
+///
+/// Only `dir` itself must be readable. Below it, a directory or file that can't be read, or isn't
+/// UTF-8, is skipped: an import that needs it fails as a missing import, or finds a file of the
+/// same name in a later include dir. So an include path over a large tree (the CLI's default, the
+/// current directory) doesn't fail on an unrelated file.
 fn collect_protos(
     root: &Path,
     dir: &Path,
-    out: &mut BTreeMap<String, String>,
+    chain: &mut Vec<PathBuf>,
+    out: &mut BTreeMap<String, (PathBuf, String)>,
 ) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)?.flatten() {
         let path = entry.path();
         let Ok(file_type) = entry.file_type() else {
             continue;
         };
-        if file_type.is_dir() {
-            let _ = collect_protos(root, &path, out); // an unreadable subdirectory is skipped
+        // The canonical path of a subdirectory. Resolving one takes a system call per component, so
+        // only a link is resolved; any other directory's is `dir`'s plus its name.
+        let canonical = if file_type.is_symlink() {
+            path.canonicalize().ok().filter(|target| target.is_dir())
+        } else if file_type.is_dir() {
+            chain.last().map(|parent| parent.join(entry.file_name()))
+        } else {
+            None
+        };
+        if let Some(canonical) = canonical {
+            if !chain.contains(&canonical) {
+                chain.push(canonical);
+                // An unreadable subdirectory is skipped.
+                let _ = collect_protos(root, &path, chain, out);
+                chain.pop();
+            }
         } else if path.extension().is_some_and(|e| e == "proto") {
             let rel = path.strip_prefix(root).unwrap_or(&path);
             // The first include dir wins, as in protoc: keep this file only if no earlier include
             // dir provided the same key.
             if let Entry::Vacant(slot) = out.entry(to_slash(rel)) {
                 if let Ok(body) = std::fs::read_to_string(&path) {
-                    slot.insert(body);
+                    slot.insert((path, body));
                 }
             }
         }
@@ -1098,7 +1126,93 @@ fn to_slash(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::without_severity;
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::PathBuf;
+
+    use super::{collect_protos, without_severity, Config};
+
+    /// A fresh, empty directory for one test.
+    fn scratch(test: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("rp-build-{}-{test}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create a scratch directory");
+        dir
+    }
+
+    #[test]
+    fn compile_tracks_the_entries_and_their_imports_only() {
+        let dir = scratch("tracked");
+        fs::create_dir(dir.join("sub")).unwrap();
+        fs::write(
+            dir.join("a.proto"),
+            "syntax = \"proto3\"; import \"sub/b.proto\"; message A { B b = 1; }",
+        )
+        .unwrap();
+        fs::write(dir.join("sub/b.proto"), "syntax = \"proto3\"; message B {}").unwrap();
+        fs::write(dir.join("c.proto"), "syntax = \"proto3\"; message C {}").unwrap();
+
+        let entry = dir.join("a.proto");
+        let (_, read) = Config::new("crate")
+            .include(&dir)
+            .generate_reading(&[&entry])
+            .unwrap();
+        let include = dir.canonicalize().unwrap();
+        assert_eq!(read, [entry, include.join("sub").join("b.proto")]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_loop_in_an_include_directory_ends_the_walk() {
+        let dir = scratch("loop");
+        fs::create_dir(dir.join("sub")).unwrap();
+        std::os::unix::fs::symlink("..", dir.join("sub/up")).unwrap();
+        fs::write(dir.join("a.proto"), "syntax = \"proto3\"; message A {}").unwrap();
+
+        let generated = Config::new("crate")
+            .include(&dir)
+            .generate(&[dir.join("a.proto")])
+            .unwrap();
+        assert!(generated.code.contains("pub struct A<'a>"));
+        // The walk keys `a.proto` once, not again under `sub/up/`.
+        let root = dir.canonicalize().unwrap();
+        let mut sources = BTreeMap::new();
+        collect_protos(&root, &root, &mut vec![root.clone()], &mut sources).unwrap();
+        assert_eq!(sources.keys().collect::<Vec<_>>(), ["a.proto"]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_schema_in_a_linked_directory_is_imported_through_the_link() {
+        let dir = scratch("linked");
+        for sub in ["include", "elsewhere"] {
+            fs::create_dir(dir.join(sub)).unwrap();
+        }
+        fs::write(
+            dir.join("elsewhere/b.proto"),
+            "syntax = \"proto3\"; package b; message B {}",
+        )
+        .unwrap();
+        std::os::unix::fs::symlink("../elsewhere", dir.join("include/lib")).unwrap();
+        let entry = dir.join("include/a.proto");
+        fs::write(
+            &entry,
+            "syntax = \"proto3\"; import \"lib/b.proto\"; message A { b.B b = 1; }",
+        )
+        .unwrap();
+
+        let (generated, read) = Config::new("crate")
+            .include(dir.join("include"))
+            .generate_reading(&[&entry])
+            .unwrap();
+        assert!(generated.code.contains("pub struct B<'a>"));
+        // Tracked by its path through the link.
+        let include = dir.join("include").canonicalize().unwrap();
+        assert_eq!(read, [entry, include.join("lib").join("b.proto")]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn the_severity_marker_comes_out_after_the_location() {
