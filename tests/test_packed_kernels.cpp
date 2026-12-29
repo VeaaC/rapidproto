@@ -5,15 +5,16 @@
 // only the arena decoder uses; the comment on the packed-varint sinks in runtime.hpp says why the
 // streaming decoder doesn't, and docs/optimizations.md#swar-varint-kernels describes the design.
 // The tests reach each kernel above `wire::kPackedKernelMinSpan` (256 bytes), the threshold
-// itself, a run broken by a shorter varint, and malformed spans. Each case checks the decoded
-// values against the input values, through the kernel directly and through both arena entry
-// points: `arena_detail::decode_packed_varints_large`, which calls the kernel, and `_small`, the
-// byte loop alone.
+// itself, a run broken by a shorter varint, short spans, and malformed spans. Each case checks the
+// decoded values against the input values, through the kernel directly and through both arena
+// entry points: `arena_detail::decode_packed_varints_large`, which calls the kernel, and `_small`,
+// the byte loop for short spans, which hands a span that ends inside a varint to `_large`.
 
 #include <catch_amalgamated.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -59,7 +60,7 @@ std::vector<std::uint8_t> encode_packed(const std::vector<std::int64_t>& vals) {
 
 // Decodes a raw packed span three ways and requires each to reproduce `expect`:
 //   (1) wire::decode_packed_varints, the kernel directly (array_sink)
-//   (2) arena_detail::decode_packed_varints_small, the arena's byte loop for small spans
+//   (2) arena_detail::decode_packed_varints_small, the arena's byte loop for short spans
 //   (3) arena_detail::decode_packed_varints_large, the arena's large-span entry (the kernel)
 void require_all_paths_decode(const std::vector<std::uint8_t>& bytes,
                               const std::vector<std::int64_t>& expect) {
@@ -108,6 +109,8 @@ void expect_reject(std::size_t n, WireError code, WireError expect_code) {
 }
 
 // Requires all three entry points to reject `bytes` with `expect_code`, so they agree on the error.
+// For a span that ends inside a varint, `_small` hands over to `_large`, so (2) and (3) run the
+// same code.
 void require_all_paths_reject(const std::vector<std::uint8_t>& bytes, WireError expect_code) {
     const std::uint8_t* const p = bytes.data();
     const std::uint8_t* const end = p + bytes.size();
@@ -371,4 +374,30 @@ TEST_CASE("packed-kernels: malformed input rejected on every path", "[packed-ker
         bytes[108] = 0x02U;
         require_all_paths_reject(bytes, WireError::VarintOverflow);
     }
+    SECTION("short span that ends inside a varint") {
+        require_all_paths_reject({0x05U, 0x80U}, WireError::TruncatedVarint);
+        std::vector<std::uint8_t> bytes{0x01U};
+        bytes.insert(bytes.end(), 9, 0x80U);  // nine continuation bytes, no 10th
+        require_all_paths_reject(bytes, WireError::TruncatedVarint);
+    }
+    SECTION("short span with a 10-byte varint past bit 63") {
+        std::vector<std::uint8_t> bytes(9, 0xFFU);
+        bytes.push_back(0x02U);  // a 10th byte of 2 sets bit 64
+        require_all_paths_reject(bytes, WireError::VarintOverflow);
+        bytes.back() = 0x81U;  // a 10th byte that continues
+        bytes.push_back(0x00U);
+        require_all_paths_reject(bytes, WireError::VarintOverflow);
+    }
+}
+
+TEST_CASE("packed-kernels: a short span's 10-byte varints take bit 63 from the 10th byte",
+          "[packed-kernels]") {
+    // 0 written in ten bytes, 2^63 and 2^64 - 1, as int64: 0, INT64_MIN and -1.
+    std::vector<std::uint8_t> bytes(9, 0x80U);
+    bytes.push_back(0x00U);
+    bytes.insert(bytes.end(), 9, 0x80U);
+    bytes.push_back(0x01U);
+    bytes.insert(bytes.end(), 9, 0xFFU);
+    bytes.push_back(0x01U);
+    require_all_paths_decode(bytes, {0, std::numeric_limits<std::int64_t>::min(), -1});
 }
