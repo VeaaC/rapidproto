@@ -38,6 +38,9 @@
 // below is this crate's own, not generated.
 #![deny(unused)]
 #![allow(unused_extern_crates)]
+// The `rapidproto` docs say generated code has no `unsafe`. The lint checks what the
+// generator writes, not what the runtime's macros expand to.
+#![forbid(unsafe_code)]
 // Generated code names every prelude item by its full path, since a schema type
 // (`Option`, `Result`) or a caller's macro (`matches!`) can shadow the bare name: without
 // the prelude, an unqualified use fails to compile here.

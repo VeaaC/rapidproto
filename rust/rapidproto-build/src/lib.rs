@@ -6,8 +6,9 @@
 //! Your crate needs the [`rapidproto`] runtime as a dependency and this crate as a build
 //! dependency. Write both requirements with `=` and the same version number. Mixed versions usually
 //! fail to compile, starting with the error
-//! `use the same version of rapidproto and rapidproto-build`. Both are test releases, so
-//! upgrading can break your build script or the code that reads the messages.
+//! `use the same version of rapidproto and rapidproto-build`. Before 1.0, a new minor version can
+//! break your build script or the code that reads the messages, but a new patch version won't.
+//! The `rapidproto` docs say [what that covers][versions].
 //!
 //! Here is a schema in `proto/message.proto` and the build script that generates its decoders:
 //!
@@ -66,8 +67,8 @@
 //!
 //! To keep the generated code under version control and review its diffs like any other source,
 //! generate it with the `rapidproto-rust` command instead of a build script.
-//! `cargo install rapidproto-build --version 0.1.0-alpha.3` installs it. Its flags set the same
-//! options as `Config`'s methods, and `rapidproto-rust --help` lists them.
+//! `cargo install rapidproto-build --version 0.1.0` installs it. Its flags set the same options
+//! as `Config`'s methods, and `rapidproto-rust --help` lists them.
 //!
 //! # How the generator runs
 //!
@@ -126,6 +127,7 @@
 //! crate's generated file, but the attribute belongs in the one doing the serializing.
 //!
 //! [`rapidproto`]: https://docs.rs/rapidproto/latest/rapidproto/
+//! [versions]: https://docs.rs/rapidproto/latest/rapidproto/#versions
 //! [arena decoders]: https://docs.rs/rapidproto/latest/rapidproto/#arena-and-streaming-decoders
 //! [`example`]: https://docs.rs/rapidproto/latest/rapidproto/example/index.html
 //! [names]: https://docs.rs/rapidproto/latest/rapidproto/example/index.html#names

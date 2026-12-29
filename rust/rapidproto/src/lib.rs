@@ -3,9 +3,9 @@
 //! [`rapidproto-build`] generates the decoders from your schemas at build time. Decoded messages
 //! are read-only; RapidProto has no encoder and no reflection. Depend on `rapidproto`, add
 //! `rapidproto-build` as a build dependency, and set up `build.rs` as its docs show. Generated code
-//! is meant for the runtime of its own release, so pin both crates to one version with `=`. Expect
-//! breaking changes between releases while both are test releases. For a complete case, the
-//! [`example`] module has a schema, its `build.rs` and everything generated from it.
+//! is meant for the runtime of its own release, so pin both crates to one version with `=` and
+//! [upgrade](#versions) them together. For a complete case, the [`example`] module has a schema,
+//! its `build.rs` and everything generated from it.
 //!
 //! # Arena and streaming decoders
 //!
@@ -53,12 +53,11 @@
 //!
 //! # Untrusted input
 //!
-//! Malformed input gets a `DecodeError` back from `decode`, never a panic. A streaming decode
-//! doesn't look inside a sub-message no handler decodes, or inside a packed field or map entry that
-//! has no handler, so damage there goes through ([malformed input]). CI fuzzes the arena decoders
-//! under AddressSanitizer on every pull request. An arena decode fails with
-//! [`ErrorKind::DepthLimitExceeded`] when sub-messages or groups nest deeper than
-//! [`MAX_DECODE_DEPTH`].
+//! Malformed input gets a `DecodeError` back from `decode`, never a panic or
+//! [undefined behavior](#soundness). A streaming decode doesn't look inside a sub-message no
+//! handler decodes, or inside a packed field or map entry that has no handler, so damage there goes
+//! through ([malformed input]). An arena decode fails with [`ErrorKind::DepthLimitExceeded`] when
+//! sub-messages or groups nest deeper than [`MAX_DECODE_DEPTH`].
 //!
 //! A decoded message can take many times its input size in the arena. With `alloc`, the arena grows
 //! without bound unless you give it a capacity limit. An empty
@@ -101,9 +100,9 @@
 //! Station { name: "Zurich", unit: Celsius, temperatures: [12.5, 13.0] }
 //! ```
 //!
-//! Which fields it prints depends on their kind:
+//! Which fields it prints, and which a [`Serialize`](#serde) impl writes, depends on their kind:
 //!
-//! | Field | Printed |
+//! | Field | Printed and serialized |
 //! |---|---|
 //! | With presence, such as `optional`, a message or a group | When set, even to its default |
 //! | Without presence, such as a plain proto3 scalar | When it differs from the default (`-0.0` counts as different) |
@@ -127,17 +126,43 @@
 //! implements `Deserialize`. Your crate needs only the format crate, such as `serde_json`; the
 //! generated impls reach `serde` through this crate.
 //!
-//! A message serializes as a map from field name to value, holding the fields
-//! [`Debug` prints](#debug-output). An enum serializes as its `i32`. `bytes` and `raw` fields, and
-//! any `string` that isn't valid UTF-8, go through `serialize_bytes`, which `serde_json` writes as
-//! an array of numbers. A `map` key that appears twice on the wire appears twice in the output.
+//! A message serializes as a map from field name to value, holding the fields the
+//! [table above](#debug-output) lists. An enum serializes as its `i32`. `bytes` and `raw` fields,
+//! and any `string` that isn't valid UTF-8, go through `serialize_bytes`, which `serde_json` writes
+//! as an array of numbers. A `map` key that appears twice on the wire appears twice in the output.
 //! A message doesn't tell `serialize_map` its length up front, so a format that needs the length
 //! can't serialize it.
 //!
 //! With `serde_json`, a `float` or `double` that is NaN or infinite becomes `null`, and a `map`
 //! whose `string` key isn't valid UTF-8 fails to serialize.
 //!
+//! # Soundness
+//!
+//! No input may lead to undefined behavior in a decoder or in the code that reads a decoded
+//! message. No safe item of this crate may let safe code cause it either, including the items
+//! hidden from these docs. Generated code has no `unsafe`. In this crate it appears only in
+//! [`Arena`] and [`Owned`], in the packed varint decoder, and in the hidden helpers that generated
+//! code uses to decode values in place and to store slices of them. On every pull request, CI runs
+//! this crate's tests under [Miri] with `-Zmiri-strict-provenance`, with and without `alloc`. Miri
+//! also runs the tests of the decoders generated from RapidProto's test schemas, with `alloc`. CI
+//! fuzzes six of those decoders with AddressSanitizer and formats each message they decode with
+//! `Debug`.
+//!
+//! # Versions
+//!
+//! `rapidproto` and `rapidproto-build` are released together, under one version number. Before 1.0,
+//! a minor release such as 0.2 may break your code, and a patch release such as 0.1.1 won't. The
+//! rule covers this crate's API, the API of the code the generator writes, [`Config`] and the rest
+//! of `rapidproto-build`'s API, the flags of the `rapidproto-rust` command, the decode profile
+//! format, and what the generated [`Serialize`](#serde) impls write. A minor release may also raise
+//! the oldest Rust version the crates build with. Items hidden from the docs aren't for your code
+//! and may change in any release, and so may [`Debug`](#debug-output) output, error messages,
+//! warnings and other diagnostics. To upgrade, change both `=` pins together, and regenerate any
+//! generated code you commit.
+//!
 //! [`rapidproto-build`]: https://docs.rs/rapidproto-build/latest/rapidproto_build/
+//! [`Config`]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html
+//! [Miri]: https://github.com/rust-lang/miri
 //! [decode profile]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.field_modes_file
 //! [`Config::stream`]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.stream
 //! [`Config::serde`]: https://docs.rs/rapidproto-build/latest/rapidproto_build/struct.Config.html#method.serde
