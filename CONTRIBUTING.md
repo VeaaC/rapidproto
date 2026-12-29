@@ -366,7 +366,7 @@ cases in `rapidproto_tests`, for about 48 CPU-minutes in all. The C++ compile sa
 [`tests/corpus_compile_rust.py`](tests/corpus_compile_rust.py) builds `rapidproto-rust`, generates
 Rust for the same schemas, and type-checks each schema's arena and streaming decoders and serde
 impls as a crate of its own with `rustc`, for about 5 more CPU-minutes. It skips without
-`cargo` and `rustc`. `deep` and CI's corpus job run both samples.
+`cargo` or `rustc`. `deep` and CI's corpus job run both samples.
 
 [`tests/corpus_expected_failures.txt`](tests/corpus_expected_failures.txt) lists the known
 failures, one `path<TAB>error substring` per line. Any failure the file doesn't list fails the
