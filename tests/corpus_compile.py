@@ -42,11 +42,11 @@ def schemas(sample: int, sources: list) -> list[pathlib.Path]:
             by_source.setdefault(source.name, []).append(proto)
     if sample <= 0:
         return [p for group in by_source.values() for p in group]
-    # Proportional to each source's size, with a floor so a small source isn't sampled away:
-    # protobuf's own test schemas are 25 files, and they carry the shapes googleapis lacks
-    # (groups, extensions, editions, deep recursion).
+    # Proportional to each source's size, with a floor of at least one so a small source isn't
+    # sampled away: protobuf's own test schemas are 25 files, and they carry the shapes googleapis
+    # lacks (groups, extensions, editions, deep recursion).
     total = sum(len(g) for g in by_source.values())
-    floor = min(20, sample // max(1, len(by_source)))
+    floor = max(1, min(20, sample // max(1, len(by_source))))
     picked: list[pathlib.Path] = []
     for group in by_source.values():
         want = max(floor, round(sample * len(group) / total))
