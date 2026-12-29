@@ -23,8 +23,8 @@
 //   u8  serde                                     1 => implement `serde::Serialize`
 //   u32 len, module_path                          `crate` or `crate::<path>`, the including module
 // Any nonzero flag byte counts as 1. The crate's `Config` passes the options through unchecked;
-// check_options in frame.cpp validates them: at least one entry, arena or stream set, known
-// directives and a well-formed module path.
+// check_options in frame.cpp validates them: at least one entry, arena or stream set, a decode
+// profile only with arena set, known directives and a well-formed module path.
 //
 // Output (frame_output): on kOk, two sections, each a little-endian u32 length and that many bytes,
 // then the generated Rust. The first holds the warnings, each a rendered diagnostic line, and the

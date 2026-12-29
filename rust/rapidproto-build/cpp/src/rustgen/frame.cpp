@@ -212,6 +212,10 @@ std::optional<std::string> read_request(std::string_view frame, Request& request
     return std::nullopt;
 }
 
+bool has_profile(const Request& request) {
+    return !request.profiles.empty() || !request.lines.empty() || request.unknown_all;
+}
+
 // What is wrong with the request's options, if anything.
 std::optional<std::string> check_options(const Request& request) {
     if (request.entries.empty()) {
@@ -219,6 +223,9 @@ std::optional<std::string> check_options(const Request& request) {
     }
     if (!request.emit_arena && !request.emit_stream) {
         return "the arena and the streaming decoders are both turned off";
+    }
+    if (!request.emit_arena && has_profile(request)) {
+        return "a decode profile applies only to the arena decoder, which is turned off";
     }
     for (const auto& [directive, name] : request.lines) {
         if (directive != "drop" && directive != "raw" && directive != "unknown-fields") {
@@ -238,7 +245,7 @@ std::optional<std::string> check_options(const Request& request) {
 // --unknown-present comes as its own flag.
 std::optional<std::string> resolve_modes(const Request& request, const ResolvedFileSet& set,
                                          const SymbolTable& symbols, arenagen::FieldModes& modes) {
-    if (request.profiles.empty() && request.lines.empty() && !request.unknown_all) {
+    if (!has_profile(request)) {
         return std::nullopt;
     }
     arenagen::FieldModesSpec spec;
