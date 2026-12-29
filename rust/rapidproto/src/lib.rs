@@ -100,9 +100,9 @@
 //! Station { name: "Zurich", unit: Celsius, temperatures: [12.5, 13.0] }
 //! ```
 //!
-//! Which fields it prints depends on their kind:
+//! Which fields it prints, and which a [`Serialize`](#serde) impl writes, depends on their kind:
 //!
-//! | Field | Printed |
+//! | Field | Printed and serialized |
 //! |---|---|
 //! | With presence, such as `optional`, a message or a group | When set, even to its default |
 //! | Without presence, such as a plain proto3 scalar | When it differs from the default (`-0.0` counts as different) |
@@ -126,10 +126,10 @@
 //! implements `Deserialize`. Your crate needs only the format crate, such as `serde_json`; the
 //! generated impls reach `serde` through this crate.
 //!
-//! A message serializes as a map from field name to value, holding the fields
-//! [`Debug` prints](#debug-output). An enum serializes as its `i32`. `bytes` and `raw` fields, and
-//! any `string` that isn't valid UTF-8, go through `serialize_bytes`, which `serde_json` writes as
-//! an array of numbers. A `map` key that appears twice on the wire appears twice in the output.
+//! A message serializes as a map from field name to value, holding the fields the
+//! [table above](#debug-output) lists. An enum serializes as its `i32`. `bytes` and `raw` fields,
+//! and any `string` that isn't valid UTF-8, go through `serialize_bytes`, which `serde_json` writes
+//! as an array of numbers. A `map` key that appears twice on the wire appears twice in the output.
 //! A message doesn't tell `serialize_map` its length up front, so a format that needs the length
 //! can't serialize it.
 //!
