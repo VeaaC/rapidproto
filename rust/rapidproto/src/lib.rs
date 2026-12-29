@@ -34,8 +34,8 @@
 //! `report` borrows from the input as well as the arena. Its `string` and `bytes` fields point into
 //! `input`, and so does any sub-message field that a [decode profile] keeps `raw`. Everything else
 //! lives in `arena`. The compiler won't let `report` outlive either of them. If the message has to
-//! outlive your input buffer, `Report::decode_owned(input)` returns an [`Owned`], which owns the
-//! input and the arena and has no lifetime parameter.
+//! outlive the input, `Report::decode_owned(input)` returns an [`Owned`], which owns the input and
+//! the arena and has no lifetime parameter.
 //!
 //! The [streaming decoder](stream) hands each selected field to its handler as it reads the input,
 //! in wire order, and skips the rest without building a message. Use it when you need a few fields

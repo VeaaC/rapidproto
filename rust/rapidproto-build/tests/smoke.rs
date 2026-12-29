@@ -171,7 +171,7 @@ fn check_consumer_output(rust: &str) {
     );
     assert!(
         rust.contains("pub mod stream") && rust.contains("Visitor<'a>"),
-        "expected the stream visitor model:\n{rust}"
+        "expected the streaming decoders:\n{rust}"
     );
 }
 
