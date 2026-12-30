@@ -839,12 +839,12 @@ impl Config {
     /// ends.
     ///
     /// An entry is named by its path as given, relative to the first include directory that holds
-    /// it, as protoc names one: an entry reached through a symbolic link keeps the link's name.
-    /// Where a `..` follows a directory name, in the entry or in an include directory, or no
-    /// include directory holds the path as given, the paths are compared with their links resolved.
-    /// An entry that no include directory holds either way is named by its file name. Generating
-    /// fails when two entries get one name, or when an import of an entry's name would read a
-    /// different file, such as one an earlier include directory holds.
+    /// it, as protoc names one. An entry reached through a symbolic link keeps the link's name. An
+    /// include directory with a `..` after a directory name is still tried in turn, with links
+    /// resolved on both sides. An entry with such a `..`, or one that no include directory holds as
+    /// given, is named by its resolved path. If no include directory holds that either, it is named
+    /// by its file name. Generating fails when two entries get one name, or when an import of an
+    /// entry's name would read a different file, such as one an earlier include directory holds.
     pub fn generate(&self, entries: &[impl AsRef<Path>]) -> Result<Generated, GenError> {
         self.generate_reading(entries)
             .map(|(generated, _)| generated)
@@ -879,8 +879,8 @@ impl Config {
             });
         }
 
-        // Canonicalize the include dirs once. The source walk keys files under them, and an entry
-        // that can't be named as given is named against them by its resolved path. Errors name a
+        // Canonicalize the include dirs once. The source walk keys files under them, and naming
+        // falls back on them wherever the paths as given can't place an entry. Errors name a
         // directory or an entry as it was given.
         let cannot_read_dir = |dir: &Path, e: std::io::Error| {
             internal(format!(
@@ -900,7 +900,7 @@ impl Config {
             collect_protos(include, include, &mut vec![include.clone()], &mut sources)
                 .map_err(|e| cannot_read_dir(dir, e))?;
         }
-        // Read each entry before the naming checks, or a directory given as an entry fails as
+        // Read each entry before the naming checks, or a directory given as an entry can fail as
         // shadowed.
         let mut named = Vec::with_capacity(entries.len());
         for entry in entries {
@@ -1127,8 +1127,8 @@ fn io_reason(error: &std::io::Error) -> String {
 
 /// Names `entry` by its path as given, relative to the first of `given` that holds it, so an entry
 /// through a linked directory keeps the name its imports use. A directory of `given` with a `..`
-/// after its start is compared resolved, against `canonical`. An entry with such a `..`, or one no
-/// directory holds, is [`import_relative_name`] of the resolved paths.
+/// after a directory name is compared resolved, against `canonical`. An entry with such a `..`, or
+/// one no directory holds, is [`import_relative_name`] of the resolved paths.
 fn entry_name(entry: &Path, given: &[PathBuf], canonical: &Path, includes: &[PathBuf]) -> String {
     if let Some(entry) = absolute_as_given(entry) {
         for (dir, include) in given.iter().zip(includes) {
@@ -1144,9 +1144,9 @@ fn entry_name(entry: &Path, given: &[PathBuf], canonical: &Path, includes: &[Pat
     import_relative_name(canonical, includes)
 }
 
-/// `path` made absolute without resolving symbolic links, and without its `.` components. A `..`
-/// that starts a relative path steps up from the working directory, whose links come resolved. Any
-/// other `..` gives `None`: after a link it names a different directory.
+/// `path` made absolute without resolving symbolic links, and without its `.` components. Leading
+/// `..`s step up from the working directory, since on POSIX `current_dir` has no links and on
+/// Windows a `..` drops the name before it. Any other `..` gives `None`, as it may follow a link.
 fn absolute_as_given(path: &Path) -> Option<PathBuf> {
     let relative = matches!(
         path.components().next(),
@@ -1381,8 +1381,8 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    // An include directory spelled with `..` that doesn't hold the entry is passed over, and the
-    // next one names it as given.
+    // `shared/../shared` holds no `a.proto`, so `proto` names the entry `lnk/a.proto`, the name
+    // `b.proto` imports.
     #[cfg(unix)]
     #[test]
     fn an_include_directory_spelled_with_dot_dot_that_does_not_hold_the_entry_is_passed_over() {

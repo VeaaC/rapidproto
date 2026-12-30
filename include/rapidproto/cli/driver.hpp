@@ -450,9 +450,9 @@ inline std::vector<PlannedOutput> plan_outputs(const Options& opts, const Resolv
     return plan;
 }
 
-// The file an import of `name` reads: the first one under an include path that is something other
-// than a directory, as fetch_import in resolver.cpp finds it, or empty. A failed lookup counts as
-// "not here", while the resolver stops at an include path it can't search.
+// `name` under the first include path where it exists and isn't a directory, or empty. That is the
+// file fetch_import in resolver.cpp reads for an import of `name`. A failed lookup counts as "not
+// here", while the resolver stops at an include path it can't search.
 inline std::filesystem::path import_target(const std::string& name,
                                            const std::vector<std::string>& include_paths) {
     for (const std::string& include : include_paths) {

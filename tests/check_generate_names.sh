@@ -206,6 +206,13 @@ refusals=(
   "classes put off waiting on each other|'A.X.Y' and 'A.X.Y.C.D' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o14 $WORK/c1/waits.proto"
   "the same refusal in a dry run|'A' and 'B' each need the other defined first|note: move a type|--list-outputs --out-dir $WORK/cwd/o11 $WORK/c1/nest.proto"
 )
+# The missing-entry case with a file that exists but doesn't open. Root opens any file.
+if [[ $(id -u) != 0 ]]; then
+  mkdir -p "$WORK/ur"
+  printf 'syntax = "proto3";\nmessage U {}\n' >"$WORK/ur/dup.proto"
+  chmod 000 "$WORK/ur/dup.proto"
+  refusals+=("an entry that doesn't open, named like another|cannot read||-I $WORK/c1 -I $WORK/ur --out-dir $WORK/cwd/o17 $WORK/c1/dup.proto $WORK/ur/dup.proto")
+fi
 for spec in "${refusals[@]}"; do
   IFS='|' read -r label want note args <<<"$spec"
   # shellcheck disable=SC2086  # args is an argument list meant to be word-split

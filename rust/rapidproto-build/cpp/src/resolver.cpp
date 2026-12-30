@@ -303,9 +303,9 @@ private:
     std::vector<std::string> m_order;
 };
 
-// `path` made absolute without resolving symbolic links, and without its `.` components. A `..`
-// that starts a relative path steps up from the working directory, whose links getcwd has resolved.
-// Any other `..` gives nullopt: after a link it names a different directory.
+// `path` as an absolute path with its links unresolved and its `.` parts dropped, or nullopt if a
+// `..` follows a directory name, since after a link it names another directory. Leading `..`s step
+// up from the working directory because getcwd has no links and Windows collapses `..` as text.
 // cli::lexically_absolute, by contrast, collapses every `..`, as CMake and Ninja do.
 std::optional<std::filesystem::path> absolute_as_given(const std::string& path) {
     const std::filesystem::path given(path);
@@ -351,7 +351,8 @@ std::optional<std::string> name_below(const std::filesystem::path& entry,
     return relative.generic_string();
 }
 
-// `resolved_entry` relative to `include` with its links resolved, or nullopt if it isn't under it.
+// `resolved_entry` relative to `include` with the include's links resolved, or nullopt if the
+// entry isn't under it.
 std::optional<std::string> name_resolved(const std::filesystem::path& resolved_entry,
                                          const std::string& include) {
     std::error_code ec;
@@ -389,7 +390,8 @@ std::string canonical_entry_name(const std::string& entry,
     const std::filesystem::path resolved_entry = std::filesystem::weakly_canonical(entry, ec);
     const bool resolved = !ec;
     // As given first, as protoc names an entry: one under a symbolic link keeps the link's name,
-    // which its imports use. An include path the path as given can't place is compared resolved.
+    // which its imports use. An include path whose `..` follows a directory name still takes its
+    // turn, compared against the entry's resolved path.
     if (const std::optional<std::filesystem::path> given_entry = absolute_as_given(entry)) {
         for (const auto& include : include_paths) {
             if (include.empty()) {
@@ -406,7 +408,7 @@ std::string canonical_entry_name(const std::string& entry,
             }
         }
     }
-    // Then resolved throughout, for an entry spelled with a `..` after its start, or one whose
+    // Then resolved throughout, for an entry with a `..` after a directory name, or one whose
     // include path is reached through a link.
     if (resolved) {
         for (const auto& include : include_paths) {

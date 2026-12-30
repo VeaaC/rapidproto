@@ -106,10 +106,9 @@ the stem is its path below the first `-I` directory that holds it, minus `.proto
 `proto/shop/order.proto` has the stem `shop/order`, and its arena decoder is the
 `gen/shop/order.rp.hpp` in the listing above. With `-I proto/shop -I proto` the stem is just
 `order`, because the first directory already holds `order.proto`. The stem comes from the path as
-you wrote it, so an entry reached through a symbolic link keeps the link's name in it. An entry
-that none of the `-I` directories holds gets its file name minus `.proto` as the stem. For an
-imported schema the stem is the path written in the `import` statement, which is how `money.proto`
-became `shop/money`.
+you wrote it, without following symbolic links. An entry that none of the `-I` directories holds
+gets its file name minus `.proto` as the stem. For an imported schema the stem is the path written
+in the `import` statement, which is how `money.proto` became `shop/money`.
 
 Two entries can't have the same stem. Without an `-I`, `api/v1/order.proto` and `api/v2/order.proto`
 would both be `order`. Passing both, as in

@@ -356,13 +356,13 @@ TEST_CASE("driver: a `..` is resolved unless it starts a relative path", "[cli]"
     std::filesystem::create_directory_symlink("real", tmp.path("lnk"));
     // Through `..` the path as given isn't trusted, so the resolved one names the entry.
     CHECK(canonical_entry_name(tmp.path("real/sub/../a.proto"), {tmp.path("real")}) == "a.proto");
-    // An include path spelled with `..` is compared resolved, in its place in the order.
+    // An include path spelled with `..` is compared resolved, and still takes its turn.
     CHECK(canonical_entry_name(tmp.path("real/sub/x.proto"),
                                {tmp.path("real/sub/../.."), tmp.path("real/sub")}) ==
           "real/sub/x.proto");
     CHECK(canonical_entry_name(tmp.path("lnk/a.proto"),
                                {tmp.path("real/../real/sub"), tmp.root()}) == "lnk/a.proto");
-    // A relative path's leading `..` steps up from the working directory, which has no links.
+    // A relative path's leading `..` steps up from the working directory, as the OS resolves it.
     std::filesystem::path up;
     for ([[maybe_unused]] const auto& part : std::filesystem::current_path().relative_path()) {
         up /= "..";
