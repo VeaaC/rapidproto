@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::editions2024::rp_check::C; // This path must be where this file is included.
 }
@@ -29,6 +29,47 @@ pub mod arena {
       /// Returns the elements of `b`, in input order.
       pub fn b(&self) -> &'a [i32] {
         self.b.as_slice()
+      }
+    }
+
+    /// The fields of a [`M`], which [`M::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct MInit<'a> {
+      /// The `a` field.
+      pub a: ::core::option::Option<i32>,
+      /// The `b` field.
+      pub b: &'a [i32],
+    }
+
+    impl<'a> M<'a> {
+      /// Builds a `ed24.M` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: MInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.a.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        M {
+          a: init.a.unwrap_or_default(),
+          b: ::rapidproto::PackedSlice::new_checked(init.b),
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `M::new(MInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> MInit<'a> {
+        MInit {
+          a: self.a(),
+          b: self.b(),
+        }
       }
     }
 

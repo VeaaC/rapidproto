@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::dep::rp_check::C; // This path must be where this file is included.
 }
@@ -88,6 +88,46 @@ pub mod arena {
       /// Returns the `de` field, or `None` when it is absent.
       pub fn de(&self) -> ::core::option::Option<crate::dep::common::dep::DepEnum> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.de)
+      }
+    }
+
+    /// The fields of a [`Dep`], which [`Dep::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct DepInit {
+      /// The `v` field.
+      pub v: ::core::option::Option<i32>,
+      /// The `de` field.
+      pub de: ::core::option::Option<crate::dep::common::dep::DepEnum>,
+    }
+
+    impl<'a> Dep<'a> {
+      /// Builds a `dep.Dep` message from its fields.
+      pub fn new(init: DepInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.v.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.de.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        Dep {
+          v: init.v.unwrap_or_default(),
+          de: init.de.unwrap_or_default(),
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Dep::new(DepInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> DepInit {
+        DepInit {
+          v: self.v(),
+          de: self.de(),
+        }
       }
     }
 

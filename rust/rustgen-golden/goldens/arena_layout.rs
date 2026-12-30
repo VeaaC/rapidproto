@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::arena_layout::rp_check::C; // This path must be where this file is included.
 }
@@ -93,6 +93,38 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`Point`], which [`Point::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct PointInit {
+      /// The `x` field.
+      pub x: i32,
+      /// The `y` field.
+      pub y: i32,
+    }
+
+    impl<'a> Point<'a> {
+      /// Builds a `al.Point` message from its fields.
+      pub fn new(init: PointInit) -> Self {
+        Point {
+          x: init.x,
+          y: init.y,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Point::new(PointInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> PointInit {
+        PointInit {
+          x: self.x(),
+          y: self.y(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Point<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Point");
@@ -157,6 +189,42 @@ pub mod arena {
       /// Returns the `c` field, which is 0 when it is absent.
       pub fn c(&self) -> u64 {
         self.c
+      }
+    }
+
+    /// The fields of a [`Big`], which [`Big::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct BigInit {
+      /// The `a` field.
+      pub a: u64,
+      /// The `b` field.
+      pub b: u64,
+      /// The `c` field.
+      pub c: u64,
+    }
+
+    impl<'a> Big<'a> {
+      /// Builds a `al.Big` message from its fields.
+      pub fn new(init: BigInit) -> Self {
+        Big {
+          a: init.a,
+          b: init.b,
+          c: init.c,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Big::new(BigInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> BigInit {
+        BigInit {
+          a: self.a(),
+          b: self.b(),
+          c: self.c(),
+        }
       }
     }
 
@@ -228,6 +296,33 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`HasString`], which [`HasString::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct HasStringInit<'a> {
+      /// The `s` field.
+      pub s: ::rapidproto::ProtoStr<'a>,
+    }
+
+    impl<'a> HasString<'a> {
+      /// Builds a `al.HasString` message from its fields.
+      pub fn new(init: HasStringInit<'a>) -> Self {
+        HasString {
+          s: init.s,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `HasString::new(HasStringInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> HasStringInit<'a> {
+        HasStringInit {
+          s: self.s(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for HasString<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("HasString");
@@ -270,6 +365,38 @@ pub mod arena {
       /// Returns the `value` field, which is `false` when it is absent.
       pub fn value(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
+      }
+    }
+
+    /// The fields of a [`BoolWrap`], which [`BoolWrap::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct BoolWrapInit {
+      /// The `value` field.
+      pub value: bool,
+    }
+
+    impl<'a> BoolWrap<'a> {
+      /// Builds a `al.BoolWrap` message from its fields.
+      pub fn new(init: BoolWrapInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.value {
+          rp_presence |= 1 << 0;
+        }
+        BoolWrap {
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `BoolWrap::new(BoolWrapInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> BoolWrapInit {
+        BoolWrapInit {
+          value: self.value(),
+        }
       }
     }
 
@@ -319,6 +446,37 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
+      }
+    }
+
+    /// The fields of a [`SelfRef`], which [`SelfRef::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct SelfRefInit<'a> {
+      /// The `next` field.
+      pub next: ::core::option::Option<&'a crate::arena_layout::arena::al::SelfRef<'a>>,
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> SelfRef<'a> {
+      /// Builds a `al.SelfRef` message from its fields.
+      pub fn new(init: SelfRefInit<'a>) -> Self {
+        SelfRef {
+          next: init.next,
+          v: init.v,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `SelfRef::new(SelfRefInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> SelfRefInit<'a> {
+        SelfRefInit {
+          next: self.next(),
+          v: self.v(),
+        }
       }
     }
 
@@ -462,6 +620,135 @@ pub mod arena {
       /// input set none of them.
       pub fn choice(&self) -> ::core::option::Option<&crate::arena_layout::arena::al::layout::Choice<'a>> {
         self.choice.as_ref()
+      }
+    }
+
+    /// The fields of a [`Layout`], which [`Layout::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct LayoutInit<'a> {
+      /// The `b1` field.
+      pub b1: bool,
+      /// The `big` field.
+      pub big: i64,
+      /// The `b2` field.
+      pub b2: bool,
+      /// The `small` field.
+      pub small: i32,
+      /// The `opt` field.
+      pub opt: ::core::option::Option<i32>,
+      /// The `name` field.
+      pub name: ::rapidproto::ProtoStr<'a>,
+      /// The `oname` field.
+      pub oname: ::core::option::Option<::rapidproto::ProtoStr<'a>>,
+      /// The `color` field.
+      pub color: crate::arena_layout::common::al::Color,
+      /// The `pt` field.
+      pub pt: ::core::option::Option<&'a crate::arena_layout::arena::al::Point<'a>>,
+      /// The `bg` field.
+      pub bg: ::core::option::Option<&'a crate::arena_layout::arena::al::Big<'a>>,
+      /// The `hs` field.
+      pub hs: ::core::option::Option<&'a crate::arena_layout::arena::al::HasString<'a>>,
+      /// The `flag` field.
+      pub flag: ::core::option::Option<&'a crate::arena_layout::arena::al::BoolWrap<'a>>,
+      /// The `nums` field.
+      pub nums: &'a [i32],
+      /// The `points` field.
+      pub points: &'a [crate::arena_layout::arena::al::Point<'a>],
+      /// The `labels` field.
+      pub labels: &'a [::rapidproto::ProtoStr<'a>],
+      /// The entries of the `counts` map.
+      pub counts: &'a [(::rapidproto::ProtoStr<'a>, i32)],
+      /// The entries of the `grid` map.
+      pub grid: &'a [(i32, crate::arena_layout::arena::al::Point<'a>)],
+      /// The member of the `choice` oneof, or `None` for none.
+      pub choice: ::core::option::Option<crate::arena_layout::arena::al::layout::Choice<'a>>,
+    }
+
+    impl<'a> Layout<'a> {
+      /// Builds a `al.Layout` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: LayoutInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.b1 {
+          rp_presence |= 1 << 0;
+        }
+        if init.b2 {
+          rp_presence |= 1 << 1;
+        }
+        if init.opt.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        if init.oname.is_some() {
+          rp_presence |= 1 << 3;
+        }
+        if init.pt.is_some() {
+          rp_presence |= 1 << 4;
+        }
+        if init.flag.is_some() {
+          rp_presence |= 1 << 5;
+        }
+        Layout {
+          big: init.big,
+          small: init.small,
+          opt: init.opt.unwrap_or_default(),
+          name: init.name,
+          oname: init.oname.unwrap_or_default(),
+          color: init.color,
+          pt: match init.pt {
+            ::core::option::Option::Some(rp_v) => <crate::arena_layout::arena::al::Point<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::arena_layout::arena::al::Point<'a>>::rp_default(),
+          },
+          bg: init.bg,
+          hs: init.hs,
+          flag: match init.flag {
+            ::core::option::Option::Some(rp_v) => <crate::arena_layout::arena::al::BoolWrap<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::arena_layout::arena::al::BoolWrap<'a>>::rp_default(),
+          },
+          nums: ::rapidproto::PackedSlice::new_checked(init.nums),
+          points: ::rapidproto::PackedSlice::new_checked(init.points),
+          labels: ::rapidproto::PackedSlice::new_checked(init.labels),
+          rp_presence,
+          counts: ::rapidproto::MapView::new_checked(init.counts),
+          grid: ::rapidproto::MapView::new_checked(init.grid),
+          choice: init.choice,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Layout::new(LayoutInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> LayoutInit<'a> {
+        LayoutInit {
+          b1: self.b1(),
+          big: self.big(),
+          b2: self.b2(),
+          small: self.small(),
+          opt: self.opt(),
+          name: self.name(),
+          oname: self.oname(),
+          color: self.color(),
+          pt: self.pt(),
+          bg: self.bg(),
+          hs: self.hs(),
+          flag: self.flag(),
+          nums: self.nums(),
+          points: self.points(),
+          labels: self.labels(),
+          counts: self.counts().entries(),
+          grid: self.grid().entries(),
+          choice: match self.choice() {
+            ::core::option::Option::Some(crate::arena_layout::arena::al::layout::Choice::Ci(rp_v)) => ::core::option::Option::Some(crate::arena_layout::arena::al::layout::Choice::Ci(*rp_v)),
+            ::core::option::Option::Some(crate::arena_layout::arena::al::layout::Choice::Cs(rp_v)) => ::core::option::Option::Some(crate::arena_layout::arena::al::layout::Choice::Cs(*rp_v)),
+            ::core::option::Option::Some(crate::arena_layout::arena::al::layout::Choice::Cp(rp_v)) => ::core::option::Option::Some(crate::arena_layout::arena::al::layout::Choice::Cp(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 

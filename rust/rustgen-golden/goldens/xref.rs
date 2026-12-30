@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::xref::rp_check::C; // This path must be where this file is included.
 }
@@ -353,6 +353,37 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`A`], which [`A::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct AInit<'a> {
+      /// The `b` field.
+      pub b: ::core::option::Option<&'a crate::xref::arena::xr::B<'a>>,
+      /// The `id` field.
+      pub id: i32,
+    }
+
+    impl<'a> A<'a> {
+      /// Builds a `xr.A` message from its fields.
+      pub fn new(init: AInit<'a>) -> Self {
+        A {
+          b: init.b,
+          id: init.id,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `A::new(AInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> AInit<'a> {
+        AInit {
+          b: self.b(),
+          id: self.id(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for A<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("A");
@@ -407,6 +438,33 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`B`], which [`B::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct BInit<'a> {
+      /// The `a` field.
+      pub a: ::core::option::Option<&'a crate::xref::arena::xr::A<'a>>,
+    }
+
+    impl<'a> B<'a> {
+      /// Builds a `xr.B` message from its fields.
+      pub fn new(init: BInit<'a>) -> Self {
+        B {
+          a: init.a,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `B::new(BInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> BInit<'a> {
+        BInit {
+          a: self.a(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for B<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("B");
@@ -440,6 +498,30 @@ pub mod arena {
     /// A `xr.Nested` message, decoded into an arena by [`decode`](Self::decode).
     pub struct Nested<'a> {
       _marker: ::core::marker::PhantomData<&'a ()>,
+    }
+
+    /// The fields of a [`Nested`], which [`Nested::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct NestedInit {
+    }
+
+    impl<'a> Nested<'a> {
+      /// Builds a `xr.Nested` message from its fields.
+      pub fn new(init: NestedInit) -> Self {
+        Nested {
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Nested::new(NestedInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> NestedInit {
+        NestedInit {
+        }
+      }
     }
 
     impl<'a> ::core::fmt::Debug for Nested<'a> {
@@ -514,6 +596,74 @@ pub mod arena {
         /// input set none of them.
         pub fn pick(&self) -> ::core::option::Option<&crate::xref::arena::xr::nested::user::Pick<'a>> {
           self.pick.as_ref()
+        }
+      }
+
+      /// The fields of a [`User`], which [`User::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct UserInit<'a> {
+        /// The `single` field.
+        pub single: ::core::option::Option<&'a crate::xref::arena::xr::nested::Def<'a>>,
+        /// The `many` field.
+        pub many: &'a [crate::xref::arena::xr::nested::Def<'a>],
+        /// The `kind` field.
+        pub kind: crate::xref::common::xr::nested::def::Kind,
+        /// The `kinds` field.
+        pub kinds: &'a [crate::xref::common::xr::nested::def::Kind],
+        /// The `inner` field.
+        pub inner: ::core::option::Option<&'a crate::xref::arena::xr::nested::def::Inner<'a>>,
+        /// The `inners` field.
+        pub inners: &'a [crate::xref::arena::xr::nested::def::Inner<'a>],
+        /// The entries of the `by_name` map.
+        pub by_name: &'a [(::rapidproto::ProtoStr<'a>, crate::xref::arena::xr::nested::Def<'a>)],
+        /// The entries of the `ranked` map.
+        pub ranked: &'a [(i32, crate::xref::common::xr::nested::def::Kind)],
+        /// The member of the `pick` oneof, or `None` for none.
+        pub pick: ::core::option::Option<crate::xref::arena::xr::nested::user::Pick<'a>>,
+      }
+
+      impl<'a> User<'a> {
+        /// Builds a `xr.Nested.User` message from its fields.
+        ///
+        /// # Panics
+        ///
+        /// If a repeated or map field has more than `u32::MAX` elements.
+        #[track_caller]
+        pub fn new(init: UserInit<'a>) -> Self {
+          User {
+            single: init.single,
+            many: ::rapidproto::PackedSlice::new_checked(init.many),
+            kind: init.kind,
+            kinds: ::rapidproto::PackedSlice::new_checked(init.kinds),
+            inner: init.inner,
+            inners: ::rapidproto::PackedSlice::new_checked(init.inners),
+            by_name: ::rapidproto::MapView::new_checked(init.by_name),
+            ranked: ::rapidproto::MapView::new_checked(init.ranked),
+            pick: init.pick,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `User::new(UserInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> UserInit<'a> {
+          UserInit {
+            single: self.single(),
+            many: self.many(),
+            kind: self.kind(),
+            kinds: self.kinds(),
+            inner: self.inner(),
+            inners: self.inners(),
+            by_name: self.by_name().entries(),
+            ranked: self.ranked().entries(),
+            pick: match self.pick() {
+              ::core::option::Option::Some(crate::xref::arena::xr::nested::user::Pick::Chosen(rp_v)) => ::core::option::Option::Some(crate::xref::arena::xr::nested::user::Pick::Chosen(*rp_v)),
+              ::core::option::Option::Some(crate::xref::arena::xr::nested::user::Pick::Tagged(rp_v)) => ::core::option::Option::Some(crate::xref::arena::xr::nested::user::Pick::Tagged(*rp_v)),
+              ::core::option::Option::None => ::core::option::Option::None,
+            },
+          }
         }
       }
 
@@ -674,6 +824,37 @@ pub mod arena {
         }
       }
 
+      /// The fields of a [`Def`], which [`Def::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct DefInit<'a> {
+        /// The `s` field.
+        pub s: ::rapidproto::ProtoStr<'a>,
+        /// The `n` field.
+        pub n: i32,
+      }
+
+      impl<'a> Def<'a> {
+        /// Builds a `xr.Nested.Def` message from its fields.
+        pub fn new(init: DefInit<'a>) -> Self {
+          Def {
+            s: init.s,
+            n: init.n,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Def::new(DefInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> DefInit<'a> {
+          DefInit {
+            s: self.s(),
+            n: self.n(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Def<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Def");
@@ -729,6 +910,33 @@ pub mod arena {
           /// Returns the `s` field, which is empty when it is absent.
           pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
             self.s
+          }
+        }
+
+        /// The fields of a [`Inner`], which [`Inner::new`] builds it from.
+        ///
+        /// Each field takes the value of the accessor it is named after. `Default` leaves every
+        /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+        /// field left out holds its zero value.
+        #[derive(Default)]
+        pub struct InnerInit<'a> {
+          /// The `s` field.
+          pub s: ::rapidproto::ProtoStr<'a>,
+        }
+
+        impl<'a> Inner<'a> {
+          /// Builds a `xr.Nested.Def.Inner` message from its fields.
+          pub fn new(init: InnerInit<'a>) -> Self {
+            Inner {
+              s: init.s,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+          /// changed copy: `Inner::new(InnerInit { .., ..message.to_init() })`.
+          pub fn to_init(&'a self) -> InnerInit<'a> {
+            InnerInit {
+              s: self.s(),
+            }
           }
         }
 
@@ -846,6 +1054,33 @@ pub mod arena {
         }
       }
 
+      /// The fields of a [`P`], which [`P::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct PInit<'a> {
+        /// The `q` field.
+        pub q: ::core::option::Option<&'a crate::xref::arena::xr::nested::Q<'a>>,
+      }
+
+      impl<'a> P<'a> {
+        /// Builds a `xr.Nested.P` message from its fields.
+        pub fn new(init: PInit<'a>) -> Self {
+          P {
+            q: init.q,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `P::new(PInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> PInit<'a> {
+          PInit {
+            q: self.q(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for P<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("P");
@@ -885,6 +1120,33 @@ pub mod arena {
         /// Returns the `p` message, or `None` when it is absent.
         pub fn p(&self) -> ::core::option::Option<&'a crate::xref::arena::xr::nested::P<'a>> {
           self.p
+        }
+      }
+
+      /// The fields of a [`Q`], which [`Q::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct QInit<'a> {
+        /// The `p` field.
+        pub p: ::core::option::Option<&'a crate::xref::arena::xr::nested::P<'a>>,
+      }
+
+      impl<'a> Q<'a> {
+        /// Builds a `xr.Nested.Q` message from its fields.
+        pub fn new(init: QInit<'a>) -> Self {
+          Q {
+            p: init.p,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Q::new(QInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> QInit<'a> {
+          QInit {
+            p: self.p(),
+          }
         }
       }
 
@@ -1627,6 +1889,30 @@ pub mod arena {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
+    /// The fields of a [`FwdMsg`], which [`FwdMsg::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct FwdMsgInit {
+    }
+
+    impl<'a> FwdMsg<'a> {
+      /// Builds a `xr.FwdMsg` message from its fields.
+      pub fn new(init: FwdMsgInit) -> Self {
+        FwdMsg {
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `FwdMsg::new(FwdMsgInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> FwdMsgInit {
+        FwdMsgInit {
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for FwdMsg<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("FwdMsg");
@@ -1674,6 +1960,53 @@ pub mod arena {
         /// input set none of them.
         pub fn pick(&self) -> ::core::option::Option<&crate::xref::arena::xr::fwd_msg::r#ref::Pick<'a>> {
           self.pick.as_ref()
+        }
+      }
+
+      /// The fields of a [`Ref`], which [`Ref::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct RefInit<'a> {
+        /// The `one` field.
+        pub one: ::core::option::Option<&'a crate::xref::arena::xr::fwd_msg::Target<'a>>,
+        /// The `many` field.
+        pub many: &'a [crate::xref::arena::xr::fwd_msg::Target<'a>],
+        /// The entries of the `by_id` map.
+        pub by_id: &'a [(i32, crate::xref::arena::xr::fwd_msg::Target<'a>)],
+        /// The member of the `pick` oneof, or `None` for none.
+        pub pick: ::core::option::Option<crate::xref::arena::xr::fwd_msg::r#ref::Pick<'a>>,
+      }
+
+      impl<'a> Ref<'a> {
+        /// Builds a `xr.FwdMsg.Ref` message from its fields.
+        ///
+        /// # Panics
+        ///
+        /// If a repeated or map field has more than `u32::MAX` elements.
+        #[track_caller]
+        pub fn new(init: RefInit<'a>) -> Self {
+          Ref {
+            one: init.one,
+            many: ::rapidproto::PackedSlice::new_checked(init.many),
+            by_id: ::rapidproto::MapView::new_checked(init.by_id),
+            pick: init.pick,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Ref::new(RefInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> RefInit<'a> {
+          RefInit {
+            one: self.one(),
+            many: self.many(),
+            by_id: self.by_id().entries(),
+            pick: match self.pick() {
+              ::core::option::Option::Some(crate::xref::arena::xr::fwd_msg::r#ref::Pick::Chosen(rp_v)) => ::core::option::Option::Some(crate::xref::arena::xr::fwd_msg::r#ref::Pick::Chosen(*rp_v)),
+              ::core::option::Option::None => ::core::option::Option::None,
+            },
+          }
         }
       }
 
@@ -1767,6 +2100,37 @@ pub mod arena {
         /// Returns the `n` field, which is 0 when it is absent.
         pub fn n(&self) -> i32 {
           self.n
+        }
+      }
+
+      /// The fields of a [`Target`], which [`Target::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct TargetInit<'a> {
+        /// The `s` field.
+        pub s: ::rapidproto::ProtoStr<'a>,
+        /// The `n` field.
+        pub n: i32,
+      }
+
+      impl<'a> Target<'a> {
+        /// Builds a `xr.FwdMsg.Target` message from its fields.
+        pub fn new(init: TargetInit<'a>) -> Self {
+          Target {
+            s: init.s,
+            n: init.n,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Target::new(TargetInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> TargetInit<'a> {
+          TargetInit {
+            s: self.s(),
+            n: self.n(),
+          }
         }
       }
 
@@ -2150,6 +2514,30 @@ pub mod arena {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
+    /// The fields of a [`CousinA`], which [`CousinA::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct CousinAInit {
+    }
+
+    impl<'a> CousinA<'a> {
+      /// Builds a `xr.CousinA` message from its fields.
+      pub fn new(init: CousinAInit) -> Self {
+        CousinA {
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `CousinA::new(CousinAInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> CousinAInit {
+        CousinAInit {
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for CousinA<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("CousinA");
@@ -2191,6 +2579,46 @@ pub mod arena {
         /// Returns the `tag` field, which is 0 when it is absent.
         pub fn tag(&self) -> crate::xref::common::xr::cousin_b::Tag {
           self.tag
+        }
+      }
+
+      /// The fields of a [`Use`], which [`Use::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct UseInit<'a> {
+        /// The `thing` field.
+        pub thing: ::core::option::Option<&'a crate::xref::arena::xr::cousin_b::Thing<'a>>,
+        /// The `things` field.
+        pub things: &'a [crate::xref::arena::xr::cousin_b::Thing<'a>],
+        /// The `tag` field.
+        pub tag: crate::xref::common::xr::cousin_b::Tag,
+      }
+
+      impl<'a> Use<'a> {
+        /// Builds a `xr.CousinA.Use` message from its fields.
+        ///
+        /// # Panics
+        ///
+        /// If a repeated or map field has more than `u32::MAX` elements.
+        #[track_caller]
+        pub fn new(init: UseInit<'a>) -> Self {
+          Use {
+            thing: init.thing,
+            things: ::rapidproto::PackedSlice::new_checked(init.things),
+            tag: init.tag,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Use::new(UseInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> UseInit<'a> {
+          UseInit {
+            thing: self.thing(),
+            things: self.things(),
+            tag: self.tag(),
+          }
         }
       }
 
@@ -2367,6 +2795,30 @@ pub mod arena {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
+    /// The fields of a [`CousinB`], which [`CousinB::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct CousinBInit {
+    }
+
+    impl<'a> CousinB<'a> {
+      /// Builds a `xr.CousinB` message from its fields.
+      pub fn new(init: CousinBInit) -> Self {
+        CousinB {
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `CousinB::new(CousinBInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> CousinBInit {
+        CousinBInit {
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for CousinB<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("CousinB");
@@ -2398,6 +2850,33 @@ pub mod arena {
         /// Returns the `s` field, which is empty when it is absent.
         pub fn s(&self) -> ::rapidproto::ProtoStr<'a> {
           self.s
+        }
+      }
+
+      /// The fields of a [`Thing`], which [`Thing::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct ThingInit<'a> {
+        /// The `s` field.
+        pub s: ::rapidproto::ProtoStr<'a>,
+      }
+
+      impl<'a> Thing<'a> {
+        /// Builds a `xr.CousinB.Thing` message from its fields.
+        pub fn new(init: ThingInit<'a>) -> Self {
+          Thing {
+            s: init.s,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Thing::new(ThingInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> ThingInit<'a> {
+          ThingInit {
+            s: self.s(),
+          }
         }
       }
 
@@ -2531,6 +3010,53 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`Left`], which [`Left::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct LeftInit<'a> {
+      /// The `side` field.
+      pub side: crate::xref::common::xr::right::Side,
+      /// The `sides` field.
+      pub sides: &'a [crate::xref::common::xr::right::Side],
+      /// The entries of the `by_name` map.
+      pub by_name: &'a [(::rapidproto::ProtoStr<'a>, crate::xref::common::xr::right::Side)],
+      /// The member of the `pick` oneof, or `None` for none.
+      pub pick: ::core::option::Option<crate::xref::arena::xr::left::Pick>,
+    }
+
+    impl<'a> Left<'a> {
+      /// Builds a `xr.Left` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: LeftInit<'a>) -> Self {
+        Left {
+          side: init.side,
+          sides: ::rapidproto::PackedSlice::new_checked(init.sides),
+          by_name: ::rapidproto::MapView::new_checked(init.by_name),
+          pick: init.pick,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Left::new(LeftInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> LeftInit<'a> {
+        LeftInit {
+          side: self.side(),
+          sides: self.sides(),
+          by_name: self.by_name().entries(),
+          pick: match self.pick() {
+            ::core::option::Option::Some(crate::xref::arena::xr::left::Pick::Chosen(rp_v)) => ::core::option::Option::Some(crate::xref::arena::xr::left::Pick::Chosen(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Left<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Left");
@@ -2618,6 +3144,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// The fields of a [`Leaf`], which [`Leaf::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct LeafInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> Leaf<'a> {
+        /// Builds a `xr.Left.Leaf` message from its fields.
+        pub fn new(init: LeafInit) -> Self {
+          Leaf {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Leaf::new(LeafInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> LeafInit {
+          LeafInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -2745,6 +3299,41 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`Right`], which [`Right::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct RightInit<'a> {
+      /// The `leaf` field.
+      pub leaf: ::core::option::Option<&'a crate::xref::arena::xr::left::Leaf<'a>>,
+    }
+
+    impl<'a> Right<'a> {
+      /// Builds a `xr.Right` message from its fields.
+      pub fn new(init: RightInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.leaf.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Right {
+          leaf: match init.leaf {
+            ::core::option::Option::Some(rp_v) => <crate::xref::arena::xr::left::Leaf<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::xref::arena::xr::left::Leaf<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Right::new(RightInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> RightInit<'a> {
+        RightInit {
+          leaf: self.leaf(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Right<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Right");
@@ -2785,6 +3374,34 @@ pub mod arena {
       /// Returns the `at` field, which is 0 when it is absent.
       pub fn at(&self) -> i32 {
         self.at
+      }
+    }
+
+    /// The fields of a [`Tick`], which [`Tick::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct TickInit {
+      /// The `at` field.
+      pub at: i32,
+    }
+
+    impl<'a> Tick<'a> {
+      /// Builds a `xr.Tick` message from its fields.
+      pub fn new(init: TickInit) -> Self {
+        Tick {
+          at: init.at,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Tick::new(TickInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> TickInit {
+        TickInit {
+          at: self.at(),
+        }
       }
     }
 
@@ -2840,6 +3457,51 @@ pub mod arena {
         }
       }
 
+      /// The fields of a [`Span`], which [`Span::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct SpanInit<'a> {
+        /// The `from` field.
+        pub from: ::core::option::Option<&'a crate::xref::arena::xr::Tick<'a>>,
+        /// The `to` field.
+        pub to: ::core::option::Option<&'a crate::xref::arena::xr::Tick<'a>>,
+      }
+
+      impl<'a> Span<'a> {
+        /// Builds a `xr.Tick.Span` message from its fields.
+        pub fn new(init: SpanInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.from.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          if init.to.is_some() {
+            rp_presence |= 1 << 1;
+          }
+          Span {
+            from: match init.from {
+              ::core::option::Option::Some(rp_v) => <crate::xref::arena::xr::Tick<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::None => <crate::xref::arena::xr::Tick<'a>>::rp_default(),
+            },
+            to: match init.to {
+              ::core::option::Option::Some(rp_v) => <crate::xref::arena::xr::Tick<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::None => <crate::xref::arena::xr::Tick<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Span::new(SpanInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> SpanInit<'a> {
+          SpanInit {
+            from: self.from(),
+            to: self.to(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Span<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Span");
@@ -2892,6 +3554,41 @@ pub mod arena {
           /// Returns the `of` message, or `None` when it is absent.
           pub fn of(&self) -> ::core::option::Option<&crate::xref::arena::xr::tick::Span<'a>> {
             ((self.rp_presence & (1 << 0)) != 0).then_some(&self.of)
+          }
+        }
+
+        /// The fields of a [`Note`], which [`Note::new`] builds it from.
+        ///
+        /// Each field takes the value of the accessor it is named after. `Default` leaves every
+        /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+        /// field left out holds its zero value.
+        #[derive(Default)]
+        pub struct NoteInit<'a> {
+          /// The `of` field.
+          pub of: ::core::option::Option<&'a crate::xref::arena::xr::tick::Span<'a>>,
+        }
+
+        impl<'a> Note<'a> {
+          /// Builds a `xr.Tick.Span.Note` message from its fields.
+          pub fn new(init: NoteInit<'a>) -> Self {
+            let mut rp_presence: u8 = 0;
+            if init.of.is_some() {
+              rp_presence |= 1 << 0;
+            }
+            Note {
+              of: match init.of {
+                ::core::option::Option::Some(rp_v) => <crate::xref::arena::xr::tick::Span<'a>>::new(rp_v.to_init()),
+                ::core::option::Option::None => <crate::xref::arena::xr::tick::Span<'a>>::rp_default(),
+              },
+              rp_presence,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+          /// changed copy: `Note::new(NoteInit { .., ..message.to_init() })`.
+          pub fn to_init(&'a self) -> NoteInit<'a> {
+            NoteInit {
+              of: self.of(),
+            }
           }
         }
 
@@ -3026,6 +3723,41 @@ pub mod arena {
         }
       }
 
+      /// The fields of a [`Track`], which [`Track::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct TrackInit<'a> {
+        /// The `first` field.
+        pub first: ::core::option::Option<&'a crate::xref::arena::xr::tick::Span<'a>>,
+      }
+
+      impl<'a> Track<'a> {
+        /// Builds a `xr.Tick.Track` message from its fields.
+        pub fn new(init: TrackInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.first.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Track {
+            first: match init.first {
+              ::core::option::Option::Some(rp_v) => <crate::xref::arena::xr::tick::Span<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::None => <crate::xref::arena::xr::tick::Span<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Track::new(TrackInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> TrackInit<'a> {
+          TrackInit {
+            first: self.first(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Track<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Track");
@@ -3065,6 +3797,38 @@ pub mod arena {
         /// Returns the elements of `notes`, in input order.
         pub fn notes(&self) -> &'a [crate::xref::arena::xr::tick::span::Note<'a>] {
           self.notes.as_slice()
+        }
+      }
+
+      /// The fields of a [`Log`], which [`Log::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct LogInit<'a> {
+        /// The `notes` field.
+        pub notes: &'a [crate::xref::arena::xr::tick::span::Note<'a>],
+      }
+
+      impl<'a> Log<'a> {
+        /// Builds a `xr.Tick.Log` message from its fields.
+        ///
+        /// # Panics
+        ///
+        /// If a repeated or map field has more than `u32::MAX` elements.
+        #[track_caller]
+        pub fn new(init: LogInit<'a>) -> Self {
+          Log {
+            notes: ::rapidproto::PackedSlice::new_checked(init.notes),
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Log::new(LogInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> LogInit<'a> {
+          LogInit {
+            notes: self.notes(),
+          }
         }
       }
 
@@ -3110,6 +3874,41 @@ pub mod arena {
         /// Returns the `note` message, or `None` when it is absent.
         pub fn note(&self) -> ::core::option::Option<&crate::xref::arena::xr::tick::span::Note<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.note)
+        }
+      }
+
+      /// The fields of a [`Mark`], which [`Mark::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct MarkInit<'a> {
+        /// The `note` field.
+        pub note: ::core::option::Option<&'a crate::xref::arena::xr::tick::span::Note<'a>>,
+      }
+
+      impl<'a> Mark<'a> {
+        /// Builds a `xr.Tick.Mark` message from its fields.
+        pub fn new(init: MarkInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.note.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Mark {
+            note: match init.note {
+              ::core::option::Option::Some(rp_v) => <crate::xref::arena::xr::tick::span::Note<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::None => <crate::xref::arena::xr::tick::span::Note<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Mark::new(MarkInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> MarkInit<'a> {
+          MarkInit {
+            note: self.note(),
+          }
         }
       }
 
@@ -3504,6 +4303,45 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`Grid`], which [`Grid::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct GridInit<'a> {
+      /// The `width` field.
+      pub width: i32,
+      /// The `row` field.
+      pub row: ::core::option::Option<&'a crate::xref::arena::xr::grid::Row<'a>>,
+    }
+
+    impl<'a> Grid<'a> {
+      /// Builds a `xr.Grid` message from its fields.
+      pub fn new(init: GridInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.row.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Grid {
+          width: init.width,
+          row: match init.row {
+            ::core::option::Option::Some(rp_v) => <crate::xref::arena::xr::grid::Row<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::xref::arena::xr::grid::Row<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Grid::new(GridInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> GridInit<'a> {
+        GridInit {
+          width: self.width(),
+          row: self.row(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Grid<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Grid");
@@ -3553,6 +4391,30 @@ pub mod arena {
         _marker: ::core::marker::PhantomData<&'a ()>,
       }
 
+      /// The fields of a [`Row`], which [`Row::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct RowInit {
+      }
+
+      impl<'a> Row<'a> {
+        /// Builds a `xr.Grid.Row` message from its fields.
+        pub fn new(init: RowInit) -> Self {
+          Row {
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Row::new(RowInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> RowInit {
+          RowInit {
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Row<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Row");
@@ -3585,6 +4447,41 @@ pub mod arena {
           /// Returns the `grid` message, or `None` when it is absent.
           pub fn grid(&self) -> ::core::option::Option<&crate::xref::arena::xr::Grid<'a>> {
             ((self.rp_presence & (1 << 0)) != 0).then_some(&self.grid)
+          }
+        }
+
+        /// The fields of a [`Cell`], which [`Cell::new`] builds it from.
+        ///
+        /// Each field takes the value of the accessor it is named after. `Default` leaves every
+        /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+        /// field left out holds its zero value.
+        #[derive(Default)]
+        pub struct CellInit<'a> {
+          /// The `grid` field.
+          pub grid: ::core::option::Option<&'a crate::xref::arena::xr::Grid<'a>>,
+        }
+
+        impl<'a> Cell<'a> {
+          /// Builds a `xr.Grid.Row.Cell` message from its fields.
+          pub fn new(init: CellInit<'a>) -> Self {
+            let mut rp_presence: u8 = 0;
+            if init.grid.is_some() {
+              rp_presence |= 1 << 0;
+            }
+            Cell {
+              grid: match init.grid {
+                ::core::option::Option::Some(rp_v) => <crate::xref::arena::xr::Grid<'a>>::new(rp_v.to_init()),
+                ::core::option::Option::None => <crate::xref::arena::xr::Grid<'a>>::rp_default(),
+              },
+              rp_presence,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+          /// changed copy: `Cell::new(CellInit { .., ..message.to_init() })`.
+          pub fn to_init(&'a self) -> CellInit<'a> {
+            CellInit {
+              grid: self.grid(),
+            }
           }
         }
 
@@ -3800,6 +4697,58 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`ReservedNames`], which [`ReservedNames::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ReservedNamesInit {
+      /// The `value` field.
+      pub value: i32,
+      /// The `tag` field.
+      pub tag: i32,
+      /// The `status` field.
+      pub status: i32,
+      /// The `reader` field.
+      pub reader: i32,
+      /// The `dispatch` field.
+      pub dispatch: i32,
+      /// The `callbacks` field.
+      pub callbacks: i32,
+      /// The `read` field.
+      pub read: i32,
+    }
+
+    impl<'a> ReservedNames<'a> {
+      /// Builds a `xr.ReservedNames` message from its fields.
+      pub fn new(init: ReservedNamesInit) -> Self {
+        ReservedNames {
+          value: init.value,
+          tag: init.tag,
+          status: init.status,
+          reader: init.reader,
+          dispatch: init.dispatch,
+          callbacks: init.callbacks,
+          read: init.read,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `ReservedNames::new(ReservedNamesInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> ReservedNamesInit {
+        ReservedNamesInit {
+          value: self.value(),
+          tag: self.tag(),
+          status: self.status(),
+          reader: self.reader(),
+          dispatch: self.dispatch(),
+          callbacks: self.callbacks(),
+          read: self.read(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for ReservedNames<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("ReservedNames");
@@ -3917,6 +4866,34 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`IntWrap`], which [`IntWrap::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct IntWrapInit {
+      /// The `value` field.
+      pub value: i32,
+    }
+
+    impl<'a> IntWrap<'a> {
+      /// Builds a `xr.IntWrap` message from its fields.
+      pub fn new(init: IntWrapInit) -> Self {
+        IntWrap {
+          value: init.value,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `IntWrap::new(IntWrapInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> IntWrapInit {
+        IntWrapInit {
+          value: self.value(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for IntWrap<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("IntWrap");
@@ -3962,6 +4939,38 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`BoolWrap`], which [`BoolWrap::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct BoolWrapInit {
+      /// The `value` field.
+      pub value: bool,
+    }
+
+    impl<'a> BoolWrap<'a> {
+      /// Builds a `xr.BoolWrap` message from its fields.
+      pub fn new(init: BoolWrapInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.value {
+          rp_presence |= 1 << 0;
+        }
+        BoolWrap {
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `BoolWrap::new(BoolWrapInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> BoolWrapInit {
+        BoolWrapInit {
+          value: self.value(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for BoolWrap<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("BoolWrap");
@@ -4003,6 +5012,33 @@ pub mod arena {
       /// Returns the `value` field, which is empty when it is absent.
       pub fn value(&self) -> ::rapidproto::ProtoBytes<'a> {
         self.value
+      }
+    }
+
+    /// The fields of a [`BytesWrap`], which [`BytesWrap::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct BytesWrapInit<'a> {
+      /// The `value` field.
+      pub value: ::rapidproto::ProtoBytes<'a>,
+    }
+
+    impl<'a> BytesWrap<'a> {
+      /// Builds a `xr.BytesWrap` message from its fields.
+      pub fn new(init: BytesWrapInit<'a>) -> Self {
+        BytesWrap {
+          value: init.value,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `BytesWrap::new(BytesWrapInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> BytesWrapInit<'a> {
+        BytesWrapInit {
+          value: self.value(),
+        }
       }
     }
 

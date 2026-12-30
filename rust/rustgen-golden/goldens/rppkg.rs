@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::rppkg::rp_check::C; // This path must be where this file is included.
 }
@@ -130,6 +130,34 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`wire`], which [`wire::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct wireInit {
+      /// The `x` field.
+      pub x: i32,
+    }
+
+    impl<'a> wire<'a> {
+      /// Builds a `rapidproto.wire` message from its fields.
+      pub fn new(init: wireInit) -> Self {
+        wire {
+          x: init.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `wire::new(wireInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> wireInit {
+        wireInit {
+          x: self.x(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for wire<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("wire");
@@ -172,6 +200,34 @@ pub mod arena {
       /// Returns the `y` field, which is 0 when it is absent.
       pub fn y(&self) -> i32 {
         self.y
+      }
+    }
+
+    /// The fields of a [`Arena`], which [`Arena::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ArenaInit {
+      /// The `y` field.
+      pub y: i32,
+    }
+
+    impl<'a> Arena<'a> {
+      /// Builds a `rapidproto.Arena` message from its fields.
+      pub fn new(init: ArenaInit) -> Self {
+        Arena {
+          y: init.y,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Arena::new(ArenaInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> ArenaInit {
+        ArenaInit {
+          y: self.y(),
+        }
       }
     }
 
@@ -219,6 +275,33 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`Tag`], which [`Tag::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct TagInit<'a> {
+      /// The `s` field.
+      pub s: ::rapidproto::ProtoStr<'a>,
+    }
+
+    impl<'a> Tag<'a> {
+      /// Builds a `rapidproto.Tag` message from its fields.
+      pub fn new(init: TagInit<'a>) -> Self {
+        Tag {
+          s: init.s,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Tag::new(TagInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> TagInit<'a> {
+        TagInit {
+          s: self.s(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Tag<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Tag");
@@ -260,6 +343,33 @@ pub mod arena {
       /// Returns the `b` field, which is empty when it is absent.
       pub fn b(&self) -> ::rapidproto::ProtoBytes<'a> {
         self.b
+      }
+    }
+
+    /// The fields of a [`ByteView`], which [`ByteView::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ByteViewInit<'a> {
+      /// The `b` field.
+      pub b: ::rapidproto::ProtoBytes<'a>,
+    }
+
+    impl<'a> ByteView<'a> {
+      /// Builds a `rapidproto.ByteView` message from its fields.
+      pub fn new(init: ByteViewInit<'a>) -> Self {
+        ByteView {
+          b: init.b,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `ByteView::new(ByteViewInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> ByteViewInit<'a> {
+        ByteViewInit {
+          b: self.b(),
+        }
       }
     }
 

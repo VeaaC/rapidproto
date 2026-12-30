@@ -43,6 +43,21 @@ impl<'a, T> PackedSlice<'a, T> {
         }
     }
 
+    /// Stores `slice`, which a generated `new` got from its caller, so the length is checked.
+    ///
+    /// # Panics
+    ///
+    /// If `slice` has more than `u32::MAX` elements.
+    #[inline]
+    #[track_caller]
+    pub fn new_checked(slice: &'a [T]) -> Self {
+        assert!(
+            u32::try_from(slice.len()).is_ok(),
+            "a repeated field holds at most u32::MAX elements"
+        );
+        Self::new(slice)
+    }
+
     /// The stored slice, for the full `'a`.
     #[inline]
     pub fn as_slice(self) -> &'a [T] {

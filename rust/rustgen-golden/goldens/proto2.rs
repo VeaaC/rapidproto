@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::proto2::rp_check::C; // This path must be where this file is included.
 }
@@ -180,6 +180,155 @@ pub mod arena {
       /// Returns the elements of `expanded_nums`, in input order.
       pub fn expanded_nums(&self) -> &'a [i32] {
         self.expanded_nums.as_slice()
+      }
+    }
+
+    /// The fields of a [`Scalars`], which [`Scalars::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ScalarsInit<'a> {
+      /// The `i32` field.
+      pub i32: i32,
+      /// The `i64` field.
+      pub i64: ::core::option::Option<i64>,
+      /// The `u32` field.
+      pub u32: ::core::option::Option<u32>,
+      /// The `u64` field.
+      pub u64: ::core::option::Option<u64>,
+      /// The `s32` field.
+      pub s32: ::core::option::Option<i32>,
+      /// The `s64` field.
+      pub s64: ::core::option::Option<i64>,
+      /// The `f32` field.
+      pub f32: ::core::option::Option<u32>,
+      /// The `f64` field.
+      pub f64: ::core::option::Option<u64>,
+      /// The `sf32` field.
+      pub sf32: ::core::option::Option<i32>,
+      /// The `sf64` field.
+      pub sf64: ::core::option::Option<i64>,
+      /// The `b` field.
+      pub b: ::core::option::Option<bool>,
+      /// The `s` field.
+      pub s: ::core::option::Option<::rapidproto::ProtoStr<'a>>,
+      /// The `by` field.
+      pub by: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
+      /// The `fl` field.
+      pub fl: ::core::option::Option<f32>,
+      /// The `db` field.
+      pub db: ::core::option::Option<f64>,
+      /// The `color` field.
+      pub color: ::core::option::Option<crate::proto2::common::p2::Color>,
+      /// The `packed_nums` field.
+      pub packed_nums: &'a [i32],
+      /// The `expanded_nums` field.
+      pub expanded_nums: &'a [i32],
+    }
+
+    impl<'a> Scalars<'a> {
+      /// Builds a `p2.Scalars` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: ScalarsInit<'a>) -> Self {
+        let mut rp_presence: u16 = 0;
+        if init.i64.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.u32.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.u64.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        if init.s32.is_some() {
+          rp_presence |= 1 << 3;
+        }
+        if init.s64.is_some() {
+          rp_presence |= 1 << 4;
+        }
+        if init.f32.is_some() {
+          rp_presence |= 1 << 5;
+        }
+        if init.f64.is_some() {
+          rp_presence |= 1 << 6;
+        }
+        if init.sf32.is_some() {
+          rp_presence |= 1 << 7;
+        }
+        if init.sf64.is_some() {
+          rp_presence |= 1 << 8;
+        }
+        if let ::core::option::Option::Some(rp_v) = init.b {
+          rp_presence |= 1 << 9;
+          if rp_v {
+            rp_presence |= 1 << 10;
+          }
+        }
+        if init.s.is_some() {
+          rp_presence |= 1 << 11;
+        }
+        if init.by.is_some() {
+          rp_presence |= 1 << 12;
+        }
+        if init.fl.is_some() {
+          rp_presence |= 1 << 13;
+        }
+        if init.db.is_some() {
+          rp_presence |= 1 << 14;
+        }
+        if init.color.is_some() {
+          rp_presence |= 1 << 15;
+        }
+        Scalars {
+          i32: init.i32,
+          i64: init.i64.unwrap_or_default(),
+          u32: init.u32.unwrap_or_default(),
+          u64: init.u64.unwrap_or_default(),
+          s32: init.s32.unwrap_or_default(),
+          s64: init.s64.unwrap_or_default(),
+          f32: init.f32.unwrap_or_default(),
+          f64: init.f64.unwrap_or_default(),
+          sf32: init.sf32.unwrap_or_default(),
+          sf64: init.sf64.unwrap_or_default(),
+          s: init.s.unwrap_or_default(),
+          by: init.by.unwrap_or_default(),
+          fl: init.fl.unwrap_or_default(),
+          db: init.db.unwrap_or_default(),
+          color: init.color.unwrap_or_default(),
+          packed_nums: ::rapidproto::PackedSlice::new_checked(init.packed_nums),
+          expanded_nums: ::rapidproto::PackedSlice::new_checked(init.expanded_nums),
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Scalars::new(ScalarsInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> ScalarsInit<'a> {
+        ScalarsInit {
+          i32: self.i32(),
+          i64: self.i64(),
+          u32: self.u32(),
+          u64: self.u64(),
+          s32: self.s32(),
+          s64: self.s64(),
+          f32: self.f32(),
+          f64: self.f64(),
+          sf32: self.sf32(),
+          sf64: self.sf64(),
+          b: self.b(),
+          s: self.s(),
+          by: self.by(),
+          fl: self.fl(),
+          db: self.db(),
+          color: self.color(),
+          packed_nums: self.packed_nums(),
+          expanded_nums: self.expanded_nums(),
+        }
       }
     }
 
@@ -398,6 +547,41 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`WithGroup`], which [`WithGroup::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct WithGroupInit<'a> {
+      /// The `mygroup` field.
+      pub mygroup: ::core::option::Option<&'a crate::proto2::arena::p2::with_group::MyGroup<'a>>,
+    }
+
+    impl<'a> WithGroup<'a> {
+      /// Builds a `p2.WithGroup` message from its fields.
+      pub fn new(init: WithGroupInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.mygroup.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        WithGroup {
+          mygroup: match init.mygroup {
+            ::core::option::Option::Some(rp_v) => <crate::proto2::arena::p2::with_group::MyGroup<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::proto2::arena::p2::with_group::MyGroup<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `WithGroup::new(WithGroupInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> WithGroupInit<'a> {
+        WithGroupInit {
+          mygroup: self.mygroup(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for WithGroup<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("WithGroup");
@@ -445,6 +629,48 @@ pub mod arena {
         /// Returns the `inner` message, or `None` when it is absent.
         pub fn inner(&self) -> ::core::option::Option<&crate::proto2::arena::p2::with_group::my_group::Inner<'a>> {
           ((self.rp_presence & (1 << 1)) != 0).then_some(&self.inner)
+        }
+      }
+
+      /// The fields of a [`MyGroup`], which [`MyGroup::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct MyGroupInit<'a> {
+        /// The `a` field.
+        pub a: ::core::option::Option<i32>,
+        /// The `inner` field.
+        pub inner: ::core::option::Option<&'a crate::proto2::arena::p2::with_group::my_group::Inner<'a>>,
+      }
+
+      impl<'a> MyGroup<'a> {
+        /// Builds a `p2.WithGroup.MyGroup` message from its fields.
+        pub fn new(init: MyGroupInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.a.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          if init.inner.is_some() {
+            rp_presence |= 1 << 1;
+          }
+          MyGroup {
+            a: init.a.unwrap_or_default(),
+            inner: match init.inner {
+              ::core::option::Option::Some(rp_v) => <crate::proto2::arena::p2::with_group::my_group::Inner<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::None => <crate::proto2::arena::p2::with_group::my_group::Inner<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `MyGroup::new(MyGroupInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> MyGroupInit<'a> {
+          MyGroupInit {
+            a: self.a(),
+            inner: self.inner(),
+          }
         }
       }
 
@@ -500,6 +726,41 @@ pub mod arena {
           /// Returns the `flag` field, or `None` when it is absent.
           pub fn flag(&self) -> ::core::option::Option<bool> {
             ((self.rp_presence & (1 << 0)) != 0).then_some((self.rp_presence & (1 << 1)) != 0)
+          }
+        }
+
+        /// The fields of a [`Inner`], which [`Inner::new`] builds it from.
+        ///
+        /// Each field takes the value of the accessor it is named after. `Default` leaves every
+        /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+        /// field left out holds its zero value.
+        #[derive(Default)]
+        pub struct InnerInit {
+          /// The `flag` field.
+          pub flag: ::core::option::Option<bool>,
+        }
+
+        impl<'a> Inner<'a> {
+          /// Builds a `p2.WithGroup.MyGroup.Inner` message from its fields.
+          pub fn new(init: InnerInit) -> Self {
+            let mut rp_presence: u8 = 0;
+            if let ::core::option::Option::Some(rp_v) = init.flag {
+              rp_presence |= 1 << 0;
+              if rp_v {
+                rp_presence |= 1 << 1;
+              }
+            }
+            Inner {
+              rp_presence,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+          /// changed copy: `Inner::new(InnerInit { .., ..message.to_init() })`.
+          pub fn to_init(&self) -> InnerInit {
+            InnerInit {
+              flag: self.flag(),
+            }
           }
         }
 
@@ -738,6 +999,46 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`OneofGroup`], which [`OneofGroup::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct OneofGroupInit<'a> {
+      /// The `after` field.
+      pub after: ::core::option::Option<i32>,
+      /// The member of the `pick` oneof, or `None` for none.
+      pub pick: ::core::option::Option<crate::proto2::arena::p2::oneof_group::Pick<'a>>,
+    }
+
+    impl<'a> OneofGroup<'a> {
+      /// Builds a `p2.OneofGroup` message from its fields.
+      pub fn new(init: OneofGroupInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.after.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        OneofGroup {
+          after: init.after.unwrap_or_default(),
+          rp_presence,
+          pick: init.pick,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `OneofGroup::new(OneofGroupInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> OneofGroupInit<'a> {
+        OneofGroupInit {
+          after: self.after(),
+          pick: match self.pick() {
+            ::core::option::Option::Some(crate::proto2::arena::p2::oneof_group::Pick::I(rp_v)) => ::core::option::Option::Some(crate::proto2::arena::p2::oneof_group::Pick::I(*rp_v)),
+            ::core::option::Option::Some(crate::proto2::arena::p2::oneof_group::Pick::G(rp_v)) => ::core::option::Option::Some(crate::proto2::arena::p2::oneof_group::Pick::G(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for OneofGroup<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("OneofGroup");
@@ -814,6 +1115,45 @@ pub mod arena {
             rp_v = ::core::option::Option::None;
           }
           rp_v
+        }
+      }
+
+      /// The fields of a [`G`], which [`G::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct GInit<'a> {
+        /// The `x` field.
+        pub x: ::core::option::Option<i32>,
+        /// The `s` field.
+        pub s: ::core::option::Option<::rapidproto::ProtoStr<'a>>,
+      }
+
+      impl<'a> G<'a> {
+        /// Builds a `p2.OneofGroup.G` message from its fields.
+        pub fn new(init: GInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.x.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          if init.s.is_some() {
+            rp_presence |= 1 << 1;
+          }
+          G {
+            x: init.x.unwrap_or_default(),
+            s: init.s.unwrap_or_default(),
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `G::new(GInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> GInit<'a> {
+          GInit {
+            x: self.x(),
+            s: self.s(),
+          }
         }
       }
 
@@ -965,6 +1305,41 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`GroupNumberReuse`], which [`GroupNumberReuse::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct GroupNumberReuseInit<'a> {
+      /// The `g` field.
+      pub g: ::core::option::Option<&'a crate::proto2::arena::p2::group_number_reuse::G<'a>>,
+    }
+
+    impl<'a> GroupNumberReuse<'a> {
+      /// Builds a `p2.GroupNumberReuse` message from its fields.
+      pub fn new(init: GroupNumberReuseInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.g.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        GroupNumberReuse {
+          g: match init.g {
+            ::core::option::Option::Some(rp_v) => <crate::proto2::arena::p2::group_number_reuse::G<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::proto2::arena::p2::group_number_reuse::G<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `GroupNumberReuse::new(GroupNumberReuseInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> GroupNumberReuseInit<'a> {
+        GroupNumberReuseInit {
+          g: self.g(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for GroupNumberReuse<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("GroupNumberReuse");
@@ -1008,6 +1383,39 @@ pub mod arena {
         /// Returns the `two` field, or `None` when it is absent.
         pub fn two(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.two)
+        }
+      }
+
+      /// The fields of a [`G`], which [`G::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct GInit {
+        /// The `two` field.
+        pub two: ::core::option::Option<i32>,
+      }
+
+      impl<'a> G<'a> {
+        /// Builds a `p2.GroupNumberReuse.G` message from its fields.
+        pub fn new(init: GInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.two.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          G {
+            two: init.two.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `G::new(GInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> GInit {
+          GInit {
+            two: self.two(),
+          }
         }
       }
 
@@ -1143,6 +1551,47 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`RepeatedGroup`], which [`RepeatedGroup::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct RepeatedGroupInit<'a> {
+      /// The `item` field.
+      pub item: &'a [crate::proto2::arena::p2::repeated_group::Item<'a>],
+      /// The `tail` field.
+      pub tail: ::core::option::Option<i32>,
+    }
+
+    impl<'a> RepeatedGroup<'a> {
+      /// Builds a `p2.RepeatedGroup` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: RepeatedGroupInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.tail.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        RepeatedGroup {
+          item: ::rapidproto::PackedSlice::new_checked(init.item),
+          tail: init.tail.unwrap_or_default(),
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `RepeatedGroup::new(RepeatedGroupInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> RepeatedGroupInit<'a> {
+        RepeatedGroupInit {
+          item: self.item(),
+          tail: self.tail(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for RepeatedGroup<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("RepeatedGroup");
@@ -1198,6 +1647,39 @@ pub mod arena {
         /// Returns the `v` field, or `None` when it is absent.
         pub fn v(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
+        }
+      }
+
+      /// The fields of a [`Item`], which [`Item::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct ItemInit {
+        /// The `v` field.
+        pub v: ::core::option::Option<i32>,
+      }
+
+      impl<'a> Item<'a> {
+        /// Builds a `p2.RepeatedGroup.Item` message from its fields.
+        pub fn new(init: ItemInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.v.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Item {
+            v: init.v.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Item::new(ItemInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> ItemInit {
+          ItemInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -1325,6 +1807,46 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`OneofGroupStraddle`], which [`OneofGroupStraddle::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct OneofGroupStraddleInit<'a> {
+      /// The `mid` field.
+      pub mid: ::core::option::Option<i32>,
+      /// The member of the `pick` oneof, or `None` for none.
+      pub pick: ::core::option::Option<crate::proto2::arena::p2::oneof_group_straddle::Pick<'a>>,
+    }
+
+    impl<'a> OneofGroupStraddle<'a> {
+      /// Builds a `p2.OneofGroupStraddle` message from its fields.
+      pub fn new(init: OneofGroupStraddleInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.mid.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        OneofGroupStraddle {
+          mid: init.mid.unwrap_or_default(),
+          rp_presence,
+          pick: init.pick,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `OneofGroupStraddle::new(OneofGroupStraddleInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> OneofGroupStraddleInit<'a> {
+        OneofGroupStraddleInit {
+          mid: self.mid(),
+          pick: match self.pick() {
+            ::core::option::Option::Some(crate::proto2::arena::p2::oneof_group_straddle::Pick::Head(rp_v)) => ::core::option::Option::Some(crate::proto2::arena::p2::oneof_group_straddle::Pick::Head(*rp_v)),
+            ::core::option::Option::Some(crate::proto2::arena::p2::oneof_group_straddle::Pick::Tail(rp_v)) => ::core::option::Option::Some(crate::proto2::arena::p2::oneof_group_straddle::Pick::Tail(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for OneofGroupStraddle<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("OneofGroupStraddle");
@@ -1393,6 +1915,39 @@ pub mod arena {
         /// Returns the `x` field, or `None` when it is absent.
         pub fn x(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
+        }
+      }
+
+      /// The fields of a [`Head`], which [`Head::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct HeadInit {
+        /// The `x` field.
+        pub x: ::core::option::Option<i32>,
+      }
+
+      impl<'a> Head<'a> {
+        /// Builds a `p2.OneofGroupStraddle.Head` message from its fields.
+        pub fn new(init: HeadInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.x.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Head {
+            x: init.x.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Head::new(HeadInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> HeadInit {
+          HeadInit {
+            x: self.x(),
+          }
         }
       }
 
@@ -1529,6 +2084,54 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`Container`], which [`Container::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ContainerInit<'a> {
+      /// The `items` field.
+      pub items: &'a [crate::proto2::arena::p2::container::Nested<'a>],
+      /// The entries of the `by_name` map.
+      pub by_name: &'a [(::rapidproto::ProtoStr<'a>, crate::proto2::arena::p2::container::Nested<'a>)],
+      /// The entries of the `by_id` map.
+      pub by_id: &'a [(i32, crate::proto2::common::p2::Color)],
+      /// The member of the `choice` oneof, or `None` for none.
+      pub choice: ::core::option::Option<crate::proto2::arena::p2::container::Choice<'a>>,
+    }
+
+    impl<'a> Container<'a> {
+      /// Builds a `p2.Container` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: ContainerInit<'a>) -> Self {
+        Container {
+          items: ::rapidproto::PackedSlice::new_checked(init.items),
+          by_name: ::rapidproto::MapView::new_checked(init.by_name),
+          by_id: ::rapidproto::MapView::new_checked(init.by_id),
+          choice: init.choice,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Container::new(ContainerInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> ContainerInit<'a> {
+        ContainerInit {
+          items: self.items(),
+          by_name: self.by_name().entries(),
+          by_id: self.by_id().entries(),
+          choice: match self.choice() {
+            ::core::option::Option::Some(crate::proto2::arena::p2::container::Choice::Ci(rp_v)) => ::core::option::Option::Some(crate::proto2::arena::p2::container::Choice::Ci(*rp_v)),
+            ::core::option::Option::Some(crate::proto2::arena::p2::container::Choice::Cn(rp_v)) => ::core::option::Option::Some(crate::proto2::arena::p2::container::Choice::Cn(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Container<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Container");
@@ -1623,6 +2226,39 @@ pub mod arena {
         /// Returns the `x` field, or `None` when it is absent.
         pub fn x(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.x)
+        }
+      }
+
+      /// The fields of a [`Nested`], which [`Nested::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct NestedInit {
+        /// The `x` field.
+        pub x: ::core::option::Option<i32>,
+      }
+
+      impl<'a> Nested<'a> {
+        /// Builds a `p2.Container.Nested` message from its fields.
+        pub fn new(init: NestedInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.x.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Nested {
+            x: init.x.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Nested::new(NestedInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> NestedInit {
+          NestedInit {
+            x: self.x(),
+          }
         }
       }
 

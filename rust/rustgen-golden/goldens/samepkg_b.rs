@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::samepkg_b::rp_check::C; // This path must be where this file is included.
 }
@@ -25,6 +25,39 @@ pub mod arena {
       /// Returns the `v` field, or `None` when it is absent.
       pub fn v(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
+      }
+    }
+
+    /// The fields of a [`SecondB`], which [`SecondB::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct SecondBInit {
+      /// The `v` field.
+      pub v: ::core::option::Option<i32>,
+    }
+
+    impl<'a> SecondB<'a> {
+      /// Builds a `samepkg.SecondB` message from its fields.
+      pub fn new(init: SecondBInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.v.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        SecondB {
+          v: init.v.unwrap_or_default(),
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `SecondB::new(SecondBInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> SecondBInit {
+        SecondBInit {
+          v: self.v(),
+        }
       }
     }
 

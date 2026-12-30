@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::sibpkg::rp_check::C; // This path must be where this file is included.
 }
@@ -33,6 +33,34 @@ pub mod arena {
             /// Returns the `y` field, which is 0 when it is absent.
             pub fn y(&self) -> i32 {
               self.y
+            }
+          }
+
+          /// The fields of a [`Entry`], which [`Entry::new`] builds it from.
+          ///
+          /// Each field takes the value of the accessor it is named after. `Default` leaves every
+          /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+          /// field left out holds its zero value.
+          #[derive(Default)]
+          pub struct EntryInit {
+            /// The `y` field.
+            pub y: i32,
+          }
+
+          impl<'a> Entry<'a> {
+            /// Builds a `sib.stream.logging.v1.Entry` message from its fields.
+            pub fn new(init: EntryInit) -> Self {
+              Entry {
+                y: init.y,
+                _marker: ::core::marker::PhantomData,
+              }
+            }
+            /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+            /// changed copy: `Entry::new(EntryInit { .., ..message.to_init() })`.
+            pub fn to_init(&self) -> EntryInit {
+              EntryInit {
+                y: self.y(),
+              }
             }
           }
 

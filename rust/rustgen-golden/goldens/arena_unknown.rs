@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::arena_unknown::rp_check::C; // This path must be where this file is included.
 }
@@ -24,6 +24,38 @@ pub mod arena {
       /// Returns the `value` field, which is `false` when it is absent.
       pub fn value(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
+      }
+    }
+
+    /// The fields of a [`Flag`], which [`Flag::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct FlagInit {
+      /// The `value` field.
+      pub value: bool,
+    }
+
+    impl<'a> Flag<'a> {
+      /// Builds a `au.Flag` message from its fields.
+      pub fn new(init: FlagInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.value {
+          rp_presence |= 1 << 0;
+        }
+        Flag {
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Flag::new(FlagInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> FlagInit {
+        FlagInit {
+          value: self.value(),
+        }
       }
     }
 
@@ -74,6 +106,45 @@ pub mod arena {
       /// Returns the `n` field, which is 0 when it is absent.
       pub fn n(&self) -> i32 {
         self.n
+      }
+    }
+
+    /// The fields of a [`Holder`], which [`Holder::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct HolderInit<'a> {
+      /// The `flag` field.
+      pub flag: ::core::option::Option<&'a crate::arena_unknown::arena::au::Flag<'a>>,
+      /// The `n` field.
+      pub n: i32,
+    }
+
+    impl<'a> Holder<'a> {
+      /// Builds a `au.Holder` message from its fields.
+      pub fn new(init: HolderInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.flag.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Holder {
+          flag: match init.flag {
+            ::core::option::Option::Some(rp_v) => <crate::arena_unknown::arena::au::Flag<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::arena_unknown::arena::au::Flag<'a>>::rp_default(),
+          },
+          n: init.n,
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Holder::new(HolderInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> HolderInit<'a> {
+        HolderInit {
+          flag: self.flag(),
+          n: self.n(),
+        }
       }
     }
 
@@ -129,6 +200,38 @@ pub mod arena {
       /// Returns the `has_unknown_fields` field, which is `false` when it is absent.
       pub fn has_unknown_fields_(&self) -> bool {
         (self.rp_presence & (1 << 0)) != 0
+      }
+    }
+
+    /// The fields of a [`Clash`], which [`Clash::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ClashInit {
+      /// The `has_unknown_fields` field.
+      pub has_unknown_fields_: bool,
+    }
+
+    impl<'a> Clash<'a> {
+      /// Builds a `au.Clash` message from its fields.
+      pub fn new(init: ClashInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.has_unknown_fields_ {
+          rp_presence |= 1 << 0;
+        }
+        Clash {
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Clash::new(ClashInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> ClashInit {
+        ClashInit {
+          has_unknown_fields_: self.has_unknown_fields_(),
+        }
       }
     }
 

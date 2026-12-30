@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::rootnames::rp_check::C; // This path must be where this file is included.
 }
@@ -82,6 +82,34 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`stream`], which [`stream::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct streamInit {
+      /// The `x` field.
+      pub x: i32,
+    }
+
+    impl<'a> stream<'a> {
+      /// Builds a `rn.stream` message from its fields.
+      pub fn new(init: streamInit) -> Self {
+        stream {
+          x: init.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `stream::new(streamInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> streamInit {
+        streamInit {
+          x: self.x(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for stream<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("stream");
@@ -127,6 +155,34 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`arena`], which [`arena::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct arenaInit {
+      /// The `x` field.
+      pub x: i32,
+    }
+
+    impl<'a> arena<'a> {
+      /// Builds a `rn.arena` message from its fields.
+      pub fn new(init: arenaInit) -> Self {
+        arena {
+          x: init.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `arena::new(arenaInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> arenaInit {
+        arenaInit {
+          x: self.x(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for arena<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("arena");
@@ -169,6 +225,34 @@ pub mod arena {
       /// Returns the `x` field, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
+      }
+    }
+
+    /// The fields of a [`common`], which [`common::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct commonInit {
+      /// The `x` field.
+      pub x: i32,
+    }
+
+    impl<'a> common<'a> {
+      /// Builds a `rn.common` message from its fields.
+      pub fn new(init: commonInit) -> Self {
+        common {
+          x: init.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `common::new(commonInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> commonInit {
+        commonInit {
+          x: self.x(),
+        }
       }
     }
 
@@ -229,6 +313,65 @@ pub mod arena {
       /// Returns the `r` field, which is 0 when it is absent.
       pub fn r(&self) -> crate::rootnames::common::rn::rp {
         self.r
+      }
+    }
+
+    /// The fields of a [`Holder`], which [`Holder::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct HolderInit<'a> {
+      /// The `s` field.
+      pub s: ::core::option::Option<&'a crate::rootnames::arena::rn::stream<'a>>,
+      /// The `a` field.
+      pub a: ::core::option::Option<&'a crate::rootnames::arena::rn::arena<'a>>,
+      /// The `c` field.
+      pub c: ::core::option::Option<&'a crate::rootnames::arena::rn::common<'a>>,
+      /// The `r` field.
+      pub r: crate::rootnames::common::rn::rp,
+    }
+
+    impl<'a> Holder<'a> {
+      /// Builds a `rn.Holder` message from its fields.
+      pub fn new(init: HolderInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.s.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.a.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.c.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        Holder {
+          s: match init.s {
+            ::core::option::Option::Some(rp_v) => <crate::rootnames::arena::rn::stream<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::rootnames::arena::rn::stream<'a>>::rp_default(),
+          },
+          a: match init.a {
+            ::core::option::Option::Some(rp_v) => <crate::rootnames::arena::rn::arena<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::rootnames::arena::rn::arena<'a>>::rp_default(),
+          },
+          c: match init.c {
+            ::core::option::Option::Some(rp_v) => <crate::rootnames::arena::rn::common<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::rootnames::arena::rn::common<'a>>::rp_default(),
+          },
+          r: init.r,
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Holder::new(HolderInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> HolderInit<'a> {
+        HolderInit {
+          s: self.s(),
+          a: self.a(),
+          c: self.c(),
+          r: self.r(),
+        }
       }
     }
 

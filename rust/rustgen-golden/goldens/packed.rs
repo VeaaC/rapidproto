@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::packed::rp_check::C; // This path must be where this file is included.
 }
@@ -33,6 +33,46 @@ pub mod arena {
       /// Returns the elements of `pf`, in input order.
       pub fn pf(&self) -> &'a [f32] {
         self.pf.as_slice()
+      }
+    }
+
+    /// The fields of a [`Packed`], which [`Packed::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct PackedInit<'a> {
+      /// The `pd` field.
+      pub pd: &'a [f64],
+      /// The `psf` field.
+      pub psf: &'a [i32],
+      /// The `pf` field.
+      pub pf: &'a [f32],
+    }
+
+    impl<'a> Packed<'a> {
+      /// Builds a `pk.Packed` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: PackedInit<'a>) -> Self {
+        Packed {
+          pd: ::rapidproto::PackedSlice::new_checked(init.pd),
+          psf: ::rapidproto::PackedSlice::new_checked(init.psf),
+          pf: ::rapidproto::PackedSlice::new_checked(init.pf),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Packed::new(PackedInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> PackedInit<'a> {
+        PackedInit {
+          pd: self.pd(),
+          psf: self.psf(),
+          pf: self.pf(),
+        }
       }
     }
 

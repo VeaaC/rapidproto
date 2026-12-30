@@ -9,7 +9,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::arena_modes_lean::rp_check::C; // This path must be where this file is included.
 }
@@ -153,6 +153,45 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`Blob`], which [`Blob::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct BlobInit<'a> {
+      /// The `payload` field.
+      pub payload: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
+      /// The `kind` field.
+      pub kind: ::core::option::Option<crate::arena_modes_lean::common::fm::blob::Kind>,
+    }
+
+    impl<'a> Blob<'a> {
+      /// Builds a `fm.Blob` message from its fields.
+      pub fn new(init: BlobInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.payload.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.kind.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        Blob {
+          payload: init.payload.unwrap_or_default(),
+          kind: init.kind.unwrap_or_default(),
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Blob::new(BlobInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> BlobInit<'a> {
+        BlobInit {
+          payload: self.payload(),
+          kind: self.kind(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Blob<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Blob");
@@ -253,6 +292,89 @@ pub mod arena {
       /// Returns the entries of the `by_name` map.
       pub fn by_name(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, crate::arena_modes_lean::arena::fm::Blob<'a>> {
         self.by_name
+      }
+    }
+
+    /// The fields of a [`Holder`], which [`Holder::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct HolderInit<'a> {
+      /// The `keep` field.
+      pub keep: ::core::option::Option<i32>,
+      /// The `must` field.
+      pub must: i32,
+      /// The `big_num` field.
+      pub big_num: ::core::option::Option<i32>,
+      /// The `blob` field.
+      pub blob: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
+      /// The `blobs` field.
+      pub blobs: &'a [::rapidproto::ProtoBytes<'a>],
+      /// The `samples` field.
+      pub samples: &'a [i32],
+      /// The `spread` field.
+      pub spread: &'a [i32],
+      /// The `level` field.
+      pub level: ::core::option::Option<crate::arena_modes_lean::common::fm::Level>,
+      /// The `req_blob` field.
+      pub req_blob: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
+      /// The `grp` field.
+      pub grp: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
+      /// The entries of the `by_name` map.
+      pub by_name: &'a [(::rapidproto::ProtoStr<'a>, crate::arena_modes_lean::arena::fm::Blob<'a>)],
+    }
+
+    impl<'a> Holder<'a> {
+      /// Builds a `fm.Holder` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: HolderInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.keep.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.big_num.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.level.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        Holder {
+          keep: init.keep.unwrap_or_default(),
+          must: init.must,
+          big_num: init.big_num.unwrap_or_default(),
+          blob: init.blob,
+          blobs: ::rapidproto::PackedSlice::new_checked(init.blobs),
+          samples: ::rapidproto::PackedSlice::new_checked(init.samples),
+          spread: ::rapidproto::PackedSlice::new_checked(init.spread),
+          level: init.level.unwrap_or_default(),
+          req_blob: init.req_blob,
+          grp: init.grp,
+          rp_presence,
+          by_name: ::rapidproto::MapView::new_checked(init.by_name),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Holder::new(HolderInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> HolderInit<'a> {
+        HolderInit {
+          keep: self.keep(),
+          must: self.must(),
+          big_num: self.big_num(),
+          blob: self.blob(),
+          blobs: self.blobs(),
+          samples: self.samples(),
+          spread: self.spread(),
+          level: self.level(),
+          req_blob: self.req_blob(),
+          grp: self.grp(),
+          by_name: self.by_name().entries(),
+        }
       }
     }
 
@@ -405,6 +527,39 @@ pub mod arena {
         /// Returns the `g` field, or `None` when it is absent.
         pub fn g(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.g)
+        }
+      }
+
+      /// The fields of a [`Grp`], which [`Grp::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct GrpInit {
+        /// The `g` field.
+        pub g: ::core::option::Option<i32>,
+      }
+
+      impl<'a> Grp<'a> {
+        /// Builds a `fm.Holder.Grp` message from its fields.
+        pub fn new(init: GrpInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.g.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Grp {
+            g: init.g.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Grp::new(GrpInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> GrpInit {
+          GrpInit {
+            g: self.g(),
+          }
         }
       }
 

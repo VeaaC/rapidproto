@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::example::rp_check::C; // This path must be where this file is included.
 }
@@ -84,6 +84,38 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`Location`], which [`Location::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct LocationInit {
+      /// The `latitude` field.
+      pub latitude: f64,
+      /// The `longitude` field.
+      pub longitude: f64,
+    }
+
+    impl<'a> Location<'a> {
+      /// Builds a `weather.Location` message from its fields.
+      pub fn new(init: LocationInit) -> Self {
+        Location {
+          latitude: init.latitude,
+          longitude: init.longitude,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Location::new(LocationInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> LocationInit {
+        LocationInit {
+          latitude: self.latitude(),
+          longitude: self.longitude(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Location<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Location");
@@ -150,6 +182,77 @@ pub mod arena {
       /// input set none of them.
       pub fn status(&self) -> ::core::option::Option<&crate::example::arena::weather::station::Status<'a>> {
         self.status.as_ref()
+      }
+    }
+
+    /// The fields of a [`Station`], which [`Station::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct StationInit<'a> {
+      /// The `name` field.
+      pub name: ::rapidproto::ProtoStr<'a>,
+      /// The `location` field.
+      pub location: ::core::option::Option<&'a crate::example::arena::weather::Location<'a>>,
+      /// The `unit` field.
+      pub unit: crate::example::common::weather::Unit,
+      /// The `temperatures` field.
+      pub temperatures: &'a [f32],
+      /// The `note` field.
+      pub note: ::core::option::Option<::rapidproto::ProtoStr<'a>>,
+      /// The entries of the `labels` map.
+      pub labels: &'a [(::rapidproto::ProtoStr<'a>, ::rapidproto::ProtoStr<'a>)],
+      /// The member of the `status` oneof, or `None` for none.
+      pub status: ::core::option::Option<crate::example::arena::weather::station::Status<'a>>,
+    }
+
+    impl<'a> Station<'a> {
+      /// Builds a `weather.Station` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: StationInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.location.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.note.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        Station {
+          name: init.name,
+          location: match init.location {
+            ::core::option::Option::Some(rp_v) => <crate::example::arena::weather::Location<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::example::arena::weather::Location<'a>>::rp_default(),
+          },
+          unit: init.unit,
+          temperatures: ::rapidproto::PackedSlice::new_checked(init.temperatures),
+          note: init.note.unwrap_or_default(),
+          rp_presence,
+          labels: ::rapidproto::MapView::new_checked(init.labels),
+          status: init.status,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Station::new(StationInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> StationInit<'a> {
+        StationInit {
+          name: self.name(),
+          location: self.location(),
+          unit: self.unit(),
+          temperatures: self.temperatures(),
+          note: self.note(),
+          labels: self.labels().entries(),
+          status: match self.status() {
+            ::core::option::Option::Some(crate::example::arena::weather::station::Status::Error(rp_v)) => ::core::option::Option::Some(crate::example::arena::weather::station::Status::Error(*rp_v)),
+            ::core::option::Option::Some(crate::example::arena::weather::station::Status::UptimeSeconds(rp_v)) => ::core::option::Option::Some(crate::example::arena::weather::station::Status::UptimeSeconds(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 
@@ -227,6 +330,38 @@ pub mod arena {
       /// Returns the elements of `stations`, in input order.
       pub fn stations(&self) -> &'a [crate::example::arena::weather::Station<'a>] {
         self.stations.as_slice()
+      }
+    }
+
+    /// The fields of a [`Report`], which [`Report::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ReportInit<'a> {
+      /// The `stations` field.
+      pub stations: &'a [crate::example::arena::weather::Station<'a>],
+    }
+
+    impl<'a> Report<'a> {
+      /// Builds a `weather.Report` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: ReportInit<'a>) -> Self {
+        Report {
+          stations: ::rapidproto::PackedSlice::new_checked(init.stations),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Report::new(ReportInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> ReportInit<'a> {
+        ReportInit {
+          stations: self.stations(),
+        }
       }
     }
 

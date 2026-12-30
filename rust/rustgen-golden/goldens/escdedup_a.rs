@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::escdedup_a::rp_check::C; // This path must be where this file is included.
 }
@@ -85,6 +85,34 @@ pub mod arena {
       }
     }
 
+    /// The fields of a [`decode_`], which [`decode_::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct decode_Init {
+      /// The `x` field.
+      pub x: i32,
+    }
+
+    impl<'a> decode_<'a> {
+      /// Builds a `escdedup.decode_` message from its fields.
+      pub fn new(init: decode_Init) -> Self {
+        decode_ {
+          x: init.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `decode_::new(decode_Init { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> decode_Init {
+        decode_Init {
+          x: self.x(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for decode_<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("decode_");
@@ -132,6 +160,45 @@ pub mod arena {
       /// Returns the `kind` field, which is 0 when it is absent.
       pub fn kind(&self) -> crate::escdedup_a::common::escdedup::decode {
         self.kind
+      }
+    }
+
+    /// The fields of a [`Holder`], which [`Holder::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct HolderInit<'a> {
+      /// The `ref` field.
+      pub r#ref: ::core::option::Option<&'a crate::escdedup_a::arena::escdedup::decode_<'a>>,
+      /// The `kind` field.
+      pub kind: crate::escdedup_a::common::escdedup::decode,
+    }
+
+    impl<'a> Holder<'a> {
+      /// Builds a `escdedup.Holder` message from its fields.
+      pub fn new(init: HolderInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.r#ref.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Holder {
+          r#ref: match init.r#ref {
+            ::core::option::Option::Some(rp_v) => <crate::escdedup_a::arena::escdedup::decode_<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::escdedup_a::arena::escdedup::decode_<'a>>::rp_default(),
+          },
+          kind: init.kind,
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Holder::new(HolderInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> HolderInit<'a> {
+        HolderInit {
+          r#ref: self.r#ref(),
+          kind: self.kind(),
+        }
       }
     }
 

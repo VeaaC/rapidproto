@@ -264,7 +264,7 @@ pub mod rp_rt {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! rp_abi {
-    (2) => {};
+    (3) => {};
     ($($other:tt)*) => {
         ::core::compile_error!("use the same version of rapidproto and rapidproto-build");
     };

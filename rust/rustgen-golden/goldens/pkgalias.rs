@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::pkgalias::rp_check::C; // This path must be where this file is included.
 }
@@ -142,6 +142,49 @@ pub mod arena {
       /// Returns the `f` field, which is 0 when it is absent.
       pub fn f(&self) -> crate::pkgalias::common::pa::linux::E {
         self.f
+      }
+    }
+
+    /// The fields of a [`linux__`], which [`linux__::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct linux__Init<'a> {
+      /// The `e` field.
+      pub e: crate::pkgalias::common::pa::linux_::E,
+      /// The `sub` field.
+      pub sub: ::core::option::Option<&'a crate::pkgalias::arena::pa::linux::Sub<'a>>,
+      /// The `f` field.
+      pub f: crate::pkgalias::common::pa::linux::E,
+    }
+
+    impl<'a> linux__<'a> {
+      /// Builds a `pa.linux_` message from its fields.
+      pub fn new(init: linux__Init<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.sub.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        linux__ {
+          e: init.e,
+          sub: match init.sub {
+            ::core::option::Option::Some(rp_v) => <crate::pkgalias::arena::pa::linux::Sub<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::pkgalias::arena::pa::linux::Sub<'a>>::rp_default(),
+          },
+          f: init.f,
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `linux__::new(linux__Init { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> linux__Init<'a> {
+        linux__Init {
+          e: self.e(),
+          sub: self.sub(),
+          f: self.f(),
+        }
       }
     }
 
@@ -328,6 +371,34 @@ pub mod arena {
         /// Returns the `f` field, which is 0 when it is absent.
         pub fn f(&self) -> crate::pkgalias::common::pa::linux::E {
           self.f
+        }
+      }
+
+      /// The fields of a [`Sub`], which [`Sub::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct SubInit {
+        /// The `f` field.
+        pub f: crate::pkgalias::common::pa::linux::E,
+      }
+
+      impl<'a> Sub<'a> {
+        /// Builds a `pa.linux.Sub` message from its fields.
+        pub fn new(init: SubInit) -> Self {
+          Sub {
+            f: init.f,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Sub::new(SubInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> SubInit {
+          SubInit {
+            f: self.f(),
+          }
         }
       }
 

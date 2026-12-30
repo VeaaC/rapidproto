@@ -43,6 +43,22 @@ impl<'a, K, V> MapView<'a, K, V> {
         }
     }
 
+    /// Wraps entries that a generated `new` got from its caller, so the count is checked.
+    ///
+    /// # Panics
+    ///
+    /// If there are more than `u32::MAX` entries.
+    #[doc(hidden)]
+    #[inline]
+    #[track_caller]
+    pub fn new_checked(entries: &'a [(K, V)]) -> Self {
+        assert!(
+            u32::try_from(entries.len()).is_ok(),
+            "a map field holds at most u32::MAX entries"
+        );
+        Self::new(entries)
+    }
+
     /// Returns the number of entries, counting a repeated key each time.
     #[inline]
     pub fn len(&self) -> usize {

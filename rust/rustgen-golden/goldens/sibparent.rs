@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::sibparent::rp_check::C; // This path must be where this file is included.
 }
@@ -24,6 +24,34 @@ pub mod arena {
       /// Returns the `x` field, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
+      }
+    }
+
+    /// The fields of a [`logging`], which [`logging::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct loggingInit {
+      /// The `x` field.
+      pub x: i32,
+    }
+
+    impl<'a> logging<'a> {
+      /// Builds a `sib.logging` message from its fields.
+      pub fn new(init: loggingInit) -> Self {
+        logging {
+          x: init.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `logging::new(loggingInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> loggingInit {
+        loggingInit {
+          x: self.x(),
+        }
       }
     }
 

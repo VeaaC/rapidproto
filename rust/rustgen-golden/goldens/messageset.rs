@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::messageset::rp_check::C; // This path must be where this file is included.
 }
@@ -29,6 +29,48 @@ pub mod arena {
       /// Returns the `container` message, or `None` when it is absent.
       pub fn container(&self) -> ::core::option::Option<&crate::messageset::arena::ms::outer::Container<'a>> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(&self.container)
+      }
+    }
+
+    /// The fields of a [`Outer`], which [`Outer::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct OuterInit<'a> {
+      /// The `ordinary` field.
+      pub ordinary: ::core::option::Option<i32>,
+      /// The `container` field.
+      pub container: ::core::option::Option<&'a crate::messageset::arena::ms::outer::Container<'a>>,
+    }
+
+    impl<'a> Outer<'a> {
+      /// Builds a `ms.Outer` message from its fields.
+      pub fn new(init: OuterInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.ordinary.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.container.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        Outer {
+          ordinary: init.ordinary.unwrap_or_default(),
+          container: match init.container {
+            ::core::option::Option::Some(rp_v) => <crate::messageset::arena::ms::outer::Container<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::messageset::arena::ms::outer::Container<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Outer::new(OuterInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> OuterInit<'a> {
+        OuterInit {
+          ordinary: self.ordinary(),
+          container: self.container(),
+        }
       }
     }
 
@@ -77,6 +119,30 @@ pub mod arena {
       /// A `ms.Outer.Container` message, decoded into an arena by [`decode`](Self::decode).
       pub struct Container<'a> {
         _marker: ::core::marker::PhantomData<&'a ()>,
+      }
+
+      /// The fields of a [`Container`], which [`Container::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct ContainerInit {
+      }
+
+      impl<'a> Container<'a> {
+        /// Builds a `ms.Outer.Container` message from its fields.
+        pub fn new(init: ContainerInit) -> Self {
+          Container {
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Container::new(ContainerInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> ContainerInit {
+          ContainerInit {
+          }
+        }
       }
 
       impl<'a> ::core::fmt::Debug for Container<'a> {
@@ -172,6 +238,38 @@ pub mod arena {
           rp_v = ::core::option::Option::None;
         }
         rp_v
+      }
+    }
+
+    /// The fields of a [`Ext`], which [`Ext::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ExtInit<'a> {
+      /// The `s` field.
+      pub s: ::core::option::Option<::rapidproto::ProtoStr<'a>>,
+    }
+
+    impl<'a> Ext<'a> {
+      /// Builds a `ms.Ext` message from its fields.
+      pub fn new(init: ExtInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.s.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Ext {
+          s: init.s.unwrap_or_default(),
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `Ext::new(ExtInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> ExtInit<'a> {
+        ExtInit {
+          s: self.s(),
+        }
       }
     }
 

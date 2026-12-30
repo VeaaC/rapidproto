@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::wire_all::rp_check::C; // This path must be where this file is included.
 }
@@ -73,6 +73,97 @@ pub mod arena {
       /// input set none of them.
       pub fn pick(&self) -> ::core::option::Option<&crate::wire_all::arena::wire::all_wire::Pick<'a>> {
         self.pick.as_ref()
+      }
+    }
+
+    /// The fields of a [`AllWire`], which [`AllWire::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct AllWireInit<'a> {
+      /// The `zz` field.
+      pub zz: ::core::option::Option<i64>,
+      /// The `db` field.
+      pub db: ::core::option::Option<f64>,
+      /// The `fx` field.
+      pub fx: ::core::option::Option<u32>,
+      /// The `s` field.
+      pub s: ::core::option::Option<::rapidproto::ProtoStr<'a>>,
+      /// The `by` field.
+      pub by: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
+      /// The `nested` field.
+      pub nested: ::core::option::Option<&'a crate::wire_all::arena::wire::AllWire<'a>>,
+      /// The `packed` field.
+      pub packed: &'a [i32],
+      /// The `g` field.
+      pub g: ::core::option::Option<&'a crate::wire_all::arena::wire::all_wire::G<'a>>,
+      /// The member of the `pick` oneof, or `None` for none.
+      pub pick: ::core::option::Option<crate::wire_all::arena::wire::all_wire::Pick<'a>>,
+    }
+
+    impl<'a> AllWire<'a> {
+      /// Builds a `wire.AllWire` message from its fields.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: AllWireInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.zz.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.db.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.fx.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        if init.s.is_some() {
+          rp_presence |= 1 << 3;
+        }
+        if init.by.is_some() {
+          rp_presence |= 1 << 4;
+        }
+        if init.g.is_some() {
+          rp_presence |= 1 << 5;
+        }
+        AllWire {
+          zz: init.zz.unwrap_or_default(),
+          db: init.db.unwrap_or_default(),
+          fx: init.fx.unwrap_or_default(),
+          s: init.s.unwrap_or_default(),
+          by: init.by.unwrap_or_default(),
+          nested: init.nested,
+          packed: ::rapidproto::PackedSlice::new_checked(init.packed),
+          g: match init.g {
+            ::core::option::Option::Some(rp_v) => <crate::wire_all::arena::wire::all_wire::G<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::wire_all::arena::wire::all_wire::G<'a>>::rp_default(),
+          },
+          rp_presence,
+          pick: init.pick,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `AllWire::new(AllWireInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> AllWireInit<'a> {
+        AllWireInit {
+          zz: self.zz(),
+          db: self.db(),
+          fx: self.fx(),
+          s: self.s(),
+          by: self.by(),
+          nested: self.nested(),
+          packed: self.packed(),
+          g: self.g(),
+          pick: match self.pick() {
+            ::core::option::Option::Some(crate::wire_all::arena::wire::all_wire::Pick::Oi(rp_v)) => ::core::option::Option::Some(crate::wire_all::arena::wire::all_wire::Pick::Oi(*rp_v)),
+            ::core::option::Option::Some(crate::wire_all::arena::wire::all_wire::Pick::Os(rp_v)) => ::core::option::Option::Some(crate::wire_all::arena::wire::all_wire::Pick::Os(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 
@@ -216,6 +307,39 @@ pub mod arena {
         /// Returns the `a` field, or `None` when it is absent.
         pub fn a(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.a)
+        }
+      }
+
+      /// The fields of a [`G`], which [`G::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct GInit {
+        /// The `a` field.
+        pub a: ::core::option::Option<i32>,
+      }
+
+      impl<'a> G<'a> {
+        /// Builds a `wire.AllWire.G` message from its fields.
+        pub fn new(init: GInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.a.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          G {
+            a: init.a.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `G::new(GInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> GInit {
+          GInit {
+            a: self.a(),
+          }
         }
       }
 

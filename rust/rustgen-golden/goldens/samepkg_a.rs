@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::samepkg_a::rp_check::C; // This path must be where this file is included.
 }
@@ -25,6 +25,39 @@ pub mod arena {
       /// Returns the `v` field, or `None` when it is absent.
       pub fn v(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
+      }
+    }
+
+    /// The fields of a [`SecondB`], which [`SecondB::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct SecondBInit {
+      /// The `v` field.
+      pub v: ::core::option::Option<i32>,
+    }
+
+    impl<'a> SecondB<'a> {
+      /// Builds a `samepkg.SecondB` message from its fields.
+      pub fn new(init: SecondBInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.v.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        SecondB {
+          v: init.v.unwrap_or_default(),
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `SecondB::new(SecondBInit { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> SecondBInit {
+        SecondBInit {
+          v: self.v(),
+        }
       }
     }
 
@@ -68,6 +101,41 @@ pub mod arena {
       /// Returns the `b` message, or `None` when it is absent.
       pub fn b(&self) -> ::core::option::Option<&crate::samepkg_a::arena::samepkg::SecondB<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.b)
+      }
+    }
+
+    /// The fields of a [`FirstA`], which [`FirstA::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct FirstAInit<'a> {
+      /// The `b` field.
+      pub b: ::core::option::Option<&'a crate::samepkg_a::arena::samepkg::SecondB<'a>>,
+    }
+
+    impl<'a> FirstA<'a> {
+      /// Builds a `samepkg.FirstA` message from its fields.
+      pub fn new(init: FirstAInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.b.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        FirstA {
+          b: match init.b {
+            ::core::option::Option::Some(rp_v) => <crate::samepkg_a::arena::samepkg::SecondB<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::None => <crate::samepkg_a::arena::samepkg::SecondB<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `FirstA::new(FirstAInit { .., ..message.to_init() })`.
+      pub fn to_init(&'a self) -> FirstAInit<'a> {
+        FirstAInit {
+          b: self.b(),
+        }
       }
     }
 

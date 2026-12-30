@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::collide_option::rp_check::C; // This path must be where this file is included.
 }
@@ -28,6 +28,39 @@ pub mod arena {
         /// Returns the `v` field, or `None` when it is absent.
         pub fn v(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
+        }
+      }
+
+      /// The fields of a [`Opt`], which [`Opt::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct OptInit {
+        /// The `v` field.
+        pub v: ::core::option::Option<i32>,
+      }
+
+      impl<'a> Opt<'a> {
+        /// Builds a `collide.Option.Opt` message from its fields.
+        pub fn new(init: OptInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.v.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Opt {
+            v: init.v.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Opt::new(OptInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> OptInit {
+          OptInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -74,6 +107,41 @@ pub mod arena {
         }
       }
 
+      /// The fields of a [`U8`], which [`U8::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct U8Init<'a> {
+        /// The `nested` field.
+        pub nested: ::core::option::Option<&'a crate::collide_option::arena::collide::Option::u8::In<'a>>,
+      }
+
+      impl<'a> U8<'a> {
+        /// Builds a `collide.Option.U8` message from its fields.
+        pub fn new(init: U8Init<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.nested.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          U8 {
+            nested: match init.nested {
+              ::core::option::Option::Some(rp_v) => <crate::collide_option::arena::collide::Option::u8::In<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::None => <crate::collide_option::arena::collide::Option::u8::In<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `U8::new(U8Init { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> U8Init<'a> {
+          U8Init {
+            nested: self.nested(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for U8<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("U8");
@@ -116,6 +184,34 @@ pub mod arena {
           /// Returns the `v` field, which is 0 when it is absent.
           pub fn v(&self) -> i32 {
             self.v
+          }
+        }
+
+        /// The fields of a [`In`], which [`In::new`] builds it from.
+        ///
+        /// Each field takes the value of the accessor it is named after. `Default` leaves every
+        /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+        /// field left out holds its zero value.
+        #[derive(Default)]
+        pub struct InInit {
+          /// The `v` field.
+          pub v: i32,
+        }
+
+        impl<'a> In<'a> {
+          /// Builds a `collide.Option.U8.In` message from its fields.
+          pub fn new(init: InInit) -> Self {
+            In {
+              v: init.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+          /// changed copy: `In::new(InInit { .., ..message.to_init() })`.
+          pub fn to_init(&self) -> InInit {
+            InInit {
+              v: self.v(),
+            }
           }
         }
 
@@ -243,6 +339,41 @@ pub mod arena {
         }
       }
 
+      /// The fields of a [`U32`], which [`U32::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct U32Init<'a> {
+        /// The `nested` field.
+        pub nested: ::core::option::Option<&'a crate::collide_option::arena::collide::Option::u32::In<'a>>,
+      }
+
+      impl<'a> U32<'a> {
+        /// Builds a `collide.Option.U32` message from its fields.
+        pub fn new(init: U32Init<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.nested.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          U32 {
+            nested: match init.nested {
+              ::core::option::Option::Some(rp_v) => <crate::collide_option::arena::collide::Option::u32::In<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::None => <crate::collide_option::arena::collide::Option::u32::In<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `U32::new(U32Init { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> U32Init<'a> {
+          U32Init {
+            nested: self.nested(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for U32<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("U32");
@@ -285,6 +416,34 @@ pub mod arena {
           /// Returns the `v` field, which is 0 when it is absent.
           pub fn v(&self) -> i32 {
             self.v
+          }
+        }
+
+        /// The fields of a [`In`], which [`In::new`] builds it from.
+        ///
+        /// Each field takes the value of the accessor it is named after. `Default` leaves every
+        /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+        /// field left out holds its zero value.
+        #[derive(Default)]
+        pub struct InInit {
+          /// The `v` field.
+          pub v: i32,
+        }
+
+        impl<'a> In<'a> {
+          /// Builds a `collide.Option.U32.In` message from its fields.
+          pub fn new(init: InInit) -> Self {
+            In {
+              v: init.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+          /// changed copy: `In::new(InInit { .., ..message.to_init() })`.
+          pub fn to_init(&self) -> InInit {
+            InInit {
+              v: self.v(),
+            }
           }
         }
 
@@ -412,6 +571,41 @@ pub mod arena {
         }
       }
 
+      /// The fields of a [`Bool`], which [`Bool::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct BoolInit<'a> {
+        /// The `nested` field.
+        pub nested: ::core::option::Option<&'a crate::collide_option::arena::collide::Option::bool::In<'a>>,
+      }
+
+      impl<'a> Bool<'a> {
+        /// Builds a `collide.Option.Bool` message from its fields.
+        pub fn new(init: BoolInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.nested.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Bool {
+            nested: match init.nested {
+              ::core::option::Option::Some(rp_v) => <crate::collide_option::arena::collide::Option::bool::In<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::None => <crate::collide_option::arena::collide::Option::bool::In<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Bool::new(BoolInit { .., ..message.to_init() })`.
+        pub fn to_init(&'a self) -> BoolInit<'a> {
+          BoolInit {
+            nested: self.nested(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Bool<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Bool");
@@ -454,6 +648,34 @@ pub mod arena {
           /// Returns the `v` field, which is 0 when it is absent.
           pub fn v(&self) -> i32 {
             self.v
+          }
+        }
+
+        /// The fields of a [`In`], which [`In::new`] builds it from.
+        ///
+        /// Each field takes the value of the accessor it is named after. `Default` leaves every
+        /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+        /// field left out holds its zero value.
+        #[derive(Default)]
+        pub struct InInit {
+          /// The `v` field.
+          pub v: i32,
+        }
+
+        impl<'a> In<'a> {
+          /// Builds a `collide.Option.Bool.In` message from its fields.
+          pub fn new(init: InInit) -> Self {
+            In {
+              v: init.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+          /// changed copy: `In::new(InInit { .., ..message.to_init() })`.
+          pub fn to_init(&self) -> InInit {
+            InInit {
+              v: self.v(),
+            }
           }
         }
 

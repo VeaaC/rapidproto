@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::pkgorder_b::rp_check::C; // This path must be where this file is included.
 }
@@ -24,6 +24,34 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
+      }
+    }
+
+    /// The fields of a [`linux_`], which [`linux_::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct linux_Init {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> linux_<'a> {
+      /// Builds a `po.linux` message from its fields.
+      pub fn new(init: linux_Init) -> Self {
+        linux_ {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `linux_::new(linux_Init { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> linux_Init {
+        linux_Init {
+          v: self.v(),
+        }
       }
     }
 
@@ -69,6 +97,34 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
+      }
+    }
+
+    /// The fields of a [`linux__`], which [`linux__::new`] builds it from.
+    ///
+    /// Each field takes the value of the accessor it is named after. `Default` leaves every
+    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+    /// field left out holds its zero value.
+    #[derive(Default)]
+    pub struct linux__Init {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> linux__<'a> {
+      /// Builds a `po.linux_` message from its fields.
+      pub fn new(init: linux__Init) -> Self {
+        linux__ {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+      /// changed copy: `linux__::new(linux__Init { .., ..message.to_init() })`.
+      pub fn to_init(&self) -> linux__Init {
+        linux__Init {
+          v: self.v(),
+        }
       }
     }
 
@@ -256,6 +312,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// The fields of a [`Sub`], which [`Sub::new`] builds it from.
+      ///
+      /// Each field takes the value of the accessor it is named after. `Default` leaves every
+      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
+      /// field left out holds its zero value.
+      #[derive(Default)]
+      pub struct SubInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> Sub<'a> {
+        /// Builds a `po.linux.Sub` message from its fields.
+        pub fn new(init: SubInit) -> Self {
+          Sub {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
+        /// changed copy: `Sub::new(SubInit { .., ..message.to_init() })`.
+        pub fn to_init(&self) -> SubInit {
+          SubInit {
+            v: self.v(),
+          }
         }
       }
 
