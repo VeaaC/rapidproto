@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::options::rp_check::C; // This path must be where this file is included.
 }
@@ -40,6 +40,60 @@ pub mod arena {
       /// Returns the `special3` field, or `None` when it is absent.
       pub fn special3(&self) -> ::core::option::Option<f64> {
         ((self.rp_presence & (1 << 3)) != 0).then_some(self.special3)
+      }
+    }
+
+    /// A `opt.M` message's fields, as `M::new` takes them and `M::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct MInit {
+      /// The `f` field.
+      pub f: ::core::option::Option<i32>,
+      /// The `special` field.
+      pub special: ::core::option::Option<f64>,
+      /// The `special2` field.
+      pub special2: ::core::option::Option<f64>,
+      /// The `special3` field.
+      pub special3: ::core::option::Option<f64>,
+    }
+
+    impl<'a> M<'a> {
+      /// Builds a `opt.M` message from its fields, a [`MInit`].
+      pub fn new(init: MInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.f.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.special.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.special2.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        if init.special3.is_some() {
+          rp_presence |= 1 << 3;
+        }
+        M {
+          f: init.f.unwrap_or_default(),
+          special: init.special.unwrap_or_default(),
+          special2: init.special2.unwrap_or_default(),
+          special3: init.special3.unwrap_or_default(),
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> MInit {
+        MInit {
+          f: self.f(),
+          special: self.special(),
+          special2: self.special2(),
+          special3: self.special3(),
+        }
       }
     }
 

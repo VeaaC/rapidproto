@@ -37,6 +37,9 @@
 //! outlive them, `Report::decode_owned(input)` returns an [`Owned`], which owns the input and the
 //! arena and has no lifetime parameter.
 //!
+//! For tests, a message can come from its [init struct](example#building-messages) instead of an
+//! encoded input.
+//!
 //! The [streaming decoder](stream) hands each selected field to its handler as it reads the input,
 //! in wire order, and skips the rest without building a message. Use it when you need a few fields
 //! of a large message. The arena decoder would decode all of it. `rapidproto-build` generates arena
@@ -264,7 +267,7 @@ pub mod rp_rt {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! rp_abi {
-    (2) => {};
+    (3) => {};
     ($($other:tt)*) => {
         ::core::compile_error!("use the same version of rapidproto and rapidproto-build");
     };

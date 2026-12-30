@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::bench::rp_check::C; // This path must be where this file is included.
 }
@@ -94,6 +94,41 @@ pub mod arena {
       }
     }
 
+    /// A `bench.Address` message's fields, as `Address::new` takes them and `Address::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct AddressInit<'a> {
+      /// The `street` field.
+      pub street: ::rapidproto::ProtoStr<'a>,
+      /// The `city` field.
+      pub city: ::rapidproto::ProtoStr<'a>,
+      /// The `zip` field.
+      pub zip: u32,
+    }
+
+    impl<'a> Address<'a> {
+      /// Builds a `bench.Address` message from its fields, a [`AddressInit`].
+      pub fn new(init: AddressInit<'a>) -> Self {
+        Address {
+          street: init.street,
+          city: init.city,
+          zip: init.zip,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> AddressInit<'a> {
+        AddressInit {
+          street: self.street(),
+          city: self.city(),
+          zip: self.zip(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Address<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Address");
@@ -164,6 +199,37 @@ pub mod arena {
       /// Returns the `value` field, which is empty when it is absent.
       pub fn value(&self) -> ::rapidproto::ProtoStr<'a> {
         self.value
+      }
+    }
+
+    /// A `bench.Attribute` message's fields, as `Attribute::new` takes them and `Attribute::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct AttributeInit<'a> {
+      /// The `key` field.
+      pub key: ::rapidproto::ProtoStr<'a>,
+      /// The `value` field.
+      pub value: ::rapidproto::ProtoStr<'a>,
+    }
+
+    impl<'a> Attribute<'a> {
+      /// Builds a `bench.Attribute` message from its fields, a [`AttributeInit`].
+      pub fn new(init: AttributeInit<'a>) -> Self {
+        Attribute {
+          key: init.key,
+          value: init.value,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> AttributeInit<'a> {
+        AttributeInit {
+          key: self.key(),
+          value: self.value(),
+        }
       }
     }
 
@@ -270,6 +336,83 @@ pub mod arena {
       /// Returns the entries of the `counters` map.
       pub fn counters(&self) -> ::rapidproto::MapView<'a, ::rapidproto::ProtoStr<'a>, i32> {
         self.counters
+      }
+    }
+
+    /// A `bench.Person` message's fields, as `Person::new` takes them and `Person::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct PersonInit<'a> {
+      /// The `id` field.
+      pub id: i64,
+      /// The `name` field.
+      pub name: ::rapidproto::ProtoStr<'a>,
+      /// The `email` field.
+      pub email: ::rapidproto::ProtoStr<'a>,
+      /// The `active` field.
+      pub active: bool,
+      /// The `score` field.
+      pub score: f64,
+      /// The `created` field.
+      pub created: u64,
+      /// The `address` field.
+      pub address: ::core::option::Option<&'a crate::bench::arena::bench::Address<'a>>,
+      /// The `tags` field.
+      pub tags: &'a [::rapidproto::ProtoStr<'a>],
+      /// The `history` field.
+      pub history: &'a [i32],
+      /// The `attributes` field.
+      pub attributes: &'a [crate::bench::arena::bench::Attribute<'a>],
+      /// The entries of the `counters` map.
+      pub counters: &'a [(::rapidproto::ProtoStr<'a>, i32)],
+    }
+
+    impl<'a> Person<'a> {
+      /// Builds a `bench.Person` message from its fields, a [`PersonInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: PersonInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.active {
+          rp_presence |= 1 << 0;
+        }
+        Person {
+          id: init.id,
+          name: init.name,
+          email: init.email,
+          score: init.score,
+          created: init.created,
+          address: init.address,
+          tags: ::rapidproto::PackedSlice::new_checked(init.tags),
+          history: ::rapidproto::PackedSlice::new_checked(init.history),
+          attributes: ::rapidproto::PackedSlice::new_checked(init.attributes),
+          rp_presence,
+          counters: ::rapidproto::MapView::new_checked(init.counters),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> PersonInit<'a> {
+        PersonInit {
+          id: self.id(),
+          name: self.name(),
+          email: self.email(),
+          active: self.active(),
+          score: self.score(),
+          created: self.created(),
+          address: self.address(),
+          tags: self.tags(),
+          history: self.history(),
+          attributes: self.attributes(),
+          counters: self.counters().entries(),
+        }
       }
     }
 
@@ -445,6 +588,46 @@ pub mod arena {
       }
     }
 
+    /// A `bench.Dataset` message's fields, as `Dataset::new` takes them and `Dataset::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct DatasetInit<'a> {
+      /// The `name` field.
+      pub name: ::rapidproto::ProtoStr<'a>,
+      /// The `version` field.
+      pub version: i64,
+      /// The `people` field.
+      pub people: &'a [crate::bench::arena::bench::Person<'a>],
+    }
+
+    impl<'a> Dataset<'a> {
+      /// Builds a `bench.Dataset` message from its fields, a [`DatasetInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: DatasetInit<'a>) -> Self {
+        Dataset {
+          name: init.name,
+          version: init.version,
+          people: ::rapidproto::PackedSlice::new_checked(init.people),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> DatasetInit<'a> {
+        DatasetInit {
+          name: self.name(),
+          version: self.version(),
+          people: self.people(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Dataset<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Dataset");
@@ -535,6 +718,58 @@ pub mod arena {
       /// Returns the elements of `t`, in input order.
       pub fn t(&self) -> &'a [::rapidproto::ProtoStr<'a>] {
         self.t.as_slice()
+      }
+    }
+
+    /// A `bench.Wide` message's fields, as `Wide::new` takes them and `Wide::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct WideInit<'a> {
+      /// The `a` field.
+      pub a: &'a [i32],
+      /// The `b` field.
+      pub b: &'a [i32],
+      /// The `c` field.
+      pub c: &'a [i32],
+      /// The `d` field.
+      pub d: &'a [i32],
+      /// The `s` field.
+      pub s: &'a [::rapidproto::ProtoStr<'a>],
+      /// The `t` field.
+      pub t: &'a [::rapidproto::ProtoStr<'a>],
+    }
+
+    impl<'a> Wide<'a> {
+      /// Builds a `bench.Wide` message from its fields, a [`WideInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: WideInit<'a>) -> Self {
+        Wide {
+          a: ::rapidproto::PackedSlice::new_checked(init.a),
+          b: ::rapidproto::PackedSlice::new_checked(init.b),
+          c: ::rapidproto::PackedSlice::new_checked(init.c),
+          d: ::rapidproto::PackedSlice::new_checked(init.d),
+          s: ::rapidproto::PackedSlice::new_checked(init.s),
+          t: ::rapidproto::PackedSlice::new_checked(init.t),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> WideInit<'a> {
+        WideInit {
+          a: self.a(),
+          b: self.b(),
+          c: self.c(),
+          d: self.d(),
+          s: self.s(),
+          t: self.t(),
+        }
       }
     }
 
@@ -642,6 +877,38 @@ pub mod arena {
       }
     }
 
+    /// A `bench.WideSet` message's fields, as `WideSet::new` takes them and `WideSet::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct WideSetInit<'a> {
+      /// The `items` field.
+      pub items: &'a [crate::bench::arena::bench::Wide<'a>],
+    }
+
+    impl<'a> WideSet<'a> {
+      /// Builds a `bench.WideSet` message from its fields, a [`WideSetInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: WideSetInit<'a>) -> Self {
+        WideSet {
+          items: ::rapidproto::PackedSlice::new_checked(init.items),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> WideSetInit<'a> {
+        WideSetInit {
+          items: self.items(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for WideSet<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("WideSet");
@@ -698,6 +965,50 @@ pub mod arena {
       /// Returns the elements of `kinds`, in input order.
       pub fn kinds(&self) -> &'a [crate::bench::common::bench::Kind] {
         self.kinds.as_slice()
+      }
+    }
+
+    /// A `bench.Big` message's fields, as `Big::new` takes them and `Big::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct BigInit<'a> {
+      /// The `numbers` field.
+      pub numbers: &'a [i64],
+      /// The `reals` field.
+      pub reals: &'a [f64],
+      /// The `zz` field.
+      pub zz: &'a [i64],
+      /// The `kinds` field.
+      pub kinds: &'a [crate::bench::common::bench::Kind],
+    }
+
+    impl<'a> Big<'a> {
+      /// Builds a `bench.Big` message from its fields, a [`BigInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: BigInit<'a>) -> Self {
+        Big {
+          numbers: ::rapidproto::PackedSlice::new_checked(init.numbers),
+          reals: ::rapidproto::PackedSlice::new_checked(init.reals),
+          zz: ::rapidproto::PackedSlice::new_checked(init.zz),
+          kinds: ::rapidproto::PackedSlice::new_checked(init.kinds),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> BigInit<'a> {
+        BigInit {
+          numbers: self.numbers(),
+          reals: self.reals(),
+          zz: self.zz(),
+          kinds: self.kinds(),
+        }
       }
     }
 
@@ -781,6 +1092,38 @@ pub mod arena {
       }
     }
 
+    /// A `bench.BigSet` message's fields, as `BigSet::new` takes them and `BigSet::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct BigSetInit<'a> {
+      /// The `items` field.
+      pub items: &'a [crate::bench::arena::bench::Big<'a>],
+    }
+
+    impl<'a> BigSet<'a> {
+      /// Builds a `bench.BigSet` message from its fields, a [`BigSetInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: BigSetInit<'a>) -> Self {
+        BigSet {
+          items: ::rapidproto::PackedSlice::new_checked(init.items),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> BigSetInit<'a> {
+        BigSetInit {
+          items: self.items(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for BigSet<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("BigSet");
@@ -833,6 +1176,42 @@ pub mod arena {
       /// Returns the `z` field, which is 0 when it is absent.
       pub fn z(&self) -> f64 {
         self.z
+      }
+    }
+
+    /// A `bench.Vec3` message's fields, as `Vec3::new` takes them and `Vec3::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct Vec3Init {
+      /// The `x` field.
+      pub x: f64,
+      /// The `y` field.
+      pub y: f64,
+      /// The `z` field.
+      pub z: f64,
+    }
+
+    impl<'a> Vec3<'a> {
+      /// Builds a `bench.Vec3` message from its fields, a [`Vec3Init`].
+      pub fn new(init: Vec3Init) -> Self {
+        Vec3 {
+          x: init.x,
+          y: init.y,
+          z: init.z,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> Vec3Init {
+        Vec3Init {
+          x: self.x(),
+          y: self.y(),
+          z: self.z(),
+        }
       }
     }
 
@@ -919,6 +1298,45 @@ pub mod arena {
       }
     }
 
+    /// A `bench.Particle` message's fields, as `Particle::new` takes them and `Particle::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct ParticleInit<'a> {
+      /// The `id` field.
+      pub id: i64,
+      /// The `position` field.
+      pub position: ::core::option::Option<&'a crate::bench::arena::bench::Vec3<'a>>,
+      /// The `velocity` field.
+      pub velocity: ::core::option::Option<&'a crate::bench::arena::bench::Vec3<'a>>,
+      /// The `color` field.
+      pub color: u32,
+    }
+
+    impl<'a> Particle<'a> {
+      /// Builds a `bench.Particle` message from its fields, a [`ParticleInit`].
+      pub fn new(init: ParticleInit<'a>) -> Self {
+        Particle {
+          id: init.id,
+          position: init.position,
+          velocity: init.velocity,
+          color: init.color,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> ParticleInit<'a> {
+        ParticleInit {
+          id: self.id(),
+          position: self.position(),
+          velocity: self.velocity(),
+          color: self.color(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Particle<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Particle");
@@ -995,6 +1413,38 @@ pub mod arena {
       }
     }
 
+    /// A `bench.ParticleSet` message's fields, as `ParticleSet::new` takes them and `ParticleSet::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct ParticleSetInit<'a> {
+      /// The `items` field.
+      pub items: &'a [crate::bench::arena::bench::Particle<'a>],
+    }
+
+    impl<'a> ParticleSet<'a> {
+      /// Builds a `bench.ParticleSet` message from its fields, a [`ParticleSetInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: ParticleSetInit<'a>) -> Self {
+        ParticleSet {
+          items: ::rapidproto::PackedSlice::new_checked(init.items),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> ParticleSetInit<'a> {
+        ParticleSetInit {
+          items: self.items(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for ParticleSet<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("ParticleSet");
@@ -1062,6 +1512,58 @@ pub mod arena {
       /// Returns the `f` field, which is 0 when it is absent.
       pub fn f(&self) -> u32 {
         self.f
+      }
+    }
+
+    /// A `bench.Sample` message's fields, as `Sample::new` takes them and `Sample::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct SampleInit {
+      /// The `a` field.
+      pub a: i32,
+      /// The `b` field.
+      pub b: i32,
+      /// The `c` field.
+      pub c: i64,
+      /// The `d` field.
+      pub d: i32,
+      /// The `e` field.
+      pub e: bool,
+      /// The `f` field.
+      pub f: u32,
+    }
+
+    impl<'a> Sample<'a> {
+      /// Builds a `bench.Sample` message from its fields, a [`SampleInit`].
+      pub fn new(init: SampleInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.e {
+          rp_presence |= 1 << 0;
+        }
+        Sample {
+          a: init.a,
+          b: init.b,
+          c: init.c,
+          d: init.d,
+          f: init.f,
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> SampleInit {
+        SampleInit {
+          a: self.a(),
+          b: self.b(),
+          c: self.c(),
+          d: self.d(),
+          e: self.e(),
+          f: self.f(),
+        }
       }
     }
 
@@ -1261,6 +1763,113 @@ pub mod arena {
       /// Returns the `f20` field, which is 0 when it is absent.
       pub fn f20(&self) -> i32 {
         self.f20
+      }
+    }
+
+    /// A `bench.Record` message's fields, as `Record::new` takes them and `Record::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct RecordInit<'a> {
+      /// The `f1` field.
+      pub f1: i32,
+      /// The `f2` field.
+      pub f2: i32,
+      /// The `f3` field.
+      pub f3: i32,
+      /// The `f4` field.
+      pub f4: i64,
+      /// The `f5` field.
+      pub f5: u32,
+      /// The `f6` field.
+      pub f6: i32,
+      /// The `f7` field.
+      pub f7: bool,
+      /// The `f8` field.
+      pub f8: u64,
+      /// The `f9` field.
+      pub f9: i32,
+      /// The `f10` field.
+      pub f10: i32,
+      /// The `f11` field.
+      pub f11: i32,
+      /// The `f12` field.
+      pub f12: i32,
+      /// The `f13` field.
+      pub f13: i32,
+      /// The `f14` field.
+      pub f14: i32,
+      /// The `f15` field.
+      pub f15: i32,
+      /// The `s1` field.
+      pub s1: ::core::option::Option<&'a crate::bench::arena::bench::Sample<'a>>,
+      /// The `s2` field.
+      pub s2: ::core::option::Option<&'a crate::bench::arena::bench::Sample<'a>>,
+      /// The `f18` field.
+      pub f18: i32,
+      /// The `f19` field.
+      pub f19: i32,
+      /// The `f20` field.
+      pub f20: i32,
+    }
+
+    impl<'a> Record<'a> {
+      /// Builds a `bench.Record` message from its fields, a [`RecordInit`].
+      pub fn new(init: RecordInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.f7 {
+          rp_presence |= 1 << 0;
+        }
+        Record {
+          f1: init.f1,
+          f2: init.f2,
+          f3: init.f3,
+          f4: init.f4,
+          f5: init.f5,
+          f6: init.f6,
+          f8: init.f8,
+          f9: init.f9,
+          f10: init.f10,
+          f11: init.f11,
+          f12: init.f12,
+          f13: init.f13,
+          f14: init.f14,
+          f15: init.f15,
+          s1: init.s1,
+          s2: init.s2,
+          f18: init.f18,
+          f19: init.f19,
+          f20: init.f20,
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> RecordInit<'a> {
+        RecordInit {
+          f1: self.f1(),
+          f2: self.f2(),
+          f3: self.f3(),
+          f4: self.f4(),
+          f5: self.f5(),
+          f6: self.f6(),
+          f7: self.f7(),
+          f8: self.f8(),
+          f9: self.f9(),
+          f10: self.f10(),
+          f11: self.f11(),
+          f12: self.f12(),
+          f13: self.f13(),
+          f14: self.f14(),
+          f15: self.f15(),
+          s1: self.s1(),
+          s2: self.s2(),
+          f18: self.f18(),
+          f19: self.f19(),
+          f20: self.f20(),
+        }
       }
     }
 
@@ -1529,6 +2138,38 @@ pub mod arena {
       /// Returns the elements of `records`, in input order.
       pub fn records(&self) -> &'a [crate::bench::arena::bench::Record<'a>] {
         self.records.as_slice()
+      }
+    }
+
+    /// A `bench.RecordSet` message's fields, as `RecordSet::new` takes them and `RecordSet::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct RecordSetInit<'a> {
+      /// The `records` field.
+      pub records: &'a [crate::bench::arena::bench::Record<'a>],
+    }
+
+    impl<'a> RecordSet<'a> {
+      /// Builds a `bench.RecordSet` message from its fields, a [`RecordSetInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: RecordSetInit<'a>) -> Self {
+        RecordSet {
+          records: ::rapidproto::PackedSlice::new_checked(init.records),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> RecordSetInit<'a> {
+        RecordSetInit {
+          records: self.records(),
+        }
       }
     }
 

@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::pkgaliasdep::rp_check::C; // This path must be where this file is included.
 }
@@ -85,6 +85,34 @@ pub mod arena {
         /// Returns the `f` field, which is 0 when it is absent.
         pub fn f(&self) -> crate::pkgaliasdep::common::pa::linux::E {
           self.f
+        }
+      }
+
+      /// A `pa.linux.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct SubInit {
+        /// The `f` field.
+        pub f: crate::pkgaliasdep::common::pa::linux::E,
+      }
+
+      impl<'a> Sub<'a> {
+        /// Builds a `pa.linux.Sub` message from its fields, a [`SubInit`].
+        pub fn new(init: SubInit) -> Self {
+          Sub {
+            f: init.f,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> SubInit {
+          SubInit {
+            f: self.f(),
+          }
         }
       }
 

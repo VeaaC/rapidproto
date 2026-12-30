@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::usewkt::rp_check::C; // This path must be where this file is included.
 }
@@ -257,6 +257,38 @@ pub mod arena {
         }
       }
 
+      /// A `google.protobuf.Timestamp` message's fields, as `Timestamp::new` takes them and `Timestamp::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct TimestampInit {
+        /// The `seconds` field.
+        pub seconds: i64,
+        /// The `nanos` field.
+        pub nanos: i32,
+      }
+
+      impl<'a> Timestamp<'a> {
+        /// Builds a `google.protobuf.Timestamp` message from its fields, a [`TimestampInit`].
+        pub fn new(init: TimestampInit) -> Self {
+          Timestamp {
+            seconds: init.seconds,
+            nanos: init.nanos,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> TimestampInit {
+          TimestampInit {
+            seconds: self.seconds(),
+            nanos: self.nanos(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Timestamp<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Timestamp");
@@ -316,6 +348,38 @@ pub mod arena {
         /// Returns the `nanos` field, which is 0 when it is absent.
         pub fn nanos(&self) -> i32 {
           self.nanos
+        }
+      }
+
+      /// A `google.protobuf.Duration` message's fields, as `Duration::new` takes them and `Duration::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct DurationInit {
+        /// The `seconds` field.
+        pub seconds: i64,
+        /// The `nanos` field.
+        pub nanos: i32,
+      }
+
+      impl<'a> Duration<'a> {
+        /// Builds a `google.protobuf.Duration` message from its fields, a [`DurationInit`].
+        pub fn new(init: DurationInit) -> Self {
+          Duration {
+            seconds: init.seconds,
+            nanos: init.nanos,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> DurationInit {
+          DurationInit {
+            seconds: self.seconds(),
+            nanos: self.nanos(),
+          }
         }
       }
 
@@ -380,6 +444,37 @@ pub mod arena {
         }
       }
 
+      /// A `google.protobuf.Any` message's fields, as `Any::new` takes them and `Any::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct AnyInit<'a> {
+        /// The `type_url` field.
+        pub type_url: ::rapidproto::ProtoStr<'a>,
+        /// The `value` field.
+        pub value: ::rapidproto::ProtoBytes<'a>,
+      }
+
+      impl<'a> Any<'a> {
+        /// Builds a `google.protobuf.Any` message from its fields, a [`AnyInit`].
+        pub fn new(init: AnyInit<'a>) -> Self {
+          Any {
+            type_url: init.type_url,
+            value: init.value,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> AnyInit<'a> {
+          AnyInit {
+            type_url: self.type_url(),
+            value: self.value(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Any<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Any");
@@ -433,6 +528,33 @@ pub mod arena {
         /// Returns the `file_name` field, which is empty when it is absent.
         pub fn file_name(&self) -> ::rapidproto::ProtoStr<'a> {
           self.file_name
+        }
+      }
+
+      /// A `google.protobuf.SourceContext` message's fields, as `SourceContext::new` takes them and `SourceContext::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct SourceContextInit<'a> {
+        /// The `file_name` field.
+        pub file_name: ::rapidproto::ProtoStr<'a>,
+      }
+
+      impl<'a> SourceContext<'a> {
+        /// Builds a `google.protobuf.SourceContext` message from its fields, a [`SourceContextInit`].
+        pub fn new(init: SourceContextInit<'a>) -> Self {
+          SourceContext {
+            file_name: init.file_name,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> SourceContextInit<'a> {
+          SourceContextInit {
+            file_name: self.file_name(),
+          }
         }
       }
 
@@ -502,6 +624,58 @@ pub mod arena {
         /// Returns the `syntax` field, which is 0 when it is absent.
         pub fn syntax(&self) -> crate::usewkt::common::google::protobuf::Syntax {
           self.syntax
+        }
+      }
+
+      /// A `google.protobuf.Type` message's fields, as `Type::new` takes them and `Type::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct TypeInit<'a> {
+        /// The `name` field.
+        pub name: ::rapidproto::ProtoStr<'a>,
+        /// The `fields` field.
+        pub fields: &'a [crate::usewkt::arena::google::protobuf::Field<'a>],
+        /// The `oneofs` field.
+        pub oneofs: &'a [::rapidproto::ProtoStr<'a>],
+        /// The `options` field.
+        pub options: &'a [crate::usewkt::arena::google::protobuf::Option<'a>],
+        /// The `source_context` field.
+        pub source_context: ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::SourceContext<'a>>,
+        /// The `syntax` field.
+        pub syntax: crate::usewkt::common::google::protobuf::Syntax,
+      }
+
+      impl<'a> Type<'a> {
+        /// Builds a `google.protobuf.Type` message from its fields, a [`TypeInit`].
+        ///
+        /// # Panics
+        ///
+        /// If a repeated or map field has more than `u32::MAX` elements.
+        #[track_caller]
+        pub fn new(init: TypeInit<'a>) -> Self {
+          Type {
+            name: init.name,
+            fields: ::rapidproto::PackedSlice::new_checked(init.fields),
+            oneofs: ::rapidproto::PackedSlice::new_checked(init.oneofs),
+            options: ::rapidproto::PackedSlice::new_checked(init.options),
+            source_context: init.source_context,
+            syntax: init.syntax,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> TypeInit<'a> {
+          TypeInit {
+            name: self.name(),
+            fields: self.fields(),
+            oneofs: self.oneofs(),
+            options: self.options(),
+            source_context: self.source_context(),
+            syntax: self.syntax(),
+          }
         }
       }
 
@@ -649,6 +823,78 @@ pub mod arena {
         /// Returns the `default_value` field, which is empty when it is absent.
         pub fn default_value(&self) -> ::rapidproto::ProtoStr<'a> {
           self.default_value
+        }
+      }
+
+      /// A `google.protobuf.Field` message's fields, as `Field::new` takes them and `Field::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct FieldInit<'a> {
+        /// The `kind` field.
+        pub kind: crate::usewkt::common::google::protobuf::field::Kind,
+        /// The `cardinality` field.
+        pub cardinality: crate::usewkt::common::google::protobuf::field::Cardinality,
+        /// The `number` field.
+        pub number: i32,
+        /// The `name` field.
+        pub name: ::rapidproto::ProtoStr<'a>,
+        /// The `type_url` field.
+        pub type_url: ::rapidproto::ProtoStr<'a>,
+        /// The `oneof_index` field.
+        pub oneof_index: i32,
+        /// The `packed` field.
+        pub packed: bool,
+        /// The `options` field.
+        pub options: &'a [crate::usewkt::arena::google::protobuf::Option<'a>],
+        /// The `json_name` field.
+        pub json_name: ::rapidproto::ProtoStr<'a>,
+        /// The `default_value` field.
+        pub default_value: ::rapidproto::ProtoStr<'a>,
+      }
+
+      impl<'a> Field<'a> {
+        /// Builds a `google.protobuf.Field` message from its fields, a [`FieldInit`].
+        ///
+        /// # Panics
+        ///
+        /// If a repeated or map field has more than `u32::MAX` elements.
+        #[track_caller]
+        pub fn new(init: FieldInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.packed {
+            rp_presence |= 1 << 0;
+          }
+          Field {
+            kind: init.kind,
+            cardinality: init.cardinality,
+            number: init.number,
+            name: init.name,
+            type_url: init.type_url,
+            oneof_index: init.oneof_index,
+            options: ::rapidproto::PackedSlice::new_checked(init.options),
+            json_name: init.json_name,
+            default_value: init.default_value,
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> FieldInit<'a> {
+          FieldInit {
+            kind: self.kind(),
+            cardinality: self.cardinality(),
+            number: self.number(),
+            name: self.name(),
+            type_url: self.type_url(),
+            oneof_index: self.oneof_index(),
+            packed: self.packed(),
+            options: self.options(),
+            json_name: self.json_name(),
+            default_value: self.default_value(),
+          }
         }
       }
 
@@ -824,6 +1070,54 @@ pub mod arena {
         }
       }
 
+      /// A `google.protobuf.Enum` message's fields, as `Enum::new` takes them and `Enum::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct EnumInit<'a> {
+        /// The `name` field.
+        pub name: ::rapidproto::ProtoStr<'a>,
+        /// The `enumvalue` field.
+        pub enumvalue: &'a [crate::usewkt::arena::google::protobuf::EnumValue<'a>],
+        /// The `options` field.
+        pub options: &'a [crate::usewkt::arena::google::protobuf::Option<'a>],
+        /// The `source_context` field.
+        pub source_context: ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::SourceContext<'a>>,
+        /// The `syntax` field.
+        pub syntax: crate::usewkt::common::google::protobuf::Syntax,
+      }
+
+      impl<'a> Enum<'a> {
+        /// Builds a `google.protobuf.Enum` message from its fields, a [`EnumInit`].
+        ///
+        /// # Panics
+        ///
+        /// If a repeated or map field has more than `u32::MAX` elements.
+        #[track_caller]
+        pub fn new(init: EnumInit<'a>) -> Self {
+          Enum {
+            name: init.name,
+            enumvalue: ::rapidproto::PackedSlice::new_checked(init.enumvalue),
+            options: ::rapidproto::PackedSlice::new_checked(init.options),
+            source_context: init.source_context,
+            syntax: init.syntax,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> EnumInit<'a> {
+          EnumInit {
+            name: self.name(),
+            enumvalue: self.enumvalue(),
+            options: self.options(),
+            source_context: self.source_context(),
+            syntax: self.syntax(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Enum<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Enum");
@@ -924,6 +1218,46 @@ pub mod arena {
         }
       }
 
+      /// A `google.protobuf.EnumValue` message's fields, as `EnumValue::new` takes them and `EnumValue::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct EnumValueInit<'a> {
+        /// The `name` field.
+        pub name: ::rapidproto::ProtoStr<'a>,
+        /// The `number` field.
+        pub number: i32,
+        /// The `options` field.
+        pub options: &'a [crate::usewkt::arena::google::protobuf::Option<'a>],
+      }
+
+      impl<'a> EnumValue<'a> {
+        /// Builds a `google.protobuf.EnumValue` message from its fields, a [`EnumValueInit`].
+        ///
+        /// # Panics
+        ///
+        /// If a repeated or map field has more than `u32::MAX` elements.
+        #[track_caller]
+        pub fn new(init: EnumValueInit<'a>) -> Self {
+          EnumValue {
+            name: init.name,
+            number: init.number,
+            options: ::rapidproto::PackedSlice::new_checked(init.options),
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> EnumValueInit<'a> {
+          EnumValueInit {
+            name: self.name(),
+            number: self.number(),
+            options: self.options(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for EnumValue<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("EnumValue");
@@ -994,6 +1328,37 @@ pub mod arena {
         /// Returns the `value` message, or `None` when it is absent.
         pub fn value(&self) -> ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Any<'a>> {
           self.value
+        }
+      }
+
+      /// A `google.protobuf.Option` message's fields, as `Option::new` takes them and `Option::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct OptionInit<'a> {
+        /// The `name` field.
+        pub name: ::rapidproto::ProtoStr<'a>,
+        /// The `value` field.
+        pub value: ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Any<'a>>,
+      }
+
+      impl<'a> Option<'a> {
+        /// Builds a `google.protobuf.Option` message from its fields, a [`OptionInit`].
+        pub fn new(init: OptionInit<'a>) -> Self {
+          Option {
+            name: init.name,
+            value: init.value,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> OptionInit<'a> {
+          OptionInit {
+            name: self.name(),
+            value: self.value(),
+          }
         }
       }
 
@@ -1135,6 +1500,15 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::usewkt::arena) fn rp_copy(&self) -> Self {
+          Timestamp {
+            seconds: self.seconds,
+            nanos: self.nanos,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
 
       impl<'a> Duration<'a> {
@@ -1230,6 +1604,15 @@ pub mod arena {
           Duration {
             seconds: 0,
             nanos: 0,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::usewkt::arena) fn rp_copy(&self) -> Self {
+          Duration {
+            seconds: self.seconds,
+            nanos: self.nanos,
             _marker: ::core::marker::PhantomData,
           }
         }
@@ -2186,6 +2569,55 @@ pub mod arena {
       /// Returns the `shape` message, or `None` when it is absent.
       pub fn shape(&self) -> ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Type<'a>> {
         self.shape
+      }
+    }
+
+    /// A `uw.Event` message's fields, as `Event::new` takes them and `Event::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct EventInit<'a> {
+      /// The `at` field.
+      pub at: ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Timestamp<'a>>,
+      /// The `took` field.
+      pub took: ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Duration<'a>>,
+      /// The `shape` field.
+      pub shape: ::core::option::Option<&'a crate::usewkt::arena::google::protobuf::Type<'a>>,
+    }
+
+    impl<'a> Event<'a> {
+      /// Builds a `uw.Event` message from its fields, a [`EventInit`].
+      pub fn new(init: EventInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.at.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.took.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        Event {
+          at: match init.at {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::usewkt::arena::google::protobuf::Timestamp<'a>>::rp_default(),
+          },
+          took: match init.took {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::usewkt::arena::google::protobuf::Duration<'a>>::rp_default(),
+          },
+          shape: init.shape,
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> EventInit<'a> {
+        EventInit {
+          at: self.at(),
+          took: self.took(),
+          shape: self.shape(),
+        }
       }
     }
 

@@ -39,7 +39,9 @@
 //! each of its `oneof`s, go in a module named after the message, so the `status` oneof of `Station`
 //! becomes `arena::weather::station::Status`. Enum constants drop the enum's name as a prefix, so
 //! `UNIT_CELSIUS` becomes `Unit::CELSIUS`. A field named after a Rust keyword or a generated method
-//! is renamed, such as `type` to `r#type` and `decode` to `decode_`.
+//! is renamed, such as `type` to `r#type` and `decode` to `decode_`. A message's
+//! [init struct](#building-messages) gets a trailing `_` when another type has its name: with
+//! messages `Node` and `NodeInit` in the schema, `Node`'s is `NodeInit_`.
 //!
 //! # Accessors
 //!
@@ -58,6 +60,59 @@
 //! | `oneof` | An `Option` of a reference to an enum with one variant per member |
 //!
 //! An absent field with a `[default = ...]` in the schema returns `None`, not the default.
+//!
+//! # Building messages
+//!
+//! A test can build the message that the code under test reads, without encoding one first. Each
+//! arena message has an init struct, such as [`StationInit`](arena::weather::StationInit) for
+//! `Station`, with a public field for each of its accessors. `new` builds the message from it, and
+//! `to_init` gives one back, so `bern` below keeps every field of `station` but the name:
+//!
+//! ```
+//! # mod example { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/example/weather.rs")); }
+//! # fn main() {
+//! use example::arena::weather::{Location, LocationInit, Station, StationInit};
+//!
+//! let zurich = Location::new(LocationInit { latitude: 47.37, longitude: 8.54 });
+//! let station = Station::new(StationInit {
+//!     name: "Zurich".into(),
+//!     location: Some(&zurich),
+//!     temperatures: &[12.5, 13.0],
+//!     ..Default::default()
+//! });
+//! assert_eq!(station.location().map(|l| l.latitude()), Some(47.37));
+//!
+//! let bern = Station::new(StationInit { name: "Bern".into(), ..station.to_init() });
+//! assert_eq!((bern.name(), bern.temperatures()), ("Bern".into(), &[12.5, 13.0][..]));
+//! # }
+//! ```
+//!
+//! Every field takes what its accessor returns except `labels`, which takes its `(key, value)`
+//! pairs as a slice, and `status`, which takes a `Status` rather than a reference to one.
+//!
+//! The message borrows its strings, slices and sub-messages, which have to outlive it. A function
+//! that returns a message puts them in an [`Arena`](crate::Arena) with
+//! [`alloc`](crate::Arena::alloc) and [the other allocating methods](crate::Arena#allocating):
+//!
+//! ```
+//! # mod example { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/example/weather.rs")); }
+//! # fn main() -> Result<(), rapidproto::ArenaExhausted> {
+//! use example::arena::weather::{Report, ReportInit, Station, StationInit};
+//! use rapidproto::{Arena, ArenaExhausted, ProtoStr};
+//!
+//! fn report<'a>(arena: &'a Arena<'_>, names: &[&str]) -> Result<&'a Report<'a>, ArenaExhausted> {
+//!     let stations = arena.try_alloc_from_iter(names.iter().map(|name| {
+//!         let name = arena.alloc_slice(name.as_bytes())?;
+//!         Ok(Station::new(StationInit { name: ProtoStr::new(name), ..Default::default() }))
+//!     }))?;
+//!     Ok(arena.alloc(Report::new(ReportInit { stations }))?)
+//! }
+//!
+//! let arena = Arena::new();
+//! assert_eq!(report(&arena, &["Zurich", "Oslo"])?.stations()[1].name(), "Oslo");
+//! # Ok(())
+//! # }
+//! ```
 //!
 //! # Examples
 //!

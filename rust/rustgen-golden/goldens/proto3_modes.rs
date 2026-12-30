@@ -9,7 +9,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::proto3_modes::rp_check::C; // This path must be where this file is included.
 }
@@ -176,6 +176,118 @@ pub mod arena {
       /// Unknown fields inside a sub-message do not count.
       pub fn has_unknown_fields(&self) -> bool {
         self.rp_unknown
+      }
+    }
+
+    /// A `p3.Msg` message's fields, as `Msg::new` takes them and `Msg::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct MsgInit<'a> {
+      /// The `implicit_i` field.
+      pub implicit_i: i32,
+      /// The `explicit_i` field.
+      pub explicit_i: ::core::option::Option<i32>,
+      /// The `state` field.
+      pub state: crate::proto3_modes::common::p3::State,
+      /// The `self` field.
+      pub self_: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
+      /// The `nums` field.
+      pub nums: &'a [i32],
+      /// The `unpacked` field.
+      pub unpacked: &'a [i32],
+      /// The `states` field.
+      pub states: &'a [crate::proto3_modes::common::p3::State],
+      /// The `reals` field.
+      pub reals: &'a [f64],
+      /// The `codes` field.
+      pub codes: &'a [u32],
+      /// The `bools` field.
+      pub bools: &'a [bool],
+      /// The `ratio` field.
+      pub ratio: f64,
+      /// The `scale` field.
+      pub scale: f32,
+      /// The `chunks` field.
+      pub chunks: &'a [::rapidproto::ProtoBytes<'a>],
+      /// The entries of the `counts` map.
+      pub counts: &'a [(::rapidproto::ProtoStr<'a>, i32)],
+      /// The entries of the `toggles` map.
+      pub toggles: &'a [(::rapidproto::ProtoStr<'a>, bool)],
+      /// The entries of the `ratios` map.
+      pub ratios: &'a [(::rapidproto::ProtoStr<'a>, f64)],
+      /// The member of the `pick` oneof to set, if any.
+      pub pick: ::core::option::Option<crate::proto3_modes::arena::p3::msg::Pick<'a>>,
+    }
+
+    impl<'a> Msg<'a> {
+      /// Builds a `p3.Msg` message from its fields, a [`MsgInit`].
+      ///
+      /// The message's [`has_unknown_fields`](Self::has_unknown_fields) returns `false`.
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: MsgInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.explicit_i.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Msg {
+          implicit_i: init.implicit_i,
+          explicit_i: init.explicit_i.unwrap_or_default(),
+          state: init.state,
+          self_: init.self_,
+          nums: ::rapidproto::PackedSlice::new_checked(init.nums),
+          unpacked: ::rapidproto::PackedSlice::new_checked(init.unpacked),
+          states: ::rapidproto::PackedSlice::new_checked(init.states),
+          reals: ::rapidproto::PackedSlice::new_checked(init.reals),
+          codes: ::rapidproto::PackedSlice::new_checked(init.codes),
+          bools: ::rapidproto::PackedSlice::new_checked(init.bools),
+          ratio: init.ratio,
+          scale: init.scale,
+          chunks: ::rapidproto::PackedSlice::new_checked(init.chunks),
+          rp_presence,
+          counts: ::rapidproto::MapView::new_checked(init.counts),
+          toggles: ::rapidproto::MapView::new_checked(init.toggles),
+          ratios: ::rapidproto::MapView::new_checked(init.ratios),
+          pick: init.pick,
+          rp_unknown: false,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> MsgInit<'a> {
+        MsgInit {
+          implicit_i: self.implicit_i(),
+          explicit_i: self.explicit_i(),
+          state: self.state(),
+          self_: self.self_(),
+          nums: self.nums(),
+          unpacked: self.unpacked(),
+          states: self.states(),
+          reals: self.reals(),
+          codes: self.codes(),
+          bools: self.bools(),
+          ratio: self.ratio(),
+          scale: self.scale(),
+          chunks: self.chunks(),
+          counts: self.counts().entries(),
+          toggles: self.toggles().entries(),
+          ratios: self.ratios().entries(),
+          pick: match self.pick() {
+            ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::A(rp_v)) => ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::A(*rp_v)),
+            ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::B(rp_v)) => ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::B(*rp_v)),
+            ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::C(rp_v)) => ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::C(*rp_v)),
+            ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::D(rp_v)) => ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::D(*rp_v)),
+            ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::E(rp_v)) => ::core::option::Option::Some(crate::proto3_modes::arena::p3::msg::Pick::E(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 

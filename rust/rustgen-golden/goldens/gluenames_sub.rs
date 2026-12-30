@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::gluenames_sub::rp_check::C; // This path must be where this file is included.
 }
@@ -27,6 +27,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// A `gluenames.rp_rt.rp_rt` message's fields, as `rp_rt::new` takes them and `rp_rt::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct rp_rtInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> rp_rt<'a> {
+        /// Builds a `gluenames.rp_rt.rp_rt` message from its fields, a [`rp_rtInit`].
+        pub fn new(init: rp_rtInit) -> Self {
+          rp_rt {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> rp_rtInit {
+          rp_rtInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -72,6 +100,41 @@ pub mod arena {
         /// Returns the `inner` message, or `None` when it is absent.
         pub fn inner(&self) -> ::core::option::Option<&crate::gluenames_sub::arena::gluenames::rp_rt::rp_rt<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
+        }
+      }
+
+      /// A `gluenames.rp_rt.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct SubInit<'a> {
+        /// The `inner` field.
+        pub inner: ::core::option::Option<&'a crate::gluenames_sub::arena::gluenames::rp_rt::rp_rt<'a>>,
+      }
+
+      impl<'a> Sub<'a> {
+        /// Builds a `gluenames.rp_rt.Sub` message from its fields, a [`SubInit`].
+        pub fn new(init: SubInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.inner.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Sub {
+            inner: match init.inner {
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+              ::core::option::Option::None => <crate::gluenames_sub::arena::gluenames::rp_rt::rp_rt<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> SubInit<'a> {
+          SubInit {
+            inner: self.inner(),
+          }
         }
       }
 
@@ -178,6 +241,14 @@ pub mod arena {
         pub(in crate::gluenames_sub::arena) fn rp_default() -> Self {
           rp_rt {
             v: 0,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::gluenames_sub::arena) fn rp_copy(&self) -> Self {
+          rp_rt {
+            v: self.v,
             _marker: ::core::marker::PhantomData,
           }
         }

@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::rootenum::rp_check::C; // This path must be where this file is included.
 }
@@ -185,6 +185,42 @@ pub mod arena {
       /// Returns the `c` field, which is 0 when it is absent.
       pub fn c(&self) -> crate::rootenum::common::re::common {
         self.c
+      }
+    }
+
+    /// A `re.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct HolderInit {
+      /// The `s` field.
+      pub s: crate::rootenum::common::re::stream,
+      /// The `a` field.
+      pub a: crate::rootenum::common::re::arena,
+      /// The `c` field.
+      pub c: crate::rootenum::common::re::common,
+    }
+
+    impl<'a> Holder<'a> {
+      /// Builds a `re.Holder` message from its fields, a [`HolderInit`].
+      pub fn new(init: HolderInit) -> Self {
+        Holder {
+          s: init.s,
+          a: init.a,
+          c: init.c,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> HolderInit {
+        HolderInit {
+          s: self.s(),
+          a: self.a(),
+          c: self.c(),
+        }
       }
     }
 

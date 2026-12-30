@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::xpkg::rp_check::C; // This path must be where this file is included.
 }
@@ -107,6 +107,49 @@ pub mod arena {
           }
         }
 
+        /// A `com.example.deep.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
+        /// returns them.
+        ///
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
+        #[derive(Default)]
+        pub struct OuterInit<'a> {
+          /// The `inner` field.
+          pub inner: ::core::option::Option<&'a crate::xpkg::arena::com::example::deep::outer::Inner<'a>>,
+          /// The `self` field.
+          pub self_: ::core::option::Option<&'a crate::xpkg::arena::com::example::deep::Outer<'a>>,
+          /// The `mode` field.
+          pub mode: crate::xpkg::common::com::example::deep::Mode,
+        }
+
+        impl<'a> Outer<'a> {
+          /// Builds a `com.example.deep.Outer` message from its fields, a [`OuterInit`].
+          pub fn new(init: OuterInit<'a>) -> Self {
+            let mut rp_presence: u8 = 0;
+            if init.inner.is_some() {
+              rp_presence |= 1 << 0;
+            }
+            Outer {
+              inner: match init.inner {
+                ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+                ::core::option::Option::None => <crate::xpkg::arena::com::example::deep::outer::Inner<'a>>::rp_default(),
+              },
+              self_: init.self_,
+              mode: init.mode,
+              rp_presence,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+          /// fields from them, or a changed copy once you replace some.
+          pub fn to_init(&'a self) -> OuterInit<'a> {
+            OuterInit {
+              inner: self.inner(),
+              self_: self.self_(),
+              mode: self.mode(),
+            }
+          }
+        }
+
         impl<'a> ::core::fmt::Debug for Outer<'a> {
           fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
             let mut rp_s = rp_f.debug_struct("Outer");
@@ -171,6 +214,34 @@ pub mod arena {
             /// Returns the `x` field, which is 0 when it is absent.
             pub fn x(&self) -> i32 {
               self.x
+            }
+          }
+
+          /// A `com.example.deep.Outer.Inner` message's fields, as `Inner::new` takes them and `Inner::to_init`
+          /// returns them.
+          ///
+          /// Each field takes what the accessor of its name returns.
+          /// `Default` leaves every field absent.
+          #[derive(Default)]
+          pub struct InnerInit {
+            /// The `x` field.
+            pub x: i32,
+          }
+
+          impl<'a> Inner<'a> {
+            /// Builds a `com.example.deep.Outer.Inner` message from its fields, a [`InnerInit`].
+            pub fn new(init: InnerInit) -> Self {
+              Inner {
+                x: init.x,
+                _marker: ::core::marker::PhantomData,
+              }
+            }
+            /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+            /// fields from them, or a changed copy once you replace some.
+            pub fn to_init(&self) -> InnerInit {
+              InnerInit {
+                x: self.x(),
+              }
             }
           }
 
@@ -279,6 +350,14 @@ pub mod arena {
             pub(in crate::xpkg::arena) fn rp_default() -> Self {
               Inner {
                 x: 0,
+                _marker: ::core::marker::PhantomData,
+              }
+            }
+
+            #[inline(always)]
+            pub(in crate::xpkg::arena) fn rp_copy(&self) -> Self {
+              Inner {
+                x: self.x,
                 _marker: ::core::marker::PhantomData,
               }
             }
@@ -422,6 +501,33 @@ pub mod arena {
       /// Returns the `target` message, or `None` when it is absent.
       pub fn target(&self) -> ::core::option::Option<&'a crate::xpkg::arena::com::example::deep::Outer<'a>> {
         self.target
+      }
+    }
+
+    /// A `other.Ref` message's fields, as `Ref::new` takes them and `Ref::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct RefInit<'a> {
+      /// The `target` field.
+      pub target: ::core::option::Option<&'a crate::xpkg::arena::com::example::deep::Outer<'a>>,
+    }
+
+    impl<'a> Ref<'a> {
+      /// Builds a `other.Ref` message from its fields, a [`RefInit`].
+      pub fn new(init: RefInit<'a>) -> Self {
+        Ref {
+          target: init.target,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> RefInit<'a> {
+        RefInit {
+          target: self.target(),
+        }
       }
     }
 

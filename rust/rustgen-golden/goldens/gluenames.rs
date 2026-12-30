@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::gluenames::rp_check::C; // This path must be where this file is included.
 }
@@ -133,6 +133,41 @@ pub mod arena {
       }
     }
 
+    /// A `gluenames.RpRt` message's fields, as `RpRt::new` takes them and `RpRt::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct RpRtInit<'a> {
+      /// The `x` field.
+      pub x: ::core::option::Option<&'a crate::gluenames::arena::gluenames::rp_rt_::X<'a>>,
+    }
+
+    impl<'a> RpRt<'a> {
+      /// Builds a `gluenames.RpRt` message from its fields, a [`RpRtInit`].
+      pub fn new(init: RpRtInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.x.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        RpRt {
+          x: match init.x {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::gluenames::arena::gluenames::rp_rt_::X<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> RpRtInit<'a> {
+        RpRtInit {
+          x: self.x(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for RpRt<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("RpRt");
@@ -175,6 +210,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// A `gluenames.RpRt.X` message's fields, as `X::new` takes them and `X::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct XInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> X<'a> {
+        /// Builds a `gluenames.RpRt.X` message from its fields, a [`XInit`].
+        pub fn new(init: XInit) -> Self {
+          X {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> XInit {
+          XInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -286,6 +349,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+          X {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -299,6 +370,34 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
+      }
+    }
+
+    /// A `gluenames.Sized` message's fields, as `Sized::new` takes them and `Sized::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct SizedInit {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> Sized<'a> {
+      /// Builds a `gluenames.Sized` message from its fields, a [`SizedInit`].
+      pub fn new(init: SizedInit) -> Self {
+        Sized {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> SizedInit {
+        SizedInit {
+          v: self.v(),
+        }
       }
     }
 
@@ -347,6 +446,34 @@ pub mod arena {
       }
     }
 
+    /// A `gluenames.Foo` message's fields, as `Foo::new` takes them and `Foo::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct FooInit {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> Foo<'a> {
+      /// Builds a `gluenames.Foo` message from its fields, a [`FooInit`].
+      pub fn new(init: FooInit) -> Self {
+        Foo {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> FooInit {
+        FooInit {
+          v: self.v(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Foo<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Foo");
@@ -392,6 +519,41 @@ pub mod arena {
       }
     }
 
+    /// A `gluenames.FooStream` message's fields, as `FooStream::new` takes them and `FooStream::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct FooStreamInit<'a> {
+      /// The `inner` field.
+      pub inner: ::core::option::Option<&'a crate::gluenames::arena::gluenames::foo_stream::In<'a>>,
+    }
+
+    impl<'a> FooStream<'a> {
+      /// Builds a `gluenames.FooStream` message from its fields, a [`FooStreamInit`].
+      pub fn new(init: FooStreamInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.inner.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        FooStream {
+          inner: match init.inner {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::gluenames::arena::gluenames::foo_stream::In<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> FooStreamInit<'a> {
+        FooStreamInit {
+          inner: self.inner(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for FooStream<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("FooStream");
@@ -434,6 +596,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// A `gluenames.FooStream.In` message's fields, as `In::new` takes them and `In::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct InInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> In<'a> {
+        /// Builds a `gluenames.FooStream.In` message from its fields, a [`InInit`].
+        pub fn new(init: InInit) -> Self {
+          In {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> InInit {
+          InInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -545,12 +735,44 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+          In {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
     /// A `gluenames.rp_v` message, decoded into an arena by [`decode`](Self::decode).
     pub struct rp_v<'a> {
       _marker: ::core::marker::PhantomData<&'a ()>,
+    }
+
+    /// A `gluenames.rp_v` message's fields, as `rp_v::new` takes them and `rp_v::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct rp_vInit {
+    }
+
+    impl<'a> rp_v<'a> {
+      /// Builds a `gluenames.rp_v` message from its fields, a [`rp_vInit`].
+      pub fn new(init: rp_vInit) -> Self {
+        rp_v {
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> rp_vInit {
+        rp_vInit {
+        }
+      }
     }
 
     impl<'a> ::core::fmt::Debug for rp_v<'a> {
@@ -583,6 +805,34 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> u32 {
         self.v
+      }
+    }
+
+    /// A `gluenames.rp_rest` message's fields, as `rp_rest::new` takes them and `rp_rest::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct rp_restInit {
+      /// The `v` field.
+      pub v: u32,
+    }
+
+    impl<'a> rp_rest<'a> {
+      /// Builds a `gluenames.rp_rest` message from its fields, a [`rp_restInit`].
+      pub fn new(init: rp_restInit) -> Self {
+        rp_rest {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> rp_restInit {
+        rp_restInit {
+          v: self.v(),
+        }
       }
     }
 
@@ -663,6 +913,99 @@ pub mod arena {
       /// Returns the `rest` message, or `None` when it is absent.
       pub fn rest(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::rp_rest<'a>> {
         ((self.rp_presence & (1 << 5)) != 0).then_some(&self.rest)
+      }
+    }
+
+    /// A `gluenames.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct HolderInit<'a> {
+      /// The `nested` field.
+      pub nested: ::core::option::Option<&'a crate::gluenames::arena::gluenames::RpRt<'a>>,
+      /// The `sub` field.
+      pub sub: ::core::option::Option<&'a crate::gluenames::arena::gluenames::rp_rt::Sub<'a>>,
+      /// The `sized` field.
+      pub sized: ::core::option::Option<&'a crate::gluenames::arena::gluenames::Sized<'a>>,
+      /// The `foo` field.
+      pub foo: ::core::option::Option<&'a crate::gluenames::arena::gluenames::Foo<'a>>,
+      /// The `ser` field.
+      pub ser: crate::gluenames::common::gluenames::rp__ser,
+      /// The `state` field.
+      pub state: crate::gluenames::common::gluenames::rp__state,
+      /// The `empty` field.
+      pub empty: ::core::option::Option<&'a crate::gluenames::arena::gluenames::rp_v<'a>>,
+      /// The `rest` field.
+      pub rest: ::core::option::Option<&'a crate::gluenames::arena::gluenames::rp_rest<'a>>,
+    }
+
+    impl<'a> Holder<'a> {
+      /// Builds a `gluenames.Holder` message from its fields, a [`HolderInit`].
+      pub fn new(init: HolderInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.nested.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.sub.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.sized.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        if init.foo.is_some() {
+          rp_presence |= 1 << 3;
+        }
+        if init.empty.is_some() {
+          rp_presence |= 1 << 4;
+        }
+        if init.rest.is_some() {
+          rp_presence |= 1 << 5;
+        }
+        Holder {
+          nested: match init.nested {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::gluenames::arena::gluenames::RpRt<'a>>::rp_default(),
+          },
+          sub: match init.sub {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::gluenames::arena::gluenames::rp_rt::Sub<'a>>::rp_default(),
+          },
+          sized: match init.sized {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::gluenames::arena::gluenames::Sized<'a>>::rp_default(),
+          },
+          foo: match init.foo {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::gluenames::arena::gluenames::Foo<'a>>::rp_default(),
+          },
+          ser: init.ser,
+          state: init.state,
+          empty: match init.empty {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::gluenames::arena::gluenames::rp_v<'a>>::rp_default(),
+          },
+          rest: match init.rest {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::gluenames::arena::gluenames::rp_rest<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> HolderInit<'a> {
+        HolderInit {
+          nested: self.nested(),
+          sub: self.sub(),
+          sized: self.sized(),
+          foo: self.foo(),
+          ser: self.ser(),
+          state: self.state(),
+          empty: self.empty(),
+          rest: self.rest(),
+        }
       }
     }
 
@@ -855,6 +1198,14 @@ pub mod arena {
           rp_presence: 0,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+        RpRt {
+          x: self.x.rp_copy(),
+          rp_presence: self.rp_presence,
+        }
+      }
     }
 
     impl<'a> Sized<'a> {
@@ -933,6 +1284,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+        Sized {
+          v: self.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> Foo<'a> {
@@ -1008,6 +1367,14 @@ pub mod arena {
       pub(in crate::gluenames::arena) fn rp_default() -> Self {
         Foo {
           v: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+        Foo {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -1148,6 +1515,13 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+        rp_v {
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> rp_rest<'a> {
@@ -1223,6 +1597,14 @@ pub mod arena {
       pub(in crate::gluenames::arena) fn rp_default() -> Self {
         rp_rest {
           v: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+        rp_rest {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -1495,6 +1877,34 @@ pub mod arena {
         }
       }
 
+      /// A `gluenames.rp_rt.rp_rt` message's fields, as `rp_rt::new` takes them and `rp_rt::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct rp_rtInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> rp_rt<'a> {
+        /// Builds a `gluenames.rp_rt.rp_rt` message from its fields, a [`rp_rtInit`].
+        pub fn new(init: rp_rtInit) -> Self {
+          rp_rt {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> rp_rtInit {
+          rp_rtInit {
+            v: self.v(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for rp_rt<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("rp_rt");
@@ -1537,6 +1947,41 @@ pub mod arena {
         /// Returns the `inner` message, or `None` when it is absent.
         pub fn inner(&self) -> ::core::option::Option<&crate::gluenames::arena::gluenames::rp_rt::rp_rt<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.inner)
+        }
+      }
+
+      /// A `gluenames.rp_rt.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct SubInit<'a> {
+        /// The `inner` field.
+        pub inner: ::core::option::Option<&'a crate::gluenames::arena::gluenames::rp_rt::rp_rt<'a>>,
+      }
+
+      impl<'a> Sub<'a> {
+        /// Builds a `gluenames.rp_rt.Sub` message from its fields, a [`SubInit`].
+        pub fn new(init: SubInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.inner.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Sub {
+            inner: match init.inner {
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+              ::core::option::Option::None => <crate::gluenames::arena::gluenames::rp_rt::rp_rt<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> SubInit<'a> {
+          SubInit {
+            inner: self.inner(),
+          }
         }
       }
 
@@ -1646,6 +2091,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+          rp_rt {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
 
       impl<'a> Sub<'a> {
@@ -1731,6 +2184,14 @@ pub mod arena {
           Sub {
             inner: <crate::gluenames::arena::gluenames::rp_rt::rp_rt<'a>>::rp_default(),
             rp_presence: 0,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::gluenames::arena) fn rp_copy(&self) -> Self {
+          Sub {
+            inner: self.inner.rp_copy(),
+            rp_presence: self.rp_presence,
           }
         }
       }

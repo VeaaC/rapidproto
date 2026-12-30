@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::collide_visitor::rp_check::C; // This path must be where this file is included.
 }
@@ -27,6 +27,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// A `collide.NodeVisitor.X` message's fields, as `X::new` takes them and `X::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct XInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> X<'a> {
+        /// Builds a `collide.NodeVisitor.X` message from its fields, a [`XInit`].
+        pub fn new(init: XInit) -> Self {
+          X {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> XInit {
+          XInit {
+            v: self.v(),
+          }
         }
       }
 

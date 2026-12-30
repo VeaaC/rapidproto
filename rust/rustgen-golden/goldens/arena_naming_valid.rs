@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::arena_naming_valid::rp_check::C; // This path must be where this file is included.
 }
@@ -50,6 +50,68 @@ pub mod arena {
       /// input set none of them.
       pub fn pick(&self) -> ::core::option::Option<&crate::arena_naming_valid::arena::anv::collide::Pick> {
         self.pick.as_ref()
+      }
+    }
+
+    /// A `anv.Collide` message's fields, as `Collide::new` takes them and `Collide::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct CollideInit<'a> {
+      /// The `x` field.
+      pub x: ::core::option::Option<i32>,
+      /// The `has_x` field.
+      pub has_x: i32,
+      /// The `pick_case` field.
+      pub pick_case: i32,
+      /// The `decode` field.
+      pub decode_: i32,
+      /// The entries of the `foo` map.
+      pub foo: &'a [(::rapidproto::ProtoStr<'a>, i32)],
+      /// The member of the `pick` oneof to set, if any.
+      pub pick: ::core::option::Option<crate::arena_naming_valid::arena::anv::collide::Pick>,
+    }
+
+    impl<'a> Collide<'a> {
+      /// Builds a `anv.Collide` message from its fields, a [`CollideInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: CollideInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.x.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Collide {
+          x: init.x.unwrap_or_default(),
+          has_x: init.has_x,
+          pick_case: init.pick_case,
+          decode_: init.decode_,
+          rp_presence,
+          foo: ::rapidproto::MapView::new_checked(init.foo),
+          pick: init.pick,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> CollideInit<'a> {
+        CollideInit {
+          x: self.x(),
+          has_x: self.has_x(),
+          pick_case: self.pick_case(),
+          decode_: self.decode_(),
+          foo: self.foo().entries(),
+          pick: match self.pick() {
+            ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::collide::Pick::P1(rp_v)) => ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::collide::Pick::P1(*rp_v)),
+            ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::collide::Pick::P2(rp_v)) => ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::collide::Pick::P2(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 
@@ -177,6 +239,45 @@ pub mod arena {
       }
     }
 
+    /// A `anv.Callback` message's fields, as `Callback::new` takes them and `Callback::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct CallbackInit<'a> {
+      /// The `disabled` field.
+      pub disabled: bool,
+      /// The member of the `callback` oneof to set, if any.
+      pub callback: ::core::option::Option<crate::arena_naming_valid::arena::anv::callback::Callback<'a>>,
+    }
+
+    impl<'a> Callback<'a> {
+      /// Builds a `anv.Callback` message from its fields, a [`CallbackInit`].
+      pub fn new(init: CallbackInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.disabled {
+          rp_presence |= 1 << 0;
+        }
+        Callback {
+          rp_presence,
+          callback: init.callback,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> CallbackInit<'a> {
+        CallbackInit {
+          disabled: self.disabled(),
+          callback: match self.callback() {
+            ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::callback::Callback::PythonCode(rp_v)) => ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::callback::Callback::PythonCode(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Callback<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Callback");
@@ -243,6 +344,39 @@ pub mod arena {
       }
     }
 
+    /// A `anv.FooEntry` message's fields, as `FooEntry::new` takes them and `FooEntry::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct FooEntryInit<'a> {
+      /// The entries of the `foo` map.
+      pub foo: &'a [(::rapidproto::ProtoStr<'a>, i32)],
+    }
+
+    impl<'a> FooEntry<'a> {
+      /// Builds a `anv.FooEntry` message from its fields, a [`FooEntryInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: FooEntryInit<'a>) -> Self {
+        FooEntry {
+          foo: ::rapidproto::MapView::new_checked(init.foo),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> FooEntryInit<'a> {
+        FooEntryInit {
+          foo: self.foo().entries(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for FooEntry<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("FooEntry");
@@ -288,6 +422,41 @@ pub mod arena {
       }
     }
 
+    /// A `anv.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct OuterInit<'a> {
+      /// The `inner` field.
+      pub inner: ::core::option::Option<&'a crate::arena_naming_valid::arena::anv::outer::Outer<'a>>,
+    }
+
+    impl<'a> Outer<'a> {
+      /// Builds a `anv.Outer` message from its fields, a [`OuterInit`].
+      pub fn new(init: OuterInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.inner.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Outer {
+          inner: match init.inner {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::arena_naming_valid::arena::anv::outer::Outer<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> OuterInit<'a> {
+        OuterInit {
+          inner: self.inner(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Outer<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Outer");
@@ -330,6 +499,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// A `anv.Outer.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct OuterInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> Outer<'a> {
+        /// Builds a `anv.Outer.Outer` message from its fields, a [`OuterInit`].
+        pub fn new(init: OuterInit) -> Self {
+          Outer {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> OuterInit {
+          OuterInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -441,6 +638,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::arena_naming_valid::arena) fn rp_copy(&self) -> Self {
+          Outer {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -454,6 +659,34 @@ pub mod arena {
       /// Returns the `x` field, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
+      }
+    }
+
+    /// A `anv.m_x` message's fields, as `m_x::new` takes them and `m_x::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct m_xInit {
+      /// The `x` field.
+      pub x: i32,
+    }
+
+    impl<'a> m_x<'a> {
+      /// Builds a `anv.m_x` message from its fields, a [`m_xInit`].
+      pub fn new(init: m_xInit) -> Self {
+        m_x {
+          x: init.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> m_xInit {
+        m_xInit {
+          x: self.x(),
+        }
       }
     }
 
@@ -504,6 +737,38 @@ pub mod arena {
       /// Returns the `m_foo` field, which is 0 when it is absent.
       pub fn m_foo(&self) -> i32 {
         self.m_foo
+      }
+    }
+
+    /// A `anv.Sibling` message's fields, as `Sibling::new` takes them and `Sibling::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct SiblingInit {
+      /// The `foo` field.
+      pub foo: i32,
+      /// The `m_foo` field.
+      pub m_foo: i32,
+    }
+
+    impl<'a> Sibling<'a> {
+      /// Builds a `anv.Sibling` message from its fields, a [`SiblingInit`].
+      pub fn new(init: SiblingInit) -> Self {
+        Sibling {
+          foo: init.foo,
+          m_foo: init.m_foo,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> SiblingInit {
+        SiblingInit {
+          foo: self.foo(),
+          m_foo: self.m_foo(),
+        }
       }
     }
 
@@ -561,6 +826,37 @@ pub mod arena {
       /// input set none of them.
       pub fn config(&self) -> ::core::option::Option<&crate::arena_naming_valid::arena::anv::config::Config<'a>> {
         self.config.as_ref()
+      }
+    }
+
+    /// A `anv.config` message's fields, as `config_::new` takes them and `config_::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct config_Init<'a> {
+      /// The member of the `config` oneof to set, if any.
+      pub config: ::core::option::Option<crate::arena_naming_valid::arena::anv::config::Config<'a>>,
+    }
+
+    impl<'a> config_<'a> {
+      /// Builds a `anv.config` message from its fields, a [`config_Init`].
+      pub fn new(init: config_Init<'a>) -> Self {
+        config_ {
+          config: init.config,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> config_Init<'a> {
+        config_Init {
+          config: match self.config() {
+            ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::config::Config::A(rp_v)) => ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::config::Config::A(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 
@@ -623,6 +919,47 @@ pub mod arena {
       /// input set none of them.
       pub fn mask(&self) -> ::core::option::Option<&crate::arena_naming_valid::arena::anv::mask_oneof::Mask> {
         self.mask.as_ref()
+      }
+    }
+
+    /// A `anv.MaskOneof` message's fields, as `MaskOneof::new` takes them and `MaskOneof::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct MaskOneofInit {
+      /// The `present` field.
+      pub present: ::core::option::Option<i32>,
+      /// The member of the `mask` oneof to set, if any.
+      pub mask: ::core::option::Option<crate::arena_naming_valid::arena::anv::mask_oneof::Mask>,
+    }
+
+    impl<'a> MaskOneof<'a> {
+      /// Builds a `anv.MaskOneof` message from its fields, a [`MaskOneofInit`].
+      pub fn new(init: MaskOneofInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.present.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        MaskOneof {
+          present: init.present.unwrap_or_default(),
+          rp_presence,
+          mask: init.mask,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> MaskOneofInit {
+        MaskOneofInit {
+          present: self.present(),
+          mask: match self.mask() {
+            ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::mask_oneof::Mask::A(rp_v)) => ::core::option::Option::Some(crate::arena_naming_valid::arena::anv::mask_oneof::Mask::A(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 
@@ -692,6 +1029,37 @@ pub mod arena {
       /// Returns the `m_bytes` field, which is 0 when it is absent.
       pub fn m_bytes(&self) -> i32 {
         self.m_bytes
+      }
+    }
+
+    /// A `anv.Bytes` message's fields, as `Bytes::new` takes them and `Bytes::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct BytesInit<'a> {
+      /// The `bytes` field.
+      pub bytes: ::rapidproto::ProtoBytes<'a>,
+      /// The `m_bytes` field.
+      pub m_bytes: i32,
+    }
+
+    impl<'a> Bytes<'a> {
+      /// Builds a `anv.Bytes` message from its fields, a [`BytesInit`].
+      pub fn new(init: BytesInit<'a>) -> Self {
+        Bytes {
+          bytes: init.bytes,
+          m_bytes: init.m_bytes,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> BytesInit<'a> {
+        BytesInit {
+          bytes: self.bytes(),
+          m_bytes: self.m_bytes(),
+        }
       }
     }
 
@@ -809,6 +1177,82 @@ pub mod arena {
       /// Returns the `char8_t` field, which is 0 when it is absent.
       pub fn char8_t(&self) -> i32 {
         self.char8_t
+      }
+    }
+
+    /// A `anv.Keywords` message's fields, as `Keywords::new` takes them and `Keywords::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct KeywordsInit {
+      /// The `static_cast` field.
+      pub static_cast: i32,
+      /// The `const_cast` field.
+      pub const_cast: i32,
+      /// The `dynamic_cast` field.
+      pub dynamic_cast: i32,
+      /// The `reinterpret_cast` field.
+      pub reinterpret_cast: i32,
+      /// The `static_assert` field.
+      pub static_assert: i32,
+      /// The `concept` field.
+      pub concept: i32,
+      /// The `requires` field.
+      pub requires: i32,
+      /// The `consteval` field.
+      pub consteval: i32,
+      /// The `constinit` field.
+      pub constinit: i32,
+      /// The `co_await` field.
+      pub co_await: i32,
+      /// The `co_return` field.
+      pub co_return: i32,
+      /// The `co_yield` field.
+      pub co_yield: i32,
+      /// The `char8_t` field.
+      pub char8_t: i32,
+    }
+
+    impl<'a> Keywords<'a> {
+      /// Builds a `anv.Keywords` message from its fields, a [`KeywordsInit`].
+      pub fn new(init: KeywordsInit) -> Self {
+        Keywords {
+          static_cast: init.static_cast,
+          const_cast: init.const_cast,
+          dynamic_cast: init.dynamic_cast,
+          reinterpret_cast: init.reinterpret_cast,
+          static_assert: init.static_assert,
+          concept: init.concept,
+          requires: init.requires,
+          consteval: init.consteval,
+          constinit: init.constinit,
+          co_await: init.co_await,
+          co_return: init.co_return,
+          co_yield: init.co_yield,
+          char8_t: init.char8_t,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> KeywordsInit {
+        KeywordsInit {
+          static_cast: self.static_cast(),
+          const_cast: self.const_cast(),
+          dynamic_cast: self.dynamic_cast(),
+          reinterpret_cast: self.reinterpret_cast(),
+          static_assert: self.static_assert(),
+          concept: self.concept(),
+          requires: self.requires(),
+          consteval: self.consteval(),
+          constinit: self.constinit(),
+          co_await: self.co_await(),
+          co_return: self.co_return(),
+          co_yield: self.co_yield(),
+          char8_t: self.char8_t(),
+        }
       }
     }
 

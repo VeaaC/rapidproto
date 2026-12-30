@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::arena_manyreq::rp_check::C; // This path must be where this file is included.
 }
@@ -30,6 +30,46 @@ pub mod arena {
       /// Returns the `y` field, or `None` when it is absent.
       pub fn y(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.y)
+      }
+    }
+
+    /// A `mr.Small` message's fields, as `Small::new` takes them and `Small::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct SmallInit {
+      /// The `x` field.
+      pub x: ::core::option::Option<i32>,
+      /// The `y` field.
+      pub y: ::core::option::Option<i32>,
+    }
+
+    impl<'a> Small<'a> {
+      /// Builds a `mr.Small` message from its fields, a [`SmallInit`].
+      pub fn new(init: SmallInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.x.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.y.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        Small {
+          x: init.x.unwrap_or_default(),
+          y: init.y.unwrap_or_default(),
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> SmallInit {
+        SmallInit {
+          x: self.x(),
+          y: self.y(),
+        }
       }
     }
 
@@ -81,13 +121,52 @@ pub mod arena {
     }
 
     impl<'a> ReqInline<'a> {
-      /// Returns the `s` message, which is required, so the result is always `Some`.
+      /// Returns the `s` message, which is required, so the result is `Some` for every decoded message.
       pub fn s(&self) -> ::core::option::Option<&crate::arena_manyreq::arena::mr::Small<'a>> {
         ::core::option::Option::Some(&self.s)
       }
       /// Returns the `tag` field, or `None` when it is absent.
       pub fn tag(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.tag)
+      }
+    }
+
+    /// A `mr.ReqInline` message's fields, as `ReqInline::new` takes them and `ReqInline::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct ReqInlineInit<'a> {
+      /// The `s` field. Left out, it reads back as an empty message.
+      pub s: ::core::option::Option<&'a crate::arena_manyreq::arena::mr::Small<'a>>,
+      /// The `tag` field.
+      pub tag: ::core::option::Option<i32>,
+    }
+
+    impl<'a> ReqInline<'a> {
+      /// Builds a `mr.ReqInline` message from its fields, a [`ReqInlineInit`].
+      pub fn new(init: ReqInlineInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.tag.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        ReqInline {
+          s: match init.s {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::arena_manyreq::arena::mr::Small<'a>>::rp_default(),
+          },
+          tag: init.tag.unwrap_or_default(),
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> ReqInlineInit<'a> {
+        ReqInlineInit {
+          s: self.s(),
+          tag: self.tag(),
+        }
       }
     }
 
@@ -461,6 +540,291 @@ pub mod arena {
       /// Returns the `f65` field, which is required, so every decoded message has it.
       pub fn f65(&self) -> i32 {
         self.f65
+      }
+    }
+
+    /// A `mr.ManyRequired` message's fields, as `ManyRequired::new` takes them and `ManyRequired::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    /// A required scalar, enum, string or bytes field left out holds its zero value.
+    #[derive(Default)]
+    pub struct ManyRequiredInit {
+      /// The `f1` field.
+      pub f1: i32,
+      /// The `f2` field.
+      pub f2: i32,
+      /// The `f3` field.
+      pub f3: i32,
+      /// The `f4` field.
+      pub f4: i32,
+      /// The `f5` field.
+      pub f5: i32,
+      /// The `f6` field.
+      pub f6: i32,
+      /// The `f7` field.
+      pub f7: i32,
+      /// The `f8` field.
+      pub f8: i32,
+      /// The `f9` field.
+      pub f9: i32,
+      /// The `f10` field.
+      pub f10: i32,
+      /// The `f11` field.
+      pub f11: i32,
+      /// The `f12` field.
+      pub f12: i32,
+      /// The `f13` field.
+      pub f13: i32,
+      /// The `f14` field.
+      pub f14: i32,
+      /// The `f15` field.
+      pub f15: i32,
+      /// The `f16` field.
+      pub f16: i32,
+      /// The `f17` field.
+      pub f17: i32,
+      /// The `f18` field.
+      pub f18: i32,
+      /// The `f19` field.
+      pub f19: i32,
+      /// The `f20` field.
+      pub f20: i32,
+      /// The `f21` field.
+      pub f21: i32,
+      /// The `f22` field.
+      pub f22: i32,
+      /// The `f23` field.
+      pub f23: i32,
+      /// The `f24` field.
+      pub f24: i32,
+      /// The `f25` field.
+      pub f25: i32,
+      /// The `f26` field.
+      pub f26: i32,
+      /// The `f27` field.
+      pub f27: i32,
+      /// The `f28` field.
+      pub f28: i32,
+      /// The `f29` field.
+      pub f29: i32,
+      /// The `f30` field.
+      pub f30: i32,
+      /// The `f31` field.
+      pub f31: i32,
+      /// The `f32` field.
+      pub f32: i32,
+      /// The `f33` field.
+      pub f33: i32,
+      /// The `f34` field.
+      pub f34: i32,
+      /// The `f35` field.
+      pub f35: i32,
+      /// The `f36` field.
+      pub f36: i32,
+      /// The `f37` field.
+      pub f37: i32,
+      /// The `f38` field.
+      pub f38: i32,
+      /// The `f39` field.
+      pub f39: i32,
+      /// The `f40` field.
+      pub f40: i32,
+      /// The `f41` field.
+      pub f41: i32,
+      /// The `f42` field.
+      pub f42: i32,
+      /// The `f43` field.
+      pub f43: i32,
+      /// The `f44` field.
+      pub f44: i32,
+      /// The `f45` field.
+      pub f45: i32,
+      /// The `f46` field.
+      pub f46: i32,
+      /// The `f47` field.
+      pub f47: i32,
+      /// The `f48` field.
+      pub f48: i32,
+      /// The `f49` field.
+      pub f49: i32,
+      /// The `f50` field.
+      pub f50: i32,
+      /// The `f51` field.
+      pub f51: i32,
+      /// The `f52` field.
+      pub f52: i32,
+      /// The `f53` field.
+      pub f53: i32,
+      /// The `f54` field.
+      pub f54: i32,
+      /// The `f55` field.
+      pub f55: i32,
+      /// The `f56` field.
+      pub f56: i32,
+      /// The `f57` field.
+      pub f57: i32,
+      /// The `f58` field.
+      pub f58: i32,
+      /// The `f59` field.
+      pub f59: i32,
+      /// The `f60` field.
+      pub f60: i32,
+      /// The `f61` field.
+      pub f61: i32,
+      /// The `f62` field.
+      pub f62: i32,
+      /// The `f63` field.
+      pub f63: i32,
+      /// The `f64` field.
+      pub f64: i32,
+      /// The `f65` field.
+      pub f65: i32,
+    }
+
+    impl<'a> ManyRequired<'a> {
+      /// Builds a `mr.ManyRequired` message from its fields, a [`ManyRequiredInit`].
+      pub fn new(init: ManyRequiredInit) -> Self {
+        ManyRequired {
+          f1: init.f1,
+          f2: init.f2,
+          f3: init.f3,
+          f4: init.f4,
+          f5: init.f5,
+          f6: init.f6,
+          f7: init.f7,
+          f8: init.f8,
+          f9: init.f9,
+          f10: init.f10,
+          f11: init.f11,
+          f12: init.f12,
+          f13: init.f13,
+          f14: init.f14,
+          f15: init.f15,
+          f16: init.f16,
+          f17: init.f17,
+          f18: init.f18,
+          f19: init.f19,
+          f20: init.f20,
+          f21: init.f21,
+          f22: init.f22,
+          f23: init.f23,
+          f24: init.f24,
+          f25: init.f25,
+          f26: init.f26,
+          f27: init.f27,
+          f28: init.f28,
+          f29: init.f29,
+          f30: init.f30,
+          f31: init.f31,
+          f32: init.f32,
+          f33: init.f33,
+          f34: init.f34,
+          f35: init.f35,
+          f36: init.f36,
+          f37: init.f37,
+          f38: init.f38,
+          f39: init.f39,
+          f40: init.f40,
+          f41: init.f41,
+          f42: init.f42,
+          f43: init.f43,
+          f44: init.f44,
+          f45: init.f45,
+          f46: init.f46,
+          f47: init.f47,
+          f48: init.f48,
+          f49: init.f49,
+          f50: init.f50,
+          f51: init.f51,
+          f52: init.f52,
+          f53: init.f53,
+          f54: init.f54,
+          f55: init.f55,
+          f56: init.f56,
+          f57: init.f57,
+          f58: init.f58,
+          f59: init.f59,
+          f60: init.f60,
+          f61: init.f61,
+          f62: init.f62,
+          f63: init.f63,
+          f64: init.f64,
+          f65: init.f65,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> ManyRequiredInit {
+        ManyRequiredInit {
+          f1: self.f1(),
+          f2: self.f2(),
+          f3: self.f3(),
+          f4: self.f4(),
+          f5: self.f5(),
+          f6: self.f6(),
+          f7: self.f7(),
+          f8: self.f8(),
+          f9: self.f9(),
+          f10: self.f10(),
+          f11: self.f11(),
+          f12: self.f12(),
+          f13: self.f13(),
+          f14: self.f14(),
+          f15: self.f15(),
+          f16: self.f16(),
+          f17: self.f17(),
+          f18: self.f18(),
+          f19: self.f19(),
+          f20: self.f20(),
+          f21: self.f21(),
+          f22: self.f22(),
+          f23: self.f23(),
+          f24: self.f24(),
+          f25: self.f25(),
+          f26: self.f26(),
+          f27: self.f27(),
+          f28: self.f28(),
+          f29: self.f29(),
+          f30: self.f30(),
+          f31: self.f31(),
+          f32: self.f32(),
+          f33: self.f33(),
+          f34: self.f34(),
+          f35: self.f35(),
+          f36: self.f36(),
+          f37: self.f37(),
+          f38: self.f38(),
+          f39: self.f39(),
+          f40: self.f40(),
+          f41: self.f41(),
+          f42: self.f42(),
+          f43: self.f43(),
+          f44: self.f44(),
+          f45: self.f45(),
+          f46: self.f46(),
+          f47: self.f47(),
+          f48: self.f48(),
+          f49: self.f49(),
+          f50: self.f50(),
+          f51: self.f51(),
+          f52: self.f52(),
+          f53: self.f53(),
+          f54: self.f54(),
+          f55: self.f55(),
+          f56: self.f56(),
+          f57: self.f57(),
+          f58: self.f58(),
+          f59: self.f59(),
+          f60: self.f60(),
+          f61: self.f61(),
+          f62: self.f62(),
+          f63: self.f63(),
+          f64: self.f64(),
+          f65: self.f65(),
+        }
       }
     }
 
@@ -1104,6 +1468,16 @@ pub mod arena {
           x: 0,
           y: 0,
           rp_presence: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::arena_manyreq::arena) fn rp_copy(&self) -> Self {
+        Small {
+          x: self.x,
+          y: self.y,
+          rp_presence: self.rp_presence,
           _marker: ::core::marker::PhantomData,
         }
       }

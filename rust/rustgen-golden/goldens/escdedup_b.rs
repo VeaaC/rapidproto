@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::escdedup_b::rp_check::C; // This path must be where this file is included.
 }
@@ -24,6 +24,34 @@ pub mod arena {
       /// Returns the `x` field, which is 0 when it is absent.
       pub fn x(&self) -> i32 {
         self.x
+      }
+    }
+
+    /// A `escdedup.decode_` message's fields, as `decode_::new` takes them and `decode_::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct decode_Init {
+      /// The `x` field.
+      pub x: i32,
+    }
+
+    impl<'a> decode_<'a> {
+      /// Builds a `escdedup.decode_` message from its fields, a [`decode_Init`].
+      pub fn new(init: decode_Init) -> Self {
+        decode_ {
+          x: init.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> decode_Init {
+        decode_Init {
+          x: self.x(),
+        }
       }
     }
 

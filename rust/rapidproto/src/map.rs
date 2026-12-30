@@ -43,6 +43,23 @@ impl<'a, K, V> MapView<'a, K, V> {
         }
     }
 
+    /// Wraps `entries` like [`new`](Self::new), with the count checked, for a generated `new`
+    /// whose entries come from its caller rather than a decode.
+    ///
+    /// # Panics
+    ///
+    /// If there are more than `u32::MAX` entries.
+    #[doc(hidden)]
+    #[inline]
+    #[track_caller]
+    pub fn new_checked(entries: &'a [(K, V)]) -> Self {
+        assert!(
+            u32::try_from(entries.len()).is_ok(),
+            "a map field holds at most u32::MAX entries"
+        );
+        Self::new(entries)
+    }
+
     /// Returns the number of entries, counting a repeated key each time.
     #[inline]
     pub fn len(&self) -> usize {
@@ -206,5 +223,20 @@ mod tests {
         let m: MapView<i32, i32> = MapView::new(&[]);
         assert!(m.is_empty());
         assert_eq!(m.get(&0), None);
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn new_checked_takes_u32_max_entries() {
+        let entries = crate::packed_slice::zero_sized_slice::<((), ())>(u32::MAX as usize);
+        assert_eq!(MapView::new_checked(entries).len(), u32::MAX as usize);
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    #[should_panic(expected = "a map field holds at most u32::MAX entries")]
+    fn new_checked_rejects_more_than_u32_max_entries() {
+        let entries = crate::packed_slice::zero_sized_slice::<((), ())>(u32::MAX as usize + 1);
+        let _ = MapView::new_checked(entries);
     }
 }

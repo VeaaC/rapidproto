@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::collide::rp_check::C; // This path must be where this file is included.
 }
@@ -183,6 +183,38 @@ pub mod arena {
       }
     }
 
+    /// A `collide.SearchResponse` message's fields, as `SearchResponse::new` takes them and `SearchResponse::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct SearchResponseInit<'a> {
+      /// The `results` field.
+      pub results: &'a [crate::collide::arena::collide::search_response::Result<'a>],
+    }
+
+    impl<'a> SearchResponse<'a> {
+      /// Builds a `collide.SearchResponse` message from its fields, a [`SearchResponseInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: SearchResponseInit<'a>) -> Self {
+        SearchResponse {
+          results: ::rapidproto::PackedSlice::new_checked(init.results),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> SearchResponseInit<'a> {
+        SearchResponseInit {
+          results: self.results(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for SearchResponse<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("SearchResponse");
@@ -226,6 +258,33 @@ pub mod arena {
         /// Returns the `url` field, which is empty when it is absent.
         pub fn url(&self) -> ::rapidproto::ProtoStr<'a> {
           self.url
+        }
+      }
+
+      /// A `collide.SearchResponse.Result` message's fields, as `Result::new` takes them and `Result::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct ResultInit<'a> {
+        /// The `url` field.
+        pub url: ::rapidproto::ProtoStr<'a>,
+      }
+
+      impl<'a> Result<'a> {
+        /// Builds a `collide.SearchResponse.Result` message from its fields, a [`ResultInit`].
+        pub fn new(init: ResultInit<'a>) -> Self {
+          Result {
+            url: init.url,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> ResultInit<'a> {
+          ResultInit {
+            url: self.url(),
+          }
         }
       }
 
@@ -344,6 +403,34 @@ pub mod arena {
       }
     }
 
+    /// A `collide.Default` message's fields, as `Default::new` takes them and `Default::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct DefaultInit {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> Default<'a> {
+      /// Builds a `collide.Default` message from its fields, a [`DefaultInit`].
+      pub fn new(init: DefaultInit) -> Self {
+        Default {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> DefaultInit {
+        DefaultInit {
+          v: self.v(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Default<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Default");
@@ -389,6 +476,34 @@ pub mod arena {
       }
     }
 
+    /// A `collide.Fixed` message's fields, as `Fixed::new` takes them and `Fixed::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct FixedInit {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> Fixed<'a> {
+      /// Builds a `collide.Fixed` message from its fields, a [`FixedInit`].
+      pub fn new(init: FixedInit) -> Self {
+        Fixed {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> FixedInit {
+        FixedInit {
+          v: self.v(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Fixed<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Fixed");
@@ -431,6 +546,41 @@ pub mod arena {
       /// Returns the `fixed` message, or `None` when it is absent.
       pub fn fixed(&self) -> ::core::option::Option<&crate::collide::arena::collide::Fixed<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.fixed)
+      }
+    }
+
+    /// A `collide.UsesFixed` message's fields, as `UsesFixed::new` takes them and `UsesFixed::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct UsesFixedInit<'a> {
+      /// The `fixed` field.
+      pub fixed: ::core::option::Option<&'a crate::collide::arena::collide::Fixed<'a>>,
+    }
+
+    impl<'a> UsesFixed<'a> {
+      /// Builds a `collide.UsesFixed` message from its fields, a [`UsesFixedInit`].
+      pub fn new(init: UsesFixedInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.fixed.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        UsesFixed {
+          fixed: match init.fixed {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::Fixed<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> UsesFixedInit<'a> {
+        UsesFixedInit {
+          fixed: self.fixed(),
+        }
       }
     }
 
@@ -480,6 +630,46 @@ pub mod arena {
       /// input set none of them.
       pub fn option(&self) -> ::core::option::Option<&crate::collide::arena::collide::response::Option> {
         self.option.as_ref()
+      }
+    }
+
+    /// A `collide.Response` message's fields, as `Response::new` takes them and `Response::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct ResponseInit<'a> {
+      /// The member of the `result` oneof to set, if any.
+      pub result: ::core::option::Option<crate::collide::arena::collide::response::Result<'a>>,
+      /// The member of the `option` oneof to set, if any.
+      pub option: ::core::option::Option<crate::collide::arena::collide::response::Option>,
+    }
+
+    impl<'a> Response<'a> {
+      /// Builds a `collide.Response` message from its fields, a [`ResponseInit`].
+      pub fn new(init: ResponseInit<'a>) -> Self {
+        Response {
+          result: init.result,
+          option: init.option,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> ResponseInit<'a> {
+        ResponseInit {
+          result: match self.result() {
+            ::core::option::Option::Some(crate::collide::arena::collide::response::Result::Error(rp_v)) => ::core::option::Option::Some(crate::collide::arena::collide::response::Result::Error(*rp_v)),
+            ::core::option::Option::Some(crate::collide::arena::collide::response::Result::Value(rp_v)) => ::core::option::Option::Some(crate::collide::arena::collide::response::Result::Value(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+          option: match self.option() {
+            ::core::option::Option::Some(crate::collide::arena::collide::response::Option::On(rp_v)) => ::core::option::Option::Some(crate::collide::arena::collide::response::Option::On(*rp_v)),
+            ::core::option::Option::Some(crate::collide::arena::collide::response::Option::Off(rp_v)) => ::core::option::Option::Some(crate::collide::arena::collide::response::Option::Off(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 
@@ -566,6 +756,39 @@ pub mod arena {
         /// Returns the `code` field, or `None` when it is absent.
         pub fn code(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.code)
+        }
+      }
+
+      /// A `collide.Response.Error` message's fields, as `Error::new` takes them and `Error::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct ErrorInit {
+        /// The `code` field.
+        pub code: ::core::option::Option<i32>,
+      }
+
+      impl<'a> Error<'a> {
+        /// Builds a `collide.Response.Error` message from its fields, a [`ErrorInit`].
+        pub fn new(init: ErrorInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.code.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Error {
+            code: init.code.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> ErrorInit {
+          ErrorInit {
+            code: self.code(),
+          }
         }
       }
 
@@ -687,6 +910,34 @@ pub mod arena {
       }
     }
 
+    /// A `collide.u8` message's fields, as `u8_::new` takes them and `u8_::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct u8_Init {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> u8_<'a> {
+      /// Builds a `collide.u8` message from its fields, a [`u8_Init`].
+      pub fn new(init: u8_Init) -> Self {
+        u8_ {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> u8_Init {
+        u8_Init {
+          v: self.v(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for u8_<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("u8_");
@@ -729,6 +980,34 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
+      }
+    }
+
+    /// A `collide.u32` message's fields, as `u32_::new` takes them and `u32_::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct u32_Init {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> u32_<'a> {
+      /// Builds a `collide.u32` message from its fields, a [`u32_Init`].
+      pub fn new(init: u32_Init) -> Self {
+        u32_ {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> u32_Init {
+        u32_Init {
+          v: self.v(),
+        }
       }
     }
 
@@ -777,6 +1056,38 @@ pub mod arena {
       }
     }
 
+    /// A `collide.bool` message's fields, as `bool_::new` takes them and `bool_::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct bool_Init {
+      /// The `v` field.
+      pub v: bool,
+    }
+
+    impl<'a> bool_<'a> {
+      /// Builds a `collide.bool` message from its fields, a [`bool_Init`].
+      pub fn new(init: bool_Init) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.v {
+          rp_presence |= 1 << 0;
+        }
+        bool_ {
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> bool_Init {
+        bool_Init {
+          v: self.v(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for bool_<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("bool_");
@@ -822,6 +1133,34 @@ pub mod arena {
       }
     }
 
+    /// A `collide.f64` message's fields, as `f64_::new` takes them and `f64_::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct f64_Init {
+      /// The `v` field.
+      pub v: f64,
+    }
+
+    impl<'a> f64_<'a> {
+      /// Builds a `collide.f64` message from its fields, a [`f64_Init`].
+      pub fn new(init: f64_Init) -> Self {
+        f64_ {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> f64_Init {
+        f64_Init {
+          v: self.v(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for f64_<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("f64_");
@@ -863,6 +1202,38 @@ pub mod arena {
       /// Returns the elements of `flags`, in input order.
       pub fn flags(&self) -> &'a [bool] {
         self.flags.as_slice()
+      }
+    }
+
+    /// A `collide.usize` message's fields, as `usize_::new` takes them and `usize_::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct usize_Init<'a> {
+      /// The `flags` field.
+      pub flags: &'a [bool],
+    }
+
+    impl<'a> usize_<'a> {
+      /// Builds a `collide.usize` message from its fields, a [`usize_Init`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: usize_Init<'a>) -> Self {
+        usize_ {
+          flags: ::rapidproto::PackedSlice::new_checked(init.flags),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> usize_Init<'a> {
+        usize_Init {
+          flags: self.flags(),
+        }
       }
     }
 
@@ -911,6 +1282,41 @@ pub mod arena {
       }
     }
 
+    /// A `collide.U8` message's fields, as `U8::new` takes them and `U8::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct U8Init<'a> {
+      /// The `nested` field.
+      pub nested: ::core::option::Option<&'a crate::collide::arena::collide::u8::In<'a>>,
+    }
+
+    impl<'a> U8<'a> {
+      /// Builds a `collide.U8` message from its fields, a [`U8Init`].
+      pub fn new(init: U8Init<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.nested.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        U8 {
+          nested: match init.nested {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::u8::In<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> U8Init<'a> {
+        U8Init {
+          nested: self.nested(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for U8<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("U8");
@@ -953,6 +1359,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// A `collide.U8.In` message's fields, as `In::new` takes them and `In::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct InInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> In<'a> {
+        /// Builds a `collide.U8.In` message from its fields, a [`InInit`].
+        pub fn new(init: InInit) -> Self {
+          In {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> InInit {
+          InInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -1064,6 +1498,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          In {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -1077,6 +1519,41 @@ pub mod arena {
       /// Returns the `nested` message, or `None` when it is absent.
       pub fn nested(&self) -> ::core::option::Option<&crate::collide::arena::collide::u32::In<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
+      }
+    }
+
+    /// A `collide.U32` message's fields, as `U32::new` takes them and `U32::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct U32Init<'a> {
+      /// The `nested` field.
+      pub nested: ::core::option::Option<&'a crate::collide::arena::collide::u32::In<'a>>,
+    }
+
+    impl<'a> U32<'a> {
+      /// Builds a `collide.U32` message from its fields, a [`U32Init`].
+      pub fn new(init: U32Init<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.nested.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        U32 {
+          nested: match init.nested {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::u32::In<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> U32Init<'a> {
+        U32Init {
+          nested: self.nested(),
+        }
       }
     }
 
@@ -1125,6 +1602,34 @@ pub mod arena {
         }
       }
 
+      /// A `collide.U32.In` message's fields, as `In::new` takes them and `In::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct InInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> In<'a> {
+        /// Builds a `collide.U32.In` message from its fields, a [`InInit`].
+        pub fn new(init: InInit) -> Self {
+          In {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> InInit {
+          InInit {
+            v: self.v(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for In<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("In");
@@ -1233,6 +1738,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          In {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -1246,6 +1759,41 @@ pub mod arena {
       /// Returns the `nested` message, or `None` when it is absent.
       pub fn nested(&self) -> ::core::option::Option<&crate::collide::arena::collide::bool::In<'a>> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
+      }
+    }
+
+    /// A `collide.Bool` message's fields, as `Bool::new` takes them and `Bool::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct BoolInit<'a> {
+      /// The `nested` field.
+      pub nested: ::core::option::Option<&'a crate::collide::arena::collide::bool::In<'a>>,
+    }
+
+    impl<'a> Bool<'a> {
+      /// Builds a `collide.Bool` message from its fields, a [`BoolInit`].
+      pub fn new(init: BoolInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.nested.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Bool {
+          nested: match init.nested {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::bool::In<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> BoolInit<'a> {
+        BoolInit {
+          nested: self.nested(),
+        }
       }
     }
 
@@ -1294,6 +1842,34 @@ pub mod arena {
         }
       }
 
+      /// A `collide.Bool.In` message's fields, as `In::new` takes them and `In::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct InInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> In<'a> {
+        /// Builds a `collide.Bool.In` message from its fields, a [`InInit`].
+        pub fn new(init: InInit) -> Self {
+          In {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> InInit {
+          InInit {
+            v: self.v(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for In<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("In");
@@ -1399,6 +1975,14 @@ pub mod arena {
         pub(in crate::collide::arena) fn rp_default() -> Self {
           In {
             v: 0,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          In {
+            v: self.v,
             _marker: ::core::marker::PhantomData,
           }
         }
@@ -1464,6 +2048,103 @@ pub mod arena {
       /// Returns the elements of `k`, in input order.
       pub fn k(&self) -> &'a [u32] {
         self.k.as_slice()
+      }
+    }
+
+    /// A `collide.Prims` message's fields, as `Prims::new` takes them and `Prims::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct PrimsInit<'a> {
+      /// The `a` field.
+      pub a: ::core::option::Option<&'a crate::collide::arena::collide::u8_<'a>>,
+      /// The `b` field.
+      pub b: ::core::option::Option<&'a crate::collide::arena::collide::u32_<'a>>,
+      /// The `c` field.
+      pub c: bool,
+      /// The `d` field.
+      pub d: ::core::option::Option<&'a crate::collide::arena::collide::f64_<'a>>,
+      /// The `e` field.
+      pub e: ::core::option::Option<&'a crate::collide::arena::collide::usize_<'a>>,
+      /// The `f` field.
+      pub f: crate::collide::common::collide::i32_,
+      /// The `g` field.
+      pub g: i32,
+      /// The `h` field.
+      pub h: ::rapidproto::ProtoBytes<'a>,
+      /// The `i` field.
+      pub i: ::core::option::Option<f32>,
+      /// The `j` field.
+      pub j: &'a [u32],
+      /// The `k` field.
+      pub k: &'a [u32],
+    }
+
+    impl<'a> Prims<'a> {
+      /// Builds a `collide.Prims` message from its fields, a [`PrimsInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: PrimsInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.a.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.b.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.c {
+          rp_presence |= 1 << 2;
+        }
+        if init.d.is_some() {
+          rp_presence |= 1 << 3;
+        }
+        if init.i.is_some() {
+          rp_presence |= 1 << 4;
+        }
+        Prims {
+          a: match init.a {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::u8_<'a>>::rp_default(),
+          },
+          b: match init.b {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::u32_<'a>>::rp_default(),
+          },
+          d: match init.d {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::f64_<'a>>::rp_default(),
+          },
+          e: init.e,
+          f: init.f,
+          g: init.g,
+          h: init.h,
+          i: init.i.unwrap_or_default(),
+          j: ::rapidproto::PackedSlice::new_checked(init.j),
+          k: ::rapidproto::PackedSlice::new_checked(init.k),
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> PrimsInit<'a> {
+        PrimsInit {
+          a: self.a(),
+          b: self.b(),
+          c: self.c(),
+          d: self.d(),
+          e: self.e(),
+          f: self.f(),
+          g: self.g(),
+          h: self.h(),
+          i: self.i(),
+          j: self.j(),
+          k: self.k(),
+        }
       }
     }
 
@@ -1622,6 +2303,34 @@ pub mod arena {
       }
     }
 
+    /// A `collide.Node` message's fields, as `Node::new` takes them and `Node::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct NodeInit {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> Node<'a> {
+      /// Builds a `collide.Node` message from its fields, a [`NodeInit`].
+      pub fn new(init: NodeInit) -> Self {
+        Node {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> NodeInit {
+        NodeInit {
+          v: self.v(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Node<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Node");
@@ -1669,6 +2378,51 @@ pub mod arena {
       /// Returns the `node_visitor` message, or `None` when it is absent.
       pub fn node_visitor(&self) -> ::core::option::Option<&crate::collide::arena::collide::tree::NodeVisitor<'a>> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(&self.node_visitor)
+      }
+    }
+
+    /// A `collide.Tree` message's fields, as `Tree::new` takes them and `Tree::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct TreeInit<'a> {
+      /// The `node` field.
+      pub node: ::core::option::Option<&'a crate::collide::arena::collide::tree::Node<'a>>,
+      /// The `node_visitor` field.
+      pub node_visitor: ::core::option::Option<&'a crate::collide::arena::collide::tree::NodeVisitor<'a>>,
+    }
+
+    impl<'a> Tree<'a> {
+      /// Builds a `collide.Tree` message from its fields, a [`TreeInit`].
+      pub fn new(init: TreeInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.node.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.node_visitor.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        Tree {
+          node: match init.node {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::tree::Node<'a>>::rp_default(),
+          },
+          node_visitor: match init.node_visitor {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::tree::NodeVisitor<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> TreeInit<'a> {
+        TreeInit {
+          node: self.node(),
+          node_visitor: self.node_visitor(),
+        }
       }
     }
 
@@ -1727,6 +2481,34 @@ pub mod arena {
         }
       }
 
+      /// A `collide.Tree.Node` message's fields, as `Node::new` takes them and `Node::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct NodeInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> Node<'a> {
+        /// Builds a `collide.Tree.Node` message from its fields, a [`NodeInit`].
+        pub fn new(init: NodeInit) -> Self {
+          Node {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> NodeInit {
+          NodeInit {
+            v: self.v(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for Node<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("Node");
@@ -1769,6 +2551,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// A `collide.Tree.NodeVisitor` message's fields, as `NodeVisitor::new` takes them and `NodeVisitor::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct NodeVisitorInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> NodeVisitor<'a> {
+        /// Builds a `collide.Tree.NodeVisitor` message from its fields, a [`NodeVisitorInit`].
+        pub fn new(init: NodeVisitorInit) -> Self {
+          NodeVisitor {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> NodeVisitorInit {
+          NodeVisitorInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -1880,6 +2690,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          Node {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
 
       impl<'a> NodeVisitor<'a> {
@@ -1958,6 +2776,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          NodeVisitor {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -1975,6 +2801,37 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
+      }
+    }
+
+    /// A `collide.V` message's fields, as `V::new` takes them and `V::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct VInit<'a> {
+      /// The `child` field.
+      pub child: ::core::option::Option<&'a crate::collide::arena::collide::V<'a>>,
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> V<'a> {
+      /// Builds a `collide.V` message from its fields, a [`VInit`].
+      pub fn new(init: VInit<'a>) -> Self {
+        V {
+          child: init.child,
+          v: init.v,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> VInit<'a> {
+        VInit {
+          child: self.child(),
+          v: self.v(),
+        }
       }
     }
 
@@ -2033,6 +2890,41 @@ pub mod arena {
       }
     }
 
+    /// A `collide.Type` message's fields, as `Type::new` takes them and `Type::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct TypeInit<'a> {
+      /// The `x` field.
+      pub x: ::core::option::Option<&'a crate::collide::arena::collide::r#type::X<'a>>,
+    }
+
+    impl<'a> Type<'a> {
+      /// Builds a `collide.Type` message from its fields, a [`TypeInit`].
+      pub fn new(init: TypeInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.x.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Type {
+          x: match init.x {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::r#type::X<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> TypeInit<'a> {
+        TypeInit {
+          x: self.x(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Type<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Type");
@@ -2075,6 +2967,34 @@ pub mod arena {
         /// Returns the `v` field, which is 0 when it is absent.
         pub fn v(&self) -> i32 {
           self.v
+        }
+      }
+
+      /// A `collide.Type.X` message's fields, as `X::new` takes them and `X::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct XInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> X<'a> {
+        /// Builds a `collide.Type.X` message from its fields, a [`XInit`].
+        pub fn new(init: XInit) -> Self {
+          X {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> XInit {
+          XInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -2186,6 +3106,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          X {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -2199,6 +3127,34 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
+      }
+    }
+
+    /// A `collide.type` message's fields, as `type_::new` takes them and `type_::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct type_Init {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> type_<'a> {
+      /// Builds a `collide.type` message from its fields, a [`type_Init`].
+      pub fn new(init: type_Init) -> Self {
+        type_ {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> type_Init {
+        type_Init {
+          v: self.v(),
+        }
       }
     }
 
@@ -2244,6 +3200,34 @@ pub mod arena {
       /// Returns the `v` field, which is 0 when it is absent.
       pub fn v(&self) -> i32 {
         self.v
+      }
+    }
+
+    /// A `collide.type_` message's fields, as `type__::new` takes them and `type__::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct type__Init {
+      /// The `v` field.
+      pub v: i32,
+    }
+
+    impl<'a> type__<'a> {
+      /// Builds a `collide.type_` message from its fields, a [`type__Init`].
+      pub fn new(init: type__Init) -> Self {
+        type__ {
+          v: init.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> type__Init {
+        type__Init {
+          v: self.v(),
+        }
       }
     }
 
@@ -2394,6 +3378,170 @@ pub mod arena {
       /// Returns the `sub` message, or `None` when it is absent.
       pub fn sub(&self) -> ::core::option::Option<&crate::collide::arena::collide::NodeVisitor::X<'a>> {
         ((self.rp_presence & (1 << 8)) != 0).then_some(&self.sub)
+      }
+    }
+
+    /// A `collide.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct HolderInit<'a> {
+      /// The `Some` field.
+      pub Some: i32,
+      /// The `None` field.
+      pub None: i32,
+      /// The `Ok` field.
+      pub Ok: i32,
+      /// The `Err` field.
+      pub Err: i32,
+      /// The `rp_out` field.
+      pub rp__out: i32,
+      /// The `rp_presence` field.
+      pub rp__presence: i32,
+      /// The `decode_into` field.
+      pub decode_into: i32,
+      /// The `maybe` field.
+      pub maybe: ::core::option::Option<i32>,
+      /// The `o` field.
+      pub o: crate::collide::common::collide::other,
+      /// The `k` field.
+      pub k: crate::collide::common::collide::Kind,
+      /// The `search` field.
+      pub search: ::core::option::Option<&'a crate::collide::arena::collide::SearchResponse<'a>>,
+      /// The `uses_fixed` field.
+      pub uses_fixed: ::core::option::Option<&'a crate::collide::arena::collide::UsesFixed<'a>>,
+      /// The `default` field.
+      pub default: ::core::option::Option<&'a crate::collide::arena::collide::Default<'a>>,
+      /// The `response` field.
+      pub response: ::core::option::Option<&'a crate::collide::arena::collide::Response<'a>>,
+      /// The `prims` field.
+      pub prims: ::core::option::Option<&'a crate::collide::arena::collide::Prims<'a>>,
+      /// The `v` field.
+      pub v: ::core::option::Option<&'a crate::collide::arena::collide::V<'a>>,
+      /// The `type` field.
+      pub r#type: ::core::option::Option<&'a crate::collide::arena::collide::Type<'a>>,
+      /// The `under` field.
+      pub under: ::core::option::Option<&'a crate::collide::arena::collide::type__<'a>>,
+      /// The `node` field.
+      pub node: ::core::option::Option<&'a crate::collide::arena::collide::Node<'a>>,
+      /// The `tree` field.
+      pub tree: ::core::option::Option<&'a crate::collide::arena::collide::Tree<'a>>,
+      /// The `opt` field.
+      pub opt: ::core::option::Option<&'a crate::collide::arena::collide::Option::Opt<'a>>,
+      /// The `sub` field.
+      pub sub: ::core::option::Option<&'a crate::collide::arena::collide::NodeVisitor::X<'a>>,
+    }
+
+    impl<'a> Holder<'a> {
+      /// Builds a `collide.Holder` message from its fields, a [`HolderInit`].
+      pub fn new(init: HolderInit<'a>) -> Self {
+        let mut rp_presence: u16 = 0;
+        if init.maybe.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.uses_fixed.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.default.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        if init.r#type.is_some() {
+          rp_presence |= 1 << 3;
+        }
+        if init.under.is_some() {
+          rp_presence |= 1 << 4;
+        }
+        if init.node.is_some() {
+          rp_presence |= 1 << 5;
+        }
+        if init.tree.is_some() {
+          rp_presence |= 1 << 6;
+        }
+        if init.opt.is_some() {
+          rp_presence |= 1 << 7;
+        }
+        if init.sub.is_some() {
+          rp_presence |= 1 << 8;
+        }
+        Holder {
+          Some: init.Some,
+          None: init.None,
+          Ok: init.Ok,
+          Err: init.Err,
+          rp__out: init.rp__out,
+          rp__presence: init.rp__presence,
+          decode_into: init.decode_into,
+          maybe: init.maybe.unwrap_or_default(),
+          o: init.o,
+          k: init.k,
+          search: init.search,
+          uses_fixed: match init.uses_fixed {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::UsesFixed<'a>>::rp_default(),
+          },
+          default: match init.default {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::Default<'a>>::rp_default(),
+          },
+          response: init.response,
+          prims: init.prims,
+          v: init.v,
+          r#type: match init.r#type {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::Type<'a>>::rp_default(),
+          },
+          under: match init.under {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::type__<'a>>::rp_default(),
+          },
+          node: match init.node {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::Node<'a>>::rp_default(),
+          },
+          tree: match init.tree {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::Tree<'a>>::rp_default(),
+          },
+          opt: match init.opt {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::Option::Opt<'a>>::rp_default(),
+          },
+          sub: match init.sub {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::collide::arena::collide::NodeVisitor::X<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> HolderInit<'a> {
+        HolderInit {
+          Some: self.Some(),
+          None: self.None(),
+          Ok: self.Ok(),
+          Err: self.Err(),
+          rp__out: self.rp__out(),
+          rp__presence: self.rp__presence(),
+          decode_into: self.decode_into(),
+          maybe: self.maybe(),
+          o: self.o(),
+          k: self.k(),
+          search: self.search(),
+          uses_fixed: self.uses_fixed(),
+          default: self.default(),
+          response: self.response(),
+          prims: self.prims(),
+          v: self.v(),
+          r#type: self.r#type(),
+          under: self.under(),
+          node: self.node(),
+          tree: self.tree(),
+          opt: self.opt(),
+          sub: self.sub(),
+        }
       }
     }
 
@@ -2800,6 +3948,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Default {
+          v: self.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> Fixed<'a> {
@@ -2875,6 +4031,14 @@ pub mod arena {
       pub(in crate::collide::arena) fn rp_default() -> Self {
         Fixed {
           v: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Fixed {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -2963,6 +4127,14 @@ pub mod arena {
         UsesFixed {
           fixed: <crate::collide::arena::collide::Fixed<'a>>::rp_default(),
           rp_presence: 0,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        UsesFixed {
+          fixed: self.fixed.rp_copy(),
+          rp_presence: self.rp_presence,
         }
       }
     }
@@ -3173,6 +4345,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        u8_ {
+          v: self.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> u32_<'a> {
@@ -3248,6 +4428,14 @@ pub mod arena {
       pub(in crate::collide::arena) fn rp_default() -> Self {
         u32_ {
           v: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        u32_ {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -3404,6 +4592,14 @@ pub mod arena {
       pub(in crate::collide::arena) fn rp_default() -> Self {
         f64_ {
           v: 0.0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        f64_ {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -4165,6 +5361,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Node {
+          v: self.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> Tree<'a> {
@@ -4278,6 +5482,15 @@ pub mod arena {
           node: <crate::collide::arena::collide::tree::Node<'a>>::rp_default(),
           node_visitor: <crate::collide::arena::collide::tree::NodeVisitor<'a>>::rp_default(),
           rp_presence: 0,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Tree {
+          node: self.node.rp_copy(),
+          node_visitor: self.node_visitor.rp_copy(),
+          rp_presence: self.rp_presence,
         }
       }
     }
@@ -4461,6 +5674,14 @@ pub mod arena {
           rp_presence: 0,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Type {
+          x: self.x.rp_copy(),
+          rp_presence: self.rp_presence,
+        }
+      }
     }
 
     impl<'a> type_<'a> {
@@ -4606,6 +5827,14 @@ pub mod arena {
       pub(in crate::collide::arena) fn rp_default() -> Self {
         type__ {
           v: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        type__ {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -5186,6 +6415,34 @@ pub mod arena {
         }
       }
 
+      /// A `collide.NodeVisitor.X` message's fields, as `X::new` takes them and `X::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct XInit {
+        /// The `v` field.
+        pub v: i32,
+      }
+
+      impl<'a> X<'a> {
+        /// Builds a `collide.NodeVisitor.X` message from its fields, a [`XInit`].
+        pub fn new(init: XInit) -> Self {
+          X {
+            v: init.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> XInit {
+          XInit {
+            v: self.v(),
+          }
+        }
+      }
+
       impl<'a> ::core::fmt::Debug for X<'a> {
         fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
           let mut rp_s = rp_f.debug_struct("X");
@@ -5294,6 +6551,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          X {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -5310,6 +6575,39 @@ pub mod arena {
         /// Returns the `v` field, or `None` when it is absent.
         pub fn v(&self) -> ::core::option::Option<i32> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(self.v)
+        }
+      }
+
+      /// A `collide.Option.Opt` message's fields, as `Opt::new` takes them and `Opt::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct OptInit {
+        /// The `v` field.
+        pub v: ::core::option::Option<i32>,
+      }
+
+      impl<'a> Opt<'a> {
+        /// Builds a `collide.Option.Opt` message from its fields, a [`OptInit`].
+        pub fn new(init: OptInit) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.v.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Opt {
+            v: init.v.unwrap_or_default(),
+            rp_presence,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> OptInit {
+          OptInit {
+            v: self.v(),
+          }
         }
       }
 
@@ -5353,6 +6651,41 @@ pub mod arena {
         /// Returns the `nested` message, or `None` when it is absent.
         pub fn nested(&self) -> ::core::option::Option<&crate::collide::arena::collide::Option::u8::In<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
+        }
+      }
+
+      /// A `collide.Option.U8` message's fields, as `U8::new` takes them and `U8::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct U8Init<'a> {
+        /// The `nested` field.
+        pub nested: ::core::option::Option<&'a crate::collide::arena::collide::Option::u8::In<'a>>,
+      }
+
+      impl<'a> U8<'a> {
+        /// Builds a `collide.Option.U8` message from its fields, a [`U8Init`].
+        pub fn new(init: U8Init<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.nested.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          U8 {
+            nested: match init.nested {
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+              ::core::option::Option::None => <crate::collide::arena::collide::Option::u8::In<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> U8Init<'a> {
+          U8Init {
+            nested: self.nested(),
+          }
         }
       }
 
@@ -5401,6 +6734,34 @@ pub mod arena {
           }
         }
 
+        /// A `collide.Option.U8.In` message's fields, as `In::new` takes them and `In::to_init`
+        /// returns them.
+        ///
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
+        #[derive(Default)]
+        pub struct InInit {
+          /// The `v` field.
+          pub v: i32,
+        }
+
+        impl<'a> In<'a> {
+          /// Builds a `collide.Option.U8.In` message from its fields, a [`InInit`].
+          pub fn new(init: InInit) -> Self {
+            In {
+              v: init.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+          /// fields from them, or a changed copy once you replace some.
+          pub fn to_init(&self) -> InInit {
+            InInit {
+              v: self.v(),
+            }
+          }
+        }
+
         impl<'a> ::core::fmt::Debug for In<'a> {
           fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
             let mut rp_s = rp_f.debug_struct("In");
@@ -5509,6 +6870,14 @@ pub mod arena {
               _marker: ::core::marker::PhantomData,
             }
           }
+
+          #[inline(always)]
+          pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+            In {
+              v: self.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
         }
       }
 
@@ -5522,6 +6891,41 @@ pub mod arena {
         /// Returns the `nested` message, or `None` when it is absent.
         pub fn nested(&self) -> ::core::option::Option<&crate::collide::arena::collide::Option::u32::In<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
+        }
+      }
+
+      /// A `collide.Option.U32` message's fields, as `U32::new` takes them and `U32::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct U32Init<'a> {
+        /// The `nested` field.
+        pub nested: ::core::option::Option<&'a crate::collide::arena::collide::Option::u32::In<'a>>,
+      }
+
+      impl<'a> U32<'a> {
+        /// Builds a `collide.Option.U32` message from its fields, a [`U32Init`].
+        pub fn new(init: U32Init<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.nested.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          U32 {
+            nested: match init.nested {
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+              ::core::option::Option::None => <crate::collide::arena::collide::Option::u32::In<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> U32Init<'a> {
+          U32Init {
+            nested: self.nested(),
+          }
         }
       }
 
@@ -5570,6 +6974,34 @@ pub mod arena {
           }
         }
 
+        /// A `collide.Option.U32.In` message's fields, as `In::new` takes them and `In::to_init`
+        /// returns them.
+        ///
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
+        #[derive(Default)]
+        pub struct InInit {
+          /// The `v` field.
+          pub v: i32,
+        }
+
+        impl<'a> In<'a> {
+          /// Builds a `collide.Option.U32.In` message from its fields, a [`InInit`].
+          pub fn new(init: InInit) -> Self {
+            In {
+              v: init.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+          /// fields from them, or a changed copy once you replace some.
+          pub fn to_init(&self) -> InInit {
+            InInit {
+              v: self.v(),
+            }
+          }
+        }
+
         impl<'a> ::core::fmt::Debug for In<'a> {
           fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
             let mut rp_s = rp_f.debug_struct("In");
@@ -5678,6 +7110,14 @@ pub mod arena {
               _marker: ::core::marker::PhantomData,
             }
           }
+
+          #[inline(always)]
+          pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+            In {
+              v: self.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
         }
       }
 
@@ -5691,6 +7131,41 @@ pub mod arena {
         /// Returns the `nested` message, or `None` when it is absent.
         pub fn nested(&self) -> ::core::option::Option<&crate::collide::arena::collide::Option::bool::In<'a>> {
           ((self.rp_presence & (1 << 0)) != 0).then_some(&self.nested)
+        }
+      }
+
+      /// A `collide.Option.Bool` message's fields, as `Bool::new` takes them and `Bool::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct BoolInit<'a> {
+        /// The `nested` field.
+        pub nested: ::core::option::Option<&'a crate::collide::arena::collide::Option::bool::In<'a>>,
+      }
+
+      impl<'a> Bool<'a> {
+        /// Builds a `collide.Option.Bool` message from its fields, a [`BoolInit`].
+        pub fn new(init: BoolInit<'a>) -> Self {
+          let mut rp_presence: u8 = 0;
+          if init.nested.is_some() {
+            rp_presence |= 1 << 0;
+          }
+          Bool {
+            nested: match init.nested {
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+              ::core::option::Option::None => <crate::collide::arena::collide::Option::bool::In<'a>>::rp_default(),
+            },
+            rp_presence,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&'a self) -> BoolInit<'a> {
+          BoolInit {
+            nested: self.nested(),
+          }
         }
       }
 
@@ -5739,6 +7214,34 @@ pub mod arena {
           }
         }
 
+        /// A `collide.Option.Bool.In` message's fields, as `In::new` takes them and `In::to_init`
+        /// returns them.
+        ///
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
+        #[derive(Default)]
+        pub struct InInit {
+          /// The `v` field.
+          pub v: i32,
+        }
+
+        impl<'a> In<'a> {
+          /// Builds a `collide.Option.Bool.In` message from its fields, a [`InInit`].
+          pub fn new(init: InInit) -> Self {
+            In {
+              v: init.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+          /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+          /// fields from them, or a changed copy once you replace some.
+          pub fn to_init(&self) -> InInit {
+            InInit {
+              v: self.v(),
+            }
+          }
+        }
+
         impl<'a> ::core::fmt::Debug for In<'a> {
           fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
             let mut rp_s = rp_f.debug_struct("In");
@@ -5844,6 +7347,14 @@ pub mod arena {
           pub(in crate::collide::arena) fn rp_default() -> Self {
             In {
               v: 0,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+
+          #[inline(always)]
+          pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+            In {
+              v: self.v,
               _marker: ::core::marker::PhantomData,
             }
           }
@@ -5928,6 +7439,15 @@ pub mod arena {
           Opt {
             v: 0,
             rp_presence: 0,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          Opt {
+            v: self.v,
+            rp_presence: self.rp_presence,
             _marker: ::core::marker::PhantomData,
           }
         }

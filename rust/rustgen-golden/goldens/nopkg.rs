@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::nopkg::rp_check::C; // This path must be where this file is included.
 }
@@ -26,6 +26,45 @@ pub mod arena {
     /// Returns the `self` message, or `None` when it is absent.
     pub fn self_(&self) -> ::core::option::Option<&'a crate::nopkg::arena::Root<'a>> {
       self.self_
+    }
+  }
+
+  /// A `Root` message's fields, as `Root::new` takes them and `Root::to_init`
+  /// returns them.
+  ///
+  /// Each field takes what the accessor of its name returns.
+  /// `Default` leaves every field absent.
+  #[derive(Default)]
+  pub struct RootInit<'a> {
+    /// The `sub` field.
+    pub sub: ::core::option::Option<&'a crate::nopkg::arena::root::Sub<'a>>,
+    /// The `self` field.
+    pub self_: ::core::option::Option<&'a crate::nopkg::arena::Root<'a>>,
+  }
+
+  impl<'a> Root<'a> {
+    /// Builds a `Root` message from its fields, a [`RootInit`].
+    pub fn new(init: RootInit<'a>) -> Self {
+      let mut rp_presence: u8 = 0;
+      if init.sub.is_some() {
+        rp_presence |= 1 << 0;
+      }
+      Root {
+        sub: match init.sub {
+          ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+          ::core::option::Option::None => <crate::nopkg::arena::root::Sub<'a>>::rp_default(),
+        },
+        self_: init.self_,
+        rp_presence,
+      }
+    }
+    /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+    /// fields from them, or a changed copy once you replace some.
+    pub fn to_init(&'a self) -> RootInit<'a> {
+      RootInit {
+        sub: self.sub(),
+        self_: self.self_(),
+      }
     }
   }
 
@@ -81,6 +120,34 @@ pub mod arena {
       /// Returns the `y` field, which is 0 when it is absent.
       pub fn y(&self) -> i32 {
         self.y
+      }
+    }
+
+    /// A `Root.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct SubInit {
+      /// The `y` field.
+      pub y: i32,
+    }
+
+    impl<'a> Sub<'a> {
+      /// Builds a `Root.Sub` message from its fields, a [`SubInit`].
+      pub fn new(init: SubInit) -> Self {
+        Sub {
+          y: init.y,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> SubInit {
+        SubInit {
+          y: self.y(),
+        }
       }
     }
 
@@ -189,6 +256,14 @@ pub mod arena {
       pub(in crate::nopkg::arena) fn rp_default() -> Self {
         Sub {
           y: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::nopkg::arena) fn rp_copy(&self) -> Self {
+        Sub {
+          y: self.y,
           _marker: ::core::marker::PhantomData,
         }
       }

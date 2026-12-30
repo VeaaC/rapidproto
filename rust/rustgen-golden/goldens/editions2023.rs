@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::editions2023::rp_check::C; // This path must be where this file is included.
 }
@@ -157,6 +157,63 @@ pub mod arena {
       /// Returns the `delim` message, or `None` when it is absent.
       pub fn delim(&self) -> ::core::option::Option<&'a crate::editions2023::arena::ed23::M<'a>> {
         self.delim
+      }
+    }
+
+    /// A `ed23.M` message's fields, as `M::new` takes them and `M::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct MInit<'a> {
+      /// The `implicit_scalar` field.
+      pub implicit_scalar: i32,
+      /// The `explicit_scalar` field.
+      pub explicit_scalar: ::core::option::Option<i32>,
+      /// The `child` field.
+      pub child: ::core::option::Option<&'a crate::editions2023::arena::ed23::M<'a>>,
+      /// The `packed_nums` field.
+      pub packed_nums: &'a [i32],
+      /// The `expanded_nums` field.
+      pub expanded_nums: &'a [i32],
+      /// The `delim` field.
+      pub delim: ::core::option::Option<&'a crate::editions2023::arena::ed23::M<'a>>,
+    }
+
+    impl<'a> M<'a> {
+      /// Builds a `ed23.M` message from its fields, a [`MInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: MInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.explicit_scalar.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        M {
+          implicit_scalar: init.implicit_scalar,
+          explicit_scalar: init.explicit_scalar.unwrap_or_default(),
+          child: init.child,
+          packed_nums: ::rapidproto::PackedSlice::new_checked(init.packed_nums),
+          expanded_nums: ::rapidproto::PackedSlice::new_checked(init.expanded_nums),
+          delim: init.delim,
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> MInit<'a> {
+        MInit {
+          implicit_scalar: self.implicit_scalar(),
+          explicit_scalar: self.explicit_scalar(),
+          child: self.child(),
+          packed_nums: self.packed_nums(),
+          expanded_nums: self.expanded_nums(),
+          delim: self.delim(),
+        }
       }
     }
 

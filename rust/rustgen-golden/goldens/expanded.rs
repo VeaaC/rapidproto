@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::expanded::rp_check::C; // This path must be where this file is included.
 }
@@ -107,6 +107,54 @@ pub mod arena {
       /// Returns the elements of `usf`, in input order.
       pub fn usf(&self) -> &'a [i32] {
         self.usf.as_slice()
+      }
+    }
+
+    /// A `xp.Expanded` message's fields, as `Expanded::new` takes them and `Expanded::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct ExpandedInit<'a> {
+      /// The `uzz` field.
+      pub uzz: &'a [i64],
+      /// The `ub` field.
+      pub ub: &'a [bool],
+      /// The `uk` field.
+      pub uk: &'a [crate::expanded::common::xp::expanded::Kind],
+      /// The `ufx` field.
+      pub ufx: &'a [u64],
+      /// The `usf` field.
+      pub usf: &'a [i32],
+    }
+
+    impl<'a> Expanded<'a> {
+      /// Builds a `xp.Expanded` message from its fields, a [`ExpandedInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: ExpandedInit<'a>) -> Self {
+        Expanded {
+          uzz: ::rapidproto::PackedSlice::new_checked(init.uzz),
+          ub: ::rapidproto::PackedSlice::new_checked(init.ub),
+          uk: ::rapidproto::PackedSlice::new_checked(init.uk),
+          ufx: ::rapidproto::PackedSlice::new_checked(init.ufx),
+          usf: ::rapidproto::PackedSlice::new_checked(init.usf),
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> ExpandedInit<'a> {
+        ExpandedInit {
+          uzz: self.uzz(),
+          ub: self.ub(),
+          uk: self.uk(),
+          ufx: self.ufx(),
+          usf: self.usf(),
+        }
       }
     }
 

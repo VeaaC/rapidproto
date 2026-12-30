@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::main::rp_check::C; // This path must be where this file is included.
 }
@@ -88,6 +88,46 @@ pub mod arena {
       /// Returns the `de` field, or `None` when it is absent.
       pub fn de(&self) -> ::core::option::Option<crate::main::common::dep::DepEnum> {
         ((self.rp_presence & (1 << 1)) != 0).then_some(self.de)
+      }
+    }
+
+    /// A `dep.Dep` message's fields, as `Dep::new` takes them and `Dep::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct DepInit {
+      /// The `v` field.
+      pub v: ::core::option::Option<i32>,
+      /// The `de` field.
+      pub de: ::core::option::Option<crate::main::common::dep::DepEnum>,
+    }
+
+    impl<'a> Dep<'a> {
+      /// Builds a `dep.Dep` message from its fields, a [`DepInit`].
+      pub fn new(init: DepInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.v.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.de.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        Dep {
+          v: init.v.unwrap_or_default(),
+          de: init.de.unwrap_or_default(),
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> DepInit {
+        DepInit {
+          v: self.v(),
+          de: self.de(),
+        }
       }
     }
 
@@ -234,6 +274,16 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::main::arena) fn rp_copy(&self) -> Self {
+        Dep {
+          v: self.v,
+          de: self.de,
+          rp_presence: self.rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
   }
 
@@ -250,6 +300,39 @@ pub mod arena {
       /// Returns the `z` field, or `None` when it is absent.
       pub fn z(&self) -> ::core::option::Option<i32> {
         ((self.rp_presence & (1 << 0)) != 0).then_some(self.z)
+      }
+    }
+
+    /// A `fwd.Fwd` message's fields, as `Fwd::new` takes them and `Fwd::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct FwdInit {
+      /// The `z` field.
+      pub z: ::core::option::Option<i32>,
+    }
+
+    impl<'a> Fwd<'a> {
+      /// Builds a `fwd.Fwd` message from its fields, a [`FwdInit`].
+      pub fn new(init: FwdInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.z.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Fwd {
+          z: init.z.unwrap_or_default(),
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> FwdInit {
+        FwdInit {
+          z: self.z(),
+        }
       }
     }
 
@@ -364,6 +447,15 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::main::arena) fn rp_copy(&self) -> Self {
+        Fwd {
+          z: self.z,
+          rp_presence: self.rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
   }
 
@@ -410,6 +502,90 @@ pub mod arena {
       /// input set none of them.
       pub fn choice(&self) -> ::core::option::Option<&crate::main::arena::main::main::Choice<'a>> {
         self.choice.as_ref()
+      }
+    }
+
+    /// A `main.Main` message's fields, as `Main::new` takes them and `Main::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct MainInit<'a> {
+      /// The `d` field.
+      pub d: ::core::option::Option<&'a crate::main::arena::dep::Dep<'a>>,
+      /// The `p` field.
+      pub p: ::core::option::Option<&'a crate::main::arena::r#pub::Pub<'a>>,
+      /// The `f` field.
+      pub f: ::core::option::Option<&'a crate::main::arena::fwd::Fwd<'a>>,
+      /// The `e` field.
+      pub e: ::core::option::Option<crate::main::common::dep::DepEnum>,
+      /// The `ds` field.
+      pub ds: &'a [crate::main::arena::dep::Dep<'a>],
+      /// The entries of the `dm` map.
+      pub dm: &'a [(i32, crate::main::arena::dep::Dep<'a>)],
+      /// The member of the `choice` oneof to set, if any.
+      pub choice: ::core::option::Option<crate::main::arena::main::main::Choice<'a>>,
+    }
+
+    impl<'a> Main<'a> {
+      /// Builds a `main.Main` message from its fields, a [`MainInit`].
+      ///
+      /// # Panics
+      ///
+      /// If a repeated or map field has more than `u32::MAX` elements.
+      #[track_caller]
+      pub fn new(init: MainInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.d.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        if init.p.is_some() {
+          rp_presence |= 1 << 1;
+        }
+        if init.f.is_some() {
+          rp_presence |= 1 << 2;
+        }
+        if init.e.is_some() {
+          rp_presence |= 1 << 3;
+        }
+        Main {
+          d: match init.d {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::main::arena::dep::Dep<'a>>::rp_default(),
+          },
+          p: match init.p {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::main::arena::r#pub::Pub<'a>>::rp_default(),
+          },
+          f: match init.f {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::main::arena::fwd::Fwd<'a>>::rp_default(),
+          },
+          e: init.e.unwrap_or_default(),
+          ds: ::rapidproto::PackedSlice::new_checked(init.ds),
+          rp_presence,
+          dm: ::rapidproto::MapView::new_checked(init.dm),
+          choice: init.choice,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> MainInit<'a> {
+        MainInit {
+          d: self.d(),
+          p: self.p(),
+          f: self.f(),
+          e: self.e(),
+          ds: self.ds(),
+          dm: self.dm().entries(),
+          choice: match self.choice() {
+            ::core::option::Option::Some(crate::main::arena::main::main::Choice::Od(rp_v)) => ::core::option::Option::Some(crate::main::arena::main::main::Choice::Od(*rp_v)),
+            ::core::option::Option::Some(crate::main::arena::main::main::Choice::Oi(rp_v)) => ::core::option::Option::Some(crate::main::arena::main::main::Choice::Oi(*rp_v)),
+            ::core::option::Option::None => ::core::option::Option::None,
+          },
+        }
       }
     }
 
@@ -880,6 +1056,39 @@ pub mod arena {
       }
     }
 
+    /// A `pub.Pub` message's fields, as `Pub::new` takes them and `Pub::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct PubInit {
+      /// The `w` field.
+      pub w: ::core::option::Option<i32>,
+    }
+
+    impl<'a> Pub<'a> {
+      /// Builds a `pub.Pub` message from its fields, a [`PubInit`].
+      pub fn new(init: PubInit) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.w.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Pub {
+          w: init.w.unwrap_or_default(),
+          rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&self) -> PubInit {
+        PubInit {
+          w: self.w(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Pub<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Pub");
@@ -988,6 +1197,15 @@ pub mod arena {
         Pub {
           w: 0,
           rp_presence: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::main::arena) fn rp_copy(&self) -> Self {
+        Pub {
+          w: self.w,
+          rp_presence: self.rp_presence,
           _marker: ::core::marker::PhantomData,
         }
       }

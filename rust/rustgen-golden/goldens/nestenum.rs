@@ -3,7 +3,7 @@
 #[allow(warnings, dead_code, unused_imports, unused_macros, unused_mut, unused_variables, nonstandard_style, unreachable_pub, single_use_lifetimes, unused_qualifications, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #[doc(hidden)]
 mod rp_check {
-  ::rapidproto::rp_abi!(2); // rapidproto must match rapidproto-build.
+  ::rapidproto::rp_abi!(3); // rapidproto must match rapidproto-build.
   const C: () = ();
   const _: () = crate::nestenum::rp_check::C; // This path must be where this file is included.
 }
@@ -143,6 +143,45 @@ pub mod arena {
       }
     }
 
+    /// A `ne.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
+    /// returns them.
+    ///
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    #[derive(Default)]
+    pub struct OuterInit<'a> {
+      /// The `k` field.
+      pub k: crate::nestenum::common::ne::outer::Kind,
+      /// The `i` field.
+      pub i: ::core::option::Option<&'a crate::nestenum::arena::ne::outer::Inner<'a>>,
+    }
+
+    impl<'a> Outer<'a> {
+      /// Builds a `ne.Outer` message from its fields, a [`OuterInit`].
+      pub fn new(init: OuterInit<'a>) -> Self {
+        let mut rp_presence: u8 = 0;
+        if init.i.is_some() {
+          rp_presence |= 1 << 0;
+        }
+        Outer {
+          k: init.k,
+          i: match init.i {
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
+            ::core::option::Option::None => <crate::nestenum::arena::ne::outer::Inner<'a>>::rp_default(),
+          },
+          rp_presence,
+        }
+      }
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
+      pub fn to_init(&'a self) -> OuterInit<'a> {
+        OuterInit {
+          k: self.k(),
+          i: self.i(),
+        }
+      }
+    }
+
     impl<'a> ::core::fmt::Debug for Outer<'a> {
       fn fmt(&self, rp_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         let mut rp_s = rp_f.debug_struct("Outer");
@@ -197,6 +236,34 @@ pub mod arena {
         /// Returns the `d` field, which is 0 when it is absent.
         pub fn d(&self) -> crate::nestenum::common::ne::outer::inner::Deep {
           self.d
+        }
+      }
+
+      /// A `ne.Outer.Inner` message's fields, as `Inner::new` takes them and `Inner::to_init`
+      /// returns them.
+      ///
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
+      #[derive(Default)]
+      pub struct InnerInit {
+        /// The `d` field.
+        pub d: crate::nestenum::common::ne::outer::inner::Deep,
+      }
+
+      impl<'a> Inner<'a> {
+        /// Builds a `ne.Outer.Inner` message from its fields, a [`InnerInit`].
+        pub fn new(init: InnerInit) -> Self {
+          Inner {
+            d: init.d,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
+        pub fn to_init(&self) -> InnerInit {
+          InnerInit {
+            d: self.d(),
+          }
         }
       }
 
@@ -305,6 +372,14 @@ pub mod arena {
         pub(in crate::nestenum::arena) fn rp_default() -> Self {
           Inner {
             d: crate::nestenum::common::ne::outer::inner::Deep(0),
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::nestenum::arena) fn rp_copy(&self) -> Self {
+          Inner {
+            d: self.d,
             _marker: ::core::marker::PhantomData,
           }
         }
