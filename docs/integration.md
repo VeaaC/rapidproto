@@ -105,9 +105,9 @@ Each file generated for a schema is named by its stem plus a suffix such as `.rp
 the stem is its path below the first `-I` directory that holds it, minus `.proto`. With `-I proto`,
 `proto/shop/order.proto` has the stem `shop/order`, and its arena decoder is the
 `gen/shop/order.rp.hpp` in the listing above. With `-I proto/shop -I proto` the stem is just
-`order`, because the first directory already holds `order.proto`. The path counts as you wrote it,
-as in protoc, so an entry reached through a symbolic link keeps the link's path in its stem. An
-entry that none of the `-I` directories holds gets its file name minus `.proto` as the stem. For an
+`order`, because the first directory already holds `order.proto`. The stem comes from the path as
+you wrote it, so an entry reached through a symbolic link keeps the link's path in it. An entry
+that none of the `-I` directories holds gets its file name minus `.proto` as the stem. For an
 imported schema the stem is the path written in the `import` statement, which is how `money.proto`
 became `shop/money`.
 
@@ -122,7 +122,7 @@ note: add an -I directory that holds both
 
 With `-I api` added, the stems are `v1/order` and `v2/order`.
 
-An entry also has to be the file an `import` of the same path would read. With `-I inc -I inc2`,
+An entry also has to be the file that `import "<stem>.proto";` reads. With `-I inc -I inc2`,
 every `import "b.proto";` reads `inc/b.proto`, so passing `inc2/b.proto` fails, as it does in
 protoc:
 

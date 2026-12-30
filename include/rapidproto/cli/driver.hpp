@@ -450,13 +450,9 @@ inline std::vector<PlannedOutput> plan_outputs(const Options& opts, const Resolv
     return plan;
 }
 
-// The on-disk .proto files `set` (the union closure of `entries`) was built from: each entry plus
-// every import found under an include path. The embedded well-known types aren't on disk, so the
-// search misses them, unless the user puts their own copy of one on an include path; that copy is
-// a real dependency and is listed. These are the depfile's prerequisites.
 // The file an import of `name` reads: under the first include path where it is something other
-// than a directory, the resolver's rule (fetch_import in resolver.cpp), or empty if none has it. A
-// failed lookup means "not here".
+// than a directory, as fetch_import in resolver.cpp looks, or empty if none has it. A failed lookup
+// means "not here", where the resolver stops at an include path it may not search.
 inline std::filesystem::path import_target(const std::string& name,
                                            const std::vector<std::string>& include_paths) {
     for (const std::string& include : include_paths) {
@@ -473,12 +469,16 @@ inline std::filesystem::path import_target(const std::string& name,
     return {};
 }
 
-// The file that shadows `entry`, as protoc words it: another file an import of the entry's name
-// reads, because an earlier include path holds one by that name, or empty if there is none. Files
-// are known by name, so the entry would be dropped without an error. An entry under no include
-// path has an absolute name, which no import uses.
+// The file an earlier include path holds under `entry`'s name, which every import of that name
+// reads instead of `entry` (protoc calls the entry shadowed), or empty if there is none. An entry
+// that isn't a regular file is left for the resolver to report, and one under no include path has
+// an absolute name, which no import uses.
 inline std::filesystem::path shadowing_file(const std::string& entry,
                                             const std::vector<std::string>& include_paths) {
+    std::error_code status_error;
+    if (!std::filesystem::is_regular_file(entry, status_error)) {
+        return {};
+    }
     const std::string name = canonical_entry_name(entry, include_paths);
     if (std::filesystem::path(name).is_absolute()) {
         return {};
@@ -491,6 +491,10 @@ inline std::filesystem::path shadowing_file(const std::string& entry,
     return target;
 }
 
+// The on-disk .proto files `set` (the union closure of `entries`) was built from: each entry plus
+// every import found under an include path. The embedded well-known types aren't on disk, so the
+// search misses them, unless the user puts their own copy of one on an include path; that copy is
+// a real dependency and is listed. These are the depfile's prerequisites.
 inline std::vector<std::filesystem::path> disk_proto_paths(const std::vector<std::string>& entries,
                                                            const ResolvedFileSet& set,
                                                            const ResolverConfig& config) {

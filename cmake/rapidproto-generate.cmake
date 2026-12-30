@@ -14,7 +14,8 @@ include_guard(GLOBAL)
 # Fallback mode only: the path the CLI writes for the entry `proto_abs` with suffix `ext`, for the
 # custom command to declare. It follows the CLI's rule for entries (canonical_entry_name in
 # resolver.cpp, header_path in driver.hpp): the entry's path relative to the first import dir that
-# contains it, else its file name, with `.proto` replaced by `ext`, under `out_dir`.
+# contains it, as given and then with links resolved, else its file name, with `.proto` replaced by
+# `ext`, under `out_dir`.
 # `import_dirs_abs` holds the absolute import dirs in -I order.
 function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs)
   # The paths as given first, as canonical_entry_name tries them: file(RELATIVE_PATH) is lexical,
@@ -23,7 +24,8 @@ function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs
   set(_rel "")
   foreach(_dir IN LISTS import_dirs_abs)
     file(RELATIVE_PATH _candidate "${_dir}" "${proto_abs}")
-    if(NOT _candidate STREQUAL "" AND NOT _candidate MATCHES "^\\.\\."
+    # A `..` component leaves the dir; a name like `..x` doesn't.
+    if(NOT _candidate STREQUAL "" AND NOT _candidate MATCHES "^\\.\\.(/|$)"
        AND NOT IS_ABSOLUTE "${_candidate}")
       set(_rel "${_candidate}")
       break()
@@ -64,7 +66,7 @@ function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs
     endif()
     get_filename_component(_dir_real "${_dir}" REALPATH)
     file(RELATIVE_PATH _candidate "${_dir_real}" "${_proto_real}")
-    if(NOT _candidate MATCHES "^\\.\\.")  # _proto_real lies under _dir_real (no "../" prefix)
+    if(NOT _candidate MATCHES "^\\.\\.(/|$)")  # _proto_real lies under _dir_real
       set(_rel "${_candidate}")
       break()
     endif()

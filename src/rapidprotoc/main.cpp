@@ -161,12 +161,16 @@ int main(int argc, char** argv) {
         }
     }
 
-    // Files are known by name, which is how a shared import parses once, so of two files with one
-    // name the resolver reads only the first, and the user would get a decoder for one of them.
-    // These run before resolving, which could fail on the wrong file first. weakly_canonical tells
-    // "the same file twice" (fine, and deduplicated) from "two files, one name".
+    // Two files must not get one name. Files are known by name, which is how a shared import parses
+    // once, so the resolver would read only the first. weakly_canonical tells "the same file twice"
+    // (fine, deduplicated) from "two files, one name". Resolving first would fail on a symptom such
+    // as an unknown type. The resolver reports an entry that isn't a regular file.
     std::map<std::string, std::string> by_canonical_name;
     for (const std::string& entry : opts->entries) {
+        std::error_code status_error;
+        if (!std::filesystem::is_regular_file(entry, status_error)) {
+            continue;
+        }
         const std::string name =
             rapidproto::canonical_entry_name(entry, opts->config.include_paths);
         std::error_code ec;
@@ -179,7 +183,7 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
-    // ...and an entry must be the file an import of its name reads, as protoc requires.
+    // ...and an entry must be the file an import of its name reads.
     for (const std::string& entry : opts->entries) {
         const std::filesystem::path shadow =
             rapidproto::cli::shadowing_file(entry, opts->config.include_paths);

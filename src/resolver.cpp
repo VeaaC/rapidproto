@@ -305,7 +305,8 @@ private:
 
 // `path` made absolute without resolving symbolic links, and without its `.` components, or nullopt
 // if it has a `..`, which names a different directory when the component before it is a link.
-std::optional<std::filesystem::path> lexical_absolute(const std::string& path) {
+// Unlike cli::lexically_absolute, which collapses `..` as CMake and Ninja do.
+std::optional<std::filesystem::path> absolute_as_given(const std::string& path) {
     std::error_code ec;
     const std::filesystem::path absolute = std::filesystem::absolute(path, ec);
     if (ec) {
@@ -323,18 +324,22 @@ std::optional<std::filesystem::path> lexical_absolute(const std::string& path) {
     return out;
 }
 
-// The entry's path relative to the first include path that holds it as given, or nullopt.
+// The entry's path relative to the first include path that holds it as given, or nullopt. Also
+// nullopt at an include path with a `..` before a match, which only the resolved paths can place in
+// the first-match order.
 std::optional<std::string> name_as_given(const std::string& entry,
                                          const std::vector<std::string>& include_paths) {
-    const std::optional<std::filesystem::path> abs_entry = lexical_absolute(entry);
+    const std::optional<std::filesystem::path> abs_entry = absolute_as_given(entry);
     if (!abs_entry) {
         return std::nullopt;
     }
     for (const auto& include : include_paths) {
-        const std::optional<std::filesystem::path> abs_include =
-            include.empty() ? std::nullopt : lexical_absolute(include);
-        if (!abs_include) {
+        if (include.empty()) {
             continue;
+        }
+        const std::optional<std::filesystem::path> abs_include = absolute_as_given(include);
+        if (!abs_include) {
+            return std::nullopt;
         }
         const auto [in_include, in_entry] = std::mismatch(abs_include->begin(), abs_include->end(),
                                                           abs_entry->begin(), abs_entry->end());
@@ -358,8 +363,8 @@ std::string canonical_import_path(const std::string& import_path) {
 std::string canonical_entry_name(const std::string& entry,
                                  const std::vector<std::string>& include_paths) {
     // As given first, as protoc names an entry: one under a symbolic link keeps the link's name,
-    // which its imports use. The resolved path below then still matches an include path that is
-    // itself reached through a link, or an entry spelled with `..`.
+    // which its imports use. The resolved path below then names an entry spelled with `..`, or one
+    // whose include path is reached through a link.
     if (std::optional<std::string> name = name_as_given(entry, include_paths)) {
         return *name;
     }
@@ -384,13 +389,11 @@ std::string canonical_entry_name(const std::string& entry,
         }
         const std::filesystem::path relative =
             std::filesystem::relative(abs_entry, abs_include, ec);
-        if (ec || relative.empty()) {
+        // Not under this include path: no relation, the include path itself, or a `..` first.
+        if (ec || relative.empty() || relative == "." || *relative.begin() == "..") {
             continue;
         }
-        const std::string name = relative.generic_string();
-        if (name.rfind("..", 0) != 0) {  // entry is under this include path
-            return name;
-        }
+        return relative.generic_string();
     }
     return fallback.string();
 }
