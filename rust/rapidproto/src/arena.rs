@@ -39,8 +39,9 @@ const MAX_CHUNK: usize = 96 * 1024;
 
 /// The error an [`Arena`] allocation returns when the arena has no room for the value.
 ///
-/// Its causes are those of [`ErrorKind::ArenaExhausted`](crate::ErrorKind::ArenaExhausted), the
-/// error a decode returns in the same case, and a request too large for any arena.
+/// Its causes are those listed under
+/// [`ErrorKind::ArenaExhausted`](crate::ErrorKind::ArenaExhausted), the error a decode returns when
+/// the arena runs out of room. A request too large for any arena gets it as well.
 // Internally also: an `align` that isn't a power of two, and an `alloc_array` of zero elements.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct ArenaExhausted;
@@ -171,11 +172,11 @@ impl Grow {
 
 /// The memory that arena decoders store messages in.
 ///
-/// It hands out memory by moving a pointer forward. It works without an allocator, in a buffer you
-/// give it, and running out of memory is an error instead of an abort. Dropping the arena frees
-/// all of it at once, and [`reset`](Arena::reset) makes all of it available again. `'buf` is the
-/// lifetime of the buffer given to [`with_buffer`](Arena::with_buffer). `Arena::new` returns an
-/// `Arena<'static>`.
+/// It hands out memory by moving a pointer forward. Dropping the arena frees all of it at once, and
+/// [`reset`](Arena::reset) makes all of it available again. Running out of memory is an error
+/// instead of an abort. It can work without a global allocator, in a buffer you give to
+/// [`with_buffer`](Arena::with_buffer). `'buf` is that buffer's lifetime, and `Arena::new` returns
+/// an `Arena<'static>`.
 ///
 /// An arena is `Send` but not `Sync`. It can move to another thread when nothing borrows it, and an
 /// async task that holds an arena and the messages decoded into it can run on a multi-threaded
@@ -186,10 +187,11 @@ impl Grow {
 /// [`alloc`](Arena::alloc), [`alloc_slice`](Arena::alloc_slice),
 /// [`alloc_from_iter`](Arena::alloc_from_iter) and
 /// [`try_alloc_from_iter`](Arena::try_alloc_from_iter) put values in the arena. Each returns a
-/// reference that lives as long as the borrow of the arena, or [`ArenaExhausted`] when the arena
-/// can't hold the value. They don't panic themselves, but code of yours that they call may, such
-/// as a `clone` or an iterator. The arena never runs destructors, so a value that owns memory,
-/// such as a `String` or a `Vec`, leaks it.
+/// reference that lives as long as the borrow of the arena. When the arena can't hold the value,
+/// the error is [`ArenaExhausted`], which `try_alloc_from_iter` converts into its items' error
+/// type. The methods don't panic themselves, but code of yours that they run may: an element's
+/// `clone`, the iterator, or the `Drop` of a value they couldn't place. Since the arena never runs
+/// destructors, a value that owns memory, such as a `String` or a `Vec`, leaks it.
 pub struct Arena<'buf> {
     // Hot bump state (plain `Cell`s so the fast path never borrows the chunk list).
     cur: Cell<NonNull<u8>>,
@@ -210,9 +212,9 @@ pub struct Arena<'buf> {
 // SAFETY: the raw pointers make `Arena` `!Send` by default, but they point only into memory the
 // arena owns (its heap chunks) or holds a `&'buf mut` borrow of (the seed buffer), which moves with
 // it. Moving the arena while something borrows it doesn't compile, and it keeps no thread-local
-// state, so a move to another thread is like any other move. A value put in with `alloc` and the
-// other allocating methods, `!Send` ones included, is never read, dropped or handed out again once
-// its borrow ends, so it moves as inert bytes. It stays `!Sync`: the bump pointer is a plain
+// state, so a move to another thread is like any other move. Once the reference an allocating
+// method returned is gone, the arena never reads, drops or hands out that value again, and the
+// other thread never touches a `!Send` value in it. It stays `!Sync`: the bump pointer is a plain
 // `Cell`, so two threads allocating through `&Arena` at once would race.
 unsafe impl Send for Arena<'_> {}
 
@@ -244,8 +246,8 @@ impl<'buf> Arena<'buf> {
     /// is the only constructor, and allocation fails once `buf` is full. A `buf` of 16 bytes or
     /// less is ignored.
     ///
-    /// The arena leaves uninitialized bytes in `buf`, such as the padding inside a message, so
-    /// `buf` holds `MaybeUninit<u8>`:
+    /// `buf` holds `MaybeUninit<u8>` because the arena can leave bytes in it uninitialized, as it
+    /// does with the padding inside a message.
     ///
     /// ```
     /// use core::mem::MaybeUninit;
@@ -297,22 +299,23 @@ impl<'buf> Arena<'buf> {
 
     /// Copies `src` into the arena, cloning each element.
     ///
-    /// An empty `src` allocates nothing.
+    /// An empty `src` gives an empty slice without allocating.
     #[allow(clippy::mut_from_ref)]
     pub fn alloc_slice<T: Clone>(&self, src: &[T]) -> Result<&mut [T], ArenaExhausted> {
         let mut vec = crate::DecodeVec::<T>::new(self);
         vec.reserve(src.len())?;
-        // Written through the reserved tail rather than with `push`, whose capacity check keeps a
-        // copy of bytes from becoming a `memcpy`.
+        // Written through the reserved tail: the capacity check in `push` would keep a `u8`
+        // slice's copy from compiling to a `memcpy`. A `clone` that panics leaves the written
+        // slots unpublished.
         let dst = vec.spare_capacity_ptr();
         for (i, value) in src.iter().enumerate() {
-            // SAFETY: `reserve` made room for `src.len()` elements at `dst`, which is aligned for
-            // `T`, so slot `i` is in bounds, and nothing else writes there before `advance_len`
-            // publishes it.
+            // SAFETY: `reserve` made room at `dst` for `src.len()` elements, and `i < src.len()`.
+            // `dst` is aligned for `T`. Nothing else writes there before `advance_len` publishes
+            // the slots.
             unsafe { dst.add(i).write(value.clone()) };
         }
-        // SAFETY: the loop initialized all `src.len()` reserved elements. If a `clone` panics,
-        // this doesn't run, and the slots written so far are never read.
+        // SAFETY: the loop initialized the `src.len()` elements at `spare_capacity_ptr` that
+        // `reserve` made room for, so `len + src.len() <= cap`.
         unsafe { vec.advance_len(src.len()) };
         Ok(vec.into_mut_slice())
     }
@@ -323,11 +326,12 @@ impl<'buf> Arena<'buf> {
     /// values in it. When the elements are built with `?`, use
     /// [`try_alloc_from_iter`](Arena::try_alloc_from_iter).
     ///
-    /// It first reserves room for the iterator's [`size_hint`](Iterator::size_hint) lower bound, so
-    /// an iterator that knows its length makes one array. Past that, the array doubles as it fills,
-    /// and each array it outgrows stays unused until a [`reset`](Arena::reset). A lower bound the
-    /// arena can't hold fails, even if fewer items follow. When fewer do, the room they leave goes
-    /// back to the arena, unless the iterator allocated from it in the meantime. An empty iterator
+    /// It first reserves room for the iterator's [`size_hint`](Iterator::size_hint) lower bound,
+    /// which for an iterator that knows its length is the one array it needs. Past that bound the
+    /// array doubles as it fills, and each array it outgrows stays unused until a
+    /// [`reset`](Arena::reset). At the end the arena takes back the room the last array doesn't
+    /// use, unless the iterator allocated from the arena after that array was made. A lower bound
+    /// the arena can't hold fails, even if the iterator then yields fewer items. An empty iterator
     /// allocates nothing.
     #[allow(clippy::mut_from_ref)]
     pub fn alloc_from_iter<I: IntoIterator>(
@@ -337,11 +341,11 @@ impl<'buf> Arena<'buf> {
         self.try_alloc_from_iter(iter.into_iter().map(Ok))
     }
 
-    /// Moves the items of `iter` into the arena as one slice, stopping at the first `Err`.
+    /// Moves the `Ok` values of `iter` into the arena as one slice, and stops at the first `Err`.
     ///
-    /// The arena's own error converts into `E`, so a closure that builds an element can allocate
-    /// with `?`. Rust can't always infer `E` then, as when the result is unwrapped or converted
-    /// into another error type, so the example names it on `Ok`:
+    /// A closure that builds an element can allocate with `?`. Rust can't infer `E` when the result
+    /// is unwrapped or converted into another error type; then name it in the closure, as the
+    /// example does on `Ok`:
     ///
     /// ```
     /// use rapidproto::{Arena, ArenaExhausted, DecodeError};
@@ -364,10 +368,9 @@ impl<'buf> Arena<'buf> {
     /// # Ok::<(), DecodeError>(())
     /// ```
     ///
-    /// It reserves and grows the array as [`alloc_from_iter`](Arena::alloc_from_iter) does. It
-    /// returns the first `Err` among the items, or `ArenaExhausted` converted into `E` when the
-    /// arena runs out of room. Either way, what was allocated stays unused until a
-    /// [`reset`](Arena::reset).
+    /// The array is reserved and grows as in [`alloc_from_iter`](Arena::alloc_from_iter). It
+    /// returns the first `Err` among the items, or the arena's error when it runs out of room.
+    /// Either way, the arena keeps what was allocated until a [`reset`](Arena::reset).
     #[allow(clippy::mut_from_ref)]
     pub fn try_alloc_from_iter<T, E, I>(&self, iter: I) -> Result<&mut [T], E>
     where
@@ -376,9 +379,8 @@ impl<'buf> Arena<'buf> {
     {
         let iter = iter.into_iter();
         let mut vec = crate::DecodeVec::new(self);
-        // `size_hint` is a safe method, so a wrong bound costs memory or fails the allocation,
-        // never soundness. The trim gives back what a high bound reserved, unless the iterator
-        // allocated in the meantime.
+        // A safe `size_hint` may be wrong. `push` checks the capacity anyway, so a wrong bound
+        // costs only memory or a failed allocation.
         vec.reserve(iter.size_hint().0)?;
         for item in iter {
             vec.push(item?)?;
@@ -454,10 +456,8 @@ impl<'buf> Arena<'buf> {
     /// reuses the tail. It does nothing if `new_bytes > old_bytes`, or if the `old_bytes` block at
     /// `ptr` doesn't lie in the active chunk and end at the bump cursor.
     ///
-    /// [`DecodeVec::shrink_to_fit`](crate::DecodeVec::shrink_to_fit) calls it to trim an array
-    /// that was pre-sized to an upper bound. A packed decode allocates nothing else while it fills
-    /// the array, so the trim reclaims. `Arena::try_alloc_from_iter` runs an iterator that may
-    /// allocate, and then the array no longer ends at the cursor.
+    /// [`DecodeVec::shrink_to_fit`](crate::DecodeVec::shrink_to_fit) calls it to give back an
+    /// array's unused tail.
     ///
     /// # Safety
     /// `ptr` and `old_bytes` must be the start and size of one allocation from this arena, made
@@ -499,11 +499,9 @@ impl<'buf> Arena<'buf> {
     /// grow without bound.
     ///
     /// The arena grows only into what is left under `max_reserved_bytes`. An allocation that
-    /// doesn't fit there makes the decode return
-    /// [`ErrorKind::ArenaExhausted`](crate::ErrorKind::ArenaExhausted), and makes
-    /// [`alloc`](Arena::alloc) and the other allocating methods return [`ArenaExhausted`]. There is
-    /// no limit by default. Without the `alloc` feature the arena never grows, so the limit has no
-    /// effect.
+    /// doesn't fit there fails with [`ArenaExhausted`], and a decode with
+    /// [`ErrorKind::ArenaExhausted`](crate::ErrorKind::ArenaExhausted). There is no limit by
+    /// default. Without the `alloc` feature the arena never grows, so the limit has no effect.
     pub fn set_capacity_limit(&self, max_reserved_bytes: usize) {
         #[cfg(feature = "alloc")]
         {
@@ -520,7 +518,7 @@ impl<'buf> Arena<'buf> {
     /// so [`bytes_reserved`](Arena::bytes_reserved) doesn't change. Repeating a decode allocates
     /// nothing, and an arena from `Arena::new` stops growing once it has held your largest message.
     ///
-    /// If the host allocator refuses the block, the arena keeps only the buffer given to
+    /// If the global allocator refuses the block, the arena keeps only the buffer given to
     /// [`with_buffer`](Arena::with_buffer), if there was one, and grows again when a decode needs
     /// more.
     // Without `#[inline]`, the merge code keeps `reset` a call in other crates, and most resets
@@ -1471,7 +1469,7 @@ mod tests {
     }
 
     // The iterator allocates in the arena between the pushes, so the array is no longer the last
-    // allocation when it grows and when it is trimmed. Miri checks that no write overlaps.
+    // allocation when it grows and when it is trimmed.
     #[test]
     fn alloc_from_iter_lets_the_iterator_allocate_in_the_same_arena() {
         let mut buf = [MaybeUninit::uninit(); 4096];

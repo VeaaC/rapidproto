@@ -84,7 +84,7 @@ impl Default for ProtoStr<'_> {
     }
 }
 
-/// Wraps the text without copying it, as [`new`](ProtoStr::new) does.
+/// Converts `text` as [`new`](ProtoStr::new) does with its bytes.
 ///
 /// # Panics
 ///

@@ -56,7 +56,7 @@ impl Default for ProtoBytes<'_> {
     }
 }
 
-/// Wraps the bytes without copying them, as [`new`](ProtoBytes::new) does.
+/// Converts `bytes` as [`new`](ProtoBytes::new) does.
 ///
 /// # Panics
 ///
@@ -68,7 +68,7 @@ impl<'a> From<&'a [u8]> for ProtoBytes<'a> {
     }
 }
 
-/// Wraps the bytes without copying them, so a literal such as `b"abc"` converts too.
+/// Lets a byte string literal such as `b"abc"` convert directly.
 ///
 /// # Panics
 ///
