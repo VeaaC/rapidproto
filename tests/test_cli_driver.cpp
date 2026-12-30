@@ -327,6 +327,31 @@ TEST_CASE("driver: an entry keeps its spelling, and its name under no -I is abso
     CHECK(name.filename() == "a.proto");
 }
 
+TEST_CASE("driver: an entry through a linked directory keeps the link's name", "[cli]") {
+    // Imports of the entry use the link's name, as protoc names an entry, so the entry must too.
+    const test::TempDir tmp("entry_link");
+    tmp.write("real/a.proto", "syntax = \"proto3\";");
+    std::filesystem::create_directory_symlink("real", tmp.path("lnk"));
+    CHECK(canonical_entry_name(tmp.path("lnk/a.proto"), {tmp.root()}) == "lnk/a.proto");
+    CHECK(canonical_entry_name(tmp.path("real/./a.proto"), {tmp.root()}) == "real/a.proto");
+    // Through `..` the path as given isn't trusted, so the resolved one names the entry.
+    tmp.write("real/sub/x.proto", "syntax = \"proto3\";");
+    CHECK(canonical_entry_name(tmp.path("real/sub/../a.proto"), {tmp.path("real")}) == "a.proto");
+    // An include path reached through a link matches the entry's resolved path too.
+    CHECK(canonical_entry_name(tmp.path("real/a.proto"), {tmp.path("lnk")}) == "a.proto");
+}
+
+TEST_CASE("driver: an entry an earlier include path shadows is found", "[cli]") {
+    const test::TempDir tmp("shadowed");
+    tmp.write("inc/b.proto", "syntax = \"proto3\";");
+    tmp.write("inc2/b.proto", "syntax = \"proto3\";");
+    const std::vector<std::string> includes = {tmp.path("inc"), tmp.path("inc2")};
+    CHECK(cli::shadowing_file(tmp.path("inc2/b.proto"), includes) == tmp.path("inc/b.proto"));
+    CHECK(cli::shadowing_file(tmp.path("inc/b.proto"), includes).empty());
+    // An entry under no include path is named by its absolute path, which no import uses.
+    CHECK(cli::shadowing_file(tmp.path("inc2/b.proto"), {tmp.path("inc")}).empty());
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of spellings
 TEST_CASE("driver: parse_args takes a flag's value after '=' or as the next argument", "[cli]") {
     std::vector<std::string> drops;

@@ -834,9 +834,14 @@ impl Config {
     ///
     /// Imports resolve against every `.proto` file under the include directories. A symbolic link
     /// to the include directory, or to a directory between it and the link, is skipped, so a loop
-    /// ends. An entry is named by its path relative to the first include directory that holds it,
-    /// or by its file name if none does. [`Config::compile`] also writes the file and tells cargo
-    /// when to re-run the build script.
+    /// ends.
+    ///
+    /// An entry is named by its path as given, relative to the first include directory that holds
+    /// it, as protoc names one: an entry reached through a symbolic link keeps the link's name.
+    /// Failing that it is named by its path with links resolved, and otherwise by its file name.
+    /// Generating fails when two entries get one name, or when an earlier include directory holds
+    /// another file by the entry's name, which every import of the name would read.
+    /// [`Config::compile`] also writes the file and tells cargo when to re-run the build script.
     pub fn generate(&self, entries: &[impl AsRef<Path>]) -> Result<Generated, GenError> {
         self.generate_reading(entries)
             .map(|(generated, _)| generated)
@@ -893,13 +898,50 @@ impl Config {
             collect_protos(include, include, &mut vec![include.clone()], &mut sources)
                 .map_err(|e| cannot_read_dir(dir, e))?;
         }
-        let mut entry_names = Vec::with_capacity(entries.len());
+        let mut named = Vec::with_capacity(entries.len());
         for entry in entries {
             let entry = entry.as_ref();
             let canonical = entry.canonicalize().map_err(|e| cannot_read(entry, &e))?;
-            let name = import_relative_name(&canonical, &includes);
-            let body = std::fs::read_to_string(&canonical).map_err(|e| cannot_read(entry, &e))?;
-            sources.insert(name.clone(), (entry.to_path_buf(), body));
+            let name = entry_name(entry, &given, &canonical, &includes);
+            named.push((entry, name, canonical));
+        }
+        // The generator knows a file by its name, so of two files with one name it would read one.
+        for (at, (entry, name, canonical)) in named.iter().enumerate() {
+            let earlier = named[..at]
+                .iter()
+                .find(|(_, n, c)| n == name && c != canonical);
+            if let Some((other, ..)) = earlier {
+                return Err(one_name(other, entry, name));
+            }
+        }
+        let mut entry_names = Vec::with_capacity(named.len());
+        for (entry, name, canonical) in named {
+            match sources.entry(name.clone()) {
+                Entry::Occupied(mut slot) => {
+                    // Another file in an include directory has this name, and every import of the
+                    // name reads that one: the entry would be lost, protoc's "shadowed" input.
+                    if slot.get().0.canonicalize().ok().as_ref() != Some(&canonical) {
+                        let first = given
+                            .iter()
+                            .map(|dir| {
+                                if dir == Path::new(".") {
+                                    PathBuf::from(&name)
+                                } else {
+                                    dir.join(&name)
+                                }
+                            })
+                            .find(|path| path.is_file())
+                            .unwrap_or_else(|| slot.get().0.clone());
+                        return Err(shadowed(entry, &first, &name));
+                    }
+                    slot.get_mut().0 = entry.to_path_buf();
+                }
+                Entry::Vacant(slot) => {
+                    let body =
+                        std::fs::read_to_string(&canonical).map_err(|e| cannot_read(entry, &e))?;
+                    slot.insert((entry.to_path_buf(), body));
+                }
+            }
             entry_names.push(name);
         }
         let (mut paths, sources): (BTreeMap<String, PathBuf>, Vec<SourceFile>) = sources
@@ -1033,6 +1075,35 @@ fn read_profile(path: &Path) -> Result<String, GenError> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+/// The error for two entries, `first` and `second`, that are both named `name`.
+fn one_name(first: &Path, second: &Path, name: &str) -> GenError {
+    GenError::new(
+        3,
+        format!(
+            "'{}' and '{}' are both '{name}' relative to the include directories\n\
+             note: pick include directories under which their paths differ",
+            first.display(),
+            second.display()
+        ),
+    )
+}
+
+/// The error for `entry`, named `name`, which every import of `name` would read as `shadow`.
+fn shadowed(entry: &Path, shadow: &Path, name: &str) -> GenError {
+    GenError::new(
+        3,
+        format!(
+            "'{}' is shadowed by '{}', which an import of '{name}' finds first\n\
+             note: pass '{}' instead, or put a directory that holds '{}' first among the \
+             include directories",
+            entry.display(),
+            shadow.display(),
+            shadow.display(),
+            entry.display()
+        ),
+    )
+}
+
 /// The error for `path`, a file that can't be read.
 fn cannot_read(path: &Path, error: &std::io::Error) -> GenError {
     internal(format!(
@@ -1049,6 +1120,39 @@ fn io_reason(error: &std::io::Error) -> String {
         Some(at) if text.ends_with(')') => text[..at].to_owned(),
         _ => text,
     }
+}
+
+/// The name an `import` would use for `entry`. First its path as given, relative to the first of
+/// the `given` include directories that holds it: protoc's rule, under which an entry reached
+/// through a symbolic link keeps the name its imports use. Then `canonical`, its resolved path,
+/// relative to the first of the resolved `includes`, which still matches an include directory
+/// reached through a link. Otherwise its file name.
+fn entry_name(entry: &Path, given: &[PathBuf], canonical: &Path, includes: &[PathBuf]) -> String {
+    if let Some(entry) = lexical_absolute(entry) {
+        for dir in given.iter().filter_map(|dir| lexical_absolute(dir)) {
+            match entry.strip_prefix(&dir) {
+                Ok(rel) if !rel.as_os_str().is_empty() => return to_slash(rel),
+                _ => {}
+            }
+        }
+    }
+    import_relative_name(canonical, includes)
+}
+
+/// `path` made absolute without resolving symbolic links, and without its `.` components, or
+/// `None` if it has a `..`, which names a different directory when the component before it is a
+/// link.
+fn lexical_absolute(path: &Path) -> Option<PathBuf> {
+    let absolute = std::path::absolute(path).ok()?;
+    let mut out = PathBuf::new();
+    for component in absolute.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => return None,
+            other => out.push(other),
+        }
+    }
+    Some(out)
 }
 
 /// The name an `import` would use for `entry`: its path relative to the first `includes` directory
@@ -1219,6 +1323,108 @@ mod tests {
         // Tracked by its path through the link.
         let include = dir.join("include").canonicalize().unwrap();
         assert_eq!(read, [entry, include.join("lib").join("b.proto")]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Writes each `(path, text)` under `dir`, creating its directories.
+    fn write_all(dir: &std::path::Path, files: &[(&str, &str)]) {
+        for (path, text) in files {
+            let path = dir.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+    }
+
+    // `b.proto` imports `lnk/a.proto`, the name the entry `lnk/a.proto` must have too, or `A` is
+    // read twice under two names.
+    #[cfg(unix)]
+    #[test]
+    fn an_entry_through_a_linked_directory_keeps_the_link_s_name() {
+        let dir = scratch("entrylink");
+        write_all(
+            &dir,
+            &[
+                ("real/a.proto", "syntax = \"proto3\"; message A {}"),
+                (
+                    "real/b.proto",
+                    "syntax = \"proto3\"; import \"lnk/a.proto\"; message B { A a = 1; }",
+                ),
+            ],
+        );
+        std::os::unix::fs::symlink("real", dir.join("lnk")).unwrap();
+        let generated = Config::new("crate")
+            .include(&dir)
+            .generate(&[dir.join("lnk/a.proto"), dir.join("lnk/b.proto")])
+            .unwrap();
+        assert!(generated.code.contains("pub struct B<'a>"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // Through `..` the path as given isn't trusted, so the entry gets its resolved path's name,
+    // `a.proto`, the name `b.proto` imports.
+    #[test]
+    fn an_entry_through_dot_dot_gets_its_resolved_name() {
+        let dir = scratch("dotdot");
+        write_all(
+            &dir,
+            &[
+                ("inc/sub/x.proto", "syntax = \"proto3\"; message X {}"),
+                ("inc/a.proto", "syntax = \"proto3\"; message A {}"),
+                (
+                    "inc/b.proto",
+                    "syntax = \"proto3\"; import \"a.proto\"; message B { A a = 1; }",
+                ),
+            ],
+        );
+        let generated = Config::new("crate")
+            .include(dir.join("inc"))
+            .generate(&[dir.join("inc/sub/../a.proto"), dir.join("inc/b.proto")])
+            .unwrap();
+        assert!(generated.code.contains("pub struct B<'a>"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // `other/c.proto` is under no include directory, so it is named `c.proto` too.
+    #[test]
+    fn two_entries_with_one_name_are_refused() {
+        let dir = scratch("onename");
+        let message = "syntax = \"proto3\"; message C {}";
+        write_all(
+            &dir,
+            &[("proto/c.proto", message), ("other/c.proto", message)],
+        );
+        let error = Config::new("crate")
+            .include(dir.join("proto"))
+            .generate(&[dir.join("proto/c.proto"), dir.join("other/c.proto")])
+            .unwrap_err();
+        assert!(
+            error
+                .message
+                .contains("are both 'c.proto' relative to the include directories"),
+            "{error}"
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // An import of `b.proto` finds `inc/b.proto` first, so the entry `inc2/b.proto` would be lost.
+    #[test]
+    fn an_entry_an_earlier_include_directory_shadows_is_refused() {
+        let dir = scratch("shadowed");
+        write_all(
+            &dir,
+            &[
+                ("inc/b.proto", "syntax = \"proto3\"; message X {}"),
+                ("inc2/b.proto", "syntax = \"proto3\"; message Y {}"),
+            ],
+        );
+        let inc = dir.join("inc");
+        let error = Config::new("crate")
+            .include(&inc)
+            .include(dir.join("inc2"))
+            .generate(&[dir.join("inc2/b.proto")])
+            .unwrap_err();
+        let shadow = format!("is shadowed by '{}'", inc.join("b.proto").display());
+        assert!(error.message.contains(&shadow), "{error}");
         fs::remove_dir_all(&dir).unwrap();
     }
 

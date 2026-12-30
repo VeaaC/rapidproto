@@ -161,23 +161,10 @@ int main(int argc, char** argv) {
         }
     }
 
-    // The entries resolve as one batch, a union closure: shared imports parse once, every file
-    // generates once, and a profile resolves against every entry's symbols, so one profile can
-    // cover schemas in different entry files.
-    auto analyzed = rapidproto::cli::resolve_and_analyze(opts->entries, opts->config);
-    if (!analyzed) {
-        return 1;
-    }
-    const rapidproto::ResolvedFileSet& set = analyzed->first;
-    const rapidproto::SymbolTable& symbols = analyzed->second;
-
-    // These three inputs are refused before any file is written, so a refused run leaves nothing
-    // behind. Each would otherwise drop, overwrite or misplace a header without an error.
-    //
-    // Two distinct schemas must not resolve to one canonical name. Files are deduplicated by that
-    // name, which is how a shared import parses once, so the second of two colliding files would be
-    // dropped and the user would get a decoder for only one of them. weakly_canonical tells "the
-    // same file twice" (fine, and deduplicated) from "two files, one name".
+    // Files are known by name, which is how a shared import parses once, so of two files with one
+    // name the resolver reads only the first, and the user would get a decoder for one of them.
+    // These run before resolving, which could fail on the wrong file first. weakly_canonical tells
+    // "the same file twice" (fine, and deduplicated) from "two files, one name".
     std::map<std::string, std::string> by_canonical_name;
     for (const std::string& entry : opts->entries) {
         const std::string name =
@@ -192,7 +179,33 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    // ...and an entry must be the file an import of its name reads, as protoc requires.
+    for (const std::string& entry : opts->entries) {
+        const std::filesystem::path shadow =
+            rapidproto::cli::shadowing_file(entry, opts->config.include_paths);
+        if (!shadow.empty()) {
+            std::cerr << "error: '" << entry << "' is shadowed by '" << shadow.string()
+                      << "', which an import of '"
+                      << rapidproto::canonical_entry_name(entry, opts->config.include_paths)
+                      << "' finds first\n"
+                      << "note: pass '" << shadow.string() << "' instead, or put an -I directory "
+                      << "that holds '" << entry << "' first\n";
+            return 1;
+        }
+    }
 
+    // The entries resolve as one batch, a union closure: shared imports parse once, every file
+    // generates once, and a profile resolves against every entry's symbols, so one profile can
+    // cover schemas in different entry files.
+    auto analyzed = rapidproto::cli::resolve_and_analyze(opts->entries, opts->config);
+    if (!analyzed) {
+        return 1;
+    }
+    const rapidproto::ResolvedFileSet& set = analyzed->first;
+    const rapidproto::SymbolTable& symbols = analyzed->second;
+
+    // These two inputs are refused before any file is written, so a refused run leaves nothing
+    // behind. Each would otherwise overwrite or misplace a header without an error.
     for (const rapidproto::FileNode& file : set.files) {
         // Only an import can land outside the out-dir; see header_escapes_out_dir.
         if (rapidproto::cli::header_escapes_out_dir(file)) {

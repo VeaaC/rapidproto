@@ -303,6 +303,52 @@ private:
     std::vector<std::string> m_order;
 };
 
+// `path` made absolute without resolving symbolic links, and without its `.` components, or nullopt
+// if it has a `..`, which names a different directory when the component before it is a link.
+std::optional<std::filesystem::path> lexical_absolute(const std::string& path) {
+    std::error_code ec;
+    const std::filesystem::path absolute = std::filesystem::absolute(path, ec);
+    if (ec) {
+        return std::nullopt;
+    }
+    std::filesystem::path out;
+    for (const std::filesystem::path& part : absolute) {
+        if (part == "..") {
+            return std::nullopt;
+        }
+        if (part != "." && !part.empty()) {
+            out /= part;
+        }
+    }
+    return out;
+}
+
+// The entry's path relative to the first include path that holds it as given, or nullopt.
+std::optional<std::string> name_as_given(const std::string& entry,
+                                         const std::vector<std::string>& include_paths) {
+    const std::optional<std::filesystem::path> abs_entry = lexical_absolute(entry);
+    if (!abs_entry) {
+        return std::nullopt;
+    }
+    for (const auto& include : include_paths) {
+        const std::optional<std::filesystem::path> abs_include =
+            include.empty() ? std::nullopt : lexical_absolute(include);
+        if (!abs_include) {
+            continue;
+        }
+        const auto [in_include, in_entry] = std::mismatch(abs_include->begin(), abs_include->end(),
+                                                          abs_entry->begin(), abs_entry->end());
+        if (in_include == abs_include->end() && in_entry != abs_entry->end()) {
+            std::filesystem::path relative;
+            for (auto part = in_entry; part != abs_entry->end(); ++part) {
+                relative /= *part;
+            }
+            return relative.generic_string();
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace
 
 std::string canonical_import_path(const std::string& import_path) {
@@ -311,6 +357,12 @@ std::string canonical_import_path(const std::string& import_path) {
 
 std::string canonical_entry_name(const std::string& entry,
                                  const std::vector<std::string>& include_paths) {
+    // As given first, as protoc names an entry: one under a symbolic link keeps the link's name,
+    // which its imports use. The resolved path below then still matches an include path that is
+    // itself reached through a link, or an entry spelled with `..`.
+    if (std::optional<std::string> name = name_as_given(entry, include_paths)) {
+        return *name;
+    }
     // An entry under no include path is named by its absolute path, because that decides where its
     // header lands: header_path reduces an absolute name to its basename, while the path as given
     // would become the header's path, and a `../` one would land outside --out-dir. absolute()

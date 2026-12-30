@@ -67,7 +67,8 @@ std::string canonical_import_path(const std::string& import_path);
 
 // The canonical key for an entry given as a disk path: its import path relative to the first
 // include path containing it (so an entry that is also imported maps to the same key), else the
-// path made absolute. The CLI uses it to match entries against a batch's resolved files.
+// path made absolute. The path as given is tried first, without resolving symbolic links, then the
+// resolved one. The CLI uses it to match entries against a batch's resolved files.
 std::string canonical_entry_name(const std::string& entry,
                                  const std::vector<std::string>& include_paths);
 

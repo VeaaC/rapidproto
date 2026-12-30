@@ -454,6 +454,43 @@ inline std::vector<PlannedOutput> plan_outputs(const Options& opts, const Resolv
 // every import found under an include path. The embedded well-known types aren't on disk, so the
 // search misses them, unless the user puts their own copy of one on an include path; that copy is
 // a real dependency and is listed. These are the depfile's prerequisites.
+// The file an import of `name` reads: under the first include path where it is something other
+// than a directory, the resolver's rule (fetch_import in resolver.cpp), or empty if none has it. A
+// failed lookup means "not here".
+inline std::filesystem::path import_target(const std::string& name,
+                                           const std::vector<std::string>& include_paths) {
+    for (const std::string& include : include_paths) {
+        if (include.empty()) {
+            continue;
+        }
+        const std::filesystem::path full = std::filesystem::path(include) / name;
+        std::error_code error;
+        const std::filesystem::file_status status = std::filesystem::status(full, error);
+        if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
+            return full;
+        }
+    }
+    return {};
+}
+
+// The file that shadows `entry`, as protoc words it: another file an import of the entry's name
+// reads, because an earlier include path holds one by that name, or empty if there is none. Files
+// are known by name, so the entry would be dropped without an error. An entry under no include
+// path has an absolute name, which no import uses.
+inline std::filesystem::path shadowing_file(const std::string& entry,
+                                            const std::vector<std::string>& include_paths) {
+    const std::string name = canonical_entry_name(entry, include_paths);
+    if (std::filesystem::path(name).is_absolute()) {
+        return {};
+    }
+    std::filesystem::path target = import_target(name, include_paths);
+    std::error_code error;
+    if (target.empty() || std::filesystem::equivalent(target, entry, error) || error) {
+        return {};
+    }
+    return target;
+}
+
 inline std::vector<std::filesystem::path> disk_proto_paths(const std::vector<std::string>& entries,
                                                            const ResolvedFileSet& set,
                                                            const ResolverConfig& config) {
@@ -470,17 +507,10 @@ inline std::vector<std::filesystem::path> disk_proto_paths(const std::vector<std
         if (entry_names.count(file.filename) != 0) {
             continue;
         }
-        for (const std::string& include : config.include_paths) {
-            const std::filesystem::path full = std::filesystem::path(include) / file.filename;
-            // The resolver's rule: the first -I where the path is something other than a
-            // directory holds the file. A failed lookup means "not here"; an -I the resolver
-            // couldn't search would have stopped the run before this.
-            std::error_code error;
-            const std::filesystem::file_status status = std::filesystem::status(full, error);
-            if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
-                paths.push_back(full);
-                break;
-            }
+        // An -I the resolver couldn't search would have stopped the run before this.
+        std::filesystem::path full = import_target(file.filename, config.include_paths);
+        if (!full.empty()) {
+            paths.push_back(std::move(full));
         }
     }
     return paths;

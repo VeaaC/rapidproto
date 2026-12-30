@@ -22,6 +22,11 @@ in any release, a patch release too.
   `offset`, build a failed `DecodeStatus` as `{wire, false}`, and drop those two arguments from
   calls to the wire readers. An initializer `ArenaDecodeError{code, wire, offset}` can still
   compile, its third value now setting `field_number`, so drop that value too.
+- An entry reached through a symbolic link is named by its path as you give it, as protoc names
+  it, instead of the path the link leads to. Its headers move with it: with `-I proto`, where
+  `proto/link` points at `proto/real`, the entry `proto/link/a.proto` now gets `link/a.rp.hpp`
+  rather than `real/a.rp.hpp`. Passing it together with a schema that imports `link/a.proto` used
+  to fail with `'A' is defined twice`, and now generates. Update the `#include` of a moved header.
 
 The other breaking changes need no change to your C++ code. They change how `rapidprotoc` reads
 its command line and your schemas, and how `rapidproto_generate()` reads its arguments.
@@ -29,6 +34,10 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
 - `rapidprotoc` refuses an empty flag value such as `--out-dir=`, `--depfile=` or `-I ''` with a
   usage error (exit code 2). If a script passes a variable that may be empty, as in
   `--depfile=$DEP`, leave the flag out when the variable is empty.
+- `rapidprotoc` refuses a schema on the command line that an import of its name wouldn't read.
+  With `-I inc -I inc2`, every import of `b.proto` reads `inc/b.proto`, so the entry
+  `inc2/b.proto` used to be dropped without an error, the headers coming from `inc/b.proto`. It
+  now fails, as it does in protoc. Pass `inc/b.proto`, or put `-I inc2` first.
 - `rapidprotoc` refuses a schema on the command line that isn't a regular file. A directory or
   `/dev/null` used to be read as an empty schema, and a pipe such as `<(cat x.proto)` was read in
   full. Pass the `.proto` file itself, writing a generated schema to a file first.
