@@ -91,11 +91,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `dep.Dep` message, which `Dep::new` builds it from.
+    /// A `dep.Dep` message's fields, as `Dep::new` takes them and `Dep::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct DepInit {
       /// The `v` field.
@@ -121,8 +122,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> DepInit {
         DepInit {
           v: self.v(),
@@ -274,6 +275,16 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::main::arena) fn rp_copy(&self) -> Self {
+        Dep {
+          v: self.v,
+          de: self.de,
+          rp_presence: self.rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
   }
 
@@ -293,11 +304,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `fwd.Fwd` message, which `Fwd::new` builds it from.
+    /// A `fwd.Fwd` message's fields, as `Fwd::new` takes them and `Fwd::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct FwdInit {
       /// The `z` field.
@@ -317,8 +329,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> FwdInit {
         FwdInit {
           z: self.z(),
@@ -437,6 +449,15 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::main::arena) fn rp_copy(&self) -> Self {
+        Fwd {
+          z: self.z,
+          rp_presence: self.rp_presence,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
   }
 
@@ -486,11 +507,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `main.Main` message, which `Main::new` builds it from.
+    /// A `main.Main` message's fields, as `Main::new` takes them and `Main::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct MainInit<'a> {
       /// The `d` field.
@@ -532,15 +554,15 @@ pub mod arena {
         }
         Main {
           d: match init.d {
-            ::core::option::Option::Some(rp_v) => <crate::main::arena::dep::Dep<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::main::arena::dep::Dep<'a>>::rp_default(),
           },
           p: match init.p {
-            ::core::option::Option::Some(rp_v) => <crate::main::arena::r#pub::Pub<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::main::arena::r#pub::Pub<'a>>::rp_default(),
           },
           f: match init.f {
-            ::core::option::Option::Some(rp_v) => <crate::main::arena::fwd::Fwd<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::main::arena::fwd::Fwd<'a>>::rp_default(),
           },
           e: init.e.unwrap_or_default(),
@@ -550,8 +572,8 @@ pub mod arena {
           choice: init.choice,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> MainInit<'a> {
         MainInit {
           d: self.d(),
@@ -1036,11 +1058,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `pub.Pub` message, which `Pub::new` builds it from.
+    /// A `pub.Pub` message's fields, as `Pub::new` takes them and `Pub::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct PubInit {
       /// The `w` field.
@@ -1060,8 +1083,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> PubInit {
         PubInit {
           w: self.w(),
@@ -1177,6 +1200,15 @@ pub mod arena {
         Pub {
           w: 0,
           rp_presence: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::main::arena) fn rp_copy(&self) -> Self {
+        Pub {
+          w: self.w,
+          rp_presence: self.rp_presence,
           _marker: ::core::marker::PhantomData,
         }
       }

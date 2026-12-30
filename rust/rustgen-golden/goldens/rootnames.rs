@@ -82,11 +82,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `rn.stream` message, which `stream::new` builds it from.
+    /// A `rn.stream` message's fields, as `stream::new` takes them and `stream::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct streamInit {
       /// The `x` field.
@@ -101,8 +102,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> streamInit {
         streamInit {
           x: self.x(),
@@ -155,11 +156,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `rn.arena` message, which `arena::new` builds it from.
+    /// A `rn.arena` message's fields, as `arena::new` takes them and `arena::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct arenaInit {
       /// The `x` field.
@@ -174,8 +176,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> arenaInit {
         arenaInit {
           x: self.x(),
@@ -228,11 +230,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `rn.common` message, which `common::new` builds it from.
+    /// A `rn.common` message's fields, as `common::new` takes them and `common::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct commonInit {
       /// The `x` field.
@@ -247,8 +250,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> commonInit {
         commonInit {
           x: self.x(),
@@ -316,11 +319,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `rn.Holder` message, which `Holder::new` builds it from.
+    /// A `rn.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `s` field.
@@ -348,23 +352,23 @@ pub mod arena {
         }
         Holder {
           s: match init.s {
-            ::core::option::Option::Some(rp_v) => <crate::rootnames::arena::rn::stream<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::rootnames::arena::rn::stream<'a>>::rp_default(),
           },
           a: match init.a {
-            ::core::option::Option::Some(rp_v) => <crate::rootnames::arena::rn::arena<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::rootnames::arena::rn::arena<'a>>::rp_default(),
           },
           c: match init.c {
-            ::core::option::Option::Some(rp_v) => <crate::rootnames::arena::rn::common<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::rootnames::arena::rn::common<'a>>::rp_default(),
           },
           r: init.r,
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> HolderInit<'a> {
         HolderInit {
           s: self.s(),
@@ -513,6 +517,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::rootnames::arena) fn rp_copy(&self) -> Self {
+        stream {
+          x: self.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> arena<'a> {
@@ -591,6 +603,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::rootnames::arena) fn rp_copy(&self) -> Self {
+        arena {
+          x: self.x,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> common<'a> {
@@ -666,6 +686,14 @@ pub mod arena {
       pub(in crate::rootnames::arena) fn rp_default() -> Self {
         common {
           x: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::rootnames::arena) fn rp_copy(&self) -> Self {
+        common {
+          x: self.x,
           _marker: ::core::marker::PhantomData,
         }
       }

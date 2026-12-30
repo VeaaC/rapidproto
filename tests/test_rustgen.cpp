@@ -660,8 +660,13 @@ TEST_CASE("rustgen arena: an init struct takes what the accessors return") {
     CHECK(has(out, "if let ::core::option::Option::Some(rp_v) = init.f {"));
     CHECK(has(out, "if init.g {"));
     CHECK(has(out, "b: init.b.unwrap_or_default(),"));
-    CHECK(has(out, "Some(rp_v) => <crate::arena::p::Inner<'a>>::new(rp_v.to_init()),"));
+    CHECK(has(out, "Some(rp_v) => rp_v.rp_copy(),"));
     CHECK(has(out, "None => <crate::arena::p::Inner<'a>>::rp_default(),"));
+    CHECK(has(out, "pub(in crate::arena) fn rp_copy(&self) -> Self {"));  // Inner, stored inline
+    CHECK(has(out, "x: self.x,"));
+    // The struct doc names the two exceptions, and M has no required field to mention.
+    CHECK(has(out, "/// entries as a slice and a oneof its enum by value."));
+    CHECK_FALSE(has(out, "A required field left out"));
     CHECK(has(out, "r: ::rapidproto::PackedSlice::new_checked(init.r),"));
     CHECK(has(out, "m: ::rapidproto::MapView::new_checked(init.m),"));
     // `to_init` reads the accessors, a map's entries, and copies the oneof member.
@@ -670,6 +675,17 @@ TEST_CASE("rustgen arena: an init struct takes what the accessors return") {
     CHECK(has(out,
               "::core::option::Option::Some(crate::arena::p::m::O::Om(rp_v)) => "
               "::core::option::Option::Some(crate::arena::p::m::O::Om(*rp_v)),"));
+}
+
+TEST_CASE("rustgen arena: a required field's init doc says what leaving it out reads back") {
+    // An inline required message reads back as its zero value, one behind a pointer as `None`.
+    const std::string out = gen_arena(R"(syntax = "proto2"; package p;
+        message Small { optional int32 x = 1; }
+        message Big { optional string s = 1; }
+        message M { required int32 n = 1; required Small small = 2; required Big big = 3; })");
+    CHECK(has(out, "/// A required field left out holds its zero value."));
+    CHECK(has(out, "/// The `small` field. Left out, it reads back as an empty message."));
+    CHECK(has(out, "/// The `big` field. Left out, its accessor returns `None`."));
 }
 
 TEST_CASE("rustgen arena: an init struct without a borrowed field has no lifetime") {
@@ -738,7 +754,9 @@ TEST_CASE("rustgen modes: an init struct leaves dropped fields out and takes raw
     CHECK(has(out, "pub sub: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,"));
     CHECK(has(out, "sub: init.sub,"));
     CHECK(has(out, "rp_unknown: false,"));
-    CHECK(has(out, "/// Its [`has_unknown_fields`](Self::has_unknown_fields) returns `false`."));
+    CHECK(has(out,
+              "/// The message's [`has_unknown_fields`](Self::has_unknown_fields) returns "
+              "`false`."));
 }
 
 TEST_CASE("rustgen stream: a child handle path in the decode driver is absolute") {
@@ -1029,7 +1047,7 @@ TEST_CASE("rustgen decode: a required small fixed-size message inlines with no p
     CHECK(has(out, "s: crate::arena::p::Small<'a>,"));
     CHECK(has(out, "pub(in crate::arena) fn rp_default() -> Self {"));
     CHECK(has(out, "<crate::arena::p::Small<'a>>::rp_default()"));
-    // Only the init structs derive `Default`, so users can't reach the hidden zero this way.
+    // The message structs don't derive `Default`; only their init structs do.
     CHECK_FALSE(has(out, "Default)]\n    pub struct Small<"));
     CHECK_FALSE(has(out, "Default)]\n    pub struct Holder<"));
     // A required inlined message is always present after a successful decode, so the getter returns
@@ -1325,6 +1343,9 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
     // decode. The C++ generators' goldens have it too.
     check_golden("wire_all", gen_corpus("../wire_fixtures/wire_all.proto", both("wire_all")));
     stems.emplace_back("wire_all");
+    // A presence mask past one 64-bit word, which no corpus schema needs.
+    check_golden("wide_mask", gen_corpus("../rustgen_fixtures/wide_mask.proto", both("wide_mask")));
+    stems.emplace_back("wide_mask");
     // A stream-only golden (no arena): `common` and the stream tree must compile on their own, the
     // public `Config::arena(false).stream(true)` path, which the goldens with both decoders never
     // take. nestenum is small but has enums (common) and nested messages.

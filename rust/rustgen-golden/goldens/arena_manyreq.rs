@@ -33,11 +33,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `mr.Small` message, which `Small::new` builds it from.
+    /// A `mr.Small` message's fields, as `Small::new` takes them and `Small::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct SmallInit {
       /// The `x` field.
@@ -63,8 +64,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> SmallInit {
         SmallInit {
           x: self.x(),
@@ -121,7 +122,7 @@ pub mod arena {
     }
 
     impl<'a> ReqInline<'a> {
-      /// Returns the `s` message, which is required, so it is `Some` in every decoded message.
+      /// Returns the `s` message, which is required, so the result is `Some` for every decoded message.
       pub fn s(&self) -> ::core::option::Option<&crate::arena_manyreq::arena::mr::Small<'a>> {
         ::core::option::Option::Some(&self.s)
       }
@@ -131,14 +132,15 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `mr.ReqInline` message, which `ReqInline::new` builds it from.
+    /// A `mr.ReqInline` message's fields, as `ReqInline::new` takes them and `ReqInline::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct ReqInlineInit<'a> {
-      /// The `s` field.
+      /// The `s` field. Left out, it reads back as an empty message.
       pub s: ::core::option::Option<&'a crate::arena_manyreq::arena::mr::Small<'a>>,
       /// The `tag` field.
       pub tag: ::core::option::Option<i32>,
@@ -153,15 +155,15 @@ pub mod arena {
         }
         ReqInline {
           s: match init.s {
-            ::core::option::Option::Some(rp_v) => <crate::arena_manyreq::arena::mr::Small<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::arena_manyreq::arena::mr::Small<'a>>::rp_default(),
           },
           tag: init.tag.unwrap_or_default(),
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> ReqInlineInit<'a> {
         ReqInlineInit {
           s: self.s(),
@@ -543,10 +545,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `mr.ManyRequired` message, which `ManyRequired::new` builds it from.
+    /// A `mr.ManyRequired` message's fields, as `ManyRequired::new` takes them and `ManyRequired::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ManyRequiredInit {
@@ -754,8 +758,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> ManyRequiredInit {
         ManyRequiredInit {
           f1: self.f1(),
@@ -1467,6 +1471,16 @@ pub mod arena {
           x: 0,
           y: 0,
           rp_presence: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::arena_manyreq::arena) fn rp_copy(&self) -> Self {
+        Small {
+          x: self.x,
+          y: self.y,
+          rp_presence: self.rp_presence,
           _marker: ::core::marker::PhantomData,
         }
       }

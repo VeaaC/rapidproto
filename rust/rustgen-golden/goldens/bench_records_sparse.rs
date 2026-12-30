@@ -112,11 +112,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Address` message, which `Address::new` builds it from.
+    /// A `bench.Address` message's fields, as `Address::new` takes them and `Address::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct AddressInit<'a> {
       /// The `street` field.
@@ -136,8 +137,8 @@ pub mod arena {
           zip: init.zip,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> AddressInit<'a> {
         AddressInit {
           street: self.street(),
@@ -220,11 +221,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Attribute` message, which `Attribute::new` builds it from.
+    /// A `bench.Attribute` message's fields, as `Attribute::new` takes them and `Attribute::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct AttributeInit<'a> {
       /// The `key` field.
@@ -241,8 +243,8 @@ pub mod arena {
           value: init.value,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> AttributeInit<'a> {
         AttributeInit {
           key: self.key(),
@@ -357,11 +359,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Person` message, which `Person::new` builds it from.
+    /// A `bench.Person` message's fields, as `Person::new` takes them and `Person::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct PersonInit<'a> {
       /// The `id` field.
@@ -414,8 +417,8 @@ pub mod arena {
           counters: ::rapidproto::MapView::new_checked(init.counters),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> PersonInit<'a> {
         PersonInit {
           id: self.id(),
@@ -605,11 +608,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Dataset` message, which `Dataset::new` builds it from.
+    /// A `bench.Dataset` message's fields, as `Dataset::new` takes them and `Dataset::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct DatasetInit<'a> {
       /// The `name` field.
@@ -634,8 +638,8 @@ pub mod arena {
           people: ::rapidproto::PackedSlice::new_checked(init.people),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> DatasetInit<'a> {
         DatasetInit {
           name: self.name(),
@@ -738,11 +742,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Wide` message, which `Wide::new` builds it from.
+    /// A `bench.Wide` message's fields, as `Wide::new` takes them and `Wide::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct WideInit<'a> {
       /// The `a` field.
@@ -776,8 +781,8 @@ pub mod arena {
           t: ::rapidproto::PackedSlice::new_checked(init.t),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> WideInit<'a> {
         WideInit {
           a: self.a(),
@@ -894,11 +899,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.WideSet` message, which `WideSet::new` builds it from.
+    /// A `bench.WideSet` message's fields, as `WideSet::new` takes them and `WideSet::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct WideSetInit<'a> {
       /// The `items` field.
@@ -917,8 +923,8 @@ pub mod arena {
           items: ::rapidproto::PackedSlice::new_checked(init.items),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> WideSetInit<'a> {
         WideSetInit {
           items: self.items(),
@@ -985,11 +991,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Big` message, which `Big::new` builds it from.
+    /// A `bench.Big` message's fields, as `Big::new` takes them and `Big::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct BigInit<'a> {
       /// The `numbers` field.
@@ -1017,8 +1024,8 @@ pub mod arena {
           kinds: ::rapidproto::PackedSlice::new_checked(init.kinds),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> BigInit<'a> {
         BigInit {
           numbers: self.numbers(),
@@ -1109,11 +1116,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.BigSet` message, which `BigSet::new` builds it from.
+    /// A `bench.BigSet` message's fields, as `BigSet::new` takes them and `BigSet::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct BigSetInit<'a> {
       /// The `items` field.
@@ -1132,8 +1140,8 @@ pub mod arena {
           items: ::rapidproto::PackedSlice::new_checked(init.items),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> BigSetInit<'a> {
         BigSetInit {
           items: self.items(),
@@ -1196,11 +1204,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Vec3` message, which `Vec3::new` builds it from.
+    /// A `bench.Vec3` message's fields, as `Vec3::new` takes them and `Vec3::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct Vec3Init {
       /// The `x` field.
@@ -1221,8 +1230,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> Vec3Init {
         Vec3Init {
           x: self.x(),
@@ -1315,11 +1324,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Particle` message, which `Particle::new` builds it from.
+    /// A `bench.Particle` message's fields, as `Particle::new` takes them and `Particle::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct ParticleInit<'a> {
       /// The `id` field.
@@ -1342,8 +1352,8 @@ pub mod arena {
           color: init.color,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> ParticleInit<'a> {
         ParticleInit {
           id: self.id(),
@@ -1430,11 +1440,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.ParticleSet` message, which `ParticleSet::new` builds it from.
+    /// A `bench.ParticleSet` message's fields, as `ParticleSet::new` takes them and `ParticleSet::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct ParticleSetInit<'a> {
       /// The `items` field.
@@ -1453,8 +1464,8 @@ pub mod arena {
           items: ::rapidproto::PackedSlice::new_checked(init.items),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> ParticleSetInit<'a> {
         ParticleSetInit {
           items: self.items(),
@@ -1532,11 +1543,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Sample` message, which `Sample::new` builds it from.
+    /// A `bench.Sample` message's fields, as `Sample::new` takes them and `Sample::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct SampleInit {
       /// The `a` field.
@@ -1570,8 +1582,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> SampleInit {
         SampleInit {
           a: self.a(),
@@ -1699,11 +1711,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.Record` message, which `Record::new` builds it from.
+    /// A `bench.Record` message's fields, as `Record::new` takes them and `Record::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct RecordInit {
       /// The `f1` field.
@@ -1724,8 +1737,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> RecordInit {
         RecordInit {
           f1: self.f1(),
@@ -1803,11 +1816,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `bench.RecordSet` message, which `RecordSet::new` builds it from.
+    /// A `bench.RecordSet` message's fields, as `RecordSet::new` takes them and `RecordSet::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct RecordSetInit<'a> {
       /// The `records` field.
@@ -1826,8 +1840,8 @@ pub mod arena {
           records: ::rapidproto::PackedSlice::new_checked(init.records),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> RecordSetInit<'a> {
         RecordSetInit {
           records: self.records(),

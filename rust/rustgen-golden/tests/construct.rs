@@ -9,20 +9,23 @@ use rustgen_golden::arena_layout::common::al::Color;
 use rustgen_golden::arena_manyreq::arena::mr::{
     ManyRequired, ManyRequiredInit, ReqInline, ReqInlineInit,
 };
-use rustgen_golden::arena_modes_lean::arena::fm::{Blob, BlobInit, Holder as ModedHolder};
 use rustgen_golden::arena_modes_lean::arena::fm::HolderInit as ModedHolderInit;
+use rustgen_golden::arena_modes_lean::arena::fm::{Blob, BlobInit, Holder as ModedHolder};
 use rustgen_golden::arena_unknown_tracked::arena::au::{
     Flag, FlagInit, Holder as UnkHolder, HolderInit as UnkHolderInit,
 };
 use rustgen_golden::packed::arena::pk::{Packed, PackedInit};
-use rustgen_golden::proto2::arena::p2::{Scalars, ScalarsInit, WithGroup};
+use rustgen_golden::proto2::arena::p2::with_group::my_group::{Inner as GroupInner, InnerInit};
+use rustgen_golden::proto2::arena::p2::with_group::{MyGroup, MyGroupInit};
+use rustgen_golden::proto2::arena::p2::{Scalars, ScalarsInit, WithGroup, WithGroupInit};
 use rustgen_golden::proto2::common::p2::Color as P2Color;
 use rustgen_golden::proto3::arena::p3::msg::Pick;
 use rustgen_golden::proto3::arena::p3::{Msg, MsgInit};
 use rustgen_golden::proto3::common::p3::State;
+use rustgen_golden::wide_mask::arena::wm::{Wide, WideInit};
 
-/// The fuzz target's seed inputs. `msg` and `container` decode as `Msg`, every seed as
-/// `WithGroup`, and `scalars` as the profile's `Holder`.
+/// The fuzz target's seed inputs. `msg` and `container` decode as `Msg`, and `scalars` as the
+/// profile's `Holder`.
 const SEEDS: [&[u8]; 4] = [
     include_bytes!("../fuzz/seeds/fuzz_arena/all_wire.bin"),
     include_bytes!("../fuzz/seeds/fuzz_arena/container.bin"),
@@ -46,18 +49,104 @@ macro_rules! round_trip {
     }};
 }
 
-// `Debug` prints every field the accessors return, nested messages included, so a field that
-// `to_init` or `new` lost or changed shows up in the comparison. The fuzz target runs the same
-// check on whatever it decodes.
+// `Debug` prints every field the accessors return, nested messages included, so a field the seeds
+// set that `to_init` or `new` lost or changed shows up in the comparison. The fuzz target runs the
+// same check on whatever it decodes, and the tests below on messages with every field set.
 #[test]
 fn a_decoded_message_rebuilt_from_its_fields_prints_the_same() {
-    let mut decoded = [0; 3];
+    let mut decoded = [0; 2];
     for input in SEEDS {
         decoded[0] += usize::from(round_trip!(Msg, input));
-        decoded[1] += usize::from(round_trip!(WithGroup, input));
-        decoded[2] += usize::from(round_trip!(ModedHolder, input));
+        decoded[1] += usize::from(round_trip!(ModedHolder, input));
     }
-    assert_eq!(decoded, [2, 4, 1], "seeds decoded as Msg, WithGroup and the profile's Holder");
+    assert_eq!(
+        decoded,
+        [2, 1],
+        "seeds decoded as Msg and the profile's Holder"
+    );
+}
+
+#[test]
+fn a_message_with_every_field_set_rebuilt_from_its_fields_prints_the_same() {
+    let inner = Msg::new(MsgInit {
+        implicit_i: 1,
+        ..Default::default()
+    });
+    let chunks = [ProtoBytes::from(b"c")];
+    let counts = [("a".into(), 10)];
+    let flags = [(true, "b".into())];
+    let toggles = [("c".into(), true)];
+    let ratios = [("d".into(), 11.5)];
+    let blobs = [("e".into(), ProtoBytes::from(b"f"))];
+    let msg = Msg::new(MsgInit {
+        implicit_i: 2,
+        explicit_i: Some(3),
+        name: "n".into(),
+        state: State::ON,
+        self_: Some(&inner),
+        nums: &[4],
+        unpacked: &[5],
+        states: &[State::ON],
+        reals: &[6.5],
+        codes: &[7],
+        bools: &[true],
+        ratio: 8.5,
+        scale: 9.5,
+        chunks: &chunks,
+        counts: &counts,
+        flags: &flags,
+        toggles: &toggles,
+        ratios: &ratios,
+        blobs: &blobs,
+        pick: Some(Pick::E(ProtoBytes::from(b"g"))),
+    });
+    let copy = Msg::new(msg.to_init());
+    assert_eq!(format!("{copy:?}"), format!("{msg:?}"));
+}
+
+// The group is stored inline in `WithGroup`, and its `inner` inline in the group, so `new` copies
+// both.
+#[test]
+fn an_inline_group_rebuilt_from_its_fields_prints_the_same() {
+    let inner = GroupInner::new(InnerInit { flag: Some(true) });
+    let group = MyGroup::new(MyGroupInit {
+        a: Some(1),
+        inner: Some(&inner),
+    });
+    let with = WithGroup::new(WithGroupInit {
+        mygroup: Some(&group),
+    });
+    assert_eq!(
+        with.mygroup()
+            .map(|g| (g.a(), g.inner().and_then(|i| i.flag()))),
+        Some((Some(1), Some(true)))
+    );
+    let copy = WithGroup::new(with.to_init());
+    assert_eq!(format!("{copy:?}"), format!("{with:?}"));
+}
+
+// Field 70, `b70`, sets bits in the mask's second word.
+#[test]
+fn a_mask_past_one_word_decodes_builds_and_rebuilds() {
+    let arena = Arena::new();
+    let decoded = Wide::decode(b"\x08\x05\xb0\x04\x01", &arena).unwrap();
+    assert_eq!(
+        (decoded.f1(), decoded.f2(), decoded.b70()),
+        (Some(5), None, Some(true))
+    );
+    let built = Wide::new(WideInit {
+        f1: Some(5),
+        b70: Some(true),
+        b69: Some(false),
+        ..Default::default()
+    });
+    assert_eq!((built.b69(), built.b68()), (Some(false), None));
+    let copy = Wide::new(built.to_init());
+    assert_eq!(format!("{copy:?}"), format!("{built:?}"));
+    assert_eq!(
+        format!("{:?}", Wide::new(decoded.to_init())),
+        format!("{decoded:?}")
+    );
 }
 
 #[test]
@@ -198,6 +287,25 @@ fn a_built_message_has_no_unknown_fields() {
     assert!(!holder.flag().is_some_and(Flag::has_unknown_fields));
 }
 
+// `Holder` and the `Flag` it stores inline both carry an unknown field. The rebuilt `Holder` has
+// none of its own, but the copy of `Flag` keeps its flag, as a sub-message behind a pointer would.
+#[test]
+fn a_copied_sub_message_keeps_its_unknown_fields() {
+    // flag = Flag { value: true, field 15: 7 }, n = 4, field 9: 1
+    let input = b"\x0a\x04\x08\x01\x78\x07\x10\x04\x48\x01";
+    let arena = Arena::new();
+    let decoded = UnkHolder::decode(input, &arena).unwrap();
+    assert!(decoded.has_unknown_fields());
+    assert!(decoded.flag().is_some_and(Flag::has_unknown_fields));
+    let rebuilt = UnkHolder::new(decoded.to_init());
+    assert!(!rebuilt.has_unknown_fields());
+    assert!(rebuilt.flag().is_some_and(Flag::has_unknown_fields));
+    assert_eq!(
+        (rebuilt.n(), rebuilt.flag().map(Flag::value)),
+        (4, Some(true))
+    );
+}
+
 // A raw field takes its encoded bytes, and a dropped field has no init field at all.
 #[test]
 fn a_profile_shapes_the_init_struct() {
@@ -213,11 +321,14 @@ fn a_profile_shapes_the_init_struct() {
         ..Default::default()
     });
     assert_eq!(holder.blob(), Some(ProtoBytes::from(b"\x08\x01")));
-    assert_eq!(holder.by_name().get("x").and_then(|b| b.payload()), Some(b"p".into()));
+    assert_eq!(
+        holder.by_name().get("x").and_then(|b| b.payload()),
+        Some(b"p".into())
+    );
 }
 
 /// A chain of `depth` messages whose parts all live in `arena`.
-fn tree_in<'a>(arena: &'a Arena<'_>, depth: u32) -> Result<&'a Msg<'a>, ArenaExhausted> {
+fn chain_in<'a>(arena: &'a Arena<'_>, depth: u32) -> Result<&'a Msg<'a>, ArenaExhausted> {
     let mut node: Option<&'a Msg<'a>> = None;
     for level in 0..depth {
         let name = arena.alloc_slice(format!("level {level}").as_bytes())?;
@@ -234,11 +345,14 @@ fn tree_in<'a>(arena: &'a Arena<'_>, depth: u32) -> Result<&'a Msg<'a>, ArenaExh
 }
 
 #[test]
-fn a_tree_built_in_an_arena_outlives_the_function_that_built_it() {
+fn a_chain_built_in_an_arena_outlives_the_function_that_built_it() {
     let arena = Arena::new();
-    let top = tree_in(&arena, 3).unwrap();
+    let top = chain_in(&arena, 3).unwrap();
     assert_eq!(top.name(), "level 2");
     assert_eq!(top.nums(), &[0, 1]);
     let bottom = top.self_().and_then(Msg::self_).unwrap();
-    assert_eq!((bottom.name(), bottom.self_().is_none()), ("level 0".into(), true));
+    assert_eq!(
+        (bottom.name(), bottom.self_().is_none()),
+        ("level 0".into(), true)
+    );
 }

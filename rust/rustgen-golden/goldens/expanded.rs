@@ -110,11 +110,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `xp.Expanded` message, which `Expanded::new` builds it from.
+    /// A `xp.Expanded` message's fields, as `Expanded::new` takes them and `Expanded::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct ExpandedInit<'a> {
       /// The `uzz` field.
@@ -145,8 +146,8 @@ pub mod arena {
           usf: ::rapidproto::PackedSlice::new_checked(init.usf),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> ExpandedInit<'a> {
         ExpandedInit {
           uzz: self.uzz(),

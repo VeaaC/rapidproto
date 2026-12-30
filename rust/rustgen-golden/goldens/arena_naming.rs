@@ -59,11 +59,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.Collide` message, which `Collide::new` builds it from.
+    /// A `an.Collide` message's fields, as `Collide::new` takes them and `Collide::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct CollideInit<'a> {
       /// The `x` field.
@@ -105,8 +106,8 @@ pub mod arena {
           letters: init.letters,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> CollideInit<'a> {
         CollideInit {
           x: self.x(),
@@ -271,11 +272,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `an.Collide.FooEntry` message, which `FooEntry::new` builds it from.
+      /// A `an.Collide.FooEntry` message's fields, as `FooEntry::new` takes them and `FooEntry::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct FooEntryInit {
         /// The `a` field.
@@ -290,8 +292,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> FooEntryInit {
           FooEntryInit {
             a: self.a(),
@@ -420,11 +422,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.Callback` message, which `Callback::new` builds it from.
+    /// A `an.Callback` message's fields, as `Callback::new` takes them and `Callback::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct CallbackInit<'a> {
       /// The `disabled` field.
@@ -445,8 +448,8 @@ pub mod arena {
           callback: init.callback,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> CallbackInit<'a> {
         CallbackInit {
           disabled: self.disabled(),
@@ -524,11 +527,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.FooEntry` message, which `FooEntry::new` builds it from.
+    /// A `an.FooEntry` message's fields, as `FooEntry::new` takes them and `FooEntry::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct FooEntryInit<'a> {
       /// The entries of the `foo` map.
@@ -547,8 +551,8 @@ pub mod arena {
           foo: ::rapidproto::MapView::new_checked(init.foo),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> FooEntryInit<'a> {
         FooEntryInit {
           foo: self.foo().entries(),
@@ -601,11 +605,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.Outer` message, which `Outer::new` builds it from.
+    /// A `an.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct OuterInit<'a> {
       /// The `inner` field.
@@ -621,14 +626,14 @@ pub mod arena {
         }
         Outer {
           inner: match init.inner {
-            ::core::option::Option::Some(rp_v) => <crate::arena_naming::arena::an::outer::Outer<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::arena_naming::arena::an::outer::Outer<'a>>::rp_default(),
           },
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> OuterInit<'a> {
         OuterInit {
           inner: self.inner(),
@@ -681,11 +686,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `an.Outer.Outer` message, which `Outer::new` builds it from.
+      /// A `an.Outer.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct OuterInit {
         /// The `v` field.
@@ -700,8 +706,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> OuterInit {
           OuterInit {
             v: self.v(),
@@ -817,6 +823,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::arena_naming::arena) fn rp_copy(&self) -> Self {
+          Outer {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -833,11 +847,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.m_x` message, which `m_x::new` builds it from.
+    /// A `an.m_x` message's fields, as `m_x::new` takes them and `m_x::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct m_xInit {
       /// The `x` field.
@@ -852,8 +867,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> m_xInit {
         m_xInit {
           x: self.x(),
@@ -911,11 +926,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.Sibling` message, which `Sibling::new` builds it from.
+    /// A `an.Sibling` message's fields, as `Sibling::new` takes them and `Sibling::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct SiblingInit {
       /// The `foo` field.
@@ -933,8 +949,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> SiblingInit {
         SiblingInit {
           foo: self.foo(),
@@ -1000,11 +1016,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.config` message, which `config_::new` builds it from.
+    /// A `an.config` message's fields, as `config_::new` takes them and `config_::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct config_Init<'a> {
       /// The member of the `config` oneof to set, if any.
@@ -1018,8 +1035,8 @@ pub mod arena {
           config: init.config,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> config_Init<'a> {
         config_Init {
           config: match self.config() {
@@ -1092,11 +1109,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.MaskOneof` message, which `MaskOneof::new` builds it from.
+    /// A `an.MaskOneof` message's fields, as `MaskOneof::new` takes them and `MaskOneof::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct MaskOneofInit {
       /// The `present` field.
@@ -1119,8 +1137,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> MaskOneofInit {
         MaskOneofInit {
           present: self.present(),
@@ -1201,11 +1219,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.Bytes` message, which `Bytes::new` builds it from.
+    /// A `an.Bytes` message's fields, as `Bytes::new` takes them and `Bytes::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct BytesInit<'a> {
       /// The `bytes` field.
@@ -1222,8 +1241,8 @@ pub mod arena {
           m_bytes: init.m_bytes,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> BytesInit<'a> {
         BytesInit {
           bytes: self.bytes(),
@@ -1354,11 +1373,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `an.Keywords` message, which `Keywords::new` builds it from.
+    /// A `an.Keywords` message's fields, as `Keywords::new` takes them and `Keywords::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct KeywordsInit {
       /// The `static_cast` field.
@@ -1412,8 +1432,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> KeywordsInit {
         KeywordsInit {
           static_cast: self.static_cast(),

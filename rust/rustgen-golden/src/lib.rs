@@ -273,6 +273,10 @@ pub mod wire_all {
     include!("../goldens/wire_all.rs");
 }
 
+pub mod wide_mask {
+    include!("../goldens/wide_mask.rs");
+}
+
 pub mod streamonly {
     include!("../goldens/streamonly.rs");
 }

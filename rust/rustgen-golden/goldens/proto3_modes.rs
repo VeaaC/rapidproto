@@ -179,11 +179,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `p3.Msg` message, which `Msg::new` builds it from.
+    /// A `p3.Msg` message's fields, as `Msg::new` takes them and `Msg::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct MsgInit<'a> {
       /// The `implicit_i` field.
@@ -225,7 +226,7 @@ pub mod arena {
     impl<'a> Msg<'a> {
       /// Builds a `p3.Msg` message from its fields, a [`MsgInit`].
       ///
-      /// Its [`has_unknown_fields`](Self::has_unknown_fields) returns `false`.
+      /// The message's [`has_unknown_fields`](Self::has_unknown_fields) returns `false`.
       ///
       /// # Panics
       ///
@@ -258,8 +259,8 @@ pub mod arena {
           rp_unknown: false,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> MsgInit<'a> {
         MsgInit {
           implicit_i: self.implicit_i(),

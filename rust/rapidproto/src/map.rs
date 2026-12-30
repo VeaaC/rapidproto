@@ -43,7 +43,8 @@ impl<'a, K, V> MapView<'a, K, V> {
         }
     }
 
-    /// Wraps entries that a generated `new` got from its caller, so the count is checked.
+    /// Wraps `entries` like [`new`](Self::new), with the count checked, for a generated `new`
+    /// whose entries come from its caller rather than a decode.
     ///
     /// # Panics
     ///

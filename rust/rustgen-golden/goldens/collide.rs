@@ -183,11 +183,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.SearchResponse` message, which `SearchResponse::new` builds it from.
+    /// A `collide.SearchResponse` message's fields, as `SearchResponse::new` takes them and `SearchResponse::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct SearchResponseInit<'a> {
       /// The `results` field.
@@ -206,8 +207,8 @@ pub mod arena {
           results: ::rapidproto::PackedSlice::new_checked(init.results),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> SearchResponseInit<'a> {
         SearchResponseInit {
           results: self.results(),
@@ -261,11 +262,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.SearchResponse.Result` message, which `Result::new` builds it from.
+      /// A `collide.SearchResponse.Result` message's fields, as `Result::new` takes them and `Result::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct ResultInit<'a> {
         /// The `url` field.
@@ -279,8 +281,8 @@ pub mod arena {
             url: init.url,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&'a self) -> ResultInit<'a> {
           ResultInit {
             url: self.url(),
@@ -403,11 +405,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Default` message, which `Default::new` builds it from.
+    /// A `collide.Default` message's fields, as `Default::new` takes them and `Default::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct DefaultInit {
       /// The `v` field.
@@ -422,8 +425,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> DefaultInit {
         DefaultInit {
           v: self.v(),
@@ -476,11 +479,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Fixed` message, which `Fixed::new` builds it from.
+    /// A `collide.Fixed` message's fields, as `Fixed::new` takes them and `Fixed::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct FixedInit {
       /// The `v` field.
@@ -495,8 +499,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> FixedInit {
         FixedInit {
           v: self.v(),
@@ -549,11 +553,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.UsesFixed` message, which `UsesFixed::new` builds it from.
+    /// A `collide.UsesFixed` message's fields, as `UsesFixed::new` takes them and `UsesFixed::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct UsesFixedInit<'a> {
       /// The `fixed` field.
@@ -569,14 +574,14 @@ pub mod arena {
         }
         UsesFixed {
           fixed: match init.fixed {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Fixed<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::Fixed<'a>>::rp_default(),
           },
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> UsesFixedInit<'a> {
         UsesFixedInit {
           fixed: self.fixed(),
@@ -633,11 +638,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Response` message, which `Response::new` builds it from.
+    /// A `collide.Response` message's fields, as `Response::new` takes them and `Response::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct ResponseInit<'a> {
       /// The member of the `result` oneof to set, if any.
@@ -654,8 +660,8 @@ pub mod arena {
           option: init.option,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> ResponseInit<'a> {
         ResponseInit {
           result: match self.result() {
@@ -758,11 +764,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Response.Error` message, which `Error::new` builds it from.
+      /// A `collide.Response.Error` message's fields, as `Error::new` takes them and `Error::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct ErrorInit {
         /// The `code` field.
@@ -782,8 +789,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> ErrorInit {
           ErrorInit {
             code: self.code(),
@@ -909,11 +916,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.u8` message, which `u8_::new` builds it from.
+    /// A `collide.u8` message's fields, as `u8_::new` takes them and `u8_::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct u8_Init {
       /// The `v` field.
@@ -928,8 +936,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> u8_Init {
         u8_Init {
           v: self.v(),
@@ -982,11 +990,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.u32` message, which `u32_::new` builds it from.
+    /// A `collide.u32` message's fields, as `u32_::new` takes them and `u32_::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct u32_Init {
       /// The `v` field.
@@ -1001,8 +1010,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> u32_Init {
         u32_Init {
           v: self.v(),
@@ -1055,11 +1064,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.bool` message, which `bool_::new` builds it from.
+    /// A `collide.bool` message's fields, as `bool_::new` takes them and `bool_::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct bool_Init {
       /// The `v` field.
@@ -1078,8 +1088,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> bool_Init {
         bool_Init {
           v: self.v(),
@@ -1132,11 +1142,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.f64` message, which `f64_::new` builds it from.
+    /// A `collide.f64` message's fields, as `f64_::new` takes them and `f64_::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct f64_Init {
       /// The `v` field.
@@ -1151,8 +1162,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> f64_Init {
         f64_Init {
           v: self.v(),
@@ -1204,11 +1215,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.usize` message, which `usize_::new` builds it from.
+    /// A `collide.usize` message's fields, as `usize_::new` takes them and `usize_::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct usize_Init<'a> {
       /// The `flags` field.
@@ -1227,8 +1239,8 @@ pub mod arena {
           flags: ::rapidproto::PackedSlice::new_checked(init.flags),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> usize_Init<'a> {
         usize_Init {
           flags: self.flags(),
@@ -1281,11 +1293,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.U8` message, which `U8::new` builds it from.
+    /// A `collide.U8` message's fields, as `U8::new` takes them and `U8::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct U8Init<'a> {
       /// The `nested` field.
@@ -1301,14 +1314,14 @@ pub mod arena {
         }
         U8 {
           nested: match init.nested {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::u8::In<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::u8::In<'a>>::rp_default(),
           },
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> U8Init<'a> {
         U8Init {
           nested: self.nested(),
@@ -1361,11 +1374,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.U8.In` message, which `In::new` builds it from.
+      /// A `collide.U8.In` message's fields, as `In::new` takes them and `In::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct InInit {
         /// The `v` field.
@@ -1380,8 +1394,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> InInit {
           InInit {
             v: self.v(),
@@ -1497,6 +1511,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          In {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -1513,11 +1535,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.U32` message, which `U32::new` builds it from.
+    /// A `collide.U32` message's fields, as `U32::new` takes them and `U32::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct U32Init<'a> {
       /// The `nested` field.
@@ -1533,14 +1556,14 @@ pub mod arena {
         }
         U32 {
           nested: match init.nested {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::u32::In<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::u32::In<'a>>::rp_default(),
           },
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> U32Init<'a> {
         U32Init {
           nested: self.nested(),
@@ -1593,11 +1616,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.U32.In` message, which `In::new` builds it from.
+      /// A `collide.U32.In` message's fields, as `In::new` takes them and `In::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct InInit {
         /// The `v` field.
@@ -1612,8 +1636,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> InInit {
           InInit {
             v: self.v(),
@@ -1729,6 +1753,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          In {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -1745,11 +1777,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Bool` message, which `Bool::new` builds it from.
+    /// A `collide.Bool` message's fields, as `Bool::new` takes them and `Bool::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct BoolInit<'a> {
       /// The `nested` field.
@@ -1765,14 +1798,14 @@ pub mod arena {
         }
         Bool {
           nested: match init.nested {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::bool::In<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::bool::In<'a>>::rp_default(),
           },
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> BoolInit<'a> {
         BoolInit {
           nested: self.nested(),
@@ -1825,11 +1858,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Bool.In` message, which `In::new` builds it from.
+      /// A `collide.Bool.In` message's fields, as `In::new` takes them and `In::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct InInit {
         /// The `v` field.
@@ -1844,8 +1878,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> InInit {
           InInit {
             v: self.v(),
@@ -1958,6 +1992,14 @@ pub mod arena {
         pub(in crate::collide::arena) fn rp_default() -> Self {
           In {
             v: 0,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          In {
+            v: self.v,
             _marker: ::core::marker::PhantomData,
           }
         }
@@ -2026,11 +2068,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Prims` message, which `Prims::new` builds it from.
+    /// A `collide.Prims` message's fields, as `Prims::new` takes them and `Prims::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct PrimsInit<'a> {
       /// The `a` field.
@@ -2083,15 +2126,15 @@ pub mod arena {
         }
         Prims {
           a: match init.a {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::u8_<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::u8_<'a>>::rp_default(),
           },
           b: match init.b {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::u32_<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::u32_<'a>>::rp_default(),
           },
           d: match init.d {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::f64_<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::f64_<'a>>::rp_default(),
           },
           e: init.e,
@@ -2104,8 +2147,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> PrimsInit<'a> {
         PrimsInit {
           a: self.a(),
@@ -2278,11 +2321,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Node` message, which `Node::new` builds it from.
+    /// A `collide.Node` message's fields, as `Node::new` takes them and `Node::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct NodeInit {
       /// The `v` field.
@@ -2297,8 +2341,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> NodeInit {
         NodeInit {
           v: self.v(),
@@ -2356,11 +2400,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Tree` message, which `Tree::new` builds it from.
+    /// A `collide.Tree` message's fields, as `Tree::new` takes them and `Tree::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct TreeInit<'a> {
       /// The `node` field.
@@ -2381,18 +2426,18 @@ pub mod arena {
         }
         Tree {
           node: match init.node {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::tree::Node<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::tree::Node<'a>>::rp_default(),
           },
           node_visitor: match init.node_visitor {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::tree::NodeVisitor<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::tree::NodeVisitor<'a>>::rp_default(),
           },
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> TreeInit<'a> {
         TreeInit {
           node: self.node(),
@@ -2456,11 +2501,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Tree.Node` message, which `Node::new` builds it from.
+      /// A `collide.Tree.Node` message's fields, as `Node::new` takes them and `Node::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct NodeInit {
         /// The `v` field.
@@ -2475,8 +2521,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> NodeInit {
           NodeInit {
             v: self.v(),
@@ -2529,11 +2575,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Tree.NodeVisitor` message, which `NodeVisitor::new` builds it from.
+      /// A `collide.Tree.NodeVisitor` message's fields, as `NodeVisitor::new` takes them and `NodeVisitor::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct NodeVisitorInit {
         /// The `v` field.
@@ -2548,8 +2595,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> NodeVisitorInit {
           NodeVisitorInit {
             v: self.v(),
@@ -2665,6 +2712,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          Node {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
 
       impl<'a> NodeVisitor<'a> {
@@ -2743,6 +2798,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          NodeVisitor {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -2763,11 +2826,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.V` message, which `V::new` builds it from.
+    /// A `collide.V` message's fields, as `V::new` takes them and `V::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct VInit<'a> {
       /// The `child` field.
@@ -2784,8 +2848,8 @@ pub mod arena {
           v: init.v,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> VInit<'a> {
         VInit {
           child: self.child(),
@@ -2849,11 +2913,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Type` message, which `Type::new` builds it from.
+    /// A `collide.Type` message's fields, as `Type::new` takes them and `Type::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct TypeInit<'a> {
       /// The `x` field.
@@ -2869,14 +2934,14 @@ pub mod arena {
         }
         Type {
           x: match init.x {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::r#type::X<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::r#type::X<'a>>::rp_default(),
           },
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> TypeInit<'a> {
         TypeInit {
           x: self.x(),
@@ -2929,11 +2994,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Type.X` message, which `X::new` builds it from.
+      /// A `collide.Type.X` message's fields, as `X::new` takes them and `X::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct XInit {
         /// The `v` field.
@@ -2948,8 +3014,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> XInit {
           XInit {
             v: self.v(),
@@ -3065,6 +3131,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          X {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -3081,11 +3155,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.type` message, which `type_::new` builds it from.
+    /// A `collide.type` message's fields, as `type_::new` takes them and `type_::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct type_Init {
       /// The `v` field.
@@ -3100,8 +3175,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> type_Init {
         type_Init {
           v: self.v(),
@@ -3154,11 +3229,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.type_` message, which `type__::new` builds it from.
+    /// A `collide.type_` message's fields, as `type__::new` takes them and `type__::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct type__Init {
       /// The `v` field.
@@ -3173,8 +3249,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> type__Init {
         type__Init {
           v: self.v(),
@@ -3332,11 +3408,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `collide.Holder` message, which `Holder::new` builds it from.
+    /// A `collide.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `Some` field.
@@ -3429,45 +3506,45 @@ pub mod arena {
           k: init.k,
           search: init.search,
           uses_fixed: match init.uses_fixed {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::UsesFixed<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::UsesFixed<'a>>::rp_default(),
           },
           default: match init.default {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Default<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::Default<'a>>::rp_default(),
           },
           response: init.response,
           prims: init.prims,
           v: init.v,
           r#type: match init.r#type {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Type<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::Type<'a>>::rp_default(),
           },
           under: match init.under {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::type__<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::type__<'a>>::rp_default(),
           },
           node: match init.node {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Node<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::Node<'a>>::rp_default(),
           },
           tree: match init.tree {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Tree<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::Tree<'a>>::rp_default(),
           },
           opt: match init.opt {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Option::Opt<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::Option::Opt<'a>>::rp_default(),
           },
           sub: match init.sub {
-            ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::NodeVisitor::X<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::collide::arena::collide::NodeVisitor::X<'a>>::rp_default(),
           },
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> HolderInit<'a> {
         HolderInit {
           Some: self.Some(),
@@ -3899,6 +3976,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Default {
+          v: self.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> Fixed<'a> {
@@ -3974,6 +4059,14 @@ pub mod arena {
       pub(in crate::collide::arena) fn rp_default() -> Self {
         Fixed {
           v: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Fixed {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -4062,6 +4155,14 @@ pub mod arena {
         UsesFixed {
           fixed: <crate::collide::arena::collide::Fixed<'a>>::rp_default(),
           rp_presence: 0,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        UsesFixed {
+          fixed: self.fixed.rp_copy(),
+          rp_presence: self.rp_presence,
         }
       }
     }
@@ -4272,6 +4373,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        u8_ {
+          v: self.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> u32_<'a> {
@@ -4347,6 +4456,14 @@ pub mod arena {
       pub(in crate::collide::arena) fn rp_default() -> Self {
         u32_ {
           v: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        u32_ {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -4503,6 +4620,14 @@ pub mod arena {
       pub(in crate::collide::arena) fn rp_default() -> Self {
         f64_ {
           v: 0.0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        f64_ {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -5264,6 +5389,14 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Node {
+          v: self.v,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> Tree<'a> {
@@ -5377,6 +5510,15 @@ pub mod arena {
           node: <crate::collide::arena::collide::tree::Node<'a>>::rp_default(),
           node_visitor: <crate::collide::arena::collide::tree::NodeVisitor<'a>>::rp_default(),
           rp_presence: 0,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Tree {
+          node: self.node.rp_copy(),
+          node_visitor: self.node_visitor.rp_copy(),
+          rp_presence: self.rp_presence,
         }
       }
     }
@@ -5560,6 +5702,14 @@ pub mod arena {
           rp_presence: 0,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        Type {
+          x: self.x.rp_copy(),
+          rp_presence: self.rp_presence,
+        }
+      }
     }
 
     impl<'a> type_<'a> {
@@ -5705,6 +5855,14 @@ pub mod arena {
       pub(in crate::collide::arena) fn rp_default() -> Self {
         type__ {
           v: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+        type__ {
+          v: self.v,
           _marker: ::core::marker::PhantomData,
         }
       }
@@ -6285,11 +6443,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.NodeVisitor.X` message, which `X::new` builds it from.
+      /// A `collide.NodeVisitor.X` message's fields, as `X::new` takes them and `X::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct XInit {
         /// The `v` field.
@@ -6304,8 +6463,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> XInit {
           XInit {
             v: self.v(),
@@ -6421,6 +6580,14 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          X {
+            v: self.v,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
       }
     }
 
@@ -6440,11 +6607,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Option.Opt` message, which `Opt::new` builds it from.
+      /// A `collide.Option.Opt` message's fields, as `Opt::new` takes them and `Opt::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct OptInit {
         /// The `v` field.
@@ -6464,8 +6632,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> OptInit {
           OptInit {
             v: self.v(),
@@ -6516,11 +6684,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Option.U8` message, which `U8::new` builds it from.
+      /// A `collide.Option.U8` message's fields, as `U8::new` takes them and `U8::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct U8Init<'a> {
         /// The `nested` field.
@@ -6536,14 +6705,14 @@ pub mod arena {
           }
           U8 {
             nested: match init.nested {
-              ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Option::u8::In<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
               ::core::option::Option::None => <crate::collide::arena::collide::Option::u8::In<'a>>::rp_default(),
             },
             rp_presence,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&'a self) -> U8Init<'a> {
           U8Init {
             nested: self.nested(),
@@ -6596,11 +6765,12 @@ pub mod arena {
           }
         }
 
-        /// The fields of a `collide.Option.U8.In` message, which `In::new` builds it from.
+        /// A `collide.Option.U8.In` message's fields, as `In::new` takes them and `In::to_init`
+        /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns. `Default` leaves every
-        /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-        /// A required field left out holds its zero value.
+        /// Each field takes what the accessor of its name returns, except that a map takes its
+        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+        /// absent.
         #[derive(Default)]
         pub struct InInit {
           /// The `v` field.
@@ -6615,8 +6785,8 @@ pub mod arena {
               _marker: ::core::marker::PhantomData,
             }
           }
-          /// Returns the message's fields. [`new`](Self::new) builds the same message from
-          /// them, and a changed copy from them with some fields replaced.
+          /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+          /// fields from them, or a changed copy once you replace some.
           pub fn to_init(&self) -> InInit {
             InInit {
               v: self.v(),
@@ -6732,6 +6902,14 @@ pub mod arena {
               _marker: ::core::marker::PhantomData,
             }
           }
+
+          #[inline(always)]
+          pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+            In {
+              v: self.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
         }
       }
 
@@ -6748,11 +6926,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Option.U32` message, which `U32::new` builds it from.
+      /// A `collide.Option.U32` message's fields, as `U32::new` takes them and `U32::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct U32Init<'a> {
         /// The `nested` field.
@@ -6768,14 +6947,14 @@ pub mod arena {
           }
           U32 {
             nested: match init.nested {
-              ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Option::u32::In<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
               ::core::option::Option::None => <crate::collide::arena::collide::Option::u32::In<'a>>::rp_default(),
             },
             rp_presence,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&'a self) -> U32Init<'a> {
           U32Init {
             nested: self.nested(),
@@ -6828,11 +7007,12 @@ pub mod arena {
           }
         }
 
-        /// The fields of a `collide.Option.U32.In` message, which `In::new` builds it from.
+        /// A `collide.Option.U32.In` message's fields, as `In::new` takes them and `In::to_init`
+        /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns. `Default` leaves every
-        /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-        /// A required field left out holds its zero value.
+        /// Each field takes what the accessor of its name returns, except that a map takes its
+        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+        /// absent.
         #[derive(Default)]
         pub struct InInit {
           /// The `v` field.
@@ -6847,8 +7027,8 @@ pub mod arena {
               _marker: ::core::marker::PhantomData,
             }
           }
-          /// Returns the message's fields. [`new`](Self::new) builds the same message from
-          /// them, and a changed copy from them with some fields replaced.
+          /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+          /// fields from them, or a changed copy once you replace some.
           pub fn to_init(&self) -> InInit {
             InInit {
               v: self.v(),
@@ -6964,6 +7144,14 @@ pub mod arena {
               _marker: ::core::marker::PhantomData,
             }
           }
+
+          #[inline(always)]
+          pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+            In {
+              v: self.v,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
         }
       }
 
@@ -6980,11 +7168,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `collide.Option.Bool` message, which `Bool::new` builds it from.
+      /// A `collide.Option.Bool` message's fields, as `Bool::new` takes them and `Bool::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct BoolInit<'a> {
         /// The `nested` field.
@@ -7000,14 +7189,14 @@ pub mod arena {
           }
           Bool {
             nested: match init.nested {
-              ::core::option::Option::Some(rp_v) => <crate::collide::arena::collide::Option::bool::In<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
               ::core::option::Option::None => <crate::collide::arena::collide::Option::bool::In<'a>>::rp_default(),
             },
             rp_presence,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&'a self) -> BoolInit<'a> {
           BoolInit {
             nested: self.nested(),
@@ -7060,11 +7249,12 @@ pub mod arena {
           }
         }
 
-        /// The fields of a `collide.Option.Bool.In` message, which `In::new` builds it from.
+        /// A `collide.Option.Bool.In` message's fields, as `In::new` takes them and `In::to_init`
+        /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns. `Default` leaves every
-        /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-        /// A required field left out holds its zero value.
+        /// Each field takes what the accessor of its name returns, except that a map takes its
+        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+        /// absent.
         #[derive(Default)]
         pub struct InInit {
           /// The `v` field.
@@ -7079,8 +7269,8 @@ pub mod arena {
               _marker: ::core::marker::PhantomData,
             }
           }
-          /// Returns the message's fields. [`new`](Self::new) builds the same message from
-          /// them, and a changed copy from them with some fields replaced.
+          /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+          /// fields from them, or a changed copy once you replace some.
           pub fn to_init(&self) -> InInit {
             InInit {
               v: self.v(),
@@ -7193,6 +7383,14 @@ pub mod arena {
           pub(in crate::collide::arena) fn rp_default() -> Self {
             In {
               v: 0,
+              _marker: ::core::marker::PhantomData,
+            }
+          }
+
+          #[inline(always)]
+          pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+            In {
+              v: self.v,
               _marker: ::core::marker::PhantomData,
             }
           }
@@ -7277,6 +7475,15 @@ pub mod arena {
           Opt {
             v: 0,
             rp_presence: 0,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::collide::arena) fn rp_copy(&self) -> Self {
+          Opt {
+            v: self.v,
+            rp_presence: self.rp_presence,
             _marker: ::core::marker::PhantomData,
           }
         }

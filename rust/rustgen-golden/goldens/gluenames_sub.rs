@@ -30,11 +30,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `gluenames.rp_rt.rp_rt` message, which `rp_rt::new` builds it from.
+      /// A `gluenames.rp_rt.rp_rt` message's fields, as `rp_rt::new` takes them and `rp_rt::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct rp_rtInit {
         /// The `v` field.
@@ -49,8 +50,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> rp_rtInit {
           rp_rtInit {
             v: self.v(),
@@ -103,11 +104,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `gluenames.rp_rt.Sub` message, which `Sub::new` builds it from.
+      /// A `gluenames.rp_rt.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct SubInit<'a> {
         /// The `inner` field.
@@ -123,14 +125,14 @@ pub mod arena {
           }
           Sub {
             inner: match init.inner {
-              ::core::option::Option::Some(rp_v) => <crate::gluenames_sub::arena::gluenames::rp_rt::rp_rt<'a>>::new(rp_v.to_init()),
+              ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
               ::core::option::Option::None => <crate::gluenames_sub::arena::gluenames::rp_rt::rp_rt<'a>>::rp_default(),
             },
             rp_presence,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&'a self) -> SubInit<'a> {
           SubInit {
             inner: self.inner(),
@@ -241,6 +243,14 @@ pub mod arena {
         pub(in crate::gluenames_sub::arena) fn rp_default() -> Self {
           rp_rt {
             v: 0,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::gluenames_sub::arena) fn rp_copy(&self) -> Self {
+          rp_rt {
+            v: self.v,
             _marker: ::core::marker::PhantomData,
           }
         }

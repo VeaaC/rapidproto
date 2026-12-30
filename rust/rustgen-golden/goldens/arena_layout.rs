@@ -93,11 +93,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `al.Point` message, which `Point::new` builds it from.
+    /// A `al.Point` message's fields, as `Point::new` takes them and `Point::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct PointInit {
       /// The `x` field.
@@ -115,8 +116,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> PointInit {
         PointInit {
           x: self.x(),
@@ -192,11 +193,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `al.Big` message, which `Big::new` builds it from.
+    /// A `al.Big` message's fields, as `Big::new` takes them and `Big::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct BigInit {
       /// The `a` field.
@@ -217,8 +219,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> BigInit {
         BigInit {
           a: self.a(),
@@ -296,11 +298,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `al.HasString` message, which `HasString::new` builds it from.
+    /// A `al.HasString` message's fields, as `HasString::new` takes them and `HasString::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct HasStringInit<'a> {
       /// The `s` field.
@@ -314,8 +317,8 @@ pub mod arena {
           s: init.s,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> HasStringInit<'a> {
         HasStringInit {
           s: self.s(),
@@ -368,11 +371,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `al.BoolWrap` message, which `BoolWrap::new` builds it from.
+    /// A `al.BoolWrap` message's fields, as `BoolWrap::new` takes them and `BoolWrap::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct BoolWrapInit {
       /// The `value` field.
@@ -391,8 +395,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> BoolWrapInit {
         BoolWrapInit {
           value: self.value(),
@@ -449,11 +453,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `al.SelfRef` message, which `SelfRef::new` builds it from.
+    /// A `al.SelfRef` message's fields, as `SelfRef::new` takes them and `SelfRef::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct SelfRefInit<'a> {
       /// The `next` field.
@@ -470,8 +475,8 @@ pub mod arena {
           v: init.v,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> SelfRefInit<'a> {
         SelfRefInit {
           next: self.next(),
@@ -623,11 +628,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `al.Layout` message, which `Layout::new` builds it from.
+    /// A `al.Layout` message's fields, as `Layout::new` takes them and `Layout::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct LayoutInit<'a> {
       /// The `b1` field.
@@ -703,13 +709,13 @@ pub mod arena {
           oname: init.oname.unwrap_or_default(),
           color: init.color,
           pt: match init.pt {
-            ::core::option::Option::Some(rp_v) => <crate::arena_layout::arena::al::Point<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::arena_layout::arena::al::Point<'a>>::rp_default(),
           },
           bg: init.bg,
           hs: init.hs,
           flag: match init.flag {
-            ::core::option::Option::Some(rp_v) => <crate::arena_layout::arena::al::BoolWrap<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::arena_layout::arena::al::BoolWrap<'a>>::rp_default(),
           },
           nums: ::rapidproto::PackedSlice::new_checked(init.nums),
@@ -721,8 +727,8 @@ pub mod arena {
           choice: init.choice,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> LayoutInit<'a> {
         LayoutInit {
           b1: self.b1(),
@@ -1094,6 +1100,15 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
+
+      #[inline(always)]
+      pub(in crate::arena_layout::arena) fn rp_copy(&self) -> Self {
+        Point {
+          x: self.x,
+          y: self.y,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
     }
 
     impl<'a> Big<'a> {
@@ -1354,6 +1369,14 @@ pub mod arena {
       pub(in crate::arena_layout::arena) fn rp_default() -> Self {
         BoolWrap {
           rp_presence: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::arena_layout::arena) fn rp_copy(&self) -> Self {
+        BoolWrap {
+          rp_presence: self.rp_presence,
           _marker: ::core::marker::PhantomData,
         }
       }

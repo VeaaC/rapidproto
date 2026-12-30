@@ -36,11 +36,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `std.Types` message, which `Types::new` builds it from.
+    /// A `std.Types` message's fields, as `Types::new` takes them and `Types::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct TypesInit<'a> {
       /// The `n` field.
@@ -65,8 +66,8 @@ pub mod arena {
           many: ::rapidproto::PackedSlice::new_checked(init.many),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> TypesInit<'a> {
         TypesInit {
           n: self.n(),

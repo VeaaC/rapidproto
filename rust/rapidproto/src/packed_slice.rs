@@ -43,7 +43,8 @@ impl<'a, T> PackedSlice<'a, T> {
         }
     }
 
-    /// Stores `slice`, which a generated `new` got from its caller, so the length is checked.
+    /// Stores `slice` like [`new`](Self::new), but checks its length: a generated `new` passes on
+    /// a slice from its caller, which no input limit bounds.
     ///
     /// # Panics
     ///
@@ -70,7 +71,7 @@ impl<'a, T> PackedSlice<'a, T> {
 }
 
 /// A slice of `len` zero-sized values, which takes no memory however long it is.
-#[cfg(test)]
+#[cfg(all(test, target_pointer_width = "64"))]
 pub(crate) fn zero_sized_slice<T>(len: usize) -> &'static [T] {
     assert_eq!(core::mem::size_of::<T>(), 0);
     // SAFETY: a dangling, aligned pointer is valid for any number of zero-sized values.
@@ -135,7 +136,10 @@ mod tests {
     #[test]
     fn new_checked_takes_u32_max_elements() {
         let slice = zero_sized_slice::<()>(u32::MAX as usize);
-        assert_eq!(PackedSlice::new_checked(slice).as_slice().len(), u32::MAX as usize);
+        assert_eq!(
+            PackedSlice::new_checked(slice).as_slice().len(),
+            u32::MAX as usize
+        );
     }
 
     #[cfg(target_pointer_width = "64")]

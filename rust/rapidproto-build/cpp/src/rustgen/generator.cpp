@@ -184,7 +184,8 @@ void build_scope(const std::vector<const MessageNode*>& msgs,
     // Arena items: the module names above, then each struct, then this scope's oneof enums, then
     // each `<Name>Init`, all deduped against each other. The stream tree's visitor traits sit
     // beside the same structs and modules but not the oneof enums. The traits and init structs are
-    // deduped after every struct, so on a clash one of them is bumped and a struct never is.
+    // deduped after every struct, so on a clash one of them is bumped and a struct, which arena-only
+    // users see too, never is.
     {
         std::unordered_set<std::string> taken = submods;
         std::vector<MsgNames> names(msgs.size());
@@ -724,6 +725,12 @@ int mask_bit_pos(int bit, int total) {
     return total > kMaskWordBits ? bit % kMaskWordBits : bit;
 }
 
+// The statement that sets `bit` of `rp_presence`, a mask of `total` bits.
+std::string mask_set(int bit, int total) {
+    return mask_word_at("rp_presence", bit, total) + " |= 1 << " +
+           std::to_string(mask_bit_pos(bit, total)) + ";\n";
+}
+
 // A bit test over the mask word, `(<base>[word] & (1 << pos)) != 0`, or `== 0` with `set = false`.
 std::string mask_test(const std::string& base, int bit, int total, bool set = true) {
     return "(" + mask_word_at(base, bit, total) + " & (1 << " +
@@ -939,7 +946,8 @@ std::string field_accessor_doc(const FieldNode& field, bool raw, const std::stri
         }
         return required
                    ? "/// Returns the encoded " + name +
-                         " message, which is required, so it is `Some` in every decoded message.\n"
+                         " message, which is required, so the result is `Some` for every decoded "
+                         "message.\n"
                    : "/// Returns the encoded " + name + " message, or `None` when it is absent.\n";
     }
     if (field.is_repeated) {
@@ -947,8 +955,8 @@ std::string field_accessor_doc(const FieldNode& field, bool raw, const std::stri
     }
     if (field.is_message_type) {
         return required ? "/// Returns the " + name +
-                              " message, which is required, so it is `Some` in every decoded "
-                              "message.\n"
+                              " message, which is required, so the result is `Some` for every "
+                              "decoded message.\n"
                         : "/// Returns the " + name + " message, or `None` when it is absent.\n";
     }
     if (ret.rfind("::core::option::Option<", 0) == 0) {
@@ -1370,9 +1378,7 @@ void emit_singular_message_body(Printer& printer, const NameTable& table, const 
         if (inlined_masked) {
             // Explicit: record presence in the mask. Required has no resting bit; `rp_req_<n>`
             // below both rejects a duplicate and drives the MissingRequired check after the loop.
-            printer.print("$w$ |= 1 << $b$;\n",
-                          {{"w", mask_word_at("rp_presence", member->presence_bit, mask_bits)},
-                           {"b", std::to_string(mask_bit_pos(member->presence_bit, mask_bits))}});
+            printer.print(mask_set(member->presence_bit, mask_bits));
         }
     } else {
         // Decode directly into its arena slot (no by-value copy).
@@ -1406,10 +1412,7 @@ void emit_singular_scalar_store(Printer& printer, const NameTable& table, const 
     const std::string local = field_local(field);
     // A string/bytes local holds the slice it read (see `slice_local`).
     const std::string conv = slice_local(field) ? "rp_p" : scalar_convert_expr(table, field);
-    const auto set_bit = [&](int bit) {
-        return mask_word_at("rp_presence", bit, mask_bits) + " |= 1 << " +
-               std::to_string(mask_bit_pos(bit, mask_bits)) + ";\n";
-    };
+    const auto set_bit = [&](int bit) { return mask_set(bit, mask_bits); };
     const auto clear_bit = [&](int bit) {
         return mask_word_at("rp_presence", bit, mask_bits) + " &= !(1 << " +
                std::to_string(mask_bit_pos(bit, mask_bits)) + ");\n";
@@ -1851,7 +1854,7 @@ void emit_decode_arms(Printer& printer, const NameTable& table, const MessageNod
 // The `Ok(rp_out.write(Msg { .. }))` that ends a decode, built from the locals. A dropped field or
 // map has no storage; unknown-field tracking adds `rp_unknown`, and a message with no field using
 // `'a` the `PhantomData` marker. The field list must match emit_message_struct's,
-// emit_message_default's and emit_init_new's.
+// emit_message_default's, emit_message_copy's and emit_init_new's.
 void emit_decode_construct(Printer& printer, const MessageNode& msg, const FieldModes& modes,
                            const AccessorNames& accessors, const arenagen::MessageLayout& layout) {
     // Build the message straight into the caller's slot, so LLVM constructs it in place, and return
@@ -2296,11 +2299,10 @@ void emit_message_accessors(Printer& printer, const NameTable& table, const Mess
 }
 
 // --- Init structs --------------------------------------------------------------------------------
-// `<Name>Init` holds a message's fields. `new` builds the message from it without an arena, and
-// `to_init` returns it. Its fields are named like the accessors and take what they return. An
-// inline sub-message is an `&'a` borrow instead, like a pointer one, so the type doesn't depend on
-// where the planner stores it. A map takes its entry slice and a oneof its enum by value. The
-// presence mask and the unknown flag have no init field.
+// `<Name>Init` holds the fields `new` builds a message from, without an arena, and `to_init` reads
+// back. They take what the accessors of their names return, except that an inline sub-message is an
+// `&'a` borrow like a pointer one, which `new` copies with `rp_copy`, a map takes its entry slice and
+// a oneof its enum by value. The presence mask and the unknown flag have no init field.
 
 // The init field type of a kept regular field (see the section comment).
 std::string field_init_type(const NameTable& table, const FieldNode& field, const FieldModes& modes,
@@ -2330,15 +2332,22 @@ bool init_can_panic(const MessageNode& msg, const FieldModes& modes) {
 void emit_init_struct(Printer& printer, const NameTable& table, const MessageNode& msg,
                       const FieldModes& modes, const AccessorNames& accessors,
                       const arenagen::MessageLayout& layout) {
-    // No link to the message: a bare `Default`, a message's name in one golden, is ambiguous with
-    // the prelude's, and rustdoc can't resolve a path through a raw identifier such as `r#pub`.
+    // No link to the message: rustdoc can't tell a message named `Default` (one golden has one)
+    // from the prelude's, or resolve a path through a raw identifier such as `r#pub`.
     printer.print(
-        "/// The fields of a `$p$` message, which `$M$::new` builds it from.\n"
+        "/// A `$p$` message's fields, as `$M$::new` takes them and `$M$::to_init`\n"
+        "/// returns them.\n"
         "///\n"
-        "/// Each field takes what the accessor of its name returns. `Default` leaves every\n"
-        "/// field absent, which makes `..Default::default()` fill in the ones you leave out.\n"
-        "/// A required field left out holds its zero value.\n",
+        "/// Each field takes what the accessor of its name returns, except that a map takes its\n"
+        "/// entries as a slice and a oneof its enum by value. `Default` leaves every field\n"
+        "/// absent.\n",
         {{"p", proto_name(msg.fqn)}});
+    if (std::any_of(msg.fields.begin(), msg.fields.end(), [&](const FieldNode& field) {
+            return field.presence == FieldPresence::Required && !field.is_message_type &&
+                   field_mode(modes, field) != arenagen::FieldMode::Drop;
+        })) {
+        printer.print("/// A required field left out holds its zero value.\n");
+    }
     printer.print("#[derive(Default)]\n");
     printer.print("pub struct $I$$lt$ {\n",
                   {{"lt", message_uses_lifetime(msg, modes) ? "<'a>" : ""}});
@@ -2348,10 +2357,18 @@ void emit_init_struct(Printer& printer, const NameTable& table, const MessageNod
         if (field_mode(modes, field) == arenagen::FieldMode::Drop) {
             continue;
         }
-        printer.print("/// The `$f$` field.\npub $a$: $t$,\n",
-                      {{"f", field.name},
-                       {"a", accessors.fields[i]},
-                       {"t", field_init_type(table, field, modes, member_for(layout, field))}});
+        const arenagen::MemberPlan* member = member_for(layout, field);
+        printer.print("/// The `$f$` field.", {{"f", field.name}});
+        // A required message left out reads back as what its storage holds: the zero value inline,
+        // `None` behind a pointer or raw.
+        if (field.presence == FieldPresence::Required && field.is_message_type) {
+            const bool inline_zero = field_mode(modes, field) != arenagen::FieldMode::Raw &&
+                                     rust_store(member) == RustStore::InlineMsg;
+            printer.print(inline_zero ? " Left out, it reads back as an empty message."
+                                      : " Left out, its accessor returns `None`.");
+        }
+        printer.print("\npub $a$: $t$,\n", {{"a", accessors.fields[i]},
+                                            {"t", field_init_type(table, field, modes, member)}});
     }
     for (std::size_t i = 0; i < msg.map_fields.size(); ++i) {
         const MapFieldNode& map = msg.map_fields[i];
@@ -2371,14 +2388,8 @@ void emit_init_struct(Printer& printer, const NameTable& table, const MessageNod
     printer.print("}\n\n");
 }
 
-// The statement that sets `bit` of `rp_presence`, a mask of `total` bits.
-std::string mask_set(int bit, int total) {
-    return mask_word_at("rp_presence", bit, total) + " |= 1 << " +
-           std::to_string(mask_bit_pos(bit, total)) + ";\n";
-}
-
 // Emit the statements of `new` that set `rp_presence`, a mask of `mask_bits` bits, from the init
-// fields, before the struct literal moves them. Every field they read is `Copy`.
+// fields. They read only `Copy` fields, so the struct literal after them can still take each one.
 void emit_init_presence(Printer& printer, const MessageNode& msg, const FieldModes& modes,
                         const AccessorNames& accessors, const arenagen::MessageLayout& layout,
                         int mask_bits) {
@@ -2438,7 +2449,7 @@ void emit_init_field(Printer& printer, const NameTable& table, const FieldNode& 
             printer.print("$a$: match init.$a$ {\n", {{"a", a}});
             printer.indent();
             printer.print(
-                "::core::option::Option::Some(rp_v) => $t$::new(rp_v.to_init()),\n"
+                "::core::option::Option::Some(rp_v) => rp_v.rp_copy(),\n"
                 "::core::option::Option::None => $t$::rp_default(),\n",
                 {{"t", type}});
             printer.outdent();
@@ -2453,7 +2464,7 @@ void emit_init_field(Printer& printer, const NameTable& table, const FieldNode& 
 }
 
 // Emit `new`, which builds the struct from `init` with the field list of emit_message_struct:
-// presence bits from each `Option`, an inline sub-message rebuilt from its own `to_init`, and each
+// presence bits from each `Option`, an inline sub-message copied whole with `rp_copy`, and each
 // slice checked against the `u32` length a `PackedSlice` keeps.
 void emit_init_new(Printer& printer, const NameTable& table, const MessageNode& msg,
                    const FieldModes& modes, const AccessorNames& accessors,
@@ -2462,7 +2473,8 @@ void emit_init_new(Printer& printer, const NameTable& table, const MessageNode& 
                   {{"p", proto_name(msg.fqn)}});
     if (modes.wants_unknown(&msg)) {
         printer.print(
-            "///\n/// Its [`has_unknown_fields`](Self::has_unknown_fields) returns `false`.\n");
+            "///\n/// The message's [`has_unknown_fields`](Self::has_unknown_fields) returns "
+            "`false`.\n");
     }
     if (init_can_panic(msg, modes)) {
         printer.print(
@@ -2517,8 +2529,8 @@ void emit_init_to_init(Printer& printer, const NameTable& table, const MessageNo
                        const FieldModes& modes, const AccessorNames& accessors) {
     const bool lifetime = message_uses_lifetime(msg, modes);
     printer.print(
-        "/// Returns the message's fields. [`new`](Self::new) builds the same message from\n"
-        "/// them, and a changed copy from them with some fields replaced.\n");
+        "/// Returns the message's fields. [`new`](Self::new) builds a message with the same\n"
+        "/// fields from them, or a changed copy once you replace some.\n");
     printer.print("pub fn to_init(&$s$self) -> $I$$lt$ {\n",
                   {{"s", lifetime ? "'a " : ""}, {"lt", lifetime ? "<'a>" : ""}});
     printer.indent();
@@ -2804,9 +2816,9 @@ std::unordered_set<std::string> stored_inline(const LayoutSet& layouts) {
     return out;
 }
 
-// Emit `rp_default`, the value a parent's decode starts from for a message it stores inline: every
-// field at its zero value, visible only in the arena tree. A `Default` impl would do the same, but
-// users could reach it.
+// Emit `rp_default`, every field at its zero value, for a message some message stores inline: the
+// value the parent's decode starts from, and what its `new` stores for the field left out. Visible
+// only in the arena tree.
 void emit_message_default(Printer& printer, const NameTable& table, const MessageNode& msg,
                           const FieldModes& modes, const AccessorNames& accessors,
                           const arenagen::MessageLayout& layout) {
@@ -2839,8 +2851,45 @@ void emit_message_default(Printer& printer, const NameTable& table, const Messag
     printer.print("}\n");
 }
 
-// Emit the `decode` and `rp_decode_into` impl for one message, plus its `rp_default` if some
-// message stores it inline. It goes last in the module that defines the struct, so a reader meets
+// Emit `rp_copy`, the field-for-field copy a parent's `new` stores for an inline sub-message, its
+// unknown flag included. A message stored inline holds only scalars, enums, the mask, the flag and
+// inline messages, which it copies in turn.
+void emit_message_copy(Printer& printer, const NameTable& table, const MessageNode& msg,
+                       const FieldModes& modes, const AccessorNames& accessors,
+                       const arenagen::MessageLayout& layout) {
+    printer.print("\n#[inline(always)]\n");
+    printer.print("pub(in $root$::arena) fn rp_copy(&self) -> Self {\n", {{"root", table.root}});
+    printer.indent();
+    printer.print("$M$ {\n");
+    printer.indent();
+    for (std::size_t i = 0; i < msg.fields.size(); ++i) {
+        const FieldNode& field = msg.fields[i];
+        const RustStore store = rust_store(member_for(layout, field));
+        if (field_mode(modes, field) == arenagen::FieldMode::Drop ||
+            store == RustStore::MaskedBool) {
+            continue;
+        }
+        printer.print(
+            store == RustStore::InlineMsg ? "$a$: self.$a$.rp_copy(),\n" : "$a$: self.$a$,\n",
+            {{"a", accessors.fields[i]}});
+    }
+    if (rust_mask_bits(layout) > 0) {
+        printer.print("rp_presence: self.rp_presence,\n");
+    }
+    if (modes.wants_unknown(&msg)) {
+        printer.print("rp_unknown: self.rp_unknown,\n");
+    }
+    if (!message_uses_lifetime(msg, modes)) {
+        printer.print("_marker: ::core::marker::PhantomData,\n");
+    }
+    printer.outdent();
+    printer.print("}\n");
+    printer.outdent();
+    printer.print("}\n");
+}
+
+// Emit the `decode` and `rp_decode_into` impl for one message, plus its `rp_default` and `rp_copy`
+// if some message stores it inline. It goes last in the module that defines the struct, so a reader meets
 // the accessors first. It can't move out of that module, since `rp_decode_into` builds the struct
 // from its private fields. `$M$` is set again because the nested messages emitted since changed it.
 void emit_message_decode(Printer& printer, const NameTable& table, const MessageNode& msg,
@@ -2854,6 +2903,7 @@ void emit_message_decode(Printer& printer, const NameTable& table, const Message
     emit_decode(printer, table, msg, accessors, modes, layout);
     if (inline_targets.count(msg.fqn) != 0) {
         emit_message_default(printer, table, msg, modes, accessors, layout);
+        emit_message_copy(printer, table, msg, modes, accessors, layout);
     }
     printer.outdent();
     printer.print("}\n");

@@ -84,11 +84,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `weather.Location` message, which `Location::new` builds it from.
+    /// A `weather.Location` message's fields, as `Location::new` takes them and `Location::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct LocationInit {
       /// The `latitude` field.
@@ -106,8 +107,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> LocationInit {
         LocationInit {
           latitude: self.latitude(),
@@ -185,11 +186,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `weather.Station` message, which `Station::new` builds it from.
+    /// A `weather.Station` message's fields, as `Station::new` takes them and `Station::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct StationInit<'a> {
       /// The `name` field.
@@ -226,7 +228,7 @@ pub mod arena {
         Station {
           name: init.name,
           location: match init.location {
-            ::core::option::Option::Some(rp_v) => <crate::example::arena::weather::Location<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::example::arena::weather::Location<'a>>::rp_default(),
           },
           unit: init.unit,
@@ -237,8 +239,8 @@ pub mod arena {
           status: init.status,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> StationInit<'a> {
         StationInit {
           name: self.name(),
@@ -333,11 +335,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `weather.Report` message, which `Report::new` builds it from.
+    /// A `weather.Report` message's fields, as `Report::new` takes them and `Report::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct ReportInit<'a> {
       /// The `stations` field.
@@ -356,8 +359,8 @@ pub mod arena {
           stations: ::rapidproto::PackedSlice::new_checked(init.stations),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> ReportInit<'a> {
         ReportInit {
           stations: self.stations(),
@@ -473,6 +476,15 @@ pub mod arena {
         Location {
           latitude: 0.0,
           longitude: 0.0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::example::arena) fn rp_copy(&self) -> Self {
+        Location {
+          latitude: self.latitude,
+          longitude: self.longitude,
           _marker: ::core::marker::PhantomData,
         }
       }

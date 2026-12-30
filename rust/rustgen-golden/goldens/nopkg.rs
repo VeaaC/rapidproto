@@ -29,11 +29,12 @@ pub mod arena {
     }
   }
 
-  /// The fields of a `Root` message, which `Root::new` builds it from.
+  /// A `Root` message's fields, as `Root::new` takes them and `Root::to_init`
+  /// returns them.
   ///
-  /// Each field takes what the accessor of its name returns. `Default` leaves every
-  /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-  /// A required field left out holds its zero value.
+  /// Each field takes what the accessor of its name returns, except that a map takes its
+  /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+  /// absent.
   #[derive(Default)]
   pub struct RootInit<'a> {
     /// The `sub` field.
@@ -51,15 +52,15 @@ pub mod arena {
       }
       Root {
         sub: match init.sub {
-          ::core::option::Option::Some(rp_v) => <crate::nopkg::arena::root::Sub<'a>>::new(rp_v.to_init()),
+          ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
           ::core::option::Option::None => <crate::nopkg::arena::root::Sub<'a>>::rp_default(),
         },
         self_: init.self_,
         rp_presence,
       }
     }
-    /// Returns the message's fields. [`new`](Self::new) builds the same message from
-    /// them, and a changed copy from them with some fields replaced.
+    /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+    /// fields from them, or a changed copy once you replace some.
     pub fn to_init(&'a self) -> RootInit<'a> {
       RootInit {
         sub: self.sub(),
@@ -123,11 +124,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `Root.Sub` message, which `Sub::new` builds it from.
+    /// A `Root.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct SubInit {
       /// The `y` field.
@@ -142,8 +144,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> SubInit {
         SubInit {
           y: self.y(),
@@ -256,6 +258,14 @@ pub mod arena {
       pub(in crate::nopkg::arena) fn rp_default() -> Self {
         Sub {
           y: 0,
+          _marker: ::core::marker::PhantomData,
+        }
+      }
+
+      #[inline(always)]
+      pub(in crate::nopkg::arena) fn rp_copy(&self) -> Self {
+        Sub {
+          y: self.y,
           _marker: ::core::marker::PhantomData,
         }
       }

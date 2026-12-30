@@ -187,12 +187,13 @@ impl Grow {
 /// [`alloc`](Arena::alloc), [`alloc_slice`](Arena::alloc_slice),
 /// [`alloc_from_iter`](Arena::alloc_from_iter) and
 /// [`try_alloc_from_iter`](Arena::try_alloc_from_iter) put values in the arena. Each returns a
-/// reference that lives as long as the borrow of the arena. When the arena can't hold the value,
-/// the error is [`ArenaExhausted`], which `try_alloc_from_iter` converts into its items' error
-/// type. The methods don't panic themselves, but code of yours that they run may: an element's
-/// `clone`, the iterator, or the `Drop` of a value they couldn't place. Since the arena never runs
-/// destructors, a value that owns memory, such as a `String` or a `Vec`, leaks it.
-/// [Building messages](crate::example#building-messages) shows a message tree built this way.
+/// reference that lives as long as the borrow of the arena, so a function that
+/// [builds a message](crate::example#building-messages) can put its strings and sub-messages here
+/// and return it. When the arena can't hold the value, the error is [`ArenaExhausted`], which
+/// `try_alloc_from_iter` converts into its items' error type. The methods don't panic themselves,
+/// but code of yours that they run may: an element's `clone`, the iterator, or the `Drop` of a
+/// value they couldn't place. Since the arena never runs destructors, a value that owns memory,
+/// such as a `String` or a `Vec`, leaks it.
 pub struct Arena<'buf> {
     // Hot bump state (plain `Cell`s so the fast path never borrows the chunk list).
     cur: Cell<NonNull<u8>>,

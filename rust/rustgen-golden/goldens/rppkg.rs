@@ -130,11 +130,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `rapidproto.wire` message, which `wire::new` builds it from.
+    /// A `rapidproto.wire` message's fields, as `wire::new` takes them and `wire::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct wireInit {
       /// The `x` field.
@@ -149,8 +150,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> wireInit {
         wireInit {
           x: self.x(),
@@ -203,11 +204,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `rapidproto.Arena` message, which `Arena::new` builds it from.
+    /// A `rapidproto.Arena` message's fields, as `Arena::new` takes them and `Arena::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct ArenaInit {
       /// The `y` field.
@@ -222,8 +224,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&self) -> ArenaInit {
         ArenaInit {
           y: self.y(),
@@ -275,11 +277,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `rapidproto.Tag` message, which `Tag::new` builds it from.
+    /// A `rapidproto.Tag` message's fields, as `Tag::new` takes them and `Tag::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct TagInit<'a> {
       /// The `s` field.
@@ -293,8 +296,8 @@ pub mod arena {
           s: init.s,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> TagInit<'a> {
         TagInit {
           s: self.s(),
@@ -346,11 +349,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `rapidproto.ByteView` message, which `ByteView::new` builds it from.
+    /// A `rapidproto.ByteView` message's fields, as `ByteView::new` takes them and `ByteView::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct ByteViewInit<'a> {
       /// The `b` field.
@@ -364,8 +368,8 @@ pub mod arena {
           b: init.b,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> ByteViewInit<'a> {
         ByteViewInit {
           b: self.b(),

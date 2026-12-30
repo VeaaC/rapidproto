@@ -153,11 +153,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `fm.Blob` message, which `Blob::new` builds it from.
+    /// A `fm.Blob` message's fields, as `Blob::new` takes them and `Blob::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct BlobInit<'a> {
       /// The `payload` field.
@@ -182,8 +183,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> BlobInit<'a> {
         BlobInit {
           payload: self.payload(),
@@ -281,7 +282,7 @@ pub mod arena {
       pub fn level(&self) -> ::core::option::Option<crate::arena_modes_lean::common::fm::Level> {
         ((self.rp_presence & (1 << 2)) != 0).then_some(self.level)
       }
-      /// Returns the encoded `req_blob` message, which is required, so it is `Some` in every decoded message.
+      /// Returns the encoded `req_blob` message, which is required, so the result is `Some` for every decoded message.
       pub fn req_blob(&self) -> ::core::option::Option<::rapidproto::ProtoBytes<'a>> {
         self.req_blob
       }
@@ -295,10 +296,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `fm.Holder` message, which `Holder::new` builds it from.
+    /// A `fm.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct HolderInit<'a> {
@@ -318,7 +321,7 @@ pub mod arena {
       pub spread: &'a [i32],
       /// The `level` field.
       pub level: ::core::option::Option<crate::arena_modes_lean::common::fm::Level>,
-      /// The `req_blob` field.
+      /// The `req_blob` field. Left out, its accessor returns `None`.
       pub req_blob: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
       /// The `grp` field.
       pub grp: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,
@@ -359,8 +362,8 @@ pub mod arena {
           by_name: ::rapidproto::MapView::new_checked(init.by_name),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> HolderInit<'a> {
         HolderInit {
           keep: self.keep(),
@@ -530,11 +533,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `fm.Holder.Grp` message, which `Grp::new` builds it from.
+      /// A `fm.Holder.Grp` message's fields, as `Grp::new` takes them and `Grp::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct GrpInit {
         /// The `g` field.
@@ -554,8 +558,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> GrpInit {
           GrpInit {
             g: self.g(),

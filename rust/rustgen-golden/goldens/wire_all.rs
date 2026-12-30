@@ -76,11 +76,12 @@ pub mod arena {
       }
     }
 
-    /// The fields of a `wire.AllWire` message, which `AllWire::new` builds it from.
+    /// A `wire.AllWire` message's fields, as `AllWire::new` takes them and `AllWire::to_init`
+    /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns. `Default` leaves every
-    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes its
+    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+    /// absent.
     #[derive(Default)]
     pub struct AllWireInit<'a> {
       /// The `zz` field.
@@ -139,15 +140,15 @@ pub mod arena {
           nested: init.nested,
           packed: ::rapidproto::PackedSlice::new_checked(init.packed),
           g: match init.g {
-            ::core::option::Option::Some(rp_v) => <crate::wire_all::arena::wire::all_wire::G<'a>>::new(rp_v.to_init()),
+            ::core::option::Option::Some(rp_v) => rp_v.rp_copy(),
             ::core::option::Option::None => <crate::wire_all::arena::wire::all_wire::G<'a>>::rp_default(),
           },
           rp_presence,
           pick: init.pick,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from
-      /// them, and a changed copy from them with some fields replaced.
+      /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+      /// fields from them, or a changed copy once you replace some.
       pub fn to_init(&'a self) -> AllWireInit<'a> {
         AllWireInit {
           zz: self.zz(),
@@ -310,11 +311,12 @@ pub mod arena {
         }
       }
 
-      /// The fields of a `wire.AllWire.G` message, which `G::new` builds it from.
+      /// A `wire.AllWire.G` message's fields, as `G::new` takes them and `G::to_init`
+      /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns. `Default` leaves every
-      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
-      /// A required field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns, except that a map takes its
+      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
+      /// absent.
       #[derive(Default)]
       pub struct GInit {
         /// The `a` field.
@@ -334,8 +336,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from
-        /// them, and a changed copy from them with some fields replaced.
+        /// Returns the message's fields. [`new`](Self::new) builds a message with the same
+        /// fields from them, or a changed copy once you replace some.
         pub fn to_init(&self) -> GInit {
           GInit {
             a: self.a(),
@@ -451,6 +453,15 @@ pub mod arena {
           G {
             a: 0,
             rp_presence: 0,
+            _marker: ::core::marker::PhantomData,
+          }
+        }
+
+        #[inline(always)]
+        pub(in crate::wire_all::arena) fn rp_copy(&self) -> Self {
+          G {
+            a: self.a,
+            rp_presence: self.rp_presence,
             _marker: ::core::marker::PhantomData,
           }
         }

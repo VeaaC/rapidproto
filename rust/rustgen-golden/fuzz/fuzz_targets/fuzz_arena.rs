@@ -10,8 +10,8 @@
 //! On a successful decode the message's `Debug` output goes to a counting sink. That calls every
 //! accessor, recursively, so the read side runs on the fuzzer's input too; `black_box` keeps the
 //! count from being optimized away. Then the message is rebuilt with `new` from its `to_init`, and
-//! the copy must print the same. The unknown-field message is left out of that check, since a
-//! built message never has unknown fields.
+//! the copy must print the same. A built message never has unknown fields of its own, so the
+//! unknown-field message gets that check only when its input had none at the top level.
 //!
 //! cargo-fuzz builds this with AddressSanitizer and debug assertions, which turn on overflow
 //! checks. The separate Miri job checks the arena's unsafe code under strict provenance and
@@ -89,6 +89,9 @@ fuzz_target!(|data: &[u8]| {
         let arena = Arena::new();
         if let Ok(h) = UnkHolder::decode(data, &arena) {
             print(h);
+            if !h.has_unknown_fields() {
+                same(h, &UnkHolder::new(h.to_init()));
+            }
         }
     }
     // 5. Decode profile: raw payloads (required, repeated, group) and dropped-field skips. A

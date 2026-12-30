@@ -64,8 +64,9 @@
 //! # Building messages
 //!
 //! A test can build the message that the code under test reads, without encoding one first. Each
-//! arena message has an init struct named after it with `Init`, such as `StationInit`, which holds
-//! a public field for each of the message's fields. `new` builds the message from it:
+//! arena message has an init struct, such as [`StationInit`](arena::weather::StationInit) for
+//! `Station`, with a public field for each of its accessors. `new` builds the message from it, and
+//! `to_init` returns it, so `bern` below keeps every field of `station` but the name:
 //!
 //! ```
 //! # mod example { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/example/weather.rs")); }
@@ -80,18 +81,18 @@
 //!     ..Default::default()
 //! });
 //! assert_eq!(station.location().map(|l| l.latitude()), Some(47.37));
+//!
+//! let bern = Station::new(StationInit { name: "Bern".into(), ..station.to_init() });
+//! assert_eq!((bern.name(), bern.temperatures()), ("Bern".into(), &[12.5, 13.0][..]));
 //! # }
 //! ```
 //!
 //! A field of the init struct takes what its accessor returns, except that a `map` takes its
-//! `(key, value)` pairs as a slice and a `oneof` its enum rather than a reference to it. `Default`
-//! leaves every field absent, and a `required` field left out holds its zero value. A built message
-//! never has unknown fields. `new` panics if a `repeated` or `map` field has more than `u32::MAX`
-//! elements.
+//! `(key, value)` pairs as a slice and a `oneof` its enum rather than a reference to it.
 //!
-//! The message borrows its strings, slices and sub-messages, so they have to outlive it. A function
+//! The message borrows its strings, slices and sub-messages, which have to outlive it. A function
 //! that returns a message puts them in an [`Arena`](crate::Arena) with
-//! [`alloc`](crate::Arena::alloc) and the other allocating methods:
+//! [`alloc`](crate::Arena::alloc) and [the other allocating methods](crate::Arena#allocating):
 //!
 //! ```
 //! # mod example { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/example/weather.rs")); }
@@ -112,9 +113,6 @@
 //! # Ok(())
 //! # }
 //! ```
-//!
-//! `to_init` returns a message's fields. A copy with one field changed is
-//! `Station::new(StationInit { name: "Bern".into(), ..station.to_init() })`.
 //!
 //! # Examples
 //!

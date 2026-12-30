@@ -37,8 +37,8 @@
 //! outlive them, `Report::decode_owned(input)` returns an [`Owned`], which owns the input and the
 //! arena and has no lifetime parameter.
 //!
-//! A test can also build a message without encoding one, from its
-//! [init struct](example#building-messages).
+//! For tests, a message can come from its [init struct](example#building-messages) instead of an
+//! encoded input.
 //!
 //! The [streaming decoder](stream) hands each selected field to its handler as it reads the input,
 //! in wire order, and skips the rest without building a message. Use it when you need a few fields
