@@ -627,6 +627,115 @@ TEST_CASE("rustgen stream: a visitor trait yields to a sibling item of its name"
     CHECK(has(out, "pub trait NodeVisitorVisitor<'a> {"));
 }
 
+TEST_CASE("rustgen arena: an init struct takes what the accessors return") {
+    const std::string out = gen_arena(R"(syntax = "proto3"; package p;
+        message Inner { int32 x = 1; }
+        message Big { string s = 1; }
+        message M {
+          int32 a = 1;
+          optional int32 b = 2;
+          optional bool f = 3;
+          bool g = 4;
+          repeated int32 r = 5;
+          Inner inner = 6;
+          Big big = 7;
+          map<string, int32> m = 8;
+          oneof o { string os = 9; Inner om = 10; }
+        })");
+    CHECK(has(out, "#[derive(Default)]\n    pub struct MInit<'a> {"));
+    CHECK(has(out, "pub a: i32,"));
+    CHECK(has(out, "pub b: ::core::option::Option<i32>,"));
+    CHECK(has(out, "pub f: ::core::option::Option<bool>,"));
+    CHECK(has(out, "pub g: bool,"));
+    CHECK(has(out, "pub r: &'a [i32],"));
+    // An inline sub-message is an `&'a` borrow like a pointer one, whatever the planner chose.
+    CHECK(has(out, "inner: crate::arena::p::Inner<'a>,"));  // stored inline
+    CHECK(has(out, "pub inner: ::core::option::Option<&'a crate::arena::p::Inner<'a>>,"));
+    CHECK(has(out, "pub big: ::core::option::Option<&'a crate::arena::p::Big<'a>>,"));
+    CHECK(has(out, "pub m: &'a [(::rapidproto::ProtoStr<'a>, i32)],"));
+    CHECK(has(out, "pub o: ::core::option::Option<crate::arena::p::m::O<'a>>,"));
+    // `new` sets the presence bits, copies the inline message and checks the slices.
+    CHECK(has(out, "#[track_caller]\n      pub fn new(init: MInit<'a>) -> Self {"));
+    CHECK(has(out, "if init.b.is_some() {"));
+    CHECK(has(out, "if let ::core::option::Option::Some(rp_v) = init.f {"));
+    CHECK(has(out, "if init.g {"));
+    CHECK(has(out, "b: init.b.unwrap_or_default(),"));
+    CHECK(has(out, "Some(rp_v) => <crate::arena::p::Inner<'a>>::new(rp_v.to_init()),"));
+    CHECK(has(out, "None => <crate::arena::p::Inner<'a>>::rp_default(),"));
+    CHECK(has(out, "r: ::rapidproto::PackedSlice::new_checked(init.r),"));
+    CHECK(has(out, "m: ::rapidproto::MapView::new_checked(init.m),"));
+    // `to_init` reads the accessors, a map's entries, and copies the oneof member.
+    CHECK(has(out, "pub fn to_init(&'a self) -> MInit<'a> {"));
+    CHECK(has(out, "m: self.m().entries(),"));
+    CHECK(has(out, "::core::option::Option::Some(crate::arena::p::m::O::Om(rp_v)) => "
+                   "::core::option::Option::Some(crate::arena::p::m::O::Om(*rp_v)),"));
+}
+
+TEST_CASE("rustgen arena: an init struct without a borrowed field has no lifetime") {
+    const std::string out =
+        gen_arena(R"(syntax = "proto3"; package p; message P { int32 x = 1; bool y = 2; })");
+    CHECK(has(out, "pub struct PInit {"));
+    CHECK(has(out, "pub fn new(init: PInit) -> Self {"));
+    CHECK(has(out, "pub fn to_init(&self) -> PInit {"));
+    CHECK_FALSE(has(out, "#[track_caller]"));  // nothing to check, so no panic
+    CHECK_FALSE(has(out, "# Panics"));
+}
+
+TEST_CASE("rustgen arena: an init struct yields to a sibling item of its name") {
+    // A message or a oneof enum of the same name keeps it, and the init struct is bumped.
+    const std::string out = gen_arena(R"(syntax = "proto3"; package p;
+        message Node { int32 v = 1; }
+        message NodeInit { int32 v = 1; }
+        message Outer {
+          message Inner { int32 v = 1; }
+          oneof inner_init { int32 a = 1; }
+        })");
+    CHECK(has(out, "pub struct NodeInit<'a> {"));
+    CHECK(has(out, "pub struct NodeInit_ {"));
+    CHECK(has(out, "pub fn new(init: NodeInit_) -> Self {"));
+    CHECK(has(out, "pub struct NodeInitInit {"));
+    CHECK(has(out, "pub enum InnerInit {"));
+    CHECK(has(out, "pub struct InnerInit_ {"));
+}
+
+TEST_CASE("rustgen arena: new and to_init are reserved accessor names") {
+    const std::string out = gen_arena(R"(syntax = "proto3"; package p;
+        message M { int32 new = 1; int32 to_init = 2; })");
+    CHECK(has(out, "pub fn new_(&self) -> i32 {"));
+    CHECK(has(out, "pub fn to_init_(&self) -> i32 {"));
+    CHECK(has(out, "pub new_: i32,"));
+    CHECK(has(out, "new_: self.new_(),"));
+}
+
+TEST_CASE("rustgen arena: new sets presence bits past the first mask word") {
+    std::string fields;
+    for (int i = 1; i <= 70; ++i) {
+        fields += "optional int32 f" + std::to_string(i) + " = " + std::to_string(i) + "; ";
+    }
+    const std::string out =
+        gen_arena(R"(syntax = "proto3"; package p; message W { )" + fields + "}");
+    CHECK(has(out, "let mut rp_presence: [u64; 2] = [0; 2];"));
+    CHECK(has(out, "rp_presence[0] |= 1 << 0;"));
+    CHECK(has(out, "rp_presence[1] |= 1 << 5;"));  // f70, bit 69
+}
+
+TEST_CASE("rustgen modes: an init struct leaves dropped fields out and takes raw ones as bytes") {
+    const char* schema = R"(syntax = "proto3"; package p;
+        message Sub { int32 x = 1; }
+        message M { int32 keep = 1; repeated int32 gone = 2; Sub sub = 3; })";
+    arenagen::FieldModesSpec spec;
+    spec.entries.push_back({arenagen::FieldMode::Drop, "p.M.gone", {}});
+    spec.entries.push_back({arenagen::FieldMode::Raw, "p.M.sub", {}});
+    spec.unknowns.push_back({"p.M", {}});
+    const std::string out = gen_arena_modes(schema, spec);
+    CHECK_FALSE(has(out, "pub gone:"));
+    CHECK_FALSE(has(out, "#[track_caller]"));  // the one slice is dropped
+    CHECK(has(out, "pub sub: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,"));
+    CHECK(has(out, "sub: init.sub,"));
+    CHECK(has(out, "rp_unknown: false,"));
+    CHECK(has(out, "/// Its [`has_unknown_fields`](Self::has_unknown_fields) is `false`."));
+}
+
 TEST_CASE("rustgen stream: a child handle path in the decode driver is absolute") {
     // The driver's type parameter `V` would take over a relative path starting at a message `V`.
     const std::string out = gen_stream(R"(syntax = "proto3"; package p;
