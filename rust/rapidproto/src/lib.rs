@@ -218,7 +218,7 @@ pub mod example;
 #[doc(hidden)]
 pub use serde;
 
-pub use arena::Arena;
+pub use arena::{Arena, ArenaExhausted};
 pub use error::{DecodeError, ErrorKind};
 pub use map::{MapIter, MapView};
 #[cfg(feature = "alloc")]
@@ -228,8 +228,6 @@ pub use proto_str::ProtoStr;
 
 // Generated code, which expands in the user's crate, and tests outside this crate use these, so
 // they stay `pub`; users don't call them.
-#[doc(hidden)]
-pub use arena::ArenaExhausted;
 #[doc(hidden)]
 pub use decode_slot::{decode_value, Init, Slot};
 #[doc(hidden)]

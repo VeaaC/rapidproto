@@ -38,12 +38,21 @@ const DEFAULT_CHUNK: usize = 4096;
 #[cfg(feature = "alloc")]
 const MAX_CHUNK: usize = 96 * 1024;
 
-/// The error of a failed arena allocation, which the arena returns instead of panicking. Without
-/// `alloc` it means the seed chunk is full; with `alloc`, that the capacity limit was reached or
-/// the host allocator failed. A request no arena can serve also gets it: an `align` that isn't a
-/// power of two, an array of zero elements, or a size that overflows.
+/// The error an [`Arena`] allocation returns when the arena can't hold the value.
+///
+/// Its causes are those of [`ErrorKind::ArenaExhausted`](crate::ErrorKind::ArenaExhausted), the
+/// error a decode returns in the same case, and a request too large for any arena.
+// Internally also: an `align` that isn't a power of two, and an `alloc_array` of zero elements.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct ArenaExhausted;
+
+impl fmt::Display for ArenaExhausted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("arena exhausted")
+    }
+}
+
+impl core::error::Error for ArenaExhausted {}
 
 /// One chunk's usable byte range. `storage` is the heap block the chunk owns, which `Chunk::free`
 /// frees as the `Box<[MaybeUninit<u8>]>` whose layout it was allocated with. It is `None` for the
@@ -163,13 +172,25 @@ impl Grow {
 
 /// The memory that arena decoders store messages in.
 ///
-/// It hands out memory by moving a pointer forward. Dropping the arena frees all of it at once, and
-/// [`reset`](Arena::reset) makes all of it available again. `'buf` is the lifetime of the buffer given
-/// to [`with_buffer`](Arena::with_buffer). `Arena::new` returns an `Arena<'static>`.
+/// It hands out memory by moving a pointer forward. It works without an allocator, in a buffer you
+/// give it, and running out of memory is an error instead of an abort. Dropping the arena frees
+/// all of it at once, and [`reset`](Arena::reset) makes all of it available again. `'buf` is the
+/// lifetime of the buffer given to [`with_buffer`](Arena::with_buffer). `Arena::new` returns an
+/// `Arena<'static>`.
 ///
 /// An arena is `Send` but not `Sync`. It can move to another thread when nothing borrows it, and an
 /// async task that holds an arena and the messages decoded into it can run on a multi-threaded
 /// executor.
+///
+/// # Allocating
+///
+/// [`alloc`](Arena::alloc), [`alloc_slice`](Arena::alloc_slice),
+/// [`alloc_from_iter`](Arena::alloc_from_iter) and
+/// [`try_alloc_from_iter`](Arena::try_alloc_from_iter) put values in the arena. Each returns a
+/// reference that lives as long as the borrow of the arena, or [`ArenaExhausted`] when the arena
+/// can't hold the value. They don't panic themselves, but code of yours that they call may, such
+/// as a `clone` or an iterator. The arena never runs destructors, so a value that owns memory,
+/// such as a `String` or a `Vec`, leaks it.
 pub struct Arena<'buf> {
     // Hot bump state (plain `Cell`s so the fast path never borrows the chunk list).
     cur: Cell<NonNull<u8>>,
@@ -254,6 +275,105 @@ impl<'buf> Arena<'buf> {
         }
     }
 
+    /// Moves `value` into the arena and returns a reference to it.
+    ///
+    /// For a slice of known length, pass an array: `arena.alloc([a, b])?` gives a `&mut [T; 2]`,
+    /// which coerces to `&[T]`. Fails with [`ArenaExhausted`] when the arena can't hold `value`,
+    /// which is then dropped.
+    #[allow(clippy::mut_from_ref)]
+    pub fn alloc<T>(&self, value: T) -> Result<&mut T, ArenaExhausted> {
+        self.emplace(|slot| Ok(slot.write(value)))
+    }
+
+    /// Copies `src` into the arena, cloning each element.
+    ///
+    /// An empty `src` allocates nothing. Fails with [`ArenaExhausted`] when the arena can't hold
+    /// the copy.
+    #[allow(clippy::mut_from_ref)]
+    pub fn alloc_slice<T: Clone>(&self, src: &[T]) -> Result<&mut [T], ArenaExhausted> {
+        let mut vec = crate::DecodeVec::<T>::new(self);
+        vec.reserve(src.len())?;
+        // Written through the reserved tail rather than with `push`, whose capacity check keeps a
+        // copy of bytes from becoming a `memcpy`.
+        let dst = vec.spare_capacity_ptr();
+        for (i, value) in src.iter().enumerate() {
+            // SAFETY: `reserve` made room for `src.len()` elements at `dst`, which is aligned for
+            // `T`, so slot `i` is in bounds, and nothing else writes there before `advance_len`
+            // publishes it.
+            unsafe { dst.add(i).write(value.clone()) };
+        }
+        // SAFETY: the loop initialized all `src.len()` reserved elements. If a `clone` panics,
+        // this doesn't run, and the slots written so far are never read.
+        unsafe { vec.advance_len(src.len()) };
+        Ok(vec.into_mut_slice())
+    }
+
+    /// Moves the items of `iter` into the arena as one slice.
+    ///
+    /// The iterator may allocate from this arena itself, as when each element refers to other
+    /// values in it. When the elements are built with `?`, use
+    /// [`try_alloc_from_iter`](Arena::try_alloc_from_iter).
+    ///
+    /// It first reserves room for the iterator's [`size_hint`](Iterator::size_hint) lower bound, so
+    /// an iterator that knows its length makes one array. Past that, the array doubles as it fills,
+    /// and each array it outgrows stays unused until a [`reset`](Arena::reset). A lower bound the
+    /// arena can't hold fails, even if fewer items follow.
+    ///
+    /// An empty iterator allocates nothing. Fails with [`ArenaExhausted`] when the arena can't hold
+    /// the items.
+    #[allow(clippy::mut_from_ref)]
+    pub fn alloc_from_iter<I: IntoIterator>(
+        &self,
+        iter: I,
+    ) -> Result<&mut [I::Item], ArenaExhausted> {
+        self.try_alloc_from_iter(iter.into_iter().map(Ok))
+    }
+
+    /// Moves the items of `iter` into the arena as one slice, stopping at the first `Err`.
+    ///
+    /// The arena's own error converts into `E`, so a closure that builds an element can allocate
+    /// with `?`. Rust can't always infer `E` then, as when the result is unwrapped or converted
+    /// into another error type, so the example names it on `Ok`:
+    ///
+    /// ```
+    /// # use rapidproto::{Arena, ArenaExhausted, DecodeError};
+    /// struct Point<'a> {
+    ///     label: &'a [u8],
+    /// }
+    ///
+    /// let mut buf = [0u8; 256];
+    /// let arena = Arena::with_buffer(&mut buf);
+    /// let points = arena.try_alloc_from_iter((0..3u8).map(|i| {
+    ///     let label = arena.alloc_slice(&[b'p', b'0' + i])?;
+    ///     Ok::<_, ArenaExhausted>(Point { label })
+    /// }))?;
+    /// assert_eq!(points[2].label, b"p2");
+    /// # Ok::<(), DecodeError>(())
+    /// ```
+    ///
+    /// It reserves and grows the array as [`alloc_from_iter`](Arena::alloc_from_iter) does. Fails
+    /// with the first `Err` among the items, or with `ArenaExhausted` converted into `E` when the
+    /// arena can't hold them. Either way, what was allocated stays unused until a
+    /// [`reset`](Arena::reset). An empty iterator allocates nothing.
+    #[allow(clippy::mut_from_ref)]
+    pub fn try_alloc_from_iter<T, E, I>(&self, iter: I) -> Result<&mut [T], E>
+    where
+        I: IntoIterator<Item = Result<T, E>>,
+        E: From<ArenaExhausted>,
+    {
+        let iter = iter.into_iter();
+        let mut vec = crate::DecodeVec::new(self);
+        // `size_hint` is a safe method, so a wrong bound costs memory or fails the allocation,
+        // never soundness. The trim gives back what a high bound reserved, unless the iterator
+        // allocated in the meantime.
+        vec.reserve(iter.size_hint().0)?;
+        for item in iter {
+            vec.push(item?)?;
+        }
+        vec.shrink_to_fit();
+        Ok(vec.into_mut_slice())
+    }
+
     /// Allocates `bytes` aligned to `align`. Every arena allocation goes through here. It never
     /// panics: an `align` that isn't a power of two gets `Err`, like a full arena. `pub` only for
     /// tests/host_allocator.rs; generated code allocates through `emplace` and `DecodeVec`.
@@ -321,9 +441,10 @@ impl<'buf> Arena<'buf> {
     /// reuses the tail. It does nothing if `new_bytes > old_bytes`, or if the `old_bytes` block at
     /// `ptr` doesn't lie in the active chunk and end at the bump cursor.
     ///
-    /// Packed decodes use it through
-    /// [`DecodeVec::shrink_to_fit`](crate::DecodeVec::shrink_to_fit): they pre-size an array to an
-    /// upper bound, fill it without allocating anything else, then trim it to the element count.
+    /// [`DecodeVec::shrink_to_fit`](crate::DecodeVec::shrink_to_fit) calls it to trim an array
+    /// that was pre-sized to an upper bound. A packed decode allocates nothing else while it fills
+    /// the array, so the trim reclaims. `Arena::try_alloc_from_iter` runs an iterator that may
+    /// allocate, and then the array no longer ends at the cursor.
     ///
     /// # Safety
     /// `ptr` and `old_bytes` must be the start and size of one allocation from this arena, made
@@ -364,10 +485,12 @@ impl<'buf> Arena<'buf> {
     /// Limits [`bytes_reserved`](Arena::bytes_reserved), so untrusted input cannot make the arena grow
     /// without bound.
     ///
-    /// The arena grows only into what is left under `max_reserved_bytes`, and an allocation that
+    /// The arena grows only into what is left under `max_reserved_bytes`. An allocation that
     /// doesn't fit there makes the decode return
-    /// [`ErrorKind::ArenaExhausted`](crate::ErrorKind::ArenaExhausted). There is no limit by default.
-    /// Without the `alloc` feature the arena never grows, so the limit has no effect.
+    /// [`ErrorKind::ArenaExhausted`](crate::ErrorKind::ArenaExhausted), and makes
+    /// [`alloc`](Arena::alloc) and the other allocating methods return [`ArenaExhausted`]. There is
+    /// no limit by default. Without the `alloc` feature the arena never grows, so the limit has no
+    /// effect.
     pub fn set_capacity_limit(&self, max_reserved_bytes: usize) {
         #[cfg(feature = "alloc")]
         {
@@ -579,12 +702,6 @@ impl Drop for Arena<'_> {
 mod tests {
     use super::*;
 
-    // Allocate and initialize one value, the way a decoder does.
-    #[allow(clippy::mut_from_ref)]
-    fn alloc<'a, T>(arena: &'a Arena<'_>, val: T) -> Result<&'a mut T, ArenaExhausted> {
-        arena.emplace(|slot| Ok(slot.write(val)))
-    }
-
     fn assert_aligned(p: NonNull<u8>, align: usize) {
         assert_eq!(p.as_ptr().addr() % align, 0, "mis-aligned allocation");
     }
@@ -654,8 +771,8 @@ mod tests {
     fn writes_round_trip() {
         let mut buf = [0u8; 256];
         let a = Arena::with_buffer(&mut buf);
-        let x: &mut u64 = alloc(&a, 0xDEAD_BEEF_1234_5678u64).unwrap();
-        let y: &mut u32 = alloc(&a, 0xA5A5_5A5Au32).unwrap();
+        let x: &mut u64 = a.alloc(0xDEAD_BEEF_1234_5678u64).unwrap();
+        let y: &mut u32 = a.alloc(0xA5A5_5A5Au32).unwrap();
         assert_eq!(*x, 0xDEAD_BEEF_1234_5678);
         assert_eq!(*y, 0xA5A5_5A5A);
         *x = 1;
@@ -740,7 +857,7 @@ mod tests {
         let a = Arena::new();
         let mut last = 0usize;
         for i in 0..5000 {
-            let p = alloc(&a, i as u64).unwrap();
+            let p = a.alloc(i as u64).unwrap();
             assert_eq!(*p, i as u64);
             last = *p as usize;
         }
@@ -753,7 +870,7 @@ mod tests {
         let mut buf = [0u8; 16];
         let a = Arena::with_buffer(&mut buf);
         for i in 0..1000u64 {
-            assert!(alloc(&a, i).is_ok(), "seed→heap spill must be seamless");
+            assert!(a.alloc(i).is_ok(), "seed→heap spill must be seamless");
         }
     }
 
@@ -790,7 +907,7 @@ mod tests {
         let first = a.alloc_bytes(8, 8).unwrap();
         assert!(seed.contains(&first.as_ptr().cast_const()));
         for i in 0..2000u64 {
-            alloc(&a, i).unwrap(); // spill past the seed into several heap chunks
+            a.alloc(i).unwrap(); // spill past the seed into several heap chunks
         }
         assert!(a.grow.borrow().more.len() >= 2);
         let reserved = a.bytes_reserved();
@@ -887,7 +1004,7 @@ mod tests {
     fn reset_merges_the_heap_chunks_and_keeps_reserved() {
         let mut a = Arena::new();
         for i in 0..5000u64 {
-            alloc(&a, i).unwrap(); // force several chunk growths
+            a.alloc(i).unwrap(); // force several chunk growths
         }
         let reserved_before = a.bytes_reserved();
         assert!(a.grow.borrow().more.len() >= 2);
@@ -896,7 +1013,7 @@ mod tests {
         assert_eq!(a.bytes_reserved(), reserved_before);
         assert!(a.grow.borrow().more.is_empty(), "one chunk left");
         for i in 0..5000u64 {
-            alloc(&a, i).unwrap();
+            a.alloc(i).unwrap();
         }
         assert_eq!(
             a.bytes_reserved(),
@@ -1171,12 +1288,12 @@ mod tests {
     fn a_grown_arena_moves_to_another_thread() {
         let mut a = Arena::new();
         for i in 0..1000u64 {
-            alloc(&a, i).unwrap();
+            a.alloc(i).unwrap();
         }
         let held = a.bytes_reserved();
         std::thread::spawn(move || {
             a.reset();
-            let v = alloc(&a, 7u64).unwrap();
+            let v = a.alloc(7u64).unwrap();
             assert_eq!(*v, 7);
             assert_eq!(a.bytes_reserved(), held);
         })
@@ -1188,13 +1305,230 @@ mod tests {
     fn a_seeded_arena_moves_to_another_thread() {
         let mut buf = [0u8; 256];
         let a = Arena::with_buffer(&mut buf);
-        alloc(&a, 1u64).unwrap();
+        a.alloc(1u64).unwrap();
         std::thread::scope(|s| {
             s.spawn(move || {
-                let v = alloc(&a, 2u64).unwrap();
+                let v = a.alloc(2u64).unwrap();
                 assert_eq!(*v, 2);
                 assert_eq!(a.bytes_used(), 16);
             });
         });
+    }
+
+    // Neither `Copy` nor `Clone`.
+    #[derive(Debug, PartialEq)]
+    struct Named<'a> {
+        name: &'a str,
+        n: u32,
+    }
+
+    #[test]
+    fn alloc_moves_a_value_in() {
+        let mut buf = [0u8; 256];
+        let a = Arena::with_buffer(&mut buf);
+        let v = a.alloc(Named { name: "a", n: 1 }).unwrap();
+        v.n = 2;
+        assert_eq!(*v, Named { name: "a", n: 2 });
+        let s: &[Named<'_>] = a
+            .alloc([Named { name: "b", n: 3 }, Named { name: "c", n: 4 }])
+            .unwrap();
+        assert_eq!(s[1], Named { name: "c", n: 4 });
+        assert_eq!(*a.alloc(()).unwrap(), ());
+    }
+
+    #[test]
+    fn alloc_slice_copies_and_an_empty_one_allocates_nothing() {
+        let mut buf = [0u8; 256];
+        let a = Arena::with_buffer(&mut buf);
+        let src = [1u32, 2, 3];
+        let s = a.alloc_slice(&src).unwrap();
+        s[0] = 9;
+        assert_eq!((s as &[u32], src), (&[9, 2, 3][..], [1, 2, 3]));
+        assert_eq!(a.bytes_used(), 12);
+        assert!(a.alloc_slice::<u32>(&[]).unwrap().is_empty());
+        assert_eq!(a.bytes_used(), 12);
+    }
+
+    /// Counts down `clones_left` on each clone, and panics on a clone once it is 0.
+    #[derive(Debug, PartialEq)]
+    struct Fragile<'a> {
+        text: &'a str,
+        clones_left: &'a Cell<usize>,
+    }
+
+    impl Clone for Fragile<'_> {
+        fn clone(&self) -> Self {
+            let left = self.clones_left.get();
+            assert!(left > 0, "out of clones");
+            self.clones_left.set(left - 1);
+            Fragile { ..*self }
+        }
+    }
+
+    #[test]
+    fn alloc_slice_clones_each_element() {
+        let mut buf = [0u8; 256];
+        let a = Arena::with_buffer(&mut buf);
+        let left = Cell::new(usize::MAX);
+        let src = ["x", "y"].map(|text| Fragile {
+            text,
+            clones_left: &left,
+        });
+        let s = a.alloc_slice(&src).unwrap();
+        assert_eq!((&*s, left.get()), (&src[..], usize::MAX - 2));
+    }
+
+    // A panic in the third clone reaches the caller, and the arena stays usable.
+    #[test]
+    fn a_clone_that_panics_leaves_the_arena_usable() {
+        let mut buf = [0u8; 256];
+        let a = Arena::with_buffer(&mut buf);
+        let left = Cell::new(2);
+        let src = ["x", "y", "z"].map(|text| Fragile {
+            text,
+            clones_left: &left,
+        });
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = a.alloc_slice(&src);
+        }));
+        assert!(caught.is_err());
+        assert_eq!(a.alloc_slice(&[1u8, 2]).unwrap(), &[1, 2]);
+    }
+
+    // An exact size hint makes one array of the right size.
+    #[test]
+    fn alloc_from_iter_of_known_length_makes_one_array() {
+        let mut buf = [0u8; 256];
+        let a = Arena::with_buffer(&mut buf);
+        let s = a.alloc_from_iter(0..10u32).unwrap();
+        assert_eq!(s, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        assert_eq!(a.bytes_used(), 40);
+    }
+
+    /// Yields `0..n` and reports `hint` as its size.
+    struct Hinted {
+        next: u64,
+        n: u64,
+        hint: (usize, Option<usize>),
+    }
+
+    impl Iterator for Hinted {
+        type Item = u64;
+        fn next(&mut self) -> Option<u64> {
+            (self.next < self.n).then(|| {
+                self.next += 1;
+                self.next - 1
+            })
+        }
+        fn size_hint(&self) -> (usize, Option<usize>) {
+            self.hint
+        }
+    }
+
+    // A lower bound too low grows the array, and one too high reserves more than the items take.
+    #[test]
+    fn alloc_from_iter_takes_every_item_whatever_the_size_hint() {
+        let mut buf = [0u8; 16 * 1024];
+        let a = Arena::with_buffer(&mut buf);
+        for hint in [(0, None), (3, Some(3)), (1000, None), (usize::MAX, None)] {
+            let iter = Hinted {
+                next: 0,
+                n: 100,
+                hint,
+            };
+            match a.alloc_from_iter(iter) {
+                Ok(s) => assert!(s.iter().copied().eq(0..100), "{hint:?}"),
+                // A bound past what any arena can hold.
+                Err(ArenaExhausted) => assert_eq!(hint.0, usize::MAX),
+            }
+        }
+    }
+
+    #[test]
+    fn a_size_hint_too_high_gives_the_tail_back() {
+        let mut buf = [0u8; 16 * 1024];
+        let a = Arena::with_buffer(&mut buf);
+        let iter = Hinted {
+            next: 0,
+            n: 100,
+            hint: (1000, None),
+        };
+        a.alloc_from_iter(iter).unwrap();
+        assert_eq!(a.bytes_used(), 800);
+    }
+
+    // The iterator allocates in the arena between the pushes, so the array is no longer the last
+    // allocation when it grows and when it is trimmed. Miri checks that no write overlaps.
+    #[test]
+    fn alloc_from_iter_lets_the_iterator_allocate_in_the_same_arena() {
+        let mut buf = [0u8; 4096];
+        let a = Arena::with_buffer(&mut buf);
+        let iter = Hinted {
+            next: 0,
+            n: 50,
+            hint: (10, None),
+        };
+        let refs = a
+            .try_alloc_from_iter(iter.map(|i| a.alloc(i * 3).map(|r| &*r)))
+            .unwrap();
+        assert!(refs.iter().map(|r| **r).eq((0..50).map(|i| i * 3)));
+    }
+
+    #[derive(Debug, PartialEq)]
+    enum TestError {
+        Arena,
+        Item(u32),
+    }
+
+    impl From<ArenaExhausted> for TestError {
+        fn from(_: ArenaExhausted) -> Self {
+            TestError::Arena
+        }
+    }
+
+    #[test]
+    fn try_alloc_from_iter_stops_at_the_first_error() {
+        let mut buf = [0u8; 256];
+        let a = Arena::with_buffer(&mut buf);
+        let mut polled = 0;
+        let items = (0..10u32).map(|i| {
+            polled += 1;
+            if i == 3 {
+                Err(TestError::Item(i))
+            } else {
+                Ok(i)
+            }
+        });
+        assert_eq!(a.try_alloc_from_iter(items), Err(TestError::Item(3)));
+        assert_eq!(polled, 4);
+        a.set_capacity_limit(a.bytes_reserved());
+        let too_many = (0..1000u64).map(Ok::<u64, TestError>);
+        assert_eq!(a.try_alloc_from_iter(too_many), Err(TestError::Arena));
+    }
+
+    // The limit stops a seeded arena from growing on the heap, so this holds with and without
+    // `alloc`.
+    #[test]
+    fn a_full_arena_is_an_error_from_every_method() {
+        let mut buf = [0u8; 64];
+        let a = Arena::with_buffer(&mut buf);
+        a.set_capacity_limit(a.bytes_reserved());
+        assert_eq!(a.alloc([0u8; 100]).map(|_| ()), Err(ArenaExhausted));
+        assert_eq!(a.alloc_slice(&[0u8; 100]).map(|_| ()), Err(ArenaExhausted));
+        assert_eq!(
+            a.alloc_from_iter(0..100u64).map(|_| ()),
+            Err(ArenaExhausted)
+        );
+        let small = a.alloc_from_iter(0..4u8).unwrap();
+        assert_eq!(small, &[0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn alloc_from_iter_of_a_zero_sized_type() {
+        let mut buf = [0u8; 64];
+        let a = Arena::with_buffer(&mut buf);
+        let s = a.alloc_from_iter(core::iter::repeat_n((), 5)).unwrap();
+        assert_eq!(s.len(), 5);
+        assert_eq!(a.bytes_used(), 0);
     }
 }

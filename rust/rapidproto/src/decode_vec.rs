@@ -187,12 +187,19 @@ impl<'a, T> DecodeVec<'a, T> {
     #[inline]
     #[must_use]
     pub fn into_slice(self) -> &'a [T] {
+        self.into_mut_slice()
+    }
+
+    /// [`into_slice`](Self::into_slice), as a mutable slice, for the arena's allocating methods.
+    #[inline]
+    pub(crate) fn into_mut_slice(self) -> &'a mut [T] {
         if self.len == 0 {
-            return &[];
+            return Default::default();
         }
         // SAFETY: `ptr` points at `len` contiguous, initialized `T`s in the arena (lifetime `'a`);
-        // they are a fresh arena allocation nothing else aliases, and the arena outlives `'a`.
-        unsafe { core::slice::from_raw_parts(self.ptr.as_ptr(), self.len) }
+        // they are a fresh arena allocation nothing else aliases, and `into_mut_slice` consumes the
+        // only handle to them, so the `&mut` is unique. The arena outlives `'a`.
+        unsafe { core::slice::from_raw_parts_mut(self.ptr.as_ptr(), self.len) }
     }
 }
 

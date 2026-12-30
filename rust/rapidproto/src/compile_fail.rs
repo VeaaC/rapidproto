@@ -25,6 +25,25 @@
 //! borrowed.bytes_used();
 //! ```
 //!
+//! A value in the arena doesn't outlive the arena:
+//!
+//! ```compile_fail,E0597
+//! let value = {
+//!     let arena = rapidproto::Arena::new();
+//!     arena.alloc(1u32).unwrap()
+//! };
+//! assert_eq!(*value, 1);
+//! ```
+//!
+//! Nor does it outlive a `reset`:
+//!
+//! ```compile_fail,E0502
+//! let mut arena = rapidproto::Arena::new();
+//! let value = arena.alloc(1u32).unwrap();
+//! arena.reset();
+//! assert_eq!(*value, 1);
+//! ```
+//!
 //! An `Owned` is `Send` only when its message is `Send`:
 //!
 //! ```compile_fail,E0277
