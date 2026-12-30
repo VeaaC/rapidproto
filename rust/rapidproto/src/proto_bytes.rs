@@ -56,6 +56,30 @@ impl Default for ProtoBytes<'_> {
     }
 }
 
+/// Wraps the bytes without copying them, as [`new`](ProtoBytes::new) does.
+///
+/// # Panics
+///
+/// If `bytes` is longer than `u32::MAX`.
+impl<'a> From<&'a [u8]> for ProtoBytes<'a> {
+    #[inline]
+    fn from(bytes: &'a [u8]) -> Self {
+        Self::new(bytes)
+    }
+}
+
+/// Wraps the bytes without copying them, so a literal such as `b"abc"` converts too.
+///
+/// # Panics
+///
+/// If `N` is larger than `u32::MAX`.
+impl<'a, const N: usize> From<&'a [u8; N]> for ProtoBytes<'a> {
+    #[inline]
+    fn from(bytes: &'a [u8; N]) -> Self {
+        Self::new(bytes)
+    }
+}
+
 impl Deref for ProtoBytes<'_> {
     type Target = [u8];
     #[inline]
@@ -218,6 +242,33 @@ mod tests {
         // Zeroed memory that is never touched, so it costs no real memory.
         let bytes = alloc::vec![0u8; u32::MAX as usize + 1];
         let _ = ProtoBytes::new(&bytes);
+    }
+
+    #[test]
+    fn converts_from_a_slice_and_an_array() {
+        let bytes = [1u8, 2, 3];
+        assert_eq!(ProtoBytes::from(&bytes[..2]), [1, 2]);
+        assert_eq!(ProtoBytes::from(b"ab"), b"ab");
+        assert_eq!(ProtoBytes::from(&bytes).as_slice().as_ptr(), bytes.as_ptr());
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[cfg_attr(miri, ignore)]
+    #[test]
+    #[should_panic(expected = "a ProtoBytes holds at most u32::MAX bytes")]
+    fn from_rejects_more_than_u32_max_bytes() {
+        let bytes = alloc::vec![0u8; u32::MAX as usize + 1];
+        let _ = ProtoBytes::from(&bytes[..]);
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[cfg_attr(miri, ignore)]
+    #[test]
+    #[should_panic(expected = "a ProtoBytes holds at most u32::MAX bytes")]
+    fn from_rejects_an_array_of_more_than_u32_max_bytes() {
+        let bytes = alloc::vec![0u8; u32::MAX as usize + 1];
+        let array: &[u8; u32::MAX as usize + 1] = bytes[..].try_into().unwrap();
+        let _ = ProtoBytes::from(array);
     }
 
     #[test]

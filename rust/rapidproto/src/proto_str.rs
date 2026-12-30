@@ -84,6 +84,18 @@ impl Default for ProtoStr<'_> {
     }
 }
 
+/// Wraps the text without copying it, as [`new`](ProtoStr::new) does.
+///
+/// # Panics
+///
+/// If `text` is longer than `u32::MAX` bytes.
+impl<'a> From<&'a str> for ProtoStr<'a> {
+    #[inline]
+    fn from(text: &'a str) -> Self {
+        Self::new(text.as_bytes())
+    }
+}
+
 impl fmt::Display for ProtoStr<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Valid text pads and truncates as a `str` does.
@@ -228,6 +240,25 @@ mod tests {
         // Zeroed memory that is never touched, so it costs no real memory.
         let bytes = alloc::vec![0u8; u32::MAX as usize + 1];
         let _ = ProtoStr::new(&bytes);
+    }
+
+    #[test]
+    fn converts_from_a_str() {
+        let text = "Zurich";
+        let s = ProtoStr::from(text);
+        assert_eq!(s, "Zurich");
+        assert_eq!(s.as_bytes().as_ptr(), text.as_ptr());
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[cfg_attr(miri, ignore)]
+    #[test]
+    #[should_panic(expected = "a ProtoStr holds at most u32::MAX bytes")]
+    fn from_rejects_more_than_u32_max_bytes() {
+        let bytes = alloc::vec![0u8; u32::MAX as usize + 1];
+        // SAFETY: zero bytes are valid UTF-8.
+        let text = unsafe { core::str::from_utf8_unchecked(&bytes) };
+        let _ = ProtoStr::from(text);
     }
 
     // Covariant like `&'a str`, because `Owned`'s safety contract needs decoded messages to be
