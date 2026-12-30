@@ -25,6 +25,14 @@
 //! borrowed.bytes_used();
 //! ```
 //!
+//! An arena doesn't take a `u8` buffer. It leaves uninitialized bytes there, which safe code could
+//! read as `u8` once the arena is gone:
+//!
+//! ```compile_fail,E0308
+//! let mut buf = [0u8; 64];
+//! let arena = rapidproto::Arena::with_buffer(&mut buf);
+//! ```
+//!
 //! A value in the arena doesn't outlive the arena:
 //!
 //! ```compile_fail,E0597

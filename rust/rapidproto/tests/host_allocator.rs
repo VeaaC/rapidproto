@@ -5,6 +5,7 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::{Cell, UnsafeCell};
+use std::mem::MaybeUninit;
 use std::ptr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -140,7 +141,7 @@ fn a_refused_merge_on_reset_leaves_a_working_arena() {
     assert_eq!(a.bytes_reserved(), 0);
     assert!(a.alloc_bytes(8000, 1).is_ok());
 
-    let mut buf = [0u8; 256];
+    let mut buf = [MaybeUninit::uninit(); 256];
     let seed = buf.as_ptr_range();
     let mut a = Arena::with_buffer(&mut buf);
     let seed_bytes = a.bytes_reserved();
@@ -149,14 +150,14 @@ fn a_refused_merge_on_reset_leaves_a_working_arena() {
     with_host(Mode::Fail, || a.reset());
     assert_eq!(a.bytes_reserved(), seed_bytes);
     let p = a.alloc_bytes(64, 8).unwrap();
-    assert!(seed.contains(&p.as_ptr().cast_const()));
+    assert!(seed.contains(&p.as_ptr().cast_const().cast()));
     assert!(a.alloc_bytes(8000, 1).is_ok());
     assert!(a.bytes_reserved() > seed_bytes);
 }
 
 #[test]
 fn a_seeded_arena_allocates_nothing_until_it_grows() {
-    let mut buf = [0u8; 256];
+    let mut buf = [MaybeUninit::uninit(); 256];
     let a = with_host(Mode::Fail, || Arena::with_buffer(&mut buf));
     assert!(with_host(Mode::Fail, || a.alloc_bytes(64, 8)).is_ok());
 }

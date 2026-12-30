@@ -22,7 +22,6 @@ use core::ptr::NonNull;
 use alloc::{alloc::Layout, boxed::Box, vec::Vec};
 #[cfg(feature = "alloc")]
 use core::cell::RefCell;
-#[cfg(feature = "alloc")]
 use core::mem::MaybeUninit;
 
 /// The alignment of each chunk's usable region; `alloc_bytes` pads for a larger `align`. Every
@@ -205,7 +204,7 @@ pub struct Arena<'buf> {
     // Without `alloc` the seed is the only region; remember it to rewind on reset.
     #[cfg(not(feature = "alloc"))]
     seed: Cell<Option<(NonNull<u8>, NonNull<u8>)>>,
-    _marker: PhantomData<&'buf mut [u8]>,
+    _marker: PhantomData<&'buf mut [MaybeUninit<u8>]>,
 }
 
 // SAFETY: the raw pointers make `Arena` `!Send` by default, but they point only into memory the
@@ -242,9 +241,19 @@ impl<'buf> Arena<'buf> {
     /// With the `alloc` feature, the arena grows on the heap once `buf` is full. Without it, this is
     /// the only constructor, and allocation fails once `buf` is full. A `buf` of 16 bytes or less is
     /// ignored.
-    pub fn with_buffer(buf: &'buf mut [u8]) -> Self {
+    ///
+    /// The arena leaves uninitialized bytes in `buf`, such as the padding inside a message, so `buf`
+    /// holds `MaybeUninit<u8>`:
+    ///
+    /// ```
+    /// use core::mem::MaybeUninit;
+    ///
+    /// let mut buf = [MaybeUninit::uninit(); 4096];
+    /// let arena = rapidproto::Arena::with_buffer(&mut buf);
+    /// ```
+    pub fn with_buffer(buf: &'buf mut [MaybeUninit<u8>]) -> Self {
         let region = if buf.len() > MAX_ALIGN {
-            aligned_region(buf.as_mut_ptr(), buf.len())
+            aligned_region(buf.as_mut_ptr().cast(), buf.len())
         } else {
             None
         };
@@ -336,12 +345,13 @@ impl<'buf> Arena<'buf> {
     /// into another error type, so the example names it on `Ok`:
     ///
     /// ```
+    /// # use core::mem::MaybeUninit;
     /// # use rapidproto::{Arena, ArenaExhausted, DecodeError};
     /// struct Point<'a> {
     ///     label: &'a [u8],
     /// }
     ///
-    /// let mut buf = [0u8; 256];
+    /// let mut buf = [MaybeUninit::uninit(); 256];
     /// let arena = Arena::with_buffer(&mut buf);
     /// let points = arena.try_alloc_from_iter((0..3u8).map(|i| {
     ///     let label = arena.alloc_slice(&[b'p', b'0' + i])?;
@@ -711,11 +721,11 @@ mod tests {
     // uses it.
     #[cfg(not(feature = "alloc"))]
     #[repr(align(16))]
-    struct Aligned64([u8; 64]);
+    struct Aligned64([MaybeUninit<u8>; 64]);
 
     #[test]
     fn alignment_is_honored() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         a.alloc_bytes(1, 1).unwrap(); // knock the cursor off-alignment
         for &align in &[1usize, 2, 4, 8, 16] {
@@ -726,7 +736,7 @@ mod tests {
 
     #[test]
     fn debug_prints_usage() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         a.alloc_bytes(8, 8).unwrap();
         let expected = format!(
@@ -741,7 +751,7 @@ mod tests {
     #[cfg(not(feature = "alloc"))]
     #[test]
     fn no_alloc_exhaustion_is_an_error_not_a_panic() {
-        let mut backing = Aligned64([0u8; 64]);
+        let mut backing = Aligned64([MaybeUninit::uninit(); 64]);
         let buf = &mut backing.0;
         let lo = buf.as_mut_ptr().addr();
         let hi = lo + buf.len();
@@ -761,7 +771,7 @@ mod tests {
 
     #[test]
     fn non_power_of_two_align_is_an_error_not_a_panic() {
-        let mut buf = [0u8; 64];
+        let mut buf = [MaybeUninit::uninit(); 64];
         let a = Arena::with_buffer(&mut buf);
         assert_eq!(a.alloc_bytes(8, 3), Err(ArenaExhausted));
         assert_eq!(a.alloc_bytes(8, 0), Err(ArenaExhausted));
@@ -769,7 +779,7 @@ mod tests {
 
     #[test]
     fn writes_round_trip() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let x: &mut u64 = a.alloc(0xDEAD_BEEF_1234_5678u64).unwrap();
         let y: &mut u32 = a.alloc(0xA5A5_5A5Au32).unwrap();
@@ -781,7 +791,7 @@ mod tests {
 
     #[test]
     fn bytes_used_tracks_payload_and_seed_is_reserved() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         assert!(a.bytes_reserved() >= 240); // ~256 minus alignment padding of the seed region
         assert_eq!(a.bytes_used(), 0);
@@ -792,7 +802,7 @@ mod tests {
 
     #[test]
     fn shrink_last_reclaims_the_tail_of_the_last_alloc() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let p = a.alloc_bytes(64, 1).unwrap();
         assert_eq!(a.bytes_used(), 64);
@@ -805,7 +815,7 @@ mod tests {
 
     #[test]
     fn shrink_last_is_a_noop_when_not_the_last_alloc() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let p = a.alloc_bytes(64, 1).unwrap();
         // `p` is no longer the last allocation.
@@ -822,7 +832,7 @@ mod tests {
 
     #[test]
     fn shrink_last_rejects_growth_and_handles_zero() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let p = a.alloc_bytes(32, 1).unwrap();
         // SAFETY: `p` is a 32-byte allocation of `a`; growing reclaims nothing.
@@ -841,7 +851,7 @@ mod tests {
 
     #[test]
     fn reset_reuses_the_seed() {
-        let mut buf = [0u8; 64];
+        let mut buf = [MaybeUninit::uninit(); 64];
         let mut a = Arena::with_buffer(&mut buf);
         let first = a.alloc_bytes(8, 8).unwrap().as_ptr().addr();
         a.alloc_bytes(8, 8).unwrap();
@@ -867,7 +877,7 @@ mod tests {
     #[cfg(feature = "alloc")]
     #[test]
     fn seed_then_grow_is_seamless() {
-        let mut buf = [0u8; 16];
+        let mut buf = [MaybeUninit::uninit(); 16];
         let a = Arena::with_buffer(&mut buf);
         for i in 0..1000u64 {
             assert!(a.alloc(i).is_ok(), "seed→heap spill must be seamless");
@@ -900,12 +910,12 @@ mod tests {
     #[cfg(feature = "alloc")]
     #[test]
     fn a_seeded_arena_keeps_its_seed_and_merges_the_heap_chunks() {
-        let mut buf = [0u8; 1024];
+        let mut buf = [MaybeUninit::uninit(); 1024];
         let seed = buf.as_ptr_range();
         let mut a = Arena::with_buffer(&mut buf);
         let seed_bytes = a.bytes_reserved();
         let first = a.alloc_bytes(8, 8).unwrap();
-        assert!(seed.contains(&first.as_ptr().cast_const()));
+        assert!(seed.contains(&first.as_ptr().cast_const().cast()));
         for i in 0..2000u64 {
             a.alloc(i).unwrap(); // spill past the seed into several heap chunks
         }
@@ -931,7 +941,7 @@ mod tests {
     #[cfg(feature = "alloc")]
     #[test]
     fn a_grow_after_reset_inserts_the_chunk_mid_list() {
-        let mut buf = [0u8; 4200];
+        let mut buf = [MaybeUninit::uninit(); 4200];
         let mut a = Arena::with_buffer(&mut buf);
         a.alloc_bytes(4000, 1).unwrap(); // in the seed
         a.alloc_bytes(8000, 1).unwrap(); // one heap chunk: nothing to merge on reset
@@ -1224,7 +1234,7 @@ mod tests {
     #[test]
     fn emplace_initializes_in_place_on_ok_and_abandons_on_err() {
         // `with_buffer` so this also runs in the no-allocator (`--no-default-features`) Miri job.
-        let mut buf = [0u8; 64];
+        let mut buf = [MaybeUninit::uninit(); 64];
         let a = Arena::with_buffer(&mut buf);
         // Ok: the slot is written in place; `emplace` hands back a `&mut` to the initialized value.
         let r = a
@@ -1247,14 +1257,14 @@ mod tests {
     fn emplace_handles_a_zero_sized_type() {
         // A ZST message (an empty one) goes through `alloc_bytes(0, _)`, here from a cursor inside
         // the buffer. Miri checks the 0-byte allocation and the write through the uninit slot.
-        let mut buf = [0u8; 64];
+        let mut buf = [MaybeUninit::uninit(); 64];
         let storage = buf.as_ptr_range();
         let a = Arena::with_buffer(&mut buf);
         let r = a
             .emplace::<(), ArenaExhausted, _>(|slot| Ok(slot.write(())))
             .unwrap();
         assert_eq!(*r, ());
-        assert!(storage.contains(&core::ptr::from_ref(r).cast::<u8>()));
+        assert!(storage.contains(&core::ptr::from_ref(r).cast()));
     }
 
     #[cfg(feature = "alloc")]
@@ -1303,7 +1313,7 @@ mod tests {
 
     #[test]
     fn a_seeded_arena_moves_to_another_thread() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         a.alloc(1u64).unwrap();
         std::thread::scope(|s| {
@@ -1324,7 +1334,7 @@ mod tests {
 
     #[test]
     fn alloc_moves_a_value_in() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let v = a.alloc(Named { name: "a", n: 1 }).unwrap();
         v.n = 2;
@@ -1338,7 +1348,7 @@ mod tests {
 
     #[test]
     fn alloc_slice_copies_and_an_empty_one_allocates_nothing() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let src = [1u32, 2, 3];
         let s = a.alloc_slice(&src).unwrap();
@@ -1367,7 +1377,7 @@ mod tests {
 
     #[test]
     fn alloc_slice_clones_each_element() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let left = Cell::new(usize::MAX);
         let src = ["x", "y"].map(|text| Fragile {
@@ -1381,7 +1391,7 @@ mod tests {
     // A panic in the third clone reaches the caller, and the arena stays usable.
     #[test]
     fn a_clone_that_panics_leaves_the_arena_usable() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let left = Cell::new(2);
         let src = ["x", "y", "z"].map(|text| Fragile {
@@ -1398,7 +1408,7 @@ mod tests {
     // An exact size hint makes one array of the right size.
     #[test]
     fn alloc_from_iter_of_known_length_makes_one_array() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let s = a.alloc_from_iter(0..10u32).unwrap();
         assert_eq!(s, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
@@ -1428,7 +1438,7 @@ mod tests {
     // A lower bound too low grows the array, and one too high reserves more than the items take.
     #[test]
     fn alloc_from_iter_takes_every_item_whatever_the_size_hint() {
-        let mut buf = [0u8; 16 * 1024];
+        let mut buf = [MaybeUninit::uninit(); 16 * 1024];
         let a = Arena::with_buffer(&mut buf);
         for hint in [(0, None), (3, Some(3)), (1000, None), (usize::MAX, None)] {
             let iter = Hinted {
@@ -1446,7 +1456,7 @@ mod tests {
 
     #[test]
     fn a_size_hint_too_high_gives_the_tail_back() {
-        let mut buf = [0u8; 16 * 1024];
+        let mut buf = [MaybeUninit::uninit(); 16 * 1024];
         let a = Arena::with_buffer(&mut buf);
         let iter = Hinted {
             next: 0,
@@ -1461,7 +1471,7 @@ mod tests {
     // allocation when it grows and when it is trimmed. Miri checks that no write overlaps.
     #[test]
     fn alloc_from_iter_lets_the_iterator_allocate_in_the_same_arena() {
-        let mut buf = [0u8; 4096];
+        let mut buf = [MaybeUninit::uninit(); 4096];
         let a = Arena::with_buffer(&mut buf);
         let iter = Hinted {
             next: 0,
@@ -1488,7 +1498,7 @@ mod tests {
 
     #[test]
     fn try_alloc_from_iter_stops_at_the_first_error() {
-        let mut buf = [0u8; 256];
+        let mut buf = [MaybeUninit::uninit(); 256];
         let a = Arena::with_buffer(&mut buf);
         let mut polled = 0;
         let items = (0..10u32).map(|i| {
@@ -1510,7 +1520,7 @@ mod tests {
     // `alloc`.
     #[test]
     fn a_full_arena_is_an_error_from_every_method() {
-        let mut buf = [0u8; 64];
+        let mut buf = [MaybeUninit::uninit(); 64];
         let a = Arena::with_buffer(&mut buf);
         a.set_capacity_limit(a.bytes_reserved());
         assert_eq!(a.alloc([0u8; 100]).map(|_| ()), Err(ArenaExhausted));
@@ -1525,7 +1535,7 @@ mod tests {
 
     #[test]
     fn alloc_from_iter_of_a_zero_sized_type() {
-        let mut buf = [0u8; 64];
+        let mut buf = [MaybeUninit::uninit(); 64];
         let a = Arena::with_buffer(&mut buf);
         let s = a.alloc_from_iter(core::iter::repeat_n((), 5)).unwrap();
         assert_eq!(s.len(), 5);
