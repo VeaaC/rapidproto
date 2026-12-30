@@ -36,11 +36,11 @@ impl_fixed_le_scalar!(u32, i32, f32, u64, i64, f64);
 /// doubles it.
 const FIRST_CAP: usize = 4;
 
-/// A growable array of decoded `T` in `arena`, built during one field loop and finished with
-/// [`into_slice`](DecodeVec::into_slice). Elements are never dropped: a grow moves them with a
-/// bitwise copy and abandons the old array, and the arena runs no destructors. A `T` with `Drop`
-/// would leak; no decoded type has one (messages, scalars, enums, `ProtoStr`, `ProtoBytes`,
-/// `PackedSlice`).
+/// A growable array of `T` in `arena`, built during one field loop or one `Arena::alloc_slice` or
+/// `Arena::try_alloc_from_iter` call, then finished into a slice.
+/// Elements are never dropped: a grow moves them with a bitwise copy and abandons the old array,
+/// and the arena runs no destructors. A `T` with `Drop` leaks. No decoded type has one (messages,
+/// scalars, enums, `ProtoStr`, `ProtoBytes`, `PackedSlice`), and the arena's docs warn users.
 pub struct DecodeVec<'a, T> {
     arena: &'a Arena<'a>,
     ptr: NonNull<T>, // dangling while `cap == 0`
@@ -113,10 +113,11 @@ impl<'a, T> DecodeVec<'a, T> {
 
     /// Trims the array to its length and returns the unused tail to the arena.
     ///
-    /// Packed decodes reserve an upper bound, fill, then call this. The arena reclaims the tail
-    /// only while this array is its most recent allocation, which holds right after a fill because
-    /// a fill allocates nothing; otherwise only the capacity is reset. Afterwards `cap == len`, so
-    /// a later `push` regrows.
+    /// Packed decodes reserve an upper bound, fill, then call this, and
+    /// `Arena::try_alloc_from_iter` calls it after its loop. The arena reclaims the tail only while
+    /// this array is its most recent allocation. That holds right after a packed fill, which
+    /// allocates nothing, but not after an iterator that allocated once the array last grew; then
+    /// only the capacity is reset. Afterwards `cap == len`, so a later `push` regrows.
     #[inline]
     pub fn shrink_to_fit(&mut self) {
         if self.cap > self.len {
@@ -187,12 +188,19 @@ impl<'a, T> DecodeVec<'a, T> {
     #[inline]
     #[must_use]
     pub fn into_slice(self) -> &'a [T] {
+        self.into_mut_slice()
+    }
+
+    /// [`into_slice`](Self::into_slice), but mutable.
+    #[inline]
+    pub(crate) fn into_mut_slice(self) -> &'a mut [T] {
         if self.len == 0 {
-            return &[];
+            return Default::default();
         }
-        // SAFETY: `ptr` points at `len` contiguous, initialized `T`s in the arena (lifetime `'a`);
-        // they are a fresh arena allocation nothing else aliases, and the arena outlives `'a`.
-        unsafe { core::slice::from_raw_parts(self.ptr.as_ptr(), self.len) }
+        // SAFETY: `ptr` points at `len` contiguous, initialized `T`s in one fresh arena
+        // allocation. This call consumes `self`, the only handle to them, so nothing else aliases
+        // the `&mut`. The arena outlives `'a`.
+        unsafe { core::slice::from_raw_parts_mut(self.ptr.as_ptr(), self.len) }
     }
 }
 

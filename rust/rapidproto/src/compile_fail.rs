@@ -25,6 +25,33 @@
 //! borrowed.bytes_used();
 //! ```
 //!
+//! An arena doesn't take a `u8` buffer, because it can leave bytes of its buffer uninitialized,
+//! and safe code could read those as `u8` once the arena is gone:
+//!
+//! ```compile_fail,E0308
+//! let mut buf = [0u8; 64];
+//! let arena = rapidproto::Arena::with_buffer(&mut buf);
+//! ```
+//!
+//! A value in the arena doesn't outlive the arena:
+//!
+//! ```compile_fail,E0597
+//! let value = {
+//!     let arena = rapidproto::Arena::new();
+//!     arena.alloc(1u32).unwrap()
+//! };
+//! assert_eq!(*value, 1);
+//! ```
+//!
+//! Nor does it outlive a `reset`:
+//!
+//! ```compile_fail,E0502
+//! let mut arena = rapidproto::Arena::new();
+//! let value = arena.alloc(1u32).unwrap();
+//! arena.reset();
+//! assert_eq!(*value, 1);
+//! ```
+//!
 //! An `Owned` is `Send` only when its message is `Send`:
 //!
 //! ```compile_fail,E0277

@@ -122,7 +122,7 @@ where
 ///
 /// # Errors
 /// Returns the decoder's [`DecodeError`] for malformed or too deeply nested input, and
-/// `ErrorKind::ArenaExhausted` if the host allocator fails during the decode; the bytes and the
+/// `ErrorKind::ArenaExhausted` if the global allocator fails during the decode; the bytes and the
 /// arena are dropped. A generated decoder doesn't panic. If one unwound, the input bytes and the
 /// arena would leak, which is not UB.
 pub fn decode_owned<D>(input: impl Into<Box<[u8]>>) -> Result<Owned<D>, DecodeError>
