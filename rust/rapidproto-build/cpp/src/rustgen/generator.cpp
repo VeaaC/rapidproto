@@ -184,8 +184,8 @@ void build_scope(const std::vector<const MessageNode*>& msgs,
     // Arena items: the module names above, then each struct, then this scope's oneof enums, then
     // each `<Name>Init`, all deduped against each other. The stream tree's visitor traits sit
     // beside the same structs and modules but not the oneof enums. The traits and init structs are
-    // deduped after every struct, so on a clash one of them is bumped and a struct, which arena-only
-    // users see too, never is.
+    // deduped after every struct, so on a clash one of them is bumped and a struct, which
+    // arena-only users see too, never is.
     {
         std::unordered_set<std::string> taken = submods;
         std::vector<MsgNames> names(msgs.size());
@@ -552,7 +552,8 @@ void emit_oneof_enum(Printer& printer, const NameTable& table, const MessageNode
 // then deduped with a trailing `_` against the others and the reserved names below. So a field
 // named `decode` becomes `decode_`, and fields `self` and `self_` become `self_` and `self__`,
 // where duplicate items wouldn't compile. Every other name in the type's method and field
-// namespaces (`rp_decode_into`, `rp_default`, `rp_presence`, `rp_unknown`) starts with `rp_`. The
+// namespaces (`rp_decode_into`, `rp_default`, `rp_copy`, `rp_presence`, `rp_unknown`) starts with
+// `rp_`. The
 // reservation alone keeps an accessor off them.
 struct AccessorNames {
     std::vector<std::string> fields;
@@ -2300,9 +2301,9 @@ void emit_message_accessors(Printer& printer, const NameTable& table, const Mess
 
 // --- Init structs --------------------------------------------------------------------------------
 // `<Name>Init` holds the fields `new` builds a message from, without an arena, and `to_init` reads
-// back. They take what the accessors of their names return, except that an inline sub-message is an
-// `&'a` borrow like a pointer one, which `new` copies with `rp_copy`, a map takes its entry slice and
-// a oneof its enum by value. The presence mask and the unknown flag have no init field.
+// back. They take what the accessors of their names return, except that a map takes its entry
+// slice, a oneof its enum by value, and an inline sub-message an `&'a` borrow like a pointer one,
+// whatever the planner chose; `new` copies it with `rp_copy`. The mask and unknown flag have none.
 
 // The init field type of a kept regular field (see the section comment).
 std::string field_init_type(const NameTable& table, const FieldNode& field, const FieldModes& modes,
@@ -2338,15 +2339,28 @@ void emit_init_struct(Printer& printer, const NameTable& table, const MessageNod
         "/// A `$p$` message's fields, as `$M$::new` takes them and `$M$::to_init`\n"
         "/// returns them.\n"
         "///\n"
-        "/// Each field takes what the accessor of its name returns, except that a map takes its\n"
-        "/// entries as a slice and a oneof its enum by value. `Default` leaves every field\n"
-        "/// absent.\n",
+        "/// Each field takes what the accessor of its name returns",
         {{"p", proto_name(msg.fqn)}});
+    // Only the exceptions the message has.
+    const bool maps = std::any_of(
+        msg.map_fields.begin(), msg.map_fields.end(),
+        [&](const MapFieldNode& map) { return map_mode(modes, map) != arenagen::FieldMode::Drop; });
+    if (maps && !msg.oneofs.empty()) {
+        printer.print(
+            ", except that a map takes\n/// its entries as a slice and a oneof its enum by value");
+    } else if (maps) {
+        printer.print(", except that a map takes\n/// its entries as a slice");
+    } else if (!msg.oneofs.empty()) {
+        printer.print(", except that a oneof\n/// takes its enum by value");
+    }
+    printer.print(".\n/// `Default` leaves every field absent.\n");
     if (std::any_of(msg.fields.begin(), msg.fields.end(), [&](const FieldNode& field) {
             return field.presence == FieldPresence::Required && !field.is_message_type &&
                    field_mode(modes, field) != arenagen::FieldMode::Drop;
         })) {
-        printer.print("/// A required field left out holds its zero value.\n");
+        printer.print(
+            "/// A required scalar, enum, string or bytes field left out holds its zero "
+            "value.\n");
     }
     printer.print("#[derive(Default)]\n");
     printer.print("pub struct $I$$lt$ {\n",
@@ -2888,10 +2902,11 @@ void emit_message_copy(Printer& printer, const NameTable& table, const MessageNo
     printer.print("}\n");
 }
 
-// Emit the `decode` and `rp_decode_into` impl for one message, plus its `rp_default` and `rp_copy`
-// if some message stores it inline. It goes last in the module that defines the struct, so a reader meets
-// the accessors first. It can't move out of that module, since `rp_decode_into` builds the struct
-// from its private fields. `$M$` is set again because the nested messages emitted since changed it.
+// Emit the `decode` and `rp_decode_into` impl for one message, plus its `rp_default` and
+// `rp_copy` if some message stores it inline. It goes last in the module that defines the struct,
+// so a reader meets the accessors first. It can't move out of that module, since `rp_decode_into`
+// builds the struct from its private fields. `$M$` is set again because the nested messages
+// emitted since changed it.
 void emit_message_decode(Printer& printer, const NameTable& table, const MessageNode& msg,
                          const FieldModes& modes, const LayoutSet& layouts,
                          const std::unordered_set<std::string>& inline_targets) {

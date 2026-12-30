@@ -33,9 +33,8 @@ pub mod arena {
       /// A `collide.NodeVisitor.X` message's fields, as `X::new` takes them and `X::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct XInit {
         /// The `v` field.

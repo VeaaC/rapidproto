@@ -146,9 +146,8 @@ pub mod arena {
     /// A `ne.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct OuterInit<'a> {
       /// The `k` field.
@@ -243,9 +242,8 @@ pub mod arena {
       /// A `ne.Outer.Inner` message's fields, as `Inner::new` takes them and `Inner::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct InnerInit {
         /// The `d` field.

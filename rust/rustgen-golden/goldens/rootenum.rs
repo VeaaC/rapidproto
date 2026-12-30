@@ -191,9 +191,8 @@ pub mod arena {
     /// A `re.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct HolderInit {
       /// The `s` field.

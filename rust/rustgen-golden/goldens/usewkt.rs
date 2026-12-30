@@ -260,9 +260,8 @@ pub mod arena {
       /// A `google.protobuf.Timestamp` message's fields, as `Timestamp::new` takes them and `Timestamp::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct TimestampInit {
         /// The `seconds` field.
@@ -355,9 +354,8 @@ pub mod arena {
       /// A `google.protobuf.Duration` message's fields, as `Duration::new` takes them and `Duration::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct DurationInit {
         /// The `seconds` field.
@@ -449,9 +447,8 @@ pub mod arena {
       /// A `google.protobuf.Any` message's fields, as `Any::new` takes them and `Any::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct AnyInit<'a> {
         /// The `type_url` field.
@@ -537,9 +534,8 @@ pub mod arena {
       /// A `google.protobuf.SourceContext` message's fields, as `SourceContext::new` takes them and `SourceContext::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct SourceContextInit<'a> {
         /// The `file_name` field.
@@ -634,9 +630,8 @@ pub mod arena {
       /// A `google.protobuf.Type` message's fields, as `Type::new` takes them and `Type::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct TypeInit<'a> {
         /// The `name` field.
@@ -834,9 +829,8 @@ pub mod arena {
       /// A `google.protobuf.Field` message's fields, as `Field::new` takes them and `Field::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct FieldInit<'a> {
         /// The `kind` field.
@@ -1079,9 +1073,8 @@ pub mod arena {
       /// A `google.protobuf.Enum` message's fields, as `Enum::new` takes them and `Enum::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct EnumInit<'a> {
         /// The `name` field.
@@ -1228,9 +1221,8 @@ pub mod arena {
       /// A `google.protobuf.EnumValue` message's fields, as `EnumValue::new` takes them and `EnumValue::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct EnumValueInit<'a> {
         /// The `name` field.
@@ -1342,9 +1334,8 @@ pub mod arena {
       /// A `google.protobuf.Option` message's fields, as `Option::new` takes them and `Option::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct OptionInit<'a> {
         /// The `name` field.
@@ -2584,9 +2575,8 @@ pub mod arena {
     /// A `uw.Event` message's fields, as `Event::new` takes them and `Event::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct EventInit<'a> {
       /// The `at` field.

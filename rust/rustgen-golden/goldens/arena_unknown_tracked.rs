@@ -41,9 +41,8 @@ pub mod arena {
     /// A `au.Flag` message's fields, as `Flag::new` takes them and `Flag::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct FlagInit {
       /// The `value` field.
@@ -137,9 +136,8 @@ pub mod arena {
     /// A `au.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `flag` field.
@@ -245,9 +243,8 @@ pub mod arena {
     /// A `au.Clash` message's fields, as `Clash::new` takes them and `Clash::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ClashInit {
       /// The `has_unknown_fields` field.

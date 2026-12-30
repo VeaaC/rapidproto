@@ -94,9 +94,8 @@ pub mod arena {
     /// A `dep.Dep` message's fields, as `Dep::new` takes them and `Dep::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct DepInit {
       /// The `v` field.
@@ -307,9 +306,8 @@ pub mod arena {
     /// A `fwd.Fwd` message's fields, as `Fwd::new` takes them and `Fwd::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct FwdInit {
       /// The `z` field.
@@ -510,9 +508,9 @@ pub mod arena {
     /// A `main.Main` message's fields, as `Main::new` takes them and `Main::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct MainInit<'a> {
       /// The `d` field.
@@ -1061,9 +1059,8 @@ pub mod arena {
     /// A `pub.Pub` message's fields, as `Pub::new` takes them and `Pub::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct PubInit {
       /// The `w` field.

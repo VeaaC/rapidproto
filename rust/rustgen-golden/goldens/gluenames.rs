@@ -136,9 +136,8 @@ pub mod arena {
     /// A `gluenames.RpRt` message's fields, as `RpRt::new` takes them and `RpRt::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct RpRtInit<'a> {
       /// The `x` field.
@@ -217,9 +216,8 @@ pub mod arena {
       /// A `gluenames.RpRt.X` message's fields, as `X::new` takes them and `X::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct XInit {
         /// The `v` field.
@@ -378,9 +376,8 @@ pub mod arena {
     /// A `gluenames.Sized` message's fields, as `Sized::new` takes them and `Sized::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct SizedInit {
       /// The `v` field.
@@ -452,9 +449,8 @@ pub mod arena {
     /// A `gluenames.Foo` message's fields, as `Foo::new` takes them and `Foo::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct FooInit {
       /// The `v` field.
@@ -526,9 +522,8 @@ pub mod arena {
     /// A `gluenames.FooStream` message's fields, as `FooStream::new` takes them and `FooStream::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct FooStreamInit<'a> {
       /// The `inner` field.
@@ -607,9 +602,8 @@ pub mod arena {
       /// A `gluenames.FooStream.In` message's fields, as `In::new` takes them and `In::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct InInit {
         /// The `v` field.
@@ -760,9 +754,8 @@ pub mod arena {
     /// A `gluenames.rp_v` message's fields, as `rp_v::new` takes them and `rp_v::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct rp_vInit {
     }
@@ -818,9 +811,8 @@ pub mod arena {
     /// A `gluenames.rp_rest` message's fields, as `rp_rest::new` takes them and `rp_rest::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct rp_restInit {
       /// The `v` field.
@@ -927,9 +919,8 @@ pub mod arena {
     /// A `gluenames.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `nested` field.
@@ -1889,9 +1880,8 @@ pub mod arena {
       /// A `gluenames.rp_rt.rp_rt` message's fields, as `rp_rt::new` takes them and `rp_rt::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct rp_rtInit {
         /// The `v` field.
@@ -1963,9 +1953,8 @@ pub mod arena {
       /// A `gluenames.rp_rt.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct SubInit<'a> {
         /// The `inner` field.

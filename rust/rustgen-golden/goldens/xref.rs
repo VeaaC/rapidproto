@@ -356,9 +356,8 @@ pub mod arena {
     /// A `xr.A` message's fields, as `A::new` takes them and `A::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct AInit<'a> {
       /// The `b` field.
@@ -442,9 +441,8 @@ pub mod arena {
     /// A `xr.B` message's fields, as `B::new` takes them and `B::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BInit<'a> {
       /// The `a` field.
@@ -505,9 +503,8 @@ pub mod arena {
     /// A `xr.Nested` message's fields, as `Nested::new` takes them and `Nested::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct NestedInit {
     }
@@ -605,9 +602,9 @@ pub mod arena {
       /// A `xr.Nested.User` message's fields, as `User::new` takes them and `User::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns, except that a map takes
+      /// its entries as a slice and a oneof its enum by value.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct UserInit<'a> {
         /// The `single` field.
@@ -831,9 +828,8 @@ pub mod arena {
       /// A `xr.Nested.Def` message's fields, as `Def::new` takes them and `Def::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct DefInit<'a> {
         /// The `s` field.
@@ -921,9 +917,8 @@ pub mod arena {
         /// A `xr.Nested.Def.Inner` message's fields, as `Inner::new` takes them and `Inner::to_init`
         /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns, except that a map takes its
-        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-        /// absent.
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
         #[derive(Default)]
         pub struct InnerInit<'a> {
           /// The `s` field.
@@ -1063,9 +1058,8 @@ pub mod arena {
       /// A `xr.Nested.P` message's fields, as `P::new` takes them and `P::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct PInit<'a> {
         /// The `q` field.
@@ -1133,9 +1127,8 @@ pub mod arena {
       /// A `xr.Nested.Q` message's fields, as `Q::new` takes them and `Q::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct QInit<'a> {
         /// The `p` field.
@@ -1900,9 +1893,8 @@ pub mod arena {
     /// A `xr.FwdMsg` message's fields, as `FwdMsg::new` takes them and `FwdMsg::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct FwdMsgInit {
     }
@@ -1975,9 +1967,9 @@ pub mod arena {
       /// A `xr.FwdMsg.Ref` message's fields, as `Ref::new` takes them and `Ref::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns, except that a map takes
+      /// its entries as a slice and a oneof its enum by value.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct RefInit<'a> {
         /// The `one` field.
@@ -2116,9 +2108,8 @@ pub mod arena {
       /// A `xr.FwdMsg.Target` message's fields, as `Target::new` takes them and `Target::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct TargetInit<'a> {
         /// The `s` field.
@@ -2528,9 +2519,8 @@ pub mod arena {
     /// A `xr.CousinA` message's fields, as `CousinA::new` takes them and `CousinA::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct CousinAInit {
     }
@@ -2597,9 +2587,8 @@ pub mod arena {
       /// A `xr.CousinA.Use` message's fields, as `Use::new` takes them and `Use::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct UseInit<'a> {
         /// The `thing` field.
@@ -2811,9 +2800,8 @@ pub mod arena {
     /// A `xr.CousinB` message's fields, as `CousinB::new` takes them and `CousinB::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct CousinBInit {
     }
@@ -2870,9 +2858,8 @@ pub mod arena {
       /// A `xr.CousinB.Thing` message's fields, as `Thing::new` takes them and `Thing::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct ThingInit<'a> {
         /// The `s` field.
@@ -3028,9 +3015,9 @@ pub mod arena {
     /// A `xr.Left` message's fields, as `Left::new` takes them and `Left::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct LeftInit<'a> {
       /// The `side` field.
@@ -3166,9 +3153,8 @@ pub mod arena {
       /// A `xr.Left.Leaf` message's fields, as `Leaf::new` takes them and `Leaf::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct LeafInit {
         /// The `v` field.
@@ -3327,9 +3313,8 @@ pub mod arena {
     /// A `xr.Right` message's fields, as `Right::new` takes them and `Right::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct RightInit<'a> {
       /// The `leaf` field.
@@ -3406,9 +3391,8 @@ pub mod arena {
     /// A `xr.Tick` message's fields, as `Tick::new` takes them and `Tick::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct TickInit {
       /// The `at` field.
@@ -3487,9 +3471,8 @@ pub mod arena {
       /// A `xr.Tick.Span` message's fields, as `Span::new` takes them and `Span::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct SpanInit<'a> {
         /// The `from` field.
@@ -3588,9 +3571,8 @@ pub mod arena {
         /// A `xr.Tick.Span.Note` message's fields, as `Note::new` takes them and `Note::to_init`
         /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns, except that a map takes its
-        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-        /// absent.
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
         #[derive(Default)]
         pub struct NoteInit<'a> {
           /// The `of` field.
@@ -3763,9 +3745,8 @@ pub mod arena {
       /// A `xr.Tick.Track` message's fields, as `Track::new` takes them and `Track::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct TrackInit<'a> {
         /// The `first` field.
@@ -3841,9 +3822,8 @@ pub mod arena {
       /// A `xr.Tick.Log` message's fields, as `Log::new` takes them and `Log::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct LogInit<'a> {
         /// The `notes` field.
@@ -3919,9 +3899,8 @@ pub mod arena {
       /// A `xr.Tick.Mark` message's fields, as `Mark::new` takes them and `Mark::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct MarkInit<'a> {
         /// The `note` field.
@@ -4355,9 +4334,8 @@ pub mod arena {
     /// A `xr.Grid` message's fields, as `Grid::new` takes them and `Grid::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct GridInit<'a> {
       /// The `width` field.
@@ -4444,9 +4422,8 @@ pub mod arena {
       /// A `xr.Grid.Row` message's fields, as `Row::new` takes them and `Row::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct RowInit {
       }
@@ -4504,9 +4481,8 @@ pub mod arena {
         /// A `xr.Grid.Row.Cell` message's fields, as `Cell::new` takes them and `Cell::to_init`
         /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns, except that a map takes its
-        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-        /// absent.
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
         #[derive(Default)]
         pub struct CellInit<'a> {
           /// The `grid` field.
@@ -4759,9 +4735,8 @@ pub mod arena {
     /// A `xr.ReservedNames` message's fields, as `ReservedNames::new` takes them and `ReservedNames::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ReservedNamesInit {
       /// The `value` field.
@@ -4929,9 +4904,8 @@ pub mod arena {
     /// A `xr.IntWrap` message's fields, as `IntWrap::new` takes them and `IntWrap::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct IntWrapInit {
       /// The `value` field.
@@ -5003,9 +4977,8 @@ pub mod arena {
     /// A `xr.BoolWrap` message's fields, as `BoolWrap::new` takes them and `BoolWrap::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BoolWrapInit {
       /// The `value` field.
@@ -5080,9 +5053,8 @@ pub mod arena {
     /// A `xr.BytesWrap` message's fields, as `BytesWrap::new` takes them and `BytesWrap::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BytesWrapInit<'a> {
       /// The `value` field.

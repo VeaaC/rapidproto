@@ -110,9 +110,8 @@ pub mod arena {
         /// A `com.example.deep.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
         /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns, except that a map takes its
-        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-        /// absent.
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
         #[derive(Default)]
         pub struct OuterInit<'a> {
           /// The `inner` field.
@@ -221,9 +220,8 @@ pub mod arena {
           /// A `com.example.deep.Outer.Inner` message's fields, as `Inner::new` takes them and `Inner::to_init`
           /// returns them.
           ///
-          /// Each field takes what the accessor of its name returns, except that a map takes its
-          /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-          /// absent.
+          /// Each field takes what the accessor of its name returns.
+          /// `Default` leaves every field absent.
           #[derive(Default)]
           pub struct InnerInit {
             /// The `x` field.
@@ -509,9 +507,8 @@ pub mod arena {
     /// A `other.Ref` message's fields, as `Ref::new` takes them and `Ref::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct RefInit<'a> {
       /// The `target` field.

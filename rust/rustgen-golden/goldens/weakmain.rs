@@ -31,9 +31,8 @@ pub mod arena {
     /// A `wd.WDep` message's fields, as `WDep::new` takes them and `WDep::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct WDepInit {
       /// The `v` field.
@@ -203,9 +202,8 @@ pub mod arena {
     /// A `wm.WMain` message's fields, as `WMain::new` takes them and `WMain::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct WMainInit<'a> {
       /// The `d` field.

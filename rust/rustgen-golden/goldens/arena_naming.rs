@@ -62,9 +62,9 @@ pub mod arena {
     /// A `an.Collide` message's fields, as `Collide::new` takes them and `Collide::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct CollideInit<'a> {
       /// The `x` field.
@@ -275,9 +275,8 @@ pub mod arena {
       /// A `an.Collide.FooEntry` message's fields, as `FooEntry::new` takes them and `FooEntry::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct FooEntryInit {
         /// The `a` field.
@@ -425,9 +424,9 @@ pub mod arena {
     /// A `an.Callback` message's fields, as `Callback::new` takes them and `Callback::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct CallbackInit<'a> {
       /// The `disabled` field.
@@ -530,9 +529,9 @@ pub mod arena {
     /// A `an.FooEntry` message's fields, as `FooEntry::new` takes them and `FooEntry::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct FooEntryInit<'a> {
       /// The entries of the `foo` map.
@@ -608,9 +607,8 @@ pub mod arena {
     /// A `an.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct OuterInit<'a> {
       /// The `inner` field.
@@ -689,9 +687,8 @@ pub mod arena {
       /// A `an.Outer.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct OuterInit {
         /// The `v` field.
@@ -850,9 +847,8 @@ pub mod arena {
     /// A `an.m_x` message's fields, as `m_x::new` takes them and `m_x::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct m_xInit {
       /// The `x` field.
@@ -929,9 +925,8 @@ pub mod arena {
     /// A `an.Sibling` message's fields, as `Sibling::new` takes them and `Sibling::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct SiblingInit {
       /// The `foo` field.
@@ -1019,9 +1014,9 @@ pub mod arena {
     /// A `an.config` message's fields, as `config_::new` takes them and `config_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct config_Init<'a> {
       /// The member of the `config` oneof to set, if any.
@@ -1112,9 +1107,9 @@ pub mod arena {
     /// A `an.MaskOneof` message's fields, as `MaskOneof::new` takes them and `MaskOneof::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct MaskOneofInit {
       /// The `present` field.
@@ -1222,9 +1217,8 @@ pub mod arena {
     /// A `an.Bytes` message's fields, as `Bytes::new` takes them and `Bytes::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BytesInit<'a> {
       /// The `bytes` field.
@@ -1376,9 +1370,8 @@ pub mod arena {
     /// A `an.Keywords` message's fields, as `Keywords::new` takes them and `Keywords::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct KeywordsInit {
       /// The `static_cast` field.

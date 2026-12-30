@@ -156,9 +156,8 @@ pub mod arena {
     /// A `fm.Blob` message's fields, as `Blob::new` takes them and `Blob::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BlobInit<'a> {
       /// The `payload` field.
@@ -299,10 +298,10 @@ pub mod arena {
     /// A `fm.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice.
+    /// `Default` leaves every field absent.
+    /// A required scalar, enum, string or bytes field left out holds its zero value.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `keep` field.
@@ -536,9 +535,8 @@ pub mod arena {
       /// A `fm.Holder.Grp` message's fields, as `Grp::new` takes them and `Grp::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct GrpInit {
         /// The `g` field.

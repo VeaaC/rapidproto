@@ -87,9 +87,8 @@ pub mod arena {
     /// A `weather.Location` message's fields, as `Location::new` takes them and `Location::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct LocationInit {
       /// The `latitude` field.
@@ -189,9 +188,9 @@ pub mod arena {
     /// A `weather.Station` message's fields, as `Station::new` takes them and `Station::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct StationInit<'a> {
       /// The `name` field.
@@ -338,9 +337,8 @@ pub mod arena {
     /// A `weather.Report` message's fields, as `Report::new` takes them and `Report::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ReportInit<'a> {
       /// The `stations` field.

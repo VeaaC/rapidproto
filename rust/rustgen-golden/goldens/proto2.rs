@@ -186,10 +186,9 @@ pub mod arena {
     /// A `p2.Scalars` message's fields, as `Scalars::new` takes them and `Scalars::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    /// A required scalar, enum, string or bytes field left out holds its zero value.
     #[derive(Default)]
     pub struct ScalarsInit<'a> {
       /// The `i32` field.
@@ -552,9 +551,8 @@ pub mod arena {
     /// A `p2.WithGroup` message's fields, as `WithGroup::new` takes them and `WithGroup::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct WithGroupInit<'a> {
       /// The `mygroup` field.
@@ -638,9 +636,8 @@ pub mod arena {
       /// A `p2.WithGroup.MyGroup` message's fields, as `MyGroup::new` takes them and `MyGroup::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct MyGroupInit<'a> {
         /// The `a` field.
@@ -736,9 +733,8 @@ pub mod arena {
         /// A `p2.WithGroup.MyGroup.Inner` message's fields, as `Inner::new` takes them and `Inner::to_init`
         /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns, except that a map takes its
-        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-        /// absent.
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
         #[derive(Default)]
         pub struct InnerInit {
           /// The `flag` field.
@@ -1024,9 +1020,9 @@ pub mod arena {
     /// A `p2.OneofGroup` message's fields, as `OneofGroup::new` takes them and `OneofGroup::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct OneofGroupInit<'a> {
       /// The `after` field.
@@ -1144,9 +1140,8 @@ pub mod arena {
       /// A `p2.OneofGroup.G` message's fields, as `G::new` takes them and `G::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct GInit<'a> {
         /// The `x` field.
@@ -1332,9 +1327,8 @@ pub mod arena {
     /// A `p2.GroupNumberReuse` message's fields, as `GroupNumberReuse::new` takes them and `GroupNumberReuse::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct GroupNumberReuseInit<'a> {
       /// The `g` field.
@@ -1414,9 +1408,8 @@ pub mod arena {
       /// A `p2.GroupNumberReuse.G` message's fields, as `G::new` takes them and `G::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct GInit {
         /// The `two` field.
@@ -1589,9 +1582,8 @@ pub mod arena {
     /// A `p2.RepeatedGroup` message's fields, as `RepeatedGroup::new` takes them and `RepeatedGroup::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct RepeatedGroupInit<'a> {
       /// The `item` field.
@@ -1689,9 +1681,8 @@ pub mod arena {
       /// A `p2.RepeatedGroup.Item` message's fields, as `Item::new` takes them and `Item::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct ItemInit {
         /// The `v` field.
@@ -1847,9 +1838,9 @@ pub mod arena {
     /// A `p2.OneofGroupStraddle` message's fields, as `OneofGroupStraddle::new` takes them and `OneofGroupStraddle::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct OneofGroupStraddleInit<'a> {
       /// The `mid` field.
@@ -1959,9 +1950,8 @@ pub mod arena {
       /// A `p2.OneofGroupStraddle.Head` message's fields, as `Head::new` takes them and `Head::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct HeadInit {
         /// The `x` field.
@@ -2126,9 +2116,9 @@ pub mod arena {
     /// A `p2.Container` message's fields, as `Container::new` takes them and `Container::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ContainerInit<'a> {
       /// The `items` field.
@@ -2272,9 +2262,8 @@ pub mod arena {
       /// A `p2.Container.Nested` message's fields, as `Nested::new` takes them and `Nested::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct NestedInit {
         /// The `x` field.

@@ -36,9 +36,8 @@ pub mod arena {
     /// A `mr.Small` message's fields, as `Small::new` takes them and `Small::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct SmallInit {
       /// The `x` field.
@@ -135,9 +134,8 @@ pub mod arena {
     /// A `mr.ReqInline` message's fields, as `ReqInline::new` takes them and `ReqInline::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ReqInlineInit<'a> {
       /// The `s` field. Left out, it reads back as an empty message.
@@ -548,10 +546,9 @@ pub mod arena {
     /// A `mr.ManyRequired` message's fields, as `ManyRequired::new` takes them and `ManyRequired::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
-    /// A required field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
+    /// A required scalar, enum, string or bytes field left out holds its zero value.
     #[derive(Default)]
     pub struct ManyRequiredInit {
       /// The `f1` field.

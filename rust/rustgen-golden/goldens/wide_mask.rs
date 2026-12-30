@@ -366,9 +366,8 @@ pub mod arena {
     /// A `wm.Wide` message's fields, as `Wide::new` takes them and `Wide::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct WideInit {
       /// The `f1` field.

@@ -66,7 +66,7 @@
 //! A test can build the message that the code under test reads, without encoding one first. Each
 //! arena message has an init struct, such as [`StationInit`](arena::weather::StationInit) for
 //! `Station`, with a public field for each of its accessors. `new` builds the message from it, and
-//! `to_init` returns it, so `bern` below keeps every field of `station` but the name:
+//! `to_init` gives one back, so `bern` below keeps every field of `station` but the name:
 //!
 //! ```
 //! # mod example { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/example/weather.rs")); }
@@ -87,8 +87,8 @@
 //! # }
 //! ```
 //!
-//! A field of the init struct takes what its accessor returns, except that a `map` takes its
-//! `(key, value)` pairs as a slice and a `oneof` its enum rather than a reference to it.
+//! Every field takes what its accessor returns except `labels`, which takes its `(key, value)`
+//! pairs as a slice, and `status`, which takes a `Status` rather than a reference to one.
 //!
 //! The message borrows its strings, slices and sub-messages, which have to outlive it. A function
 //! that returns a message puts them in an [`Arena`](crate::Arena) with

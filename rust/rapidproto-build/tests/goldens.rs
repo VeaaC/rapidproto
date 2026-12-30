@@ -7,12 +7,13 @@
 //! crate ships producing what that build produces, through the code a user's build script runs.
 //!
 //! The golden set is that C++ case's, and the two lists change together: one plain golden per
-//! `tests/corpus/**.proto` (the stem is the file's base name), the `tests/bench/bench.proto` and
-//! `tests/wire_fixtures/wire_all.proto` goldens, the two stream-only goldens, four decode-profile
-//! goldens whose profiles are copied from the `*_spec()` helpers in `test_rustgen.cpp`, and the
-//! bench schema under `tests/bench/records_sparse.modes`, a profile file both sides read. Each is
-//! generated for its module in the golden crate, named after its stem. A mismatch fails the test
-//! with the golden's path.
+//! `tests/corpus/**.proto` (the stem is the file's base name), the `tests/bench/bench.proto`,
+//! `tests/wire_fixtures/wire_all.proto` and `tests/rustgen_fixtures/wide_mask.proto` goldens, the
+//! two stream-only goldens, four decode-profile goldens whose profiles are copied from the
+//! `*_spec()` helpers in `test_rustgen.cpp`, and the bench schema under
+//! `tests/bench/records_sparse.modes`, a profile file both sides read. Each is generated for its
+//! module in the golden crate, named after its stem. A mismatch fails the test with the golden's
+//! path.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -145,6 +146,10 @@ fn goldens_match(backend: Backend) {
     let wire_all = root.join("tests/wire_fixtures/wire_all.proto");
     let generated = gen_plain(&wire_all, "wire_all", backend);
     check("wire_all", &generated, backend, &mut verified);
+    // The two-word presence mask's golden (from tests/rustgen_fixtures/).
+    let wide_mask = root.join("tests/rustgen_fixtures/wide_mask.proto");
+    let generated = gen_plain(&wide_mask, "wide_mask", backend);
+    check("wide_mask", &generated, backend, &mut verified);
 
     // The two stream-only goldens (no arena), generated as test_rustgen.cpp generates them.
     let nestenum = root.join("tests/corpus/nsedge/nestenum.proto");

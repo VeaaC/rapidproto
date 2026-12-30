@@ -665,8 +665,8 @@ TEST_CASE("rustgen arena: an init struct takes what the accessors return") {
     CHECK(has(out, "pub(in crate::arena) fn rp_copy(&self) -> Self {"));  // Inner, stored inline
     CHECK(has(out, "x: self.x,"));
     // The struct doc names the two exceptions, and M has no required field to mention.
-    CHECK(has(out, "/// entries as a slice and a oneof its enum by value."));
-    CHECK_FALSE(has(out, "A required field left out"));
+    CHECK(has(out, "/// its entries as a slice and a oneof its enum by value.\n"));
+    CHECK_FALSE(has(out, "A required scalar"));
     CHECK(has(out, "r: ::rapidproto::PackedSlice::new_checked(init.r),"));
     CHECK(has(out, "m: ::rapidproto::MapView::new_checked(init.m),"));
     // `to_init` reads the accessors, a map's entries, and copies the oneof member.
@@ -683,7 +683,8 @@ TEST_CASE("rustgen arena: a required field's init doc says what leaving it out r
         message Small { optional int32 x = 1; }
         message Big { optional string s = 1; }
         message M { required int32 n = 1; required Small small = 2; required Big big = 3; })");
-    CHECK(has(out, "/// A required field left out holds its zero value."));
+    CHECK(has(out,
+              "/// A required scalar, enum, string or bytes field left out holds its zero value."));
     CHECK(has(out, "/// The `small` field. Left out, it reads back as an empty message."));
     CHECK(has(out, "/// The `big` field. Left out, its accessor returns `None`."));
 }
@@ -692,6 +693,8 @@ TEST_CASE("rustgen arena: an init struct without a borrowed field has no lifetim
     const std::string out =
         gen_arena(R"(syntax = "proto3"; package p; message P { int32 x = 1; bool y = 2; })");
     CHECK(has(out, "pub struct PInit {"));
+    // No map and no oneof, so no exceptions.
+    CHECK(has(out, "/// Each field takes what the accessor of its name returns.\n"));
     CHECK(has(out, "pub fn new(init: PInit) -> Self {"));
     CHECK(has(out, "pub fn to_init(&self) -> PInit {"));
     CHECK_FALSE(has(out, "#[track_caller]"));  // nothing to check, so no panic

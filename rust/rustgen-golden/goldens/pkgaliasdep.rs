@@ -91,9 +91,8 @@ pub mod arena {
       /// A `pa.linux.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct SubInit {
         /// The `f` field.

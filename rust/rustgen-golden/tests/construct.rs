@@ -51,7 +51,7 @@ macro_rules! round_trip {
 
 // `Debug` prints every field the accessors return, nested messages included, so a field the seeds
 // set that `to_init` or `new` lost or changed shows up in the comparison. The fuzz target runs the
-// same check on whatever it decodes, and the tests below on messages with every field set.
+// same check on whatever it decodes, and the next two tests on messages with every field set.
 #[test]
 fn a_decoded_message_rebuilt_from_its_fields_prints_the_same() {
     let mut decoded = [0; 2];
@@ -287,8 +287,9 @@ fn a_built_message_has_no_unknown_fields() {
     assert!(!holder.flag().is_some_and(Flag::has_unknown_fields));
 }
 
-// `Holder` and the `Flag` it stores inline both carry an unknown field. The rebuilt `Holder` has
-// none of its own, but the copy of `Flag` keeps its flag, as a sub-message behind a pointer would.
+// `Holder` and the `Flag` it stores inline both carry an unknown field. The rebuilt `Holder` has no
+// unknown field of its own, but its copy of `Flag` still reports one, as a sub-message behind a
+// pointer would.
 #[test]
 fn a_copied_sub_message_keeps_its_unknown_fields() {
     // flag = Flag { value: true, field 15: 7 }, n = 4, field 9: 1

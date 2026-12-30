@@ -39,9 +39,8 @@ pub mod arena {
           /// A `sib.stream.logging.v1.Entry` message's fields, as `Entry::new` takes them and `Entry::to_init`
           /// returns them.
           ///
-          /// Each field takes what the accessor of its name returns, except that a map takes its
-          /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-          /// absent.
+          /// Each field takes what the accessor of its name returns.
+          /// `Default` leaves every field absent.
           #[derive(Default)]
           pub struct EntryInit {
             /// The `y` field.

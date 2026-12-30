@@ -133,9 +133,8 @@ pub mod arena {
     /// A `rapidproto.wire` message's fields, as `wire::new` takes them and `wire::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct wireInit {
       /// The `x` field.
@@ -207,9 +206,8 @@ pub mod arena {
     /// A `rapidproto.Arena` message's fields, as `Arena::new` takes them and `Arena::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ArenaInit {
       /// The `y` field.
@@ -280,9 +278,8 @@ pub mod arena {
     /// A `rapidproto.Tag` message's fields, as `Tag::new` takes them and `Tag::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct TagInit<'a> {
       /// The `s` field.
@@ -352,9 +349,8 @@ pub mod arena {
     /// A `rapidproto.ByteView` message's fields, as `ByteView::new` takes them and `ByteView::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ByteViewInit<'a> {
       /// The `b` field.

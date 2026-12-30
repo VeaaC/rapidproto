@@ -85,9 +85,8 @@ pub mod arena {
     /// A `rn.stream` message's fields, as `stream::new` takes them and `stream::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct streamInit {
       /// The `x` field.
@@ -159,9 +158,8 @@ pub mod arena {
     /// A `rn.arena` message's fields, as `arena::new` takes them and `arena::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct arenaInit {
       /// The `x` field.
@@ -233,9 +231,8 @@ pub mod arena {
     /// A `rn.common` message's fields, as `common::new` takes them and `common::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct commonInit {
       /// The `x` field.
@@ -322,9 +319,8 @@ pub mod arena {
     /// A `rn.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `s` field.

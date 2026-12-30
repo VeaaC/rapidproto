@@ -35,9 +35,8 @@ pub mod arena {
     /// A `ms.Outer` message's fields, as `Outer::new` takes them and `Outer::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct OuterInit<'a> {
       /// The `ordinary` field.
@@ -125,9 +124,8 @@ pub mod arena {
       /// A `ms.Outer.Container` message's fields, as `Container::new` takes them and `Container::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct ContainerInit {
       }
@@ -253,9 +251,8 @@ pub mod arena {
     /// A `ms.Ext` message's fields, as `Ext::new` takes them and `Ext::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ExtInit<'a> {
       /// The `s` field.

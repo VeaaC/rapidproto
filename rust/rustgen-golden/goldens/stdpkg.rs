@@ -39,9 +39,8 @@ pub mod arena {
     /// A `std.Types` message's fields, as `Types::new` takes them and `Types::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct TypesInit<'a> {
       /// The `n` field.

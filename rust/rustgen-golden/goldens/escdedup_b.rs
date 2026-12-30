@@ -30,9 +30,8 @@ pub mod arena {
     /// A `escdedup.decode_` message's fields, as `decode_::new` takes them and `decode_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct decode_Init {
       /// The `x` field.

@@ -96,9 +96,8 @@ pub mod arena {
     /// A `al.Point` message's fields, as `Point::new` takes them and `Point::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct PointInit {
       /// The `x` field.
@@ -196,9 +195,8 @@ pub mod arena {
     /// A `al.Big` message's fields, as `Big::new` takes them and `Big::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BigInit {
       /// The `a` field.
@@ -301,9 +299,8 @@ pub mod arena {
     /// A `al.HasString` message's fields, as `HasString::new` takes them and `HasString::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct HasStringInit<'a> {
       /// The `s` field.
@@ -374,9 +371,8 @@ pub mod arena {
     /// A `al.BoolWrap` message's fields, as `BoolWrap::new` takes them and `BoolWrap::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BoolWrapInit {
       /// The `value` field.
@@ -456,9 +452,8 @@ pub mod arena {
     /// A `al.SelfRef` message's fields, as `SelfRef::new` takes them and `SelfRef::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct SelfRefInit<'a> {
       /// The `next` field.
@@ -631,9 +626,9 @@ pub mod arena {
     /// A `al.Layout` message's fields, as `Layout::new` takes them and `Layout::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice and a oneof its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct LayoutInit<'a> {
       /// The `b1` field.

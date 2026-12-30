@@ -30,9 +30,8 @@ pub mod arena {
     /// A `po.linux_` message's fields, as `linux_::new` takes them and `linux_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct linux_Init {
       /// The `v` field.
@@ -104,9 +103,8 @@ pub mod arena {
     /// A `po.linux` message's fields, as `linux__::new` takes them and `linux__::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct linux__Init {
       /// The `v` field.
@@ -320,9 +318,8 @@ pub mod arena {
       /// A `po.linux.Sub` message's fields, as `Sub::new` takes them and `Sub::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct SubInit {
         /// The `v` field.

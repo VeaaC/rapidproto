@@ -31,9 +31,8 @@ pub mod arena {
     /// A `samepkg.SecondB` message's fields, as `SecondB::new` takes them and `SecondB::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct SecondBInit {
       /// The `v` field.
@@ -108,9 +107,8 @@ pub mod arena {
     /// A `samepkg.FirstA` message's fields, as `FirstA::new` takes them and `FirstA::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct FirstAInit<'a> {
       /// The `b` field.

@@ -79,9 +79,9 @@ pub mod arena {
     /// A `wire.AllWire` message's fields, as `AllWire::new` takes them and `AllWire::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct AllWireInit<'a> {
       /// The `zz` field.
@@ -314,9 +314,8 @@ pub mod arena {
       /// A `wire.AllWire.G` message's fields, as `G::new` takes them and `G::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct GInit {
         /// The `a` field.

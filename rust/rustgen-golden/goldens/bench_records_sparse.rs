@@ -115,9 +115,8 @@ pub mod arena {
     /// A `bench.Address` message's fields, as `Address::new` takes them and `Address::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct AddressInit<'a> {
       /// The `street` field.
@@ -224,9 +223,8 @@ pub mod arena {
     /// A `bench.Attribute` message's fields, as `Attribute::new` takes them and `Attribute::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct AttributeInit<'a> {
       /// The `key` field.
@@ -362,9 +360,9 @@ pub mod arena {
     /// A `bench.Person` message's fields, as `Person::new` takes them and `Person::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a map takes
+    /// its entries as a slice.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct PersonInit<'a> {
       /// The `id` field.
@@ -611,9 +609,8 @@ pub mod arena {
     /// A `bench.Dataset` message's fields, as `Dataset::new` takes them and `Dataset::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct DatasetInit<'a> {
       /// The `name` field.
@@ -745,9 +742,8 @@ pub mod arena {
     /// A `bench.Wide` message's fields, as `Wide::new` takes them and `Wide::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct WideInit<'a> {
       /// The `a` field.
@@ -902,9 +898,8 @@ pub mod arena {
     /// A `bench.WideSet` message's fields, as `WideSet::new` takes them and `WideSet::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct WideSetInit<'a> {
       /// The `items` field.
@@ -994,9 +989,8 @@ pub mod arena {
     /// A `bench.Big` message's fields, as `Big::new` takes them and `Big::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BigInit<'a> {
       /// The `numbers` field.
@@ -1119,9 +1113,8 @@ pub mod arena {
     /// A `bench.BigSet` message's fields, as `BigSet::new` takes them and `BigSet::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BigSetInit<'a> {
       /// The `items` field.
@@ -1207,9 +1200,8 @@ pub mod arena {
     /// A `bench.Vec3` message's fields, as `Vec3::new` takes them and `Vec3::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct Vec3Init {
       /// The `x` field.
@@ -1327,9 +1319,8 @@ pub mod arena {
     /// A `bench.Particle` message's fields, as `Particle::new` takes them and `Particle::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ParticleInit<'a> {
       /// The `id` field.
@@ -1443,9 +1434,8 @@ pub mod arena {
     /// A `bench.ParticleSet` message's fields, as `ParticleSet::new` takes them and `ParticleSet::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ParticleSetInit<'a> {
       /// The `items` field.
@@ -1546,9 +1536,8 @@ pub mod arena {
     /// A `bench.Sample` message's fields, as `Sample::new` takes them and `Sample::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct SampleInit {
       /// The `a` field.
@@ -1714,9 +1703,8 @@ pub mod arena {
     /// A `bench.Record` message's fields, as `Record::new` takes them and `Record::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct RecordInit {
       /// The `f1` field.
@@ -1819,9 +1807,8 @@ pub mod arena {
     /// A `bench.RecordSet` message's fields, as `RecordSet::new` takes them and `RecordSet::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct RecordSetInit<'a> {
       /// The `records` field.

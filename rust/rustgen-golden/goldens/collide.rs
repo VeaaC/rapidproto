@@ -186,9 +186,8 @@ pub mod arena {
     /// A `collide.SearchResponse` message's fields, as `SearchResponse::new` takes them and `SearchResponse::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct SearchResponseInit<'a> {
       /// The `results` field.
@@ -265,9 +264,8 @@ pub mod arena {
       /// A `collide.SearchResponse.Result` message's fields, as `Result::new` takes them and `Result::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct ResultInit<'a> {
         /// The `url` field.
@@ -408,9 +406,8 @@ pub mod arena {
     /// A `collide.Default` message's fields, as `Default::new` takes them and `Default::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct DefaultInit {
       /// The `v` field.
@@ -482,9 +479,8 @@ pub mod arena {
     /// A `collide.Fixed` message's fields, as `Fixed::new` takes them and `Fixed::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct FixedInit {
       /// The `v` field.
@@ -556,9 +552,8 @@ pub mod arena {
     /// A `collide.UsesFixed` message's fields, as `UsesFixed::new` takes them and `UsesFixed::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct UsesFixedInit<'a> {
       /// The `fixed` field.
@@ -641,9 +636,9 @@ pub mod arena {
     /// A `collide.Response` message's fields, as `Response::new` takes them and `Response::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns, except that a oneof
+    /// takes its enum by value.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct ResponseInit<'a> {
       /// The member of the `result` oneof to set, if any.
@@ -767,9 +762,8 @@ pub mod arena {
       /// A `collide.Response.Error` message's fields, as `Error::new` takes them and `Error::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct ErrorInit {
         /// The `code` field.
@@ -919,9 +913,8 @@ pub mod arena {
     /// A `collide.u8` message's fields, as `u8_::new` takes them and `u8_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct u8_Init {
       /// The `v` field.
@@ -993,9 +986,8 @@ pub mod arena {
     /// A `collide.u32` message's fields, as `u32_::new` takes them and `u32_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct u32_Init {
       /// The `v` field.
@@ -1067,9 +1059,8 @@ pub mod arena {
     /// A `collide.bool` message's fields, as `bool_::new` takes them and `bool_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct bool_Init {
       /// The `v` field.
@@ -1145,9 +1136,8 @@ pub mod arena {
     /// A `collide.f64` message's fields, as `f64_::new` takes them and `f64_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct f64_Init {
       /// The `v` field.
@@ -1218,9 +1208,8 @@ pub mod arena {
     /// A `collide.usize` message's fields, as `usize_::new` takes them and `usize_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct usize_Init<'a> {
       /// The `flags` field.
@@ -1296,9 +1285,8 @@ pub mod arena {
     /// A `collide.U8` message's fields, as `U8::new` takes them and `U8::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct U8Init<'a> {
       /// The `nested` field.
@@ -1377,9 +1365,8 @@ pub mod arena {
       /// A `collide.U8.In` message's fields, as `In::new` takes them and `In::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct InInit {
         /// The `v` field.
@@ -1538,9 +1525,8 @@ pub mod arena {
     /// A `collide.U32` message's fields, as `U32::new` takes them and `U32::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct U32Init<'a> {
       /// The `nested` field.
@@ -1619,9 +1605,8 @@ pub mod arena {
       /// A `collide.U32.In` message's fields, as `In::new` takes them and `In::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct InInit {
         /// The `v` field.
@@ -1780,9 +1765,8 @@ pub mod arena {
     /// A `collide.Bool` message's fields, as `Bool::new` takes them and `Bool::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct BoolInit<'a> {
       /// The `nested` field.
@@ -1861,9 +1845,8 @@ pub mod arena {
       /// A `collide.Bool.In` message's fields, as `In::new` takes them and `In::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct InInit {
         /// The `v` field.
@@ -2071,9 +2054,8 @@ pub mod arena {
     /// A `collide.Prims` message's fields, as `Prims::new` takes them and `Prims::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct PrimsInit<'a> {
       /// The `a` field.
@@ -2324,9 +2306,8 @@ pub mod arena {
     /// A `collide.Node` message's fields, as `Node::new` takes them and `Node::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct NodeInit {
       /// The `v` field.
@@ -2403,9 +2384,8 @@ pub mod arena {
     /// A `collide.Tree` message's fields, as `Tree::new` takes them and `Tree::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct TreeInit<'a> {
       /// The `node` field.
@@ -2504,9 +2484,8 @@ pub mod arena {
       /// A `collide.Tree.Node` message's fields, as `Node::new` takes them and `Node::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct NodeInit {
         /// The `v` field.
@@ -2578,9 +2557,8 @@ pub mod arena {
       /// A `collide.Tree.NodeVisitor` message's fields, as `NodeVisitor::new` takes them and `NodeVisitor::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct NodeVisitorInit {
         /// The `v` field.
@@ -2829,9 +2807,8 @@ pub mod arena {
     /// A `collide.V` message's fields, as `V::new` takes them and `V::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct VInit<'a> {
       /// The `child` field.
@@ -2916,9 +2893,8 @@ pub mod arena {
     /// A `collide.Type` message's fields, as `Type::new` takes them and `Type::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct TypeInit<'a> {
       /// The `x` field.
@@ -2997,9 +2973,8 @@ pub mod arena {
       /// A `collide.Type.X` message's fields, as `X::new` takes them and `X::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct XInit {
         /// The `v` field.
@@ -3158,9 +3133,8 @@ pub mod arena {
     /// A `collide.type` message's fields, as `type_::new` takes them and `type_::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct type_Init {
       /// The `v` field.
@@ -3232,9 +3206,8 @@ pub mod arena {
     /// A `collide.type_` message's fields, as `type__::new` takes them and `type__::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct type__Init {
       /// The `v` field.
@@ -3411,9 +3384,8 @@ pub mod arena {
     /// A `collide.Holder` message's fields, as `Holder::new` takes them and `Holder::to_init`
     /// returns them.
     ///
-    /// Each field takes what the accessor of its name returns, except that a map takes its
-    /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-    /// absent.
+    /// Each field takes what the accessor of its name returns.
+    /// `Default` leaves every field absent.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `Some` field.
@@ -6446,9 +6418,8 @@ pub mod arena {
       /// A `collide.NodeVisitor.X` message's fields, as `X::new` takes them and `X::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct XInit {
         /// The `v` field.
@@ -6610,9 +6581,8 @@ pub mod arena {
       /// A `collide.Option.Opt` message's fields, as `Opt::new` takes them and `Opt::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct OptInit {
         /// The `v` field.
@@ -6687,9 +6657,8 @@ pub mod arena {
       /// A `collide.Option.U8` message's fields, as `U8::new` takes them and `U8::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct U8Init<'a> {
         /// The `nested` field.
@@ -6768,9 +6737,8 @@ pub mod arena {
         /// A `collide.Option.U8.In` message's fields, as `In::new` takes them and `In::to_init`
         /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns, except that a map takes its
-        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-        /// absent.
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
         #[derive(Default)]
         pub struct InInit {
           /// The `v` field.
@@ -6929,9 +6897,8 @@ pub mod arena {
       /// A `collide.Option.U32` message's fields, as `U32::new` takes them and `U32::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct U32Init<'a> {
         /// The `nested` field.
@@ -7010,9 +6977,8 @@ pub mod arena {
         /// A `collide.Option.U32.In` message's fields, as `In::new` takes them and `In::to_init`
         /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns, except that a map takes its
-        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-        /// absent.
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
         #[derive(Default)]
         pub struct InInit {
           /// The `v` field.
@@ -7171,9 +7137,8 @@ pub mod arena {
       /// A `collide.Option.Bool` message's fields, as `Bool::new` takes them and `Bool::to_init`
       /// returns them.
       ///
-      /// Each field takes what the accessor of its name returns, except that a map takes its
-      /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-      /// absent.
+      /// Each field takes what the accessor of its name returns.
+      /// `Default` leaves every field absent.
       #[derive(Default)]
       pub struct BoolInit<'a> {
         /// The `nested` field.
@@ -7252,9 +7217,8 @@ pub mod arena {
         /// A `collide.Option.Bool.In` message's fields, as `In::new` takes them and `In::to_init`
         /// returns them.
         ///
-        /// Each field takes what the accessor of its name returns, except that a map takes its
-        /// entries as a slice and a oneof its enum by value. `Default` leaves every field
-        /// absent.
+        /// Each field takes what the accessor of its name returns.
+        /// `Default` leaves every field absent.
         #[derive(Default)]
         pub struct InInit {
           /// The `v` field.
