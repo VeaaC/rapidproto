@@ -450,9 +450,9 @@ inline std::vector<PlannedOutput> plan_outputs(const Options& opts, const Resolv
     return plan;
 }
 
-// The file an import of `name` reads: under the first include path where it is something other
-// than a directory, as fetch_import in resolver.cpp looks, or empty if none has it. A failed lookup
-// means "not here", where the resolver stops at an include path it may not search.
+// The file an import of `name` reads: the first one under an include path that is something other
+// than a directory, as fetch_import in resolver.cpp finds it, or empty. A failed lookup counts as
+// "not here", while the resolver stops at an include path it can't search.
 inline std::filesystem::path import_target(const std::string& name,
                                            const std::vector<std::string>& include_paths) {
     for (const std::string& include : include_paths) {
@@ -469,14 +469,19 @@ inline std::filesystem::path import_target(const std::string& name,
     return {};
 }
 
+// Whether `path` is a regular file that opens. The naming checks leave any other entry to the
+// resolver, which says why it can't read it.
+inline bool readable_file(const std::string& path) {
+    std::error_code error;
+    return std::filesystem::is_regular_file(path, error) && std::ifstream(path).is_open();
+}
+
 // The file an earlier include path holds under `entry`'s name, which every import of that name
 // reads instead of `entry` (protoc calls the entry shadowed), or empty if there is none. An entry
-// that isn't a regular file is left for the resolver to report, and one under no include path has
-// an absolute name, which no import uses.
+// under no include path has an absolute name, which no import uses.
 inline std::filesystem::path shadowing_file(const std::string& entry,
                                             const std::vector<std::string>& include_paths) {
-    std::error_code status_error;
-    if (!std::filesystem::is_regular_file(entry, status_error)) {
+    if (!readable_file(entry)) {
         return {};
     }
     const std::string name = canonical_entry_name(entry, include_paths);

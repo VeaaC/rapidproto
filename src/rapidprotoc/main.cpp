@@ -163,12 +163,11 @@ int main(int argc, char** argv) {
 
     // Two files must not get one name. Files are known by name, which is how a shared import parses
     // once, so the resolver would read only the first. weakly_canonical tells "the same file twice"
-    // (fine, deduplicated) from "two files, one name". Resolving first would fail on a symptom such
-    // as an unknown type. The resolver reports an entry that isn't a regular file.
+    // (fine, deduplicated) from "two files, one name". Resolving first could fail on a symptom such
+    // as an unknown type, or drop a file without an error.
     std::map<std::string, std::string> by_canonical_name;
     for (const std::string& entry : opts->entries) {
-        std::error_code status_error;
-        if (!std::filesystem::is_regular_file(entry, status_error)) {
+        if (!rapidproto::cli::readable_file(entry)) {
             continue;
         }
         const std::string name =
