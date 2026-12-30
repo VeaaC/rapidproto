@@ -105,9 +105,10 @@ Each file generated for a schema is named by its stem plus a suffix such as `.rp
 the stem is its path below the first `-I` directory that holds it, minus `.proto`. With `-I proto`,
 `proto/shop/order.proto` has the stem `shop/order`, and its arena decoder is the
 `gen/shop/order.rp.hpp` in the listing above. With `-I proto/shop -I proto` the stem is just
-`order`, because the first directory already holds `order.proto`. An entry that none of the `-I`
-directories holds gets its file name minus `.proto` as the stem. For an imported schema the stem is
-the path written in the `import` statement, which is how `money.proto` became `shop/money`.
+`order`, because the first directory already holds `order.proto`. The stem comes from the path as
+you wrote it, without following symbolic links. An entry that none of the `-I` directories holds
+gets its file name minus `.proto` as the stem. For an imported schema the stem is the path written
+in the `import` statement, which is how `money.proto` became `shop/money`.
 
 Two entries can't have the same stem. Without an `-I`, `api/v1/order.proto` and `api/v2/order.proto`
 would both be `order`. Passing both, as in
@@ -118,8 +119,19 @@ error: '/home/me/shop/api/v1/order.proto' and '/home/me/shop/api/v2/order.proto'
 note: add an -I directory that holds both
 ```
 
-With `-I api` added, the stems are `v1/order` and `v2/order`. The run also refuses an import such
-as `import "../up/u.proto";`, whose headers would land outside the output directory.
+With `-I api` added, the stems are `v1/order` and `v2/order`.
+
+An entry under an `-I` directory also has to be the file that `import "<stem>.proto";` reads. With
+`-I inc -I inc2`, every `import "b.proto";` reads `inc/b.proto`, so passing `inc2/b.proto` fails,
+as it does in protoc:
+
+```text
+error: 'inc2/b.proto' is shadowed by 'inc/b.proto', which an import of 'b.proto' finds first
+note: pass 'inc/b.proto' instead, or put an -I directory that holds 'inc2/b.proto' first
+```
+
+The run also refuses an import such as `import "../up/u.proto";`, whose headers would land outside
+the output directory.
 
 ### The root namespace
 

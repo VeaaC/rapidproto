@@ -171,7 +171,7 @@ SourceAccess make_filesystem_access(const std::vector<std::string>& include_path
                         Error{0, "cannot read '" + full.string() + "': " + error.message()});
                 }
                 // A directory doesn't hold the file, so the search goes on, as protoc's does.
-                // disk_proto_paths (cli/driver.hpp) follows the same rule.
+                // import_target (cli/driver.hpp) follows the same rule.
                 if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
                     return read_file_contents(full);
                 }
@@ -303,6 +303,72 @@ private:
     std::vector<std::string> m_order;
 };
 
+// `path` as an absolute path with its links unresolved and its `.` parts dropped, or nullopt if a
+// `..` follows a directory name, since after a link it names another directory. Leading `..`s step
+// up from the working directory because getcwd has no links and Windows collapses `..` as text.
+// cli::lexically_absolute, by contrast, collapses every `..`, as CMake and Ninja do.
+std::optional<std::filesystem::path> absolute_as_given(const std::string& path) {
+    const std::filesystem::path given(path);
+    const bool relative = !given.has_root_path();
+    std::error_code ec;
+    std::filesystem::path out;
+    std::filesystem::path rest = given;
+    if (relative) {
+        out = std::filesystem::current_path(ec);
+    } else {
+        rest = std::filesystem::absolute(given, ec);
+    }
+    if (ec) {
+        return std::nullopt;
+    }
+    bool leading = relative;
+    for (const std::filesystem::path& part : rest) {
+        if (part == "..") {
+            if (!leading) {
+                return std::nullopt;
+            }
+            out = out.parent_path();
+        } else if (part != "." && !part.empty()) {
+            leading = false;
+            out /= part;
+        }
+    }
+    return out;
+}
+
+// `entry` relative to `include` by its components, or nullopt if `include` doesn't hold it.
+std::optional<std::string> name_below(const std::filesystem::path& entry,
+                                      const std::filesystem::path& include) {
+    const auto [in_include, in_entry] =
+        std::mismatch(include.begin(), include.end(), entry.begin(), entry.end());
+    if (in_include != include.end() || in_entry == entry.end()) {
+        return std::nullopt;
+    }
+    std::filesystem::path relative;
+    for (auto part = in_entry; part != entry.end(); ++part) {
+        relative /= *part;
+    }
+    return relative.generic_string();
+}
+
+// `resolved_entry` relative to `include` with the include's links resolved, or nullopt if the
+// entry isn't under it.
+std::optional<std::string> name_resolved(const std::filesystem::path& resolved_entry,
+                                         const std::string& include) {
+    std::error_code ec;
+    const std::filesystem::path resolved_include = std::filesystem::weakly_canonical(include, ec);
+    if (ec) {
+        return std::nullopt;
+    }
+    const std::filesystem::path relative =
+        std::filesystem::relative(resolved_entry, resolved_include, ec);
+    // Not under this include path: no relation, the include path itself, or a `..` first.
+    if (ec || relative.empty() || relative == "." || *relative.begin() == "..") {
+        return std::nullopt;
+    }
+    return relative.generic_string();
+}
+
 }  // namespace
 
 std::string canonical_import_path(const std::string& import_path) {
@@ -321,23 +387,34 @@ std::string canonical_entry_name(const std::string& entry,
     if (ec) {
         fallback = entry;
     }
-    const std::filesystem::path abs_entry = std::filesystem::weakly_canonical(entry, ec);
-    if (ec) {
-        return fallback.string();
+    const std::filesystem::path resolved_entry = std::filesystem::weakly_canonical(entry, ec);
+    const bool resolved = !ec;
+    // As given first, as protoc names an entry: one under a symbolic link keeps the link's name,
+    // which its imports use. An include path whose `..` follows a directory name still takes its
+    // turn, compared against the entry's resolved path.
+    if (const std::optional<std::filesystem::path> given_entry = absolute_as_given(entry)) {
+        for (const auto& include : include_paths) {
+            if (include.empty()) {
+                continue;
+            }
+            std::optional<std::string> name;
+            if (const std::optional<std::filesystem::path> given = absolute_as_given(include)) {
+                name = name_below(*given_entry, *given);
+            } else if (resolved) {
+                name = name_resolved(resolved_entry, include);
+            }
+            if (name) {
+                return *name;
+            }
+        }
     }
-    for (const auto& include : include_paths) {
-        const std::filesystem::path abs_include = std::filesystem::weakly_canonical(include, ec);
-        if (ec) {
-            continue;
-        }
-        const std::filesystem::path relative =
-            std::filesystem::relative(abs_entry, abs_include, ec);
-        if (ec || relative.empty()) {
-            continue;
-        }
-        const std::string name = relative.generic_string();
-        if (name.rfind("..", 0) != 0) {  // entry is under this include path
-            return name;
+    // Then resolved throughout, for an entry with a `..` after a directory name, or one whose
+    // include path is reached through a link.
+    if (resolved) {
+        for (const auto& include : include_paths) {
+            if (std::optional<std::string> name = name_resolved(resolved_entry, include)) {
+                return *name;
+            }
         }
     }
     return fallback.string();

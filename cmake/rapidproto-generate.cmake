@@ -14,13 +14,26 @@ include_guard(GLOBAL)
 # Fallback mode only: the path the CLI writes for the entry `proto_abs` with suffix `ext`, for the
 # custom command to declare. It follows the CLI's rule for entries (canonical_entry_name in
 # resolver.cpp, header_path in driver.hpp): the entry's path relative to the first import dir that
-# contains it, else its file name, with `.proto` replaced by `ext`, under `out_dir`.
+# contains it, as given and then with links resolved, else its file name, with `.proto` replaced by
+# `ext`, under `out_dir`.
 # `import_dirs_abs` holds the absolute import dirs in -I order.
 function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs)
-  # The import-dir test resolves symlinks (REALPATH), since canonical_entry_name weakly_canonical()s
-  # both the entry and the import dir. file(RELATIVE_PATH) alone is lexical. Without REALPATH, a
-  # symlinked import dir would make the helper declare a header the CLI never writes, and the
-  # command would rerun on every build.
+  # The paths as given first, as canonical_entry_name tries them: file(RELATIVE_PATH) is lexical,
+  # so an entry under a symlinked directory keeps the link's name. CMake has already collapsed any
+  # `..` in the absolute paths it passes the CLI, so the CLI sees what the helper sees.
+  set(_rel "")
+  foreach(_dir IN LISTS import_dirs_abs)
+    file(RELATIVE_PATH _candidate "${_dir}" "${proto_abs}")
+    # A `..` component leaves the dir; a name like `..x` doesn't.
+    if(NOT _candidate STREQUAL "" AND NOT _candidate MATCHES "^\\.\\.(/|$)"
+       AND NOT IS_ABSOLUTE "${_candidate}")
+      set(_rel "${_candidate}")
+      break()
+    endif()
+  endforeach()
+  # Then, as the CLI's weakly_canonical() fallback does, with symlinks resolved (REALPATH). Without
+  # it, an import dir reached through a link that the entry isn't spelled under would make the
+  # helper declare a header the CLI never writes, and the command would rerun on every build.
   #
   # Like weakly_canonical, resolve the longest existing prefix and re-attach the rest. REALPATH
   # leaves the whole path unresolved when its last component is missing, and an entry another rule
@@ -47,11 +60,13 @@ function(_rapidproto_output_header out_var proto_abs ext out_dir import_dirs_abs
   else()
     set(_proto_real "${_probe_real}/${_missing_tail}")
   endif()
-  set(_rel "")
   foreach(_dir IN LISTS import_dirs_abs)
+    if(NOT _rel STREQUAL "")
+      break()
+    endif()
     get_filename_component(_dir_real "${_dir}" REALPATH)
     file(RELATIVE_PATH _candidate "${_dir_real}" "${_proto_real}")
-    if(NOT _candidate MATCHES "^\\.\\.")  # _proto_real lies under _dir_real (no "../" prefix)
+    if(NOT _candidate MATCHES "^\\.\\.(/|$)")  # _proto_real lies under _dir_real
       set(_rel "${_candidate}")
       break()
     endif()

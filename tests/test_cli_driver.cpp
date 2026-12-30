@@ -26,6 +26,10 @@
 #include "rapidproto/version.hpp"
 #include "temp_dir.hpp"
 
+#ifndef _WIN32
+#include <unistd.h>  // geteuid
+#endif
+
 using namespace rapidproto;  // NOLINT(google-build-using-namespace): test convenience
 
 namespace {
@@ -325,6 +329,67 @@ TEST_CASE("driver: an entry keeps its spelling, and its name under no -I is abso
     const std::filesystem::path name = canonical_entry_name(entries.front(), {});
     CHECK(name.is_absolute());
     CHECK(name.filename() == "a.proto");
+}
+
+TEST_CASE("driver: an entry through a linked directory keeps the link's name", "[cli]") {
+    // Imports of the entry use the link's name, which is also protoc's name for it.
+    const test::TempDir tmp("entry_link");
+    tmp.write("real/a.proto", "syntax = \"proto3\";");
+    std::filesystem::create_directory_symlink("real", tmp.path("lnk"));
+    CHECK(canonical_entry_name(tmp.path("lnk/a.proto"), {tmp.root()}) == "lnk/a.proto");
+    CHECK(canonical_entry_name(tmp.path("real/./a.proto"), {tmp.root()}) == "real/a.proto");
+    // An include path reached through a link matches the entry's resolved path too.
+    CHECK(canonical_entry_name(tmp.path("real/a.proto"), {tmp.path("lnk")}) == "a.proto");
+    // `..x` is a directory name, not a step up, in the resolved paths too.
+    tmp.write("real/..x/b.proto", "syntax = \"proto3\";");
+    CHECK(canonical_entry_name(tmp.path("real/..x/b.proto"), {tmp.path("lnk")}) == "..x/b.proto");
+    // An include path that is the entry itself doesn't hold it.
+    CHECK(std::filesystem::path(
+              canonical_entry_name(tmp.path("real/a.proto"), {tmp.path("real/a.proto")}))
+              .is_absolute());
+}
+
+TEST_CASE("driver: a `..` is resolved unless it starts a relative path", "[cli]") {
+    const test::TempDir tmp("entry_dotdot");
+    tmp.write("real/a.proto", "syntax = \"proto3\";");
+    tmp.write("real/sub/x.proto", "syntax = \"proto3\";");
+    std::filesystem::create_directory_symlink("real", tmp.path("lnk"));
+    // Through `..` the path as given isn't trusted, so the resolved one names the entry.
+    CHECK(canonical_entry_name(tmp.path("real/sub/../a.proto"), {tmp.path("real")}) == "a.proto");
+    // An include path spelled with `..` is compared resolved, and still takes its turn.
+    CHECK(canonical_entry_name(tmp.path("real/sub/x.proto"),
+                               {tmp.path("real/sub/../.."), tmp.path("real/sub")}) ==
+          "real/sub/x.proto");
+    CHECK(canonical_entry_name(tmp.path("lnk/a.proto"),
+                               {tmp.path("real/../real/sub"), tmp.root()}) == "lnk/a.proto");
+    // A relative path's leading `..` steps up from the working directory, as the OS resolves it.
+    std::filesystem::path up;
+    for ([[maybe_unused]] const auto& part : std::filesystem::current_path().relative_path()) {
+        up /= "..";
+    }
+    const std::string root = (up / std::filesystem::path(tmp.root()).relative_path()).string();
+    CHECK(canonical_entry_name(root + "/lnk/a.proto", {root}) == "lnk/a.proto");
+}
+
+TEST_CASE("driver: an entry an earlier include path shadows is found", "[cli]") {
+    const test::TempDir tmp("shadowed");
+    tmp.write("inc/b.proto", "syntax = \"proto3\";");
+    tmp.write("inc2/b.proto", "syntax = \"proto3\";");
+    const std::vector<std::string> includes = {tmp.path("inc"), tmp.path("inc2")};
+    CHECK(cli::shadowing_file(tmp.path("inc2/b.proto"), includes) == tmp.path("inc/b.proto"));
+    CHECK(cli::shadowing_file(tmp.path("inc/b.proto"), includes).empty());
+    // Under no include path, no import reads the entry by its name.
+    CHECK(cli::shadowing_file(tmp.path("inc2/b.proto"), {tmp.path("inc")}).empty());
+    // The resolver reports a directory given as the entry, or a file that doesn't open.
+    std::filesystem::create_directories(tmp.path("inc3/b.proto"));
+    CHECK(
+        cli::shadowing_file(tmp.path("inc3/b.proto"), {tmp.path("inc"), tmp.path("inc3")}).empty());
+#ifndef _WIN32
+    if (geteuid() != 0) {  // root opens any file
+        std::filesystem::permissions(tmp.path("inc2/b.proto"), std::filesystem::perms::none);
+        CHECK(cli::shadowing_file(tmp.path("inc2/b.proto"), includes).empty());
+    }
+#endif
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of spellings

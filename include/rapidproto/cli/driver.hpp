@@ -450,6 +450,52 @@ inline std::vector<PlannedOutput> plan_outputs(const Options& opts, const Resolv
     return plan;
 }
 
+// `name` under the first include path where it exists and isn't a directory, or empty. That is the
+// file fetch_import in resolver.cpp reads for an import of `name`. A failed lookup counts as "not
+// here", while the resolver stops at an include path it can't search.
+inline std::filesystem::path import_target(const std::string& name,
+                                           const std::vector<std::string>& include_paths) {
+    for (const std::string& include : include_paths) {
+        if (include.empty()) {
+            continue;
+        }
+        const std::filesystem::path full = std::filesystem::path(include) / name;
+        std::error_code error;
+        const std::filesystem::file_status status = std::filesystem::status(full, error);
+        if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
+            return full;
+        }
+    }
+    return {};
+}
+
+// Whether `path` is a regular file that opens. The naming checks leave any other entry to the
+// resolver, which says why it can't read it.
+inline bool readable_file(const std::string& path) {
+    std::error_code error;
+    return std::filesystem::is_regular_file(path, error) && std::ifstream(path).is_open();
+}
+
+// The file an earlier include path holds under `entry`'s name, which every import of that name
+// reads instead of `entry` (protoc calls the entry shadowed), or empty if there is none. An entry
+// under no include path has an absolute name, which no import uses.
+inline std::filesystem::path shadowing_file(const std::string& entry,
+                                            const std::vector<std::string>& include_paths) {
+    if (!readable_file(entry)) {
+        return {};
+    }
+    const std::string name = canonical_entry_name(entry, include_paths);
+    if (std::filesystem::path(name).is_absolute()) {
+        return {};
+    }
+    std::filesystem::path target = import_target(name, include_paths);
+    std::error_code error;
+    if (target.empty() || std::filesystem::equivalent(target, entry, error) || error) {
+        return {};
+    }
+    return target;
+}
+
 // The on-disk .proto files `set` (the union closure of `entries`) was built from: each entry plus
 // every import found under an include path. The embedded well-known types aren't on disk, so the
 // search misses them, unless the user puts their own copy of one on an include path; that copy is
@@ -470,17 +516,10 @@ inline std::vector<std::filesystem::path> disk_proto_paths(const std::vector<std
         if (entry_names.count(file.filename) != 0) {
             continue;
         }
-        for (const std::string& include : config.include_paths) {
-            const std::filesystem::path full = std::filesystem::path(include) / file.filename;
-            // The resolver's rule: the first -I where the path is something other than a
-            // directory holds the file. A failed lookup means "not here"; an -I the resolver
-            // couldn't search would have stopped the run before this.
-            std::error_code error;
-            const std::filesystem::file_status status = std::filesystem::status(full, error);
-            if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) {
-                paths.push_back(full);
-                break;
-            }
+        // An -I the resolver couldn't search would have stopped the run before this.
+        std::filesystem::path full = import_target(file.filename, config.include_paths);
+        if (!full.empty()) {
+            paths.push_back(std::move(full));
         }
     }
     return paths;

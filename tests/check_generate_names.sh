@@ -6,7 +6,7 @@
 # files.
 #
 #   1. Prediction parity: in fallback mode (no generator binary at configure) the helper predicts
-#      the header path the CLI writes; 13 shapes compare the two rules.
+#      the header path the CLI writes; 18 shapes compare the two rules.
 #   2. The CLI's refusals: inputs it can't name unambiguously, bad decode profiles, and schemas
 #      the C++ headers can't express.
 #   3. NAMESPACE_PREFIX passed through the helper, empty values refused, and values CMake reads as
@@ -55,30 +55,41 @@ printf 'syntax = "proto3";\nmessage Sub { int32 x = 1; }\n' >"$WORK/nested/sub/d
 ln -s ../real/aaa.proto "$WORK/link/alias.proto"   # link name differs from its target's
 ln -s aaa.proto "$WORK/real/sibling.proto"         # link beside its target, under the import dir
 ln -sfn nested "$WORK/nesteddir_link"              # a symlinked import directory
+mkdir -p "$WORK/top" "$WORK/dotdir/..x"
+ln -sfn ../nested "$WORK/top/lnk"                  # a symlinked directory inside an import dir
+printf 'syntax = "proto3";\nmessage Dx { int32 x = 1; }\n' >"$WORK/dotdir/..x/a.proto"
+ln -sfn ..x "$WORK/dotdir/..l"                     # names that start with `..` but go down
+ln -sfn dotdir "$WORK/dotdir_link"
 printf 'syntax = "proto3";\nmessage Dotted { int32 x = 1; }\n' >"$WORK/nested/a.proto.proto"
 
 # case = <proto path>|<import dirs, space-separated>[|generated|relative]. Paths are relative to
 # $WORK and passed absolute, as rapidproto_generate does. `generated` means the entry doesn't exist
 # when the helper predicts and is created before the CLI runs: a .proto another build rule makes,
 # where the helper sees a path CMake can't resolve yet. It is the only way to see that REALPATH
-# leaves an absent path unresolved while the CLI resolves it at build time.
+# leaves an absent path unresolved while the CLI resolves it at build time. Those entries are
+# spelled under the real directory, with the import dir its link, so the path as given lies under no
+# import dir and both sides fall back to the resolved paths.
 #
 # Every case must be able to fail. A symlinked import dir with a top-level entry can't (the right
 # answer and the fallback answer are both the basename), so that fixture is one directory deep.
 cases=(
   "real/aaa.proto|real"                        # plain: entry under its import dir
   "nested/sub/deep.proto|nested"               # under the import dir, in a subdirectory
-  "link/alias.proto|link"                      # symlinked entry, target outside the dir: fallback
+  "link/alias.proto|link"                      # symlinked entry, target outside the dir: as given
   "real/sibling.proto|real"                    # symlinked entry resolving inside the import dir
   "nesteddir_link/sub/deep.proto|nesteddir_link"  # symlinked import dir, entry one level down
+  "top/lnk/sub/deep.proto|top"                 # through a linked dir: as given, not resolved
+  "nested/sub/deep.proto|nesteddir_link"       # spelled under the target of the import dir's link
   "real/aaa.proto|nested"                      # entry under an import dir that does not hold it
-  "nesteddir_link/sub/gen.proto|nesteddir_link|generated"  # not on disk when the helper predicts
-  "nesteddir_link/deep/x/gen2.proto|nesteddir_link|generated"  # ...with whole directories missing
+  "nested/sub/gen.proto|nesteddir_link|generated"  # not on disk when the helper predicts
+  "nested/deep/x/gen2.proto|nesteddir_link|generated"  # ...with whole directories missing
   # Two overlapping import dirs: the rule is the first match in -I order, so these two cases differ
   # only in that order and pin both it and the loop's early exit.
   "nested/sub/deep.proto|nested nested/sub"
   "nested/sub/deep.proto|nested/sub nested"
   "nested/a.proto.proto|nested"                # ".proto" mid-name: only the trailing one is stripped
+  "dotdir/..l/a.proto|dotdir"                  # `..l`, a link, as given: not a step up
+  "dotdir/..x/a.proto|dotdir_link"             # `..x` with links resolved: not a step up either
   # Relative spellings. Every case above passes an absolute path, as CMake does, so none of them
   # sees what the CLI does with a relative one, which nothing else checks. The CLI names an entry
   # under no -I by its absolute path, so it falls back to a basename (what the helper predicts for
@@ -86,6 +97,7 @@ cases=(
   # point outside the out-dir.
   "real/aaa.proto|nested|relative"              # under no -I: basename, not `real/aaa.rp.hpp`
   "nested/sub/deep.proto|nested|relative"       # under an -I: keeps its import-relative subpath
+  "top/lnk/sub/deep.proto|top|relative"         # through a linked dir, spelled relative
 )
 
 fail=0
@@ -159,7 +171,9 @@ done
 # ...and the CLI refuses what it can't name unambiguously. The comparisons above can't see these,
 # since they live in the driver: removing the checks from main.cpp would leave every name match
 # green while headers overwrite each other or land wherever a `..` points.
-mkdir -p "$WORK/cwd" "$WORK/c1" "$WORK/c2" "$WORK/isub" "$WORK/iup"
+mkdir -p "$WORK/cwd" "$WORK/c1" "$WORK/c2" "$WORK/isub" "$WORK/iup" "$WORK/sh1" "$WORK/sh2"
+printf 'syntax = "proto3";\nmessage S1 { int32 a = 1; }\n' >"$WORK/sh1/b.proto"
+printf 'syntax = "proto3";\nmessage S2 { int32 b = 1; }\n' >"$WORK/sh2/b.proto"
 printf 'syntax = "proto3";\nmessage C1 { int32 a = 1; }\n' >"$WORK/c1/dup.proto"
 printf 'syntax = "proto3";\nmessage C2 { int32 b = 1; }\n' >"$WORK/c2/dup.proto"
 printf 'syntax = "proto3";\nmessage U { int32 x = 1; }\n' >"$WORK/iup/u.proto"
@@ -172,11 +186,13 @@ printf 'syntax = "proto3";\nmessage A { A.B.C c = 1; message B { A a = 1; messag
 printf 'syntax = "proto3";\nmessage A { int32 x = 1; message B { oneof o { C.D d = 1; } message C { message D { C c = 1; } } } }\n' >"$WORK/c1/union.proto"
 printf 'syntax = "proto3";\nmessage A { int32 x = 1;\n message X { A a = 1; message Y { X x = 1; C.D d = 2; message C { message D { C c = 1; } } } }\n message P { A a = 1; X.Y y = 2; } }\n' >"$WORK/c1/waits.proto"
 
-# After the three naming refusals come refusals of other kinds that only a run of the CLI reaches.
+# After the five naming refusals come refusals of other kinds that only a run of the CLI reaches.
 # <label>|<expected error fragment>|<expected note fragment, or empty>|<args...>
 refusals=(
   "two schemas, one header|both generate|note: add an -I directory|--out-dir $WORK/cwd/o1 $WORK/c1/dup.proto $WORK/c2/dup.proto"
   "two schemas, one name|relative to the include paths|note: pick -I directories|-I $WORK/c1 -I $WORK/c2 --out-dir $WORK/cwd/o2 $WORK/c1/dup.proto $WORK/c2/dup.proto"
+  "an entry an earlier -I shadows|is shadowed by|note: pass|-I $WORK/sh1 -I $WORK/sh2 --out-dir $WORK/cwd/o15 $WORK/sh2/b.proto"
+  "a missing entry named like another|cannot read||-I $WORK/c1 -I $WORK/sh1 --out-dir $WORK/cwd/o16 $WORK/c1/dup.proto $WORK/sh1/dup.proto"
   "import escaping the out-dir|would land outside --out-dir|note: pass an -I directory above it|-I $WORK/isub --out-dir $WORK/cwd/o3 $WORK/isub/root.proto"
   "profile flag without the arena decoder|applies only to the arena decoder|note: add --arena|--stream --drop C1.a --out-dir $WORK/cwd/o4 $WORK/c1/dup.proto"
   "directory as a decode profile|is a directory||--field-modes $WORK/c1 --out-dir $WORK/cwd/o5 $WORK/c1/dup.proto"
@@ -190,6 +206,13 @@ refusals=(
   "classes put off waiting on each other|'A.X.Y' and 'A.X.Y.C.D' each need the other defined first|note: move a type|--out-dir $WORK/cwd/o14 $WORK/c1/waits.proto"
   "the same refusal in a dry run|'A' and 'B' each need the other defined first|note: move a type|--list-outputs --out-dir $WORK/cwd/o11 $WORK/c1/nest.proto"
 )
+# The missing-entry case with a file that exists but doesn't open. Root opens any file.
+if [[ $(id -u) != 0 ]]; then
+  mkdir -p "$WORK/ur"
+  printf 'syntax = "proto3";\nmessage U {}\n' >"$WORK/ur/dup.proto"
+  chmod 000 "$WORK/ur/dup.proto"
+  refusals+=("an entry that doesn't open, named like another|cannot read||-I $WORK/c1 -I $WORK/ur --out-dir $WORK/cwd/o17 $WORK/c1/dup.proto $WORK/ur/dup.proto")
+fi
 for spec in "${refusals[@]}"; do
   IFS='|' read -r label want note args <<<"$spec"
   # shellcheck disable=SC2086  # args is an argument list meant to be word-split
