@@ -183,11 +183,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Scalars`], which [`Scalars::new`] builds it from.
+    /// The fields of a `p2.Scalars` message, which `Scalars::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ScalarsInit<'a> {
       /// The `i32` field.
@@ -229,7 +229,7 @@ pub mod arena {
     }
 
     impl<'a> Scalars<'a> {
-      /// Builds a `p2.Scalars` message from its fields.
+      /// Builds a `p2.Scalars` message from its fields, a [`ScalarsInit`].
       ///
       /// # Panics
       ///
@@ -306,8 +306,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Scalars::new(ScalarsInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> ScalarsInit<'a> {
         ScalarsInit {
           i32: self.i32(),
@@ -547,11 +547,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`WithGroup`], which [`WithGroup::new`] builds it from.
+    /// The fields of a `p2.WithGroup` message, which `WithGroup::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct WithGroupInit<'a> {
       /// The `mygroup` field.
@@ -559,7 +559,7 @@ pub mod arena {
     }
 
     impl<'a> WithGroup<'a> {
-      /// Builds a `p2.WithGroup` message from its fields.
+      /// Builds a `p2.WithGroup` message from its fields, a [`WithGroupInit`].
       pub fn new(init: WithGroupInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.mygroup.is_some() {
@@ -573,8 +573,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `WithGroup::new(WithGroupInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> WithGroupInit<'a> {
         WithGroupInit {
           mygroup: self.mygroup(),
@@ -632,11 +632,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`MyGroup`], which [`MyGroup::new`] builds it from.
+      /// The fields of a `p2.WithGroup.MyGroup` message, which `MyGroup::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct MyGroupInit<'a> {
         /// The `a` field.
@@ -646,7 +646,7 @@ pub mod arena {
       }
 
       impl<'a> MyGroup<'a> {
-        /// Builds a `p2.WithGroup.MyGroup` message from its fields.
+        /// Builds a `p2.WithGroup.MyGroup` message from its fields, a [`MyGroupInit`].
         pub fn new(init: MyGroupInit<'a>) -> Self {
           let mut rp_presence: u8 = 0;
           if init.a.is_some() {
@@ -664,8 +664,8 @@ pub mod arena {
             rp_presence,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `MyGroup::new(MyGroupInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> MyGroupInit<'a> {
           MyGroupInit {
             a: self.a(),
@@ -729,11 +729,11 @@ pub mod arena {
           }
         }
 
-        /// The fields of a [`Inner`], which [`Inner::new`] builds it from.
+        /// The fields of a `p2.WithGroup.MyGroup.Inner` message, which `Inner::new` builds it from.
         ///
-        /// Each field takes the value of the accessor it is named after. `Default` leaves every
-        /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-        /// field left out holds its zero value.
+        /// Each field takes what the accessor of its name returns. `Default` leaves every
+        /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+        /// A required field left out holds its zero value.
         #[derive(Default)]
         pub struct InnerInit {
           /// The `flag` field.
@@ -741,7 +741,7 @@ pub mod arena {
         }
 
         impl<'a> Inner<'a> {
-          /// Builds a `p2.WithGroup.MyGroup.Inner` message from its fields.
+          /// Builds a `p2.WithGroup.MyGroup.Inner` message from its fields, a [`InnerInit`].
           pub fn new(init: InnerInit) -> Self {
             let mut rp_presence: u8 = 0;
             if let ::core::option::Option::Some(rp_v) = init.flag {
@@ -755,8 +755,8 @@ pub mod arena {
               _marker: ::core::marker::PhantomData,
             }
           }
-          /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-          /// changed copy: `Inner::new(InnerInit { .., ..message.to_init() })`.
+          /// Returns the message's fields. [`new`](Self::new) builds the same message from
+          /// them, and a changed copy from them with some fields replaced.
           pub fn to_init(&self) -> InnerInit {
             InnerInit {
               flag: self.flag(),
@@ -999,21 +999,21 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`OneofGroup`], which [`OneofGroup::new`] builds it from.
+    /// The fields of a `p2.OneofGroup` message, which `OneofGroup::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct OneofGroupInit<'a> {
       /// The `after` field.
       pub after: ::core::option::Option<i32>,
-      /// The member of the `pick` oneof, or `None` for none.
+      /// The member of the `pick` oneof to set, if any.
       pub pick: ::core::option::Option<crate::proto2::arena::p2::oneof_group::Pick<'a>>,
     }
 
     impl<'a> OneofGroup<'a> {
-      /// Builds a `p2.OneofGroup` message from its fields.
+      /// Builds a `p2.OneofGroup` message from its fields, a [`OneofGroupInit`].
       pub fn new(init: OneofGroupInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.after.is_some() {
@@ -1025,8 +1025,8 @@ pub mod arena {
           pick: init.pick,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `OneofGroup::new(OneofGroupInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> OneofGroupInit<'a> {
         OneofGroupInit {
           after: self.after(),
@@ -1118,11 +1118,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`G`], which [`G::new`] builds it from.
+      /// The fields of a `p2.OneofGroup.G` message, which `G::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct GInit<'a> {
         /// The `x` field.
@@ -1132,7 +1132,7 @@ pub mod arena {
       }
 
       impl<'a> G<'a> {
-        /// Builds a `p2.OneofGroup.G` message from its fields.
+        /// Builds a `p2.OneofGroup.G` message from its fields, a [`GInit`].
         pub fn new(init: GInit<'a>) -> Self {
           let mut rp_presence: u8 = 0;
           if init.x.is_some() {
@@ -1147,8 +1147,8 @@ pub mod arena {
             rp_presence,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `G::new(GInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> GInit<'a> {
           GInit {
             x: self.x(),
@@ -1305,11 +1305,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`GroupNumberReuse`], which [`GroupNumberReuse::new`] builds it from.
+    /// The fields of a `p2.GroupNumberReuse` message, which `GroupNumberReuse::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct GroupNumberReuseInit<'a> {
       /// The `g` field.
@@ -1317,7 +1317,7 @@ pub mod arena {
     }
 
     impl<'a> GroupNumberReuse<'a> {
-      /// Builds a `p2.GroupNumberReuse` message from its fields.
+      /// Builds a `p2.GroupNumberReuse` message from its fields, a [`GroupNumberReuseInit`].
       pub fn new(init: GroupNumberReuseInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.g.is_some() {
@@ -1331,8 +1331,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `GroupNumberReuse::new(GroupNumberReuseInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> GroupNumberReuseInit<'a> {
         GroupNumberReuseInit {
           g: self.g(),
@@ -1386,11 +1386,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`G`], which [`G::new`] builds it from.
+      /// The fields of a `p2.GroupNumberReuse.G` message, which `G::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct GInit {
         /// The `two` field.
@@ -1398,7 +1398,7 @@ pub mod arena {
       }
 
       impl<'a> G<'a> {
-        /// Builds a `p2.GroupNumberReuse.G` message from its fields.
+        /// Builds a `p2.GroupNumberReuse.G` message from its fields, a [`GInit`].
         pub fn new(init: GInit) -> Self {
           let mut rp_presence: u8 = 0;
           if init.two.is_some() {
@@ -1410,8 +1410,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `G::new(GInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> GInit {
           GInit {
             two: self.two(),
@@ -1551,11 +1551,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`RepeatedGroup`], which [`RepeatedGroup::new`] builds it from.
+    /// The fields of a `p2.RepeatedGroup` message, which `RepeatedGroup::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct RepeatedGroupInit<'a> {
       /// The `item` field.
@@ -1565,7 +1565,7 @@ pub mod arena {
     }
 
     impl<'a> RepeatedGroup<'a> {
-      /// Builds a `p2.RepeatedGroup` message from its fields.
+      /// Builds a `p2.RepeatedGroup` message from its fields, a [`RepeatedGroupInit`].
       ///
       /// # Panics
       ///
@@ -1582,8 +1582,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `RepeatedGroup::new(RepeatedGroupInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> RepeatedGroupInit<'a> {
         RepeatedGroupInit {
           item: self.item(),
@@ -1650,11 +1650,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Item`], which [`Item::new`] builds it from.
+      /// The fields of a `p2.RepeatedGroup.Item` message, which `Item::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct ItemInit {
         /// The `v` field.
@@ -1662,7 +1662,7 @@ pub mod arena {
       }
 
       impl<'a> Item<'a> {
-        /// Builds a `p2.RepeatedGroup.Item` message from its fields.
+        /// Builds a `p2.RepeatedGroup.Item` message from its fields, a [`ItemInit`].
         pub fn new(init: ItemInit) -> Self {
           let mut rp_presence: u8 = 0;
           if init.v.is_some() {
@@ -1674,8 +1674,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Item::new(ItemInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> ItemInit {
           ItemInit {
             v: self.v(),
@@ -1807,21 +1807,21 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`OneofGroupStraddle`], which [`OneofGroupStraddle::new`] builds it from.
+    /// The fields of a `p2.OneofGroupStraddle` message, which `OneofGroupStraddle::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct OneofGroupStraddleInit<'a> {
       /// The `mid` field.
       pub mid: ::core::option::Option<i32>,
-      /// The member of the `pick` oneof, or `None` for none.
+      /// The member of the `pick` oneof to set, if any.
       pub pick: ::core::option::Option<crate::proto2::arena::p2::oneof_group_straddle::Pick<'a>>,
     }
 
     impl<'a> OneofGroupStraddle<'a> {
-      /// Builds a `p2.OneofGroupStraddle` message from its fields.
+      /// Builds a `p2.OneofGroupStraddle` message from its fields, a [`OneofGroupStraddleInit`].
       pub fn new(init: OneofGroupStraddleInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.mid.is_some() {
@@ -1833,8 +1833,8 @@ pub mod arena {
           pick: init.pick,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `OneofGroupStraddle::new(OneofGroupStraddleInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> OneofGroupStraddleInit<'a> {
         OneofGroupStraddleInit {
           mid: self.mid(),
@@ -1918,11 +1918,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Head`], which [`Head::new`] builds it from.
+      /// The fields of a `p2.OneofGroupStraddle.Head` message, which `Head::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct HeadInit {
         /// The `x` field.
@@ -1930,7 +1930,7 @@ pub mod arena {
       }
 
       impl<'a> Head<'a> {
-        /// Builds a `p2.OneofGroupStraddle.Head` message from its fields.
+        /// Builds a `p2.OneofGroupStraddle.Head` message from its fields, a [`HeadInit`].
         pub fn new(init: HeadInit) -> Self {
           let mut rp_presence: u8 = 0;
           if init.x.is_some() {
@@ -1942,8 +1942,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Head::new(HeadInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> HeadInit {
           HeadInit {
             x: self.x(),
@@ -2084,11 +2084,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Container`], which [`Container::new`] builds it from.
+    /// The fields of a `p2.Container` message, which `Container::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ContainerInit<'a> {
       /// The `items` field.
@@ -2097,12 +2097,12 @@ pub mod arena {
       pub by_name: &'a [(::rapidproto::ProtoStr<'a>, crate::proto2::arena::p2::container::Nested<'a>)],
       /// The entries of the `by_id` map.
       pub by_id: &'a [(i32, crate::proto2::common::p2::Color)],
-      /// The member of the `choice` oneof, or `None` for none.
+      /// The member of the `choice` oneof to set, if any.
       pub choice: ::core::option::Option<crate::proto2::arena::p2::container::Choice<'a>>,
     }
 
     impl<'a> Container<'a> {
-      /// Builds a `p2.Container` message from its fields.
+      /// Builds a `p2.Container` message from its fields, a [`ContainerInit`].
       ///
       /// # Panics
       ///
@@ -2116,8 +2116,8 @@ pub mod arena {
           choice: init.choice,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Container::new(ContainerInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> ContainerInit<'a> {
         ContainerInit {
           items: self.items(),
@@ -2229,11 +2229,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Nested`], which [`Nested::new`] builds it from.
+      /// The fields of a `p2.Container.Nested` message, which `Nested::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct NestedInit {
         /// The `x` field.
@@ -2241,7 +2241,7 @@ pub mod arena {
       }
 
       impl<'a> Nested<'a> {
-        /// Builds a `p2.Container.Nested` message from its fields.
+        /// Builds a `p2.Container.Nested` message from its fields, a [`NestedInit`].
         pub fn new(init: NestedInit) -> Self {
           let mut rp_presence: u8 = 0;
           if init.x.is_some() {
@@ -2253,8 +2253,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Nested::new(NestedInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> NestedInit {
           NestedInit {
             x: self.x(),

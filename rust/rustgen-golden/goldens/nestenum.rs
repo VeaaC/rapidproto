@@ -143,11 +143,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Outer`], which [`Outer::new`] builds it from.
+    /// The fields of a `ne.Outer` message, which `Outer::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct OuterInit<'a> {
       /// The `k` field.
@@ -157,7 +157,7 @@ pub mod arena {
     }
 
     impl<'a> Outer<'a> {
-      /// Builds a `ne.Outer` message from its fields.
+      /// Builds a `ne.Outer` message from its fields, a [`OuterInit`].
       pub fn new(init: OuterInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.i.is_some() {
@@ -172,8 +172,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Outer::new(OuterInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> OuterInit<'a> {
         OuterInit {
           k: self.k(),
@@ -239,11 +239,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Inner`], which [`Inner::new`] builds it from.
+      /// The fields of a `ne.Outer.Inner` message, which `Inner::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct InnerInit {
         /// The `d` field.
@@ -251,15 +251,15 @@ pub mod arena {
       }
 
       impl<'a> Inner<'a> {
-        /// Builds a `ne.Outer.Inner` message from its fields.
+        /// Builds a `ne.Outer.Inner` message from its fields, a [`InnerInit`].
         pub fn new(init: InnerInit) -> Self {
           Inner {
             d: init.d,
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Inner::new(InnerInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> InnerInit {
           InnerInit {
             d: self.d(),

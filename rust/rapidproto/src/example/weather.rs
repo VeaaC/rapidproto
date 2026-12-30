@@ -84,11 +84,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Location`], which [`Location::new`] builds it from.
+    /// The fields of a `weather.Location` message, which `Location::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct LocationInit {
       /// The `latitude` field.
@@ -98,7 +98,7 @@ pub mod arena {
     }
 
     impl<'a> Location<'a> {
-      /// Builds a `weather.Location` message from its fields.
+      /// Builds a `weather.Location` message from its fields, a [`LocationInit`].
       pub fn new(init: LocationInit) -> Self {
         Location {
           latitude: init.latitude,
@@ -106,8 +106,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Location::new(LocationInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> LocationInit {
         LocationInit {
           latitude: self.latitude(),
@@ -185,11 +185,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Station`], which [`Station::new`] builds it from.
+    /// The fields of a `weather.Station` message, which `Station::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct StationInit<'a> {
       /// The `name` field.
@@ -204,12 +204,12 @@ pub mod arena {
       pub note: ::core::option::Option<::rapidproto::ProtoStr<'a>>,
       /// The entries of the `labels` map.
       pub labels: &'a [(::rapidproto::ProtoStr<'a>, ::rapidproto::ProtoStr<'a>)],
-      /// The member of the `status` oneof, or `None` for none.
+      /// The member of the `status` oneof to set, if any.
       pub status: ::core::option::Option<crate::example::arena::weather::station::Status<'a>>,
     }
 
     impl<'a> Station<'a> {
-      /// Builds a `weather.Station` message from its fields.
+      /// Builds a `weather.Station` message from its fields, a [`StationInit`].
       ///
       /// # Panics
       ///
@@ -237,8 +237,8 @@ pub mod arena {
           status: init.status,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Station::new(StationInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> StationInit<'a> {
         StationInit {
           name: self.name(),
@@ -333,11 +333,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Report`], which [`Report::new`] builds it from.
+    /// The fields of a `weather.Report` message, which `Report::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ReportInit<'a> {
       /// The `stations` field.
@@ -345,7 +345,7 @@ pub mod arena {
     }
 
     impl<'a> Report<'a> {
-      /// Builds a `weather.Report` message from its fields.
+      /// Builds a `weather.Report` message from its fields, a [`ReportInit`].
       ///
       /// # Panics
       ///
@@ -356,8 +356,8 @@ pub mod arena {
           stations: ::rapidproto::PackedSlice::new_checked(init.stations),
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Report::new(ReportInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> ReportInit<'a> {
         ReportInit {
           stations: self.stations(),

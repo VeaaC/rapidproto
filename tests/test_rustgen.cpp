@@ -667,8 +667,9 @@ TEST_CASE("rustgen arena: an init struct takes what the accessors return") {
     // `to_init` reads the accessors, a map's entries, and copies the oneof member.
     CHECK(has(out, "pub fn to_init(&'a self) -> MInit<'a> {"));
     CHECK(has(out, "m: self.m().entries(),"));
-    CHECK(has(out, "::core::option::Option::Some(crate::arena::p::m::O::Om(rp_v)) => "
-                   "::core::option::Option::Some(crate::arena::p::m::O::Om(*rp_v)),"));
+    CHECK(has(out,
+              "::core::option::Option::Some(crate::arena::p::m::O::Om(rp_v)) => "
+              "::core::option::Option::Some(crate::arena::p::m::O::Om(*rp_v)),"));
 }
 
 TEST_CASE("rustgen arena: an init struct without a borrowed field has no lifetime") {
@@ -714,9 +715,13 @@ TEST_CASE("rustgen arena: new sets presence bits past the first mask word") {
     }
     const std::string out =
         gen_arena(R"(syntax = "proto3"; package p; message W { )" + fields + "}");
-    CHECK(has(out, "let mut rp_presence: [u64; 2] = [0; 2];"));
-    CHECK(has(out, "rp_presence[0] |= 1 << 0;"));
-    CHECK(has(out, "rp_presence[1] |= 1 << 5;"));  // f70, bit 69
+    // The decoder sets the same bits, so look only at `new`.
+    const std::size_t begin = out.find("pub fn new(");
+    REQUIRE(begin != std::string::npos);
+    const std::string body = out.substr(begin, out.find("pub fn to_init(") - begin);
+    CHECK(has(body, "let mut rp_presence: [u64; 2] = [0; 2];"));
+    CHECK(has(body, "rp_presence[0] |= 1 << 0;"));
+    CHECK(has(body, "rp_presence[1] |= 1 << 5;"));  // f70, bit 69
 }
 
 TEST_CASE("rustgen modes: an init struct leaves dropped fields out and takes raw ones as bytes") {
@@ -733,7 +738,7 @@ TEST_CASE("rustgen modes: an init struct leaves dropped fields out and takes raw
     CHECK(has(out, "pub sub: ::core::option::Option<::rapidproto::ProtoBytes<'a>>,"));
     CHECK(has(out, "sub: init.sub,"));
     CHECK(has(out, "rp_unknown: false,"));
-    CHECK(has(out, "/// Its [`has_unknown_fields`](Self::has_unknown_fields) is `false`."));
+    CHECK(has(out, "/// Its [`has_unknown_fields`](Self::has_unknown_fields) returns `false`."));
 }
 
 TEST_CASE("rustgen stream: a child handle path in the decode driver is absolute") {
@@ -1024,7 +1029,9 @@ TEST_CASE("rustgen decode: a required small fixed-size message inlines with no p
     CHECK(has(out, "s: crate::arena::p::Small<'a>,"));
     CHECK(has(out, "pub(in crate::arena) fn rp_default() -> Self {"));
     CHECK(has(out, "<crate::arena::p::Small<'a>>::rp_default()"));
-    CHECK_FALSE(has(out, "Default)]"));
+    // Only the init structs derive `Default`, so users can't reach the hidden zero this way.
+    CHECK_FALSE(has(out, "Default)]\n    pub struct Small<"));
+    CHECK_FALSE(has(out, "Default)]\n    pub struct Holder<"));
     // A required inlined message is always present after a successful decode, so the getter returns
     // `Some(&..)` without a bit test, as a required scalar returns its bare value.
     CHECK(has(out, "pub fn s(&self) -> ::core::option::Option<&crate::arena::p::Small<'a>> {"));

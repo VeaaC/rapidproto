@@ -28,11 +28,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`SecondB`], which [`SecondB::new`] builds it from.
+    /// The fields of a `samepkg.SecondB` message, which `SecondB::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct SecondBInit {
       /// The `v` field.
@@ -40,7 +40,7 @@ pub mod arena {
     }
 
     impl<'a> SecondB<'a> {
-      /// Builds a `samepkg.SecondB` message from its fields.
+      /// Builds a `samepkg.SecondB` message from its fields, a [`SecondBInit`].
       pub fn new(init: SecondBInit) -> Self {
         let mut rp_presence: u8 = 0;
         if init.v.is_some() {
@@ -52,8 +52,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `SecondB::new(SecondBInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> SecondBInit {
         SecondBInit {
           v: self.v(),
@@ -104,11 +104,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`FirstA`], which [`FirstA::new`] builds it from.
+    /// The fields of a `samepkg.FirstA` message, which `FirstA::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct FirstAInit<'a> {
       /// The `b` field.
@@ -116,7 +116,7 @@ pub mod arena {
     }
 
     impl<'a> FirstA<'a> {
-      /// Builds a `samepkg.FirstA` message from its fields.
+      /// Builds a `samepkg.FirstA` message from its fields, a [`FirstAInit`].
       pub fn new(init: FirstAInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.b.is_some() {
@@ -130,8 +130,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `FirstA::new(FirstAInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> FirstAInit<'a> {
         FirstAInit {
           b: self.b(),

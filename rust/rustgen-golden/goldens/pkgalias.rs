@@ -145,11 +145,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`linux__`], which [`linux__::new`] builds it from.
+    /// The fields of a `pa.linux_` message, which `linux__::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct linux__Init<'a> {
       /// The `e` field.
@@ -161,7 +161,7 @@ pub mod arena {
     }
 
     impl<'a> linux__<'a> {
-      /// Builds a `pa.linux_` message from its fields.
+      /// Builds a `pa.linux_` message from its fields, a [`linux__Init`].
       pub fn new(init: linux__Init<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.sub.is_some() {
@@ -177,8 +177,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `linux__::new(linux__Init { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> linux__Init<'a> {
         linux__Init {
           e: self.e(),
@@ -374,11 +374,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Sub`], which [`Sub::new`] builds it from.
+      /// The fields of a `pa.linux.Sub` message, which `Sub::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct SubInit {
         /// The `f` field.
@@ -386,15 +386,15 @@ pub mod arena {
       }
 
       impl<'a> Sub<'a> {
-        /// Builds a `pa.linux.Sub` message from its fields.
+        /// Builds a `pa.linux.Sub` message from its fields, a [`SubInit`].
         pub fn new(init: SubInit) -> Self {
           Sub {
             f: init.f,
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Sub::new(SubInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> SubInit {
           SubInit {
             f: self.f(),

@@ -257,11 +257,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Timestamp`], which [`Timestamp::new`] builds it from.
+      /// The fields of a `google.protobuf.Timestamp` message, which `Timestamp::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct TimestampInit {
         /// The `seconds` field.
@@ -271,7 +271,7 @@ pub mod arena {
       }
 
       impl<'a> Timestamp<'a> {
-        /// Builds a `google.protobuf.Timestamp` message from its fields.
+        /// Builds a `google.protobuf.Timestamp` message from its fields, a [`TimestampInit`].
         pub fn new(init: TimestampInit) -> Self {
           Timestamp {
             seconds: init.seconds,
@@ -279,8 +279,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Timestamp::new(TimestampInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> TimestampInit {
           TimestampInit {
             seconds: self.seconds(),
@@ -351,11 +351,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Duration`], which [`Duration::new`] builds it from.
+      /// The fields of a `google.protobuf.Duration` message, which `Duration::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct DurationInit {
         /// The `seconds` field.
@@ -365,7 +365,7 @@ pub mod arena {
       }
 
       impl<'a> Duration<'a> {
-        /// Builds a `google.protobuf.Duration` message from its fields.
+        /// Builds a `google.protobuf.Duration` message from its fields, a [`DurationInit`].
         pub fn new(init: DurationInit) -> Self {
           Duration {
             seconds: init.seconds,
@@ -373,8 +373,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Duration::new(DurationInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> DurationInit {
           DurationInit {
             seconds: self.seconds(),
@@ -444,11 +444,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Any`], which [`Any::new`] builds it from.
+      /// The fields of a `google.protobuf.Any` message, which `Any::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct AnyInit<'a> {
         /// The `type_url` field.
@@ -458,15 +458,15 @@ pub mod arena {
       }
 
       impl<'a> Any<'a> {
-        /// Builds a `google.protobuf.Any` message from its fields.
+        /// Builds a `google.protobuf.Any` message from its fields, a [`AnyInit`].
         pub fn new(init: AnyInit<'a>) -> Self {
           Any {
             type_url: init.type_url,
             value: init.value,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Any::new(AnyInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> AnyInit<'a> {
           AnyInit {
             type_url: self.type_url(),
@@ -531,11 +531,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`SourceContext`], which [`SourceContext::new`] builds it from.
+      /// The fields of a `google.protobuf.SourceContext` message, which `SourceContext::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct SourceContextInit<'a> {
         /// The `file_name` field.
@@ -543,14 +543,14 @@ pub mod arena {
       }
 
       impl<'a> SourceContext<'a> {
-        /// Builds a `google.protobuf.SourceContext` message from its fields.
+        /// Builds a `google.protobuf.SourceContext` message from its fields, a [`SourceContextInit`].
         pub fn new(init: SourceContextInit<'a>) -> Self {
           SourceContext {
             file_name: init.file_name,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `SourceContext::new(SourceContextInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> SourceContextInit<'a> {
           SourceContextInit {
             file_name: self.file_name(),
@@ -627,11 +627,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Type`], which [`Type::new`] builds it from.
+      /// The fields of a `google.protobuf.Type` message, which `Type::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct TypeInit<'a> {
         /// The `name` field.
@@ -649,7 +649,7 @@ pub mod arena {
       }
 
       impl<'a> Type<'a> {
-        /// Builds a `google.protobuf.Type` message from its fields.
+        /// Builds a `google.protobuf.Type` message from its fields, a [`TypeInit`].
         ///
         /// # Panics
         ///
@@ -665,8 +665,8 @@ pub mod arena {
             syntax: init.syntax,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Type::new(TypeInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> TypeInit<'a> {
           TypeInit {
             name: self.name(),
@@ -826,11 +826,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Field`], which [`Field::new`] builds it from.
+      /// The fields of a `google.protobuf.Field` message, which `Field::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct FieldInit<'a> {
         /// The `kind` field.
@@ -856,7 +856,7 @@ pub mod arena {
       }
 
       impl<'a> Field<'a> {
-        /// Builds a `google.protobuf.Field` message from its fields.
+        /// Builds a `google.protobuf.Field` message from its fields, a [`FieldInit`].
         ///
         /// # Panics
         ///
@@ -880,8 +880,8 @@ pub mod arena {
             rp_presence,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Field::new(FieldInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> FieldInit<'a> {
           FieldInit {
             kind: self.kind(),
@@ -1070,11 +1070,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Enum`], which [`Enum::new`] builds it from.
+      /// The fields of a `google.protobuf.Enum` message, which `Enum::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct EnumInit<'a> {
         /// The `name` field.
@@ -1090,7 +1090,7 @@ pub mod arena {
       }
 
       impl<'a> Enum<'a> {
-        /// Builds a `google.protobuf.Enum` message from its fields.
+        /// Builds a `google.protobuf.Enum` message from its fields, a [`EnumInit`].
         ///
         /// # Panics
         ///
@@ -1105,8 +1105,8 @@ pub mod arena {
             syntax: init.syntax,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Enum::new(EnumInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> EnumInit<'a> {
           EnumInit {
             name: self.name(),
@@ -1218,11 +1218,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`EnumValue`], which [`EnumValue::new`] builds it from.
+      /// The fields of a `google.protobuf.EnumValue` message, which `EnumValue::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct EnumValueInit<'a> {
         /// The `name` field.
@@ -1234,7 +1234,7 @@ pub mod arena {
       }
 
       impl<'a> EnumValue<'a> {
-        /// Builds a `google.protobuf.EnumValue` message from its fields.
+        /// Builds a `google.protobuf.EnumValue` message from its fields, a [`EnumValueInit`].
         ///
         /// # Panics
         ///
@@ -1247,8 +1247,8 @@ pub mod arena {
             options: ::rapidproto::PackedSlice::new_checked(init.options),
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `EnumValue::new(EnumValueInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> EnumValueInit<'a> {
           EnumValueInit {
             name: self.name(),
@@ -1331,11 +1331,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Option`], which [`Option::new`] builds it from.
+      /// The fields of a `google.protobuf.Option` message, which `Option::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct OptionInit<'a> {
         /// The `name` field.
@@ -1345,15 +1345,15 @@ pub mod arena {
       }
 
       impl<'a> Option<'a> {
-        /// Builds a `google.protobuf.Option` message from its fields.
+        /// Builds a `google.protobuf.Option` message from its fields, a [`OptionInit`].
         pub fn new(init: OptionInit<'a>) -> Self {
           Option {
             name: init.name,
             value: init.value,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Option::new(OptionInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> OptionInit<'a> {
           OptionInit {
             name: self.name(),
@@ -2554,11 +2554,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Event`], which [`Event::new`] builds it from.
+    /// The fields of a `uw.Event` message, which `Event::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct EventInit<'a> {
       /// The `at` field.
@@ -2570,7 +2570,7 @@ pub mod arena {
     }
 
     impl<'a> Event<'a> {
-      /// Builds a `uw.Event` message from its fields.
+      /// Builds a `uw.Event` message from its fields, a [`EventInit`].
       pub fn new(init: EventInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.at.is_some() {
@@ -2592,8 +2592,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Event::new(EventInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> EventInit<'a> {
         EventInit {
           at: self.at(),

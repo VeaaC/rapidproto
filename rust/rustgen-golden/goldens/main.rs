@@ -91,11 +91,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Dep`], which [`Dep::new`] builds it from.
+    /// The fields of a `dep.Dep` message, which `Dep::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct DepInit {
       /// The `v` field.
@@ -105,7 +105,7 @@ pub mod arena {
     }
 
     impl<'a> Dep<'a> {
-      /// Builds a `dep.Dep` message from its fields.
+      /// Builds a `dep.Dep` message from its fields, a [`DepInit`].
       pub fn new(init: DepInit) -> Self {
         let mut rp_presence: u8 = 0;
         if init.v.is_some() {
@@ -121,8 +121,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Dep::new(DepInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> DepInit {
         DepInit {
           v: self.v(),
@@ -293,11 +293,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Fwd`], which [`Fwd::new`] builds it from.
+    /// The fields of a `fwd.Fwd` message, which `Fwd::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct FwdInit {
       /// The `z` field.
@@ -305,7 +305,7 @@ pub mod arena {
     }
 
     impl<'a> Fwd<'a> {
-      /// Builds a `fwd.Fwd` message from its fields.
+      /// Builds a `fwd.Fwd` message from its fields, a [`FwdInit`].
       pub fn new(init: FwdInit) -> Self {
         let mut rp_presence: u8 = 0;
         if init.z.is_some() {
@@ -317,8 +317,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Fwd::new(FwdInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> FwdInit {
         FwdInit {
           z: self.z(),
@@ -486,11 +486,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Main`], which [`Main::new`] builds it from.
+    /// The fields of a `main.Main` message, which `Main::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct MainInit<'a> {
       /// The `d` field.
@@ -505,12 +505,12 @@ pub mod arena {
       pub ds: &'a [crate::main::arena::dep::Dep<'a>],
       /// The entries of the `dm` map.
       pub dm: &'a [(i32, crate::main::arena::dep::Dep<'a>)],
-      /// The member of the `choice` oneof, or `None` for none.
+      /// The member of the `choice` oneof to set, if any.
       pub choice: ::core::option::Option<crate::main::arena::main::main::Choice<'a>>,
     }
 
     impl<'a> Main<'a> {
-      /// Builds a `main.Main` message from its fields.
+      /// Builds a `main.Main` message from its fields, a [`MainInit`].
       ///
       /// # Panics
       ///
@@ -550,8 +550,8 @@ pub mod arena {
           choice: init.choice,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Main::new(MainInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> MainInit<'a> {
         MainInit {
           d: self.d(),
@@ -1036,11 +1036,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Pub`], which [`Pub::new`] builds it from.
+    /// The fields of a `pub.Pub` message, which `Pub::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct PubInit {
       /// The `w` field.
@@ -1048,7 +1048,7 @@ pub mod arena {
     }
 
     impl<'a> Pub<'a> {
-      /// Builds a `pub.Pub` message from its fields.
+      /// Builds a `pub.Pub` message from its fields, a [`PubInit`].
       pub fn new(init: PubInit) -> Self {
         let mut rp_presence: u8 = 0;
         if init.w.is_some() {
@@ -1060,8 +1060,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Pub::new(PubInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> PubInit {
         PubInit {
           w: self.w(),

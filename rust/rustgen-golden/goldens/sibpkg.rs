@@ -36,11 +36,11 @@ pub mod arena {
             }
           }
 
-          /// The fields of a [`Entry`], which [`Entry::new`] builds it from.
+          /// The fields of a `sib.stream.logging.v1.Entry` message, which `Entry::new` builds it from.
           ///
-          /// Each field takes the value of the accessor it is named after. `Default` leaves every
-          /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-          /// field left out holds its zero value.
+          /// Each field takes what the accessor of its name returns. `Default` leaves every
+          /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+          /// A required field left out holds its zero value.
           #[derive(Default)]
           pub struct EntryInit {
             /// The `y` field.
@@ -48,15 +48,15 @@ pub mod arena {
           }
 
           impl<'a> Entry<'a> {
-            /// Builds a `sib.stream.logging.v1.Entry` message from its fields.
+            /// Builds a `sib.stream.logging.v1.Entry` message from its fields, a [`EntryInit`].
             pub fn new(init: EntryInit) -> Self {
               Entry {
                 y: init.y,
                 _marker: ::core::marker::PhantomData,
               }
             }
-            /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-            /// changed copy: `Entry::new(EntryInit { .., ..message.to_init() })`.
+            /// Returns the message's fields. [`new`](Self::new) builds the same message from
+            /// them, and a changed copy from them with some fields replaced.
             pub fn to_init(&self) -> EntryInit {
               EntryInit {
                 y: self.y(),

@@ -216,7 +216,7 @@ fn a_profile_shapes_the_init_struct() {
     assert_eq!(holder.by_name().get("x").and_then(|b| b.payload()), Some(b"p".into()));
 }
 
-/// A report-like tree whose parts all live in `arena`.
+/// A chain of `depth` messages whose parts all live in `arena`.
 fn tree_in<'a>(arena: &'a Arena<'_>, depth: u32) -> Result<&'a Msg<'a>, ArenaExhausted> {
     let mut node: Option<&'a Msg<'a>> = None;
     for level in 0..depth {

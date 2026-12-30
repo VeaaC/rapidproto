@@ -39,7 +39,9 @@
 //! each of its `oneof`s, go in a module named after the message, so the `status` oneof of `Station`
 //! becomes `arena::weather::station::Status`. Enum constants drop the enum's name as a prefix, so
 //! `UNIT_CELSIUS` becomes `Unit::CELSIUS`. A field named after a Rust keyword or a generated method
-//! is renamed, such as `type` to `r#type` and `decode` to `decode_`.
+//! is renamed, such as `type` to `r#type` and `decode` to `decode_`. A message's
+//! [init struct](#building-messages) gets a trailing `_` when another type has its name: with
+//! messages `Node` and `NodeInit` in the schema, `Node`'s is `NodeInit_`.
 //!
 //! # Accessors
 //!
@@ -58,6 +60,61 @@
 //! | `oneof` | An `Option` of a reference to an enum with one variant per member |
 //!
 //! An absent field with a `[default = ...]` in the schema returns `None`, not the default.
+//!
+//! # Building messages
+//!
+//! A test can build the message that the code under test reads, without encoding one first. Each
+//! arena message has an init struct named after it with `Init`, such as `StationInit`, which holds
+//! a public field for each of the message's fields. `new` builds the message from it:
+//!
+//! ```
+//! # mod example { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/example/weather.rs")); }
+//! # fn main() {
+//! use example::arena::weather::{Location, LocationInit, Station, StationInit};
+//!
+//! let zurich = Location::new(LocationInit { latitude: 47.37, longitude: 8.54 });
+//! let station = Station::new(StationInit {
+//!     name: "Zurich".into(),
+//!     location: Some(&zurich),
+//!     temperatures: &[12.5, 13.0],
+//!     ..Default::default()
+//! });
+//! assert_eq!(station.location().map(|l| l.latitude()), Some(47.37));
+//! # }
+//! ```
+//!
+//! A field of the init struct takes what its accessor returns, except that a `map` takes its
+//! `(key, value)` pairs as a slice and a `oneof` its enum rather than a reference to it. `Default`
+//! leaves every field absent, and a `required` field left out holds its zero value. A built message
+//! never has unknown fields. `new` panics if a `repeated` or `map` field has more than `u32::MAX`
+//! elements.
+//!
+//! The message borrows its strings, slices and sub-messages, so they have to outlive it. A function
+//! that returns a message puts them in an [`Arena`](crate::Arena) with
+//! [`alloc`](crate::Arena::alloc) and the other allocating methods:
+//!
+//! ```
+//! # mod example { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/example/weather.rs")); }
+//! # fn main() -> Result<(), rapidproto::ArenaExhausted> {
+//! use example::arena::weather::{Report, ReportInit, Station, StationInit};
+//! use rapidproto::{Arena, ArenaExhausted, ProtoStr};
+//!
+//! fn report<'a>(arena: &'a Arena<'_>, names: &[&str]) -> Result<&'a Report<'a>, ArenaExhausted> {
+//!     let stations = arena.try_alloc_from_iter(names.iter().map(|name| {
+//!         let name = arena.alloc_slice(name.as_bytes())?;
+//!         Ok(Station::new(StationInit { name: ProtoStr::new(name), ..Default::default() }))
+//!     }))?;
+//!     Ok(arena.alloc(Report::new(ReportInit { stations }))?)
+//! }
+//!
+//! let arena = Arena::new();
+//! assert_eq!(report(&arena, &["Zurich", "Oslo"])?.stations()[1].name(), "Oslo");
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! `to_init` returns a message's fields. A copy with one field changed is
+//! `Station::new(StationInit { name: "Bern".into(), ..station.to_init() })`.
 //!
 //! # Examples
 //!

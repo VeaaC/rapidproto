@@ -130,11 +130,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`wire`], which [`wire::new`] builds it from.
+    /// The fields of a `rapidproto.wire` message, which `wire::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct wireInit {
       /// The `x` field.
@@ -142,15 +142,15 @@ pub mod arena {
     }
 
     impl<'a> wire<'a> {
-      /// Builds a `rapidproto.wire` message from its fields.
+      /// Builds a `rapidproto.wire` message from its fields, a [`wireInit`].
       pub fn new(init: wireInit) -> Self {
         wire {
           x: init.x,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `wire::new(wireInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> wireInit {
         wireInit {
           x: self.x(),
@@ -203,11 +203,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Arena`], which [`Arena::new`] builds it from.
+    /// The fields of a `rapidproto.Arena` message, which `Arena::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ArenaInit {
       /// The `y` field.
@@ -215,15 +215,15 @@ pub mod arena {
     }
 
     impl<'a> Arena<'a> {
-      /// Builds a `rapidproto.Arena` message from its fields.
+      /// Builds a `rapidproto.Arena` message from its fields, a [`ArenaInit`].
       pub fn new(init: ArenaInit) -> Self {
         Arena {
           y: init.y,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Arena::new(ArenaInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> ArenaInit {
         ArenaInit {
           y: self.y(),
@@ -275,11 +275,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Tag`], which [`Tag::new`] builds it from.
+    /// The fields of a `rapidproto.Tag` message, which `Tag::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct TagInit<'a> {
       /// The `s` field.
@@ -287,14 +287,14 @@ pub mod arena {
     }
 
     impl<'a> Tag<'a> {
-      /// Builds a `rapidproto.Tag` message from its fields.
+      /// Builds a `rapidproto.Tag` message from its fields, a [`TagInit`].
       pub fn new(init: TagInit<'a>) -> Self {
         Tag {
           s: init.s,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Tag::new(TagInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> TagInit<'a> {
         TagInit {
           s: self.s(),
@@ -346,11 +346,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`ByteView`], which [`ByteView::new`] builds it from.
+    /// The fields of a `rapidproto.ByteView` message, which `ByteView::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ByteViewInit<'a> {
       /// The `b` field.
@@ -358,14 +358,14 @@ pub mod arena {
     }
 
     impl<'a> ByteView<'a> {
-      /// Builds a `rapidproto.ByteView` message from its fields.
+      /// Builds a `rapidproto.ByteView` message from its fields, a [`ByteViewInit`].
       pub fn new(init: ByteViewInit<'a>) -> Self {
         ByteView {
           b: init.b,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `ByteView::new(ByteViewInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> ByteViewInit<'a> {
         ByteViewInit {
           b: self.b(),

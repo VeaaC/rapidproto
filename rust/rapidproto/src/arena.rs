@@ -192,6 +192,7 @@ impl Grow {
 /// type. The methods don't panic themselves, but code of yours that they run may: an element's
 /// `clone`, the iterator, or the `Drop` of a value they couldn't place. Since the arena never runs
 /// destructors, a value that owns memory, such as a `String` or a `Vec`, leaks it.
+/// [Building messages](crate::example#building-messages) shows a message tree built this way.
 pub struct Arena<'buf> {
     // Hot bump state (plain `Cell`s so the fast path never borrows the chunk list).
     cur: Cell<NonNull<u8>>,

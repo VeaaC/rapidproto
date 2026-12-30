@@ -76,11 +76,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`AllWire`], which [`AllWire::new`] builds it from.
+    /// The fields of a `wire.AllWire` message, which `AllWire::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct AllWireInit<'a> {
       /// The `zz` field.
@@ -99,12 +99,12 @@ pub mod arena {
       pub packed: &'a [i32],
       /// The `g` field.
       pub g: ::core::option::Option<&'a crate::wire_all::arena::wire::all_wire::G<'a>>,
-      /// The member of the `pick` oneof, or `None` for none.
+      /// The member of the `pick` oneof to set, if any.
       pub pick: ::core::option::Option<crate::wire_all::arena::wire::all_wire::Pick<'a>>,
     }
 
     impl<'a> AllWire<'a> {
-      /// Builds a `wire.AllWire` message from its fields.
+      /// Builds a `wire.AllWire` message from its fields, a [`AllWireInit`].
       ///
       /// # Panics
       ///
@@ -146,8 +146,8 @@ pub mod arena {
           pick: init.pick,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `AllWire::new(AllWireInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> AllWireInit<'a> {
         AllWireInit {
           zz: self.zz(),
@@ -310,11 +310,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`G`], which [`G::new`] builds it from.
+      /// The fields of a `wire.AllWire.G` message, which `G::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct GInit {
         /// The `a` field.
@@ -322,7 +322,7 @@ pub mod arena {
       }
 
       impl<'a> G<'a> {
-        /// Builds a `wire.AllWire.G` message from its fields.
+        /// Builds a `wire.AllWire.G` message from its fields, a [`GInit`].
         pub fn new(init: GInit) -> Self {
           let mut rp_presence: u8 = 0;
           if init.a.is_some() {
@@ -334,8 +334,8 @@ pub mod arena {
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `G::new(GInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> GInit {
           GInit {
             a: self.a(),

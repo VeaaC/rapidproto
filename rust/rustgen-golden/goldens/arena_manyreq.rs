@@ -33,11 +33,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Small`], which [`Small::new`] builds it from.
+    /// The fields of a `mr.Small` message, which `Small::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct SmallInit {
       /// The `x` field.
@@ -47,7 +47,7 @@ pub mod arena {
     }
 
     impl<'a> Small<'a> {
-      /// Builds a `mr.Small` message from its fields.
+      /// Builds a `mr.Small` message from its fields, a [`SmallInit`].
       pub fn new(init: SmallInit) -> Self {
         let mut rp_presence: u8 = 0;
         if init.x.is_some() {
@@ -63,8 +63,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Small::new(SmallInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> SmallInit {
         SmallInit {
           x: self.x(),
@@ -121,7 +121,7 @@ pub mod arena {
     }
 
     impl<'a> ReqInline<'a> {
-      /// Returns the `s` message, which is required, so the result is always `Some`.
+      /// Returns the `s` message, which is required, so it is `Some` in every decoded message.
       pub fn s(&self) -> ::core::option::Option<&crate::arena_manyreq::arena::mr::Small<'a>> {
         ::core::option::Option::Some(&self.s)
       }
@@ -131,11 +131,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`ReqInline`], which [`ReqInline::new`] builds it from.
+    /// The fields of a `mr.ReqInline` message, which `ReqInline::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ReqInlineInit<'a> {
       /// The `s` field.
@@ -145,7 +145,7 @@ pub mod arena {
     }
 
     impl<'a> ReqInline<'a> {
-      /// Builds a `mr.ReqInline` message from its fields.
+      /// Builds a `mr.ReqInline` message from its fields, a [`ReqInlineInit`].
       pub fn new(init: ReqInlineInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.tag.is_some() {
@@ -160,8 +160,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `ReqInline::new(ReqInlineInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> ReqInlineInit<'a> {
         ReqInlineInit {
           s: self.s(),
@@ -543,11 +543,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`ManyRequired`], which [`ManyRequired::new`] builds it from.
+    /// The fields of a `mr.ManyRequired` message, which `ManyRequired::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ManyRequiredInit {
       /// The `f1` field.
@@ -683,7 +683,7 @@ pub mod arena {
     }
 
     impl<'a> ManyRequired<'a> {
-      /// Builds a `mr.ManyRequired` message from its fields.
+      /// Builds a `mr.ManyRequired` message from its fields, a [`ManyRequiredInit`].
       pub fn new(init: ManyRequiredInit) -> Self {
         ManyRequired {
           f1: init.f1,
@@ -754,8 +754,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `ManyRequired::new(ManyRequiredInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> ManyRequiredInit {
         ManyRequiredInit {
           f1: self.f1(),

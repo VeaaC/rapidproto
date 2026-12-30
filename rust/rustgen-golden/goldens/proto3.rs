@@ -181,11 +181,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Msg`], which [`Msg::new`] builds it from.
+    /// The fields of a `p3.Msg` message, which `Msg::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct MsgInit<'a> {
       /// The `implicit_i` field.
@@ -226,12 +226,12 @@ pub mod arena {
       pub ratios: &'a [(::rapidproto::ProtoStr<'a>, f64)],
       /// The entries of the `blobs` map.
       pub blobs: &'a [(::rapidproto::ProtoStr<'a>, ::rapidproto::ProtoBytes<'a>)],
-      /// The member of the `pick` oneof, or `None` for none.
+      /// The member of the `pick` oneof to set, if any.
       pub pick: ::core::option::Option<crate::proto3::arena::p3::msg::Pick<'a>>,
     }
 
     impl<'a> Msg<'a> {
-      /// Builds a `p3.Msg` message from its fields.
+      /// Builds a `p3.Msg` message from its fields, a [`MsgInit`].
       ///
       /// # Panics
       ///
@@ -266,8 +266,8 @@ pub mod arena {
           pick: init.pick,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Msg::new(MsgInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> MsgInit<'a> {
         MsgInit {
           implicit_i: self.implicit_i(),

@@ -133,11 +133,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`RpRt`], which [`RpRt::new`] builds it from.
+    /// The fields of a `gluenames.RpRt` message, which `RpRt::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct RpRtInit<'a> {
       /// The `x` field.
@@ -145,7 +145,7 @@ pub mod arena {
     }
 
     impl<'a> RpRt<'a> {
-      /// Builds a `gluenames.RpRt` message from its fields.
+      /// Builds a `gluenames.RpRt` message from its fields, a [`RpRtInit`].
       pub fn new(init: RpRtInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.x.is_some() {
@@ -159,8 +159,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `RpRt::new(RpRtInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> RpRtInit<'a> {
         RpRtInit {
           x: self.x(),
@@ -213,11 +213,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`X`], which [`X::new`] builds it from.
+      /// The fields of a `gluenames.RpRt.X` message, which `X::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct XInit {
         /// The `v` field.
@@ -225,15 +225,15 @@ pub mod arena {
       }
 
       impl<'a> X<'a> {
-        /// Builds a `gluenames.RpRt.X` message from its fields.
+        /// Builds a `gluenames.RpRt.X` message from its fields, a [`XInit`].
         pub fn new(init: XInit) -> Self {
           X {
             v: init.v,
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `X::new(XInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> XInit {
           XInit {
             v: self.v(),
@@ -365,11 +365,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Sized`], which [`Sized::new`] builds it from.
+    /// The fields of a `gluenames.Sized` message, which `Sized::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct SizedInit {
       /// The `v` field.
@@ -377,15 +377,15 @@ pub mod arena {
     }
 
     impl<'a> Sized<'a> {
-      /// Builds a `gluenames.Sized` message from its fields.
+      /// Builds a `gluenames.Sized` message from its fields, a [`SizedInit`].
       pub fn new(init: SizedInit) -> Self {
         Sized {
           v: init.v,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Sized::new(SizedInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> SizedInit {
         SizedInit {
           v: self.v(),
@@ -438,11 +438,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Foo`], which [`Foo::new`] builds it from.
+    /// The fields of a `gluenames.Foo` message, which `Foo::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct FooInit {
       /// The `v` field.
@@ -450,15 +450,15 @@ pub mod arena {
     }
 
     impl<'a> Foo<'a> {
-      /// Builds a `gluenames.Foo` message from its fields.
+      /// Builds a `gluenames.Foo` message from its fields, a [`FooInit`].
       pub fn new(init: FooInit) -> Self {
         Foo {
           v: init.v,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Foo::new(FooInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> FooInit {
         FooInit {
           v: self.v(),
@@ -511,11 +511,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`FooStream`], which [`FooStream::new`] builds it from.
+    /// The fields of a `gluenames.FooStream` message, which `FooStream::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct FooStreamInit<'a> {
       /// The `inner` field.
@@ -523,7 +523,7 @@ pub mod arena {
     }
 
     impl<'a> FooStream<'a> {
-      /// Builds a `gluenames.FooStream` message from its fields.
+      /// Builds a `gluenames.FooStream` message from its fields, a [`FooStreamInit`].
       pub fn new(init: FooStreamInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.inner.is_some() {
@@ -537,8 +537,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `FooStream::new(FooStreamInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> FooStreamInit<'a> {
         FooStreamInit {
           inner: self.inner(),
@@ -591,11 +591,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`In`], which [`In::new`] builds it from.
+      /// The fields of a `gluenames.FooStream.In` message, which `In::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct InInit {
         /// The `v` field.
@@ -603,15 +603,15 @@ pub mod arena {
       }
 
       impl<'a> In<'a> {
-        /// Builds a `gluenames.FooStream.In` message from its fields.
+        /// Builds a `gluenames.FooStream.In` message from its fields, a [`InInit`].
         pub fn new(init: InInit) -> Self {
           In {
             v: init.v,
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `In::new(InInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> InInit {
           InInit {
             v: self.v(),
@@ -735,24 +735,24 @@ pub mod arena {
       _marker: ::core::marker::PhantomData<&'a ()>,
     }
 
-    /// The fields of a [`rp_v`], which [`rp_v::new`] builds it from.
+    /// The fields of a `gluenames.rp_v` message, which `rp_v::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct rp_vInit {
     }
 
     impl<'a> rp_v<'a> {
-      /// Builds a `gluenames.rp_v` message from its fields.
+      /// Builds a `gluenames.rp_v` message from its fields, a [`rp_vInit`].
       pub fn new(init: rp_vInit) -> Self {
         rp_v {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `rp_v::new(rp_vInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> rp_vInit {
         rp_vInit {
         }
@@ -792,11 +792,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`rp_rest`], which [`rp_rest::new`] builds it from.
+    /// The fields of a `gluenames.rp_rest` message, which `rp_rest::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct rp_restInit {
       /// The `v` field.
@@ -804,15 +804,15 @@ pub mod arena {
     }
 
     impl<'a> rp_rest<'a> {
-      /// Builds a `gluenames.rp_rest` message from its fields.
+      /// Builds a `gluenames.rp_rest` message from its fields, a [`rp_restInit`].
       pub fn new(init: rp_restInit) -> Self {
         rp_rest {
           v: init.v,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `rp_rest::new(rp_restInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> rp_restInit {
         rp_restInit {
           v: self.v(),
@@ -900,11 +900,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Holder`], which [`Holder::new`] builds it from.
+    /// The fields of a `gluenames.Holder` message, which `Holder::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `nested` field.
@@ -926,7 +926,7 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
-      /// Builds a `gluenames.Holder` message from its fields.
+      /// Builds a `gluenames.Holder` message from its fields, a [`HolderInit`].
       pub fn new(init: HolderInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.nested.is_some() {
@@ -977,8 +977,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Holder::new(HolderInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> HolderInit<'a> {
         HolderInit {
           nested: self.nested(),
@@ -1822,11 +1822,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`rp_rt`], which [`rp_rt::new`] builds it from.
+      /// The fields of a `gluenames.rp_rt.rp_rt` message, which `rp_rt::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct rp_rtInit {
         /// The `v` field.
@@ -1834,15 +1834,15 @@ pub mod arena {
       }
 
       impl<'a> rp_rt<'a> {
-        /// Builds a `gluenames.rp_rt.rp_rt` message from its fields.
+        /// Builds a `gluenames.rp_rt.rp_rt` message from its fields, a [`rp_rtInit`].
         pub fn new(init: rp_rtInit) -> Self {
           rp_rt {
             v: init.v,
             _marker: ::core::marker::PhantomData,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `rp_rt::new(rp_rtInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&self) -> rp_rtInit {
           rp_rtInit {
             v: self.v(),
@@ -1895,11 +1895,11 @@ pub mod arena {
         }
       }
 
-      /// The fields of a [`Sub`], which [`Sub::new`] builds it from.
+      /// The fields of a `gluenames.rp_rt.Sub` message, which `Sub::new` builds it from.
       ///
-      /// Each field takes the value of the accessor it is named after. `Default` leaves every
-      /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-      /// field left out holds its zero value.
+      /// Each field takes what the accessor of its name returns. `Default` leaves every
+      /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+      /// A required field left out holds its zero value.
       #[derive(Default)]
       pub struct SubInit<'a> {
         /// The `inner` field.
@@ -1907,7 +1907,7 @@ pub mod arena {
       }
 
       impl<'a> Sub<'a> {
-        /// Builds a `gluenames.rp_rt.Sub` message from its fields.
+        /// Builds a `gluenames.rp_rt.Sub` message from its fields, a [`SubInit`].
         pub fn new(init: SubInit<'a>) -> Self {
           let mut rp_presence: u8 = 0;
           if init.inner.is_some() {
@@ -1921,8 +1921,8 @@ pub mod arena {
             rp_presence,
           }
         }
-        /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-        /// changed copy: `Sub::new(SubInit { .., ..message.to_init() })`.
+        /// Returns the message's fields. [`new`](Self::new) builds the same message from
+        /// them, and a changed copy from them with some fields replaced.
         pub fn to_init(&'a self) -> SubInit<'a> {
           SubInit {
             inner: self.inner(),

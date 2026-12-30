@@ -183,8 +183,8 @@ void build_scope(const std::vector<const MessageNode*>& msgs,
     }
     // Arena items: the module names above, then each struct, then this scope's oneof enums, then
     // each `<Name>Init`, all deduped against each other. The stream tree's visitor traits sit
-    // beside the same structs and modules but not the oneof enums. A derived name, a trait or an
-    // init struct, is deduped after every struct, so it is bumped and a struct never is.
+    // beside the same structs and modules but not the oneof enums. The traits and init structs are
+    // deduped after every struct, so on a clash one of them is bumped and a struct never is.
     {
         std::unordered_set<std::string> taken = submods;
         std::vector<MsgNames> names(msgs.size());
@@ -939,7 +939,7 @@ std::string field_accessor_doc(const FieldNode& field, bool raw, const std::stri
         }
         return required
                    ? "/// Returns the encoded " + name +
-                         " message, which is required, so the result is always `Some`.\n"
+                         " message, which is required, so it is `Some` in every decoded message.\n"
                    : "/// Returns the encoded " + name + " message, or `None` when it is absent.\n";
     }
     if (field.is_repeated) {
@@ -947,7 +947,8 @@ std::string field_accessor_doc(const FieldNode& field, bool raw, const std::stri
     }
     if (field.is_message_type) {
         return required ? "/// Returns the " + name +
-                              " message, which is required, so the result is always `Some`.\n"
+                              " message, which is required, so it is `Some` in every decoded "
+                              "message.\n"
                         : "/// Returns the " + name + " message, or `None` when it is absent.\n";
     }
     if (ret.rfind("::core::option::Option<", 0) == 0) {
@@ -1849,8 +1850,8 @@ void emit_decode_arms(Printer& printer, const NameTable& table, const MessageNod
 
 // The `Ok(rp_out.write(Msg { .. }))` that ends a decode, built from the locals. A dropped field or
 // map has no storage; unknown-field tracking adds `rp_unknown`, and a message with no field using
-// `'a` the `PhantomData` marker. The field list must match emit_message_struct's and
-// emit_message_default's.
+// `'a` the `PhantomData` marker. The field list must match emit_message_struct's,
+// emit_message_default's and emit_init_new's.
 void emit_decode_construct(Printer& printer, const MessageNode& msg, const FieldModes& modes,
                            const AccessorNames& accessors, const arenagen::MessageLayout& layout) {
     // Build the message straight into the caller's slot, so LLVM constructs it in place, and return
@@ -2295,15 +2296,15 @@ void emit_message_accessors(Printer& printer, const NameTable& table, const Mess
 }
 
 // --- Init structs --------------------------------------------------------------------------------
-// `<Name>Init` holds a message's fields for `new`, which builds the message from it without an
-// arena, and `to_init` returns it back. Its fields are named like the accessors and take what they
-// return, except that an inline sub-message is an `&'a` borrow like a pointer one, so the type
-// doesn't depend on where the planner stores it, a map is its entry slice, and a oneof its enum by
-// value. A MaskedBool, the unknown flag and the presence mask have no init field.
+// `<Name>Init` holds a message's fields. `new` builds the message from it without an arena, and
+// `to_init` returns it. Its fields are named like the accessors and take what they return. An
+// inline sub-message is an `&'a` borrow instead, like a pointer one, so the type doesn't depend on
+// where the planner stores it. A map takes its entry slice and a oneof its enum by value. The
+// presence mask and the unknown flag have no init field.
 
 // The init field type of a kept regular field (see the section comment).
-std::string field_init_type(const NameTable& table, const FieldNode& field,
-                            const FieldModes& modes, const arenagen::MemberPlan* member) {
+std::string field_init_type(const NameTable& table, const FieldNode& field, const FieldModes& modes,
+                            const arenagen::MemberPlan* member) {
     if (!field.is_repeated && field_mode(modes, field) != arenagen::FieldMode::Raw &&
         rust_store(member) == RustStore::InlineMsg) {
         return "::core::option::Option<&'a " + field_value_type(table, field) + ">";
@@ -2319,10 +2320,9 @@ bool init_can_panic(const MessageNode& msg, const FieldModes& modes) {
                            return field.is_repeated &&
                                   field_mode(modes, field) != arenagen::FieldMode::Drop;
                        }) ||
-           std::any_of(msg.map_fields.begin(), msg.map_fields.end(),
-                       [&](const MapFieldNode& map) {
-                           return map_mode(modes, map) != arenagen::FieldMode::Drop;
-                       });
+           std::any_of(msg.map_fields.begin(), msg.map_fields.end(), [&](const MapFieldNode& map) {
+               return map_mode(modes, map) != arenagen::FieldMode::Drop;
+           });
 }
 
 // Emit `pub struct <Name>Init['a] { pub <field>: <type>, .. }`, with `'a` when the message uses it,
@@ -2330,14 +2330,18 @@ bool init_can_panic(const MessageNode& msg, const FieldModes& modes) {
 void emit_init_struct(Printer& printer, const NameTable& table, const MessageNode& msg,
                       const FieldModes& modes, const AccessorNames& accessors,
                       const arenagen::MessageLayout& layout) {
+    // No link to the message: a bare `Default`, a message's name in one golden, is ambiguous with
+    // the prelude's, and rustdoc can't resolve a path through a raw identifier such as `r#pub`.
     printer.print(
-        "/// The fields of a [`$M$`], which [`$M$::new`] builds it from.\n"
+        "/// The fields of a `$p$` message, which `$M$::new` builds it from.\n"
         "///\n"
-        "/// Each field takes the value of the accessor it is named after. `Default` leaves every\n"
-        "/// field absent, so `..Default::default()` fills in the ones you don't set. A required\n"
-        "/// field left out holds its zero value.\n");
+        "/// Each field takes what the accessor of its name returns. `Default` leaves every\n"
+        "/// field absent, which makes `..Default::default()` fill in the ones you leave out.\n"
+        "/// A required field left out holds its zero value.\n",
+        {{"p", proto_name(msg.fqn)}});
     printer.print("#[derive(Default)]\n");
-    printer.print("pub struct $I$$lt$ {\n", {{"lt", message_uses_lifetime(msg, modes) ? "<'a>" : ""}});
+    printer.print("pub struct $I$$lt$ {\n",
+                  {{"lt", message_uses_lifetime(msg, modes) ? "<'a>" : ""}});
     printer.indent();
     for (std::size_t i = 0; i < msg.fields.size(); ++i) {
         const FieldNode& field = msg.fields[i];
@@ -2352,14 +2356,13 @@ void emit_init_struct(Printer& printer, const NameTable& table, const MessageNod
     for (std::size_t i = 0; i < msg.map_fields.size(); ++i) {
         const MapFieldNode& map = msg.map_fields[i];
         if (map_mode(modes, map) != arenagen::FieldMode::Drop) {
-            printer.print("/// The entries of the `$f$` map.\npub $a$: &'a [($t$)],\n",
-                          {{"f", map.name},
-                           {"a", accessors.maps[i]},
-                           {"t", map_entry_types(table, map)}});
+            printer.print(
+                "/// The entries of the `$f$` map.\npub $a$: &'a [($t$)],\n",
+                {{"f", map.name}, {"a", accessors.maps[i]}, {"t", map_entry_types(table, map)}});
         }
     }
     for (std::size_t i = 0; i < msg.oneofs.size(); ++i) {
-        printer.print("/// The member of the `$o$` oneof, or `None` for none.\npub $a$: $t$,\n",
+        printer.print("/// The member of the `$o$` oneof to set, if any.\npub $a$: $t$,\n",
                       {{"o", msg.oneofs[i].name},
                        {"a", accessors.oneofs[i]},
                        {"t", oneof_storage_type(table, msg, msg.oneofs[i])}});
@@ -2374,18 +2377,94 @@ std::string mask_set(int bit, int total) {
            std::to_string(mask_bit_pos(bit, total)) + ";\n";
 }
 
+// Emit the statements of `new` that set `rp_presence`, a mask of `mask_bits` bits, from the init
+// fields, before the struct literal moves them. Every field they read is `Copy`.
+void emit_init_presence(Printer& printer, const MessageNode& msg, const FieldModes& modes,
+                        const AccessorNames& accessors, const arenagen::MessageLayout& layout,
+                        int mask_bits) {
+    for (std::size_t i = 0; i < msg.fields.size(); ++i) {
+        const FieldNode& field = msg.fields[i];
+        if (field_mode(modes, field) == arenagen::FieldMode::Drop || field.is_repeated) {
+            continue;
+        }
+        const arenagen::MemberPlan* member = member_for(layout, field);
+        const std::string& a = accessors.fields[i];
+        const RustStore store = rust_store(member);
+        if (store == RustStore::MaskedBool && field.presence == FieldPresence::Explicit) {
+            printer.print("if let ::core::option::Option::Some(rp_v) = init.$a$ {\n", {{"a", a}});
+            printer.indent();
+            printer.print(mask_set(member->presence_bit, mask_bits));
+            printer.print("if rp_v {\n");
+        } else if (store == RustStore::MaskedBool) {
+            printer.print("if init.$a$ {\n", {{"a", a}});
+        } else if ((store == RustStore::MaskedValue || store == RustStore::InlineMsg) &&
+                   member->presence_bit >= 0) {
+            printer.print("if init.$a$.is_some() {\n", {{"a", a}});
+        } else {
+            continue;  // no bit
+        }
+        printer.indent();
+        printer.print(mask_set(
+            store == RustStore::MaskedBool ? member->value_bit : member->presence_bit, mask_bits));
+        printer.outdent();
+        printer.print("}\n");
+        if (store == RustStore::MaskedBool && field.presence == FieldPresence::Explicit) {
+            printer.outdent();
+            printer.print("}\n");
+        }
+    }
+}
+
+// The struct literal's entry for a kept regular field, read from `init.<a>`.
+void emit_init_field(Printer& printer, const NameTable& table, const FieldNode& field,
+                     const std::string& a, const FieldModes& modes,
+                     const arenagen::MemberPlan* member) {
+    if (field.is_repeated) {
+        printer.print("$a$: ::rapidproto::PackedSlice::new_checked(init.$a$),\n", {{"a", a}});
+        return;
+    }
+    if (field_mode(modes, field) == arenagen::FieldMode::Raw) {
+        printer.print("$a$: init.$a$,\n", {{"a", a}});
+        return;
+    }
+    switch (rust_store(member)) {
+        case RustStore::MaskedBool:
+            break;  // in the mask
+        case RustStore::MaskedValue:
+            printer.print("$a$: init.$a$.unwrap_or_default(),\n", {{"a", a}});
+            break;
+        case RustStore::InlineMsg: {
+            const std::string type = "<" + field_value_type(table, field) + ">";
+            printer.print("$a$: match init.$a$ {\n", {{"a", a}});
+            printer.indent();
+            printer.print(
+                "::core::option::Option::Some(rp_v) => $t$::new(rp_v.to_init()),\n"
+                "::core::option::Option::None => $t$::rp_default(),\n",
+                {{"t", type}});
+            printer.outdent();
+            printer.print("},\n");
+            break;
+        }
+        case RustStore::PointerMsg:
+        case RustStore::Bare:
+            printer.print("$a$: init.$a$,\n", {{"a", a}});
+            break;
+    }
+}
+
 // Emit `new`, which builds the struct from `init` with the field list of emit_message_struct:
 // presence bits from each `Option`, an inline sub-message rebuilt from its own `to_init`, and each
 // slice checked against the `u32` length a `PackedSlice` keeps.
 void emit_init_new(Printer& printer, const NameTable& table, const MessageNode& msg,
                    const FieldModes& modes, const AccessorNames& accessors,
                    const arenagen::MessageLayout& layout) {
-    const bool panics = init_can_panic(msg, modes);
-    printer.print("/// Builds a `$p$` message from its fields.\n", {{"p", proto_name(msg.fqn)}});
+    printer.print("/// Builds a `$p$` message from its fields, a [`$I$`].\n",
+                  {{"p", proto_name(msg.fqn)}});
     if (modes.wants_unknown(&msg)) {
-        printer.print("///\n/// Its [`has_unknown_fields`](Self::has_unknown_fields) is `false`.\n");
+        printer.print(
+            "///\n/// Its [`has_unknown_fields`](Self::has_unknown_fields) returns `false`.\n");
     }
-    if (panics) {
+    if (init_can_panic(msg, modes)) {
         printer.print(
             "///\n/// # Panics\n///\n"
             "/// If a repeated or map field has more than `u32::MAX` elements.\n#[track_caller]\n");
@@ -2397,85 +2476,14 @@ void emit_init_new(Printer& printer, const NameTable& table, const MessageNode& 
     if (mask_bits > 0) {
         printer.print("let mut rp_presence: $t$ = $z$;\n",
                       {{"t", mask_word_type(mask_bits)}, {"z", mask_zero(mask_bits)}});
-    }
-    // The mask first, from the init fields before the struct literal moves them; every field it
-    // reads is `Copy`.
-    for (std::size_t i = 0; i < msg.fields.size(); ++i) {
-        const FieldNode& field = msg.fields[i];
-        if (field_mode(modes, field) == arenagen::FieldMode::Drop || field.is_repeated) {
-            continue;
-        }
-        const arenagen::MemberPlan* member = member_for(layout, field);
-        const std::string& a = accessors.fields[i];
-        const RustStore store = rust_store(member);
-        if (store == RustStore::MaskedBool) {
-            const std::string value = mask_set(member->value_bit, mask_bits);
-            if (field.presence == FieldPresence::Explicit) {
-                printer.print("if let ::core::option::Option::Some(rp_v) = init.$a$ {\n",
-                              {{"a", a}});
-                printer.indent();
-                printer.print(mask_set(member->presence_bit, mask_bits));
-                printer.print("if rp_v {\n");
-                printer.indent();
-                printer.print(value);
-                printer.outdent();
-                printer.print("}\n");
-                printer.outdent();
-                printer.print("}\n");
-            } else {
-                printer.print("if init.$a$ {\n", {{"a", a}});
-                printer.indent();
-                printer.print(value);
-                printer.outdent();
-                printer.print("}\n");
-            }
-        } else if ((store == RustStore::MaskedValue || store == RustStore::InlineMsg) &&
-                   member->presence_bit >= 0) {
-            printer.print("if init.$a$.is_some() {\n", {{"a", a}});
-            printer.indent();
-            printer.print(mask_set(member->presence_bit, mask_bits));
-            printer.outdent();
-            printer.print("}\n");
-        }
+        emit_init_presence(printer, msg, modes, accessors, layout, mask_bits);
     }
     printer.print("$M$ {\n");
     printer.indent();
     for (std::size_t i = 0; i < msg.fields.size(); ++i) {
-        const FieldNode& field = msg.fields[i];
-        if (field_mode(modes, field) == arenagen::FieldMode::Drop) {
-            continue;
-        }
-        const arenagen::MemberPlan* member = member_for(layout, field);
-        const std::string& a = accessors.fields[i];
-        if (field.is_repeated) {
-            printer.print("$a$: ::rapidproto::PackedSlice::new_checked(init.$a$),\n", {{"a", a}});
-            continue;
-        }
-        if (field_mode(modes, field) == arenagen::FieldMode::Raw) {
-            printer.print("$a$: init.$a$,\n", {{"a", a}});
-            continue;
-        }
-        switch (rust_store(member)) {
-            case RustStore::MaskedBool:
-                break;  // in the mask
-            case RustStore::MaskedValue:
-                printer.print("$a$: init.$a$.unwrap_or_default(),\n", {{"a", a}});
-                break;
-            case RustStore::InlineMsg: {
-                const std::string type = "<" + field_value_type(table, field) + ">";
-                printer.print("$a$: match init.$a$ {\n", {{"a", a}});
-                printer.indent();
-                printer.print("::core::option::Option::Some(rp_v) => $t$::new(rp_v.to_init()),\n"
-                              "::core::option::Option::None => $t$::rp_default(),\n",
-                              {{"t", type}});
-                printer.outdent();
-                printer.print("},\n");
-                break;
-            }
-            case RustStore::PointerMsg:
-            case RustStore::Bare:
-                printer.print("$a$: init.$a$,\n", {{"a", a}});
-                break;
+        if (field_mode(modes, msg.fields[i]) != arenagen::FieldMode::Drop) {
+            emit_init_field(printer, table, msg.fields[i], accessors.fields[i], modes,
+                            member_for(layout, msg.fields[i]));
         }
     }
     if (mask_bits > 0) {
@@ -2509,8 +2517,8 @@ void emit_init_to_init(Printer& printer, const NameTable& table, const MessageNo
                        const FieldModes& modes, const AccessorNames& accessors) {
     const bool lifetime = message_uses_lifetime(msg, modes);
     printer.print(
-        "/// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a\n"
-        "/// changed copy: `$M$::new($I$ { .., ..message.to_init() })`.\n");
+        "/// Returns the message's fields. [`new`](Self::new) builds the same message from\n"
+        "/// them, and a changed copy from them with some fields replaced.\n");
     printer.print("pub fn to_init(&$s$self) -> $I$$lt$ {\n",
                   {{"s", lifetime ? "'a " : ""}, {"lt", lifetime ? "<'a>" : ""}});
     printer.indent();
@@ -2533,9 +2541,10 @@ void emit_init_to_init(Printer& printer, const NameTable& table, const MessageNo
         printer.print("$a$: match self.$a$() {\n", {{"a", accessors.oneofs[i]}});
         printer.indent();
         for (const std::string& variant : variants) {
-            printer.print("::core::option::Option::Some($e$::$v$(rp_v)) => "
-                          "::core::option::Option::Some($e$::$v$(*rp_v)),\n",
-                          {{"e", path}, {"v", variant}});
+            printer.print(
+                "::core::option::Option::Some($e$::$v$(rp_v)) => "
+                "::core::option::Option::Some($e$::$v$(*rp_v)),\n",
+                {{"e", path}, {"v", variant}});
         }
         printer.print("::core::option::Option::None => ::core::option::Option::None,\n");
         printer.outdent();

@@ -82,11 +82,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`stream`], which [`stream::new`] builds it from.
+    /// The fields of a `rn.stream` message, which `stream::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct streamInit {
       /// The `x` field.
@@ -94,15 +94,15 @@ pub mod arena {
     }
 
     impl<'a> stream<'a> {
-      /// Builds a `rn.stream` message from its fields.
+      /// Builds a `rn.stream` message from its fields, a [`streamInit`].
       pub fn new(init: streamInit) -> Self {
         stream {
           x: init.x,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `stream::new(streamInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> streamInit {
         streamInit {
           x: self.x(),
@@ -155,11 +155,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`arena`], which [`arena::new`] builds it from.
+    /// The fields of a `rn.arena` message, which `arena::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct arenaInit {
       /// The `x` field.
@@ -167,15 +167,15 @@ pub mod arena {
     }
 
     impl<'a> arena<'a> {
-      /// Builds a `rn.arena` message from its fields.
+      /// Builds a `rn.arena` message from its fields, a [`arenaInit`].
       pub fn new(init: arenaInit) -> Self {
         arena {
           x: init.x,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `arena::new(arenaInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> arenaInit {
         arenaInit {
           x: self.x(),
@@ -228,11 +228,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`common`], which [`common::new`] builds it from.
+    /// The fields of a `rn.common` message, which `common::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct commonInit {
       /// The `x` field.
@@ -240,15 +240,15 @@ pub mod arena {
     }
 
     impl<'a> common<'a> {
-      /// Builds a `rn.common` message from its fields.
+      /// Builds a `rn.common` message from its fields, a [`commonInit`].
       pub fn new(init: commonInit) -> Self {
         common {
           x: init.x,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `common::new(commonInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> commonInit {
         commonInit {
           x: self.x(),
@@ -316,11 +316,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Holder`], which [`Holder::new`] builds it from.
+    /// The fields of a `rn.Holder` message, which `Holder::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `s` field.
@@ -334,7 +334,7 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
-      /// Builds a `rn.Holder` message from its fields.
+      /// Builds a `rn.Holder` message from its fields, a [`HolderInit`].
       pub fn new(init: HolderInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.s.is_some() {
@@ -363,8 +363,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Holder::new(HolderInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> HolderInit<'a> {
         HolderInit {
           s: self.s(),

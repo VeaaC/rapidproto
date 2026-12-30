@@ -27,11 +27,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Flag`], which [`Flag::new`] builds it from.
+    /// The fields of a `au.Flag` message, which `Flag::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct FlagInit {
       /// The `value` field.
@@ -39,7 +39,7 @@ pub mod arena {
     }
 
     impl<'a> Flag<'a> {
-      /// Builds a `au.Flag` message from its fields.
+      /// Builds a `au.Flag` message from its fields, a [`FlagInit`].
       pub fn new(init: FlagInit) -> Self {
         let mut rp_presence: u8 = 0;
         if init.value {
@@ -50,8 +50,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Flag::new(FlagInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> FlagInit {
         FlagInit {
           value: self.value(),
@@ -109,11 +109,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Holder`], which [`Holder::new`] builds it from.
+    /// The fields of a `au.Holder` message, which `Holder::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct HolderInit<'a> {
       /// The `flag` field.
@@ -123,7 +123,7 @@ pub mod arena {
     }
 
     impl<'a> Holder<'a> {
-      /// Builds a `au.Holder` message from its fields.
+      /// Builds a `au.Holder` message from its fields, a [`HolderInit`].
       pub fn new(init: HolderInit<'a>) -> Self {
         let mut rp_presence: u8 = 0;
         if init.flag.is_some() {
@@ -138,8 +138,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Holder::new(HolderInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> HolderInit<'a> {
         HolderInit {
           flag: self.flag(),
@@ -203,11 +203,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`Clash`], which [`Clash::new`] builds it from.
+    /// The fields of a `au.Clash` message, which `Clash::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct ClashInit {
       /// The `has_unknown_fields` field.
@@ -215,7 +215,7 @@ pub mod arena {
     }
 
     impl<'a> Clash<'a> {
-      /// Builds a `au.Clash` message from its fields.
+      /// Builds a `au.Clash` message from its fields, a [`ClashInit`].
       pub fn new(init: ClashInit) -> Self {
         let mut rp_presence: u8 = 0;
         if init.has_unknown_fields_ {
@@ -226,8 +226,8 @@ pub mod arena {
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `Clash::new(ClashInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> ClashInit {
         ClashInit {
           has_unknown_fields_: self.has_unknown_fields_(),

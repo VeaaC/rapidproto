@@ -27,11 +27,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`linux`], which [`linux::new`] builds it from.
+    /// The fields of a `po.linux` message, which `linux::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct linuxInit {
       /// The `v` field.
@@ -39,15 +39,15 @@ pub mod arena {
     }
 
     impl<'a> linux<'a> {
-      /// Builds a `po.linux` message from its fields.
+      /// Builds a `po.linux` message from its fields, a [`linuxInit`].
       pub fn new(init: linuxInit) -> Self {
         linux {
           v: init.v,
           _marker: ::core::marker::PhantomData,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `linux::new(linuxInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&self) -> linuxInit {
         linuxInit {
           v: self.v(),

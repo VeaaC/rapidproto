@@ -117,6 +117,11 @@ the message. C++: `rapidproto::decode_owned<T>` returns a `shared_ptr`. Rust:
 Introduced on: [docs/arena.md](../docs/arena.md#owned-messages),
 [`Owned`](https://docs.rs/rapidproto/latest/rapidproto/struct.Owned.html).
 
+**init struct** / `MsgInit` (Rust only). The struct of a message's fields that `Msg::new` builds
+the message from and `to_init` returns. Avoid: builder, message literal. Introduced on: the
+[`example`](https://docs.rs/rapidproto/latest/rapidproto/example/index.html#building-messages)
+module docs.
+
 ## Input and wire format
 
 **input**. The encoded message bytes you give a decoder. "The input" in a sentence about a

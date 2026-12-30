@@ -160,11 +160,11 @@ pub mod arena {
       }
     }
 
-    /// The fields of a [`M`], which [`M::new`] builds it from.
+    /// The fields of a `ed23.M` message, which `M::new` builds it from.
     ///
-    /// Each field takes the value of the accessor it is named after. `Default` leaves every
-    /// field absent, so `..Default::default()` fills in the ones you don't set. A required
-    /// field left out holds its zero value.
+    /// Each field takes what the accessor of its name returns. `Default` leaves every
+    /// field absent, which makes `..Default::default()` fill in the ones you leave out.
+    /// A required field left out holds its zero value.
     #[derive(Default)]
     pub struct MInit<'a> {
       /// The `implicit_scalar` field.
@@ -182,7 +182,7 @@ pub mod arena {
     }
 
     impl<'a> M<'a> {
-      /// Builds a `ed23.M` message from its fields.
+      /// Builds a `ed23.M` message from its fields, a [`MInit`].
       ///
       /// # Panics
       ///
@@ -203,8 +203,8 @@ pub mod arena {
           rp_presence,
         }
       }
-      /// Returns the message's fields. [`new`](Self::new) builds the same message from them, or a
-      /// changed copy: `M::new(MInit { .., ..message.to_init() })`.
+      /// Returns the message's fields. [`new`](Self::new) builds the same message from
+      /// them, and a changed copy from them with some fields replaced.
       pub fn to_init(&'a self) -> MInit<'a> {
         MInit {
           implicit_scalar: self.implicit_scalar(),
