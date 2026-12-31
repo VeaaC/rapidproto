@@ -1,5 +1,6 @@
 // Writes two calls of every `*_stream!` macro in the goldens, one per form, each selecting every
-// field, into one block.
+// field, into one block. tests/corpus_compile_rust.py looks for the same line prefixes as this
+// script, in the code it generates for its sample of the fetched corpus.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -49,7 +50,7 @@ fn main() {
     // If the macros' shape changes, this must fail, not silently stop checking anything.
     assert!(
         called > 0 && called == macros,
-        "found {macros} macros but built {called} calls"
+        "found {macros} macros but built calls for {called}"
     );
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     fs::write(out.join("calls.rs"), calls).expect("write calls");
