@@ -550,15 +550,14 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_7options_3opt1M {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::options::stream::opt::m_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::options::stream::opt::m_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] f => $c:expr, $($r:tt)*) => { $crate::options::stream::opt::m_stream!(@f [$($a)* WANT_f on_f: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] special => $c:expr, $($r:tt)*) => { $crate::options::stream::opt::m_stream!(@f [$($a)* WANT_special on_special: ::core::primitive::f64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] special2 => $c:expr, $($r:tt)*) => { $crate::options::stream::opt::m_stream!(@f [$($a)* WANT_special2 on_special2: ::core::primitive::f64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] special3 => $c:expr, $($r:tt)*) => { $crate::options::stream::opt::m_stream!(@f [$($a)* WANT_special3 on_special3: ::core::primitive::f64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::options::stream::opt::m_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::options::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `f`, `special`, `special2`, `special3`, `unknown`")) };
-      (@f $a:tt) => { $crate::options::rp_rt::stream_visitor!($crate::options::stream::opt::MVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::options::rp_rt::stream_visitor!($crate::options::stream::opt::MVisitor<'rp_a>, [$($f),*], [], $($f [$crate::options::stream::opt::m_stream!(@r bound 'rp_a $f)] [$crate::options::stream::opt::m_stream!(@r ctor '_ $f)] [$crate::options::stream::opt::m_stream!{@r item 'rp_a $f}] [$crate::options::stream::opt::m_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::options::rp_rt::stream_visitor!($crate::options::stream::opt::MVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::options::stream::opt::m_stream!(@r bound 'rp_a $f)] [$crate::options::stream::opt::m_stream!(@r ctor2 '_ $f)] [$crate::options::stream::opt::m_stream!{@r item2 'rp_a $f}] [$crate::options::stream::opt::m_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime f) => { $crate::options::rp_rt::stream_visitor!{@$m f WANT_f on_f: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime special) => { $crate::options::rp_rt::stream_visitor!{@$m special WANT_special on_special: ::core::primitive::f64} };
+      (@r $m:ident $l:lifetime special2) => { $crate::options::rp_rt::stream_visitor!{@$m special2 WANT_special2 on_special2: ::core::primitive::f64} };
+      (@r $m:ident $l:lifetime special3) => { $crate::options::rp_rt::stream_visitor!{@$m special3 WANT_special3 on_special3: ::core::primitive::f64} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::options::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::options::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::options::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `f`, `special`, `special2`, `special3`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_7options_3opt1M as m_stream;

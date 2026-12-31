@@ -494,12 +494,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_8weakmain_2wd4WDep {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::weakmain::stream::wd::w_dep_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::weakmain::stream::wd::w_dep_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::weakmain::stream::wd::w_dep_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::weakmain::stream::wd::w_dep_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::weakmain::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`w_dep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
-      (@f $a:tt) => { $crate::weakmain::rp_rt::stream_visitor!($crate::weakmain::stream::wd::WDepVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::weakmain::rp_rt::stream_visitor!($crate::weakmain::stream::wd::WDepVisitor<'rp_a>, [$($f),*], [], $($f [$crate::weakmain::stream::wd::w_dep_stream!(@r bound 'rp_a $f)] [$crate::weakmain::stream::wd::w_dep_stream!(@r ctor '_ $f)] [$crate::weakmain::stream::wd::w_dep_stream!{@r item 'rp_a $f}] [$crate::weakmain::stream::wd::w_dep_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::weakmain::rp_rt::stream_visitor!($crate::weakmain::stream::wd::WDepVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::weakmain::stream::wd::w_dep_stream!(@r bound 'rp_a $f)] [$crate::weakmain::stream::wd::w_dep_stream!(@r ctor2 '_ $f)] [$crate::weakmain::stream::wd::w_dep_stream!{@r item2 'rp_a $f}] [$crate::weakmain::stream::wd::w_dep_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime v) => { $crate::weakmain::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::weakmain::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::weakmain::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::weakmain::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`w_dep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_8weakmain_2wd4WDep as w_dep_stream;
@@ -648,12 +647,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_8weakmain_2wm5WMain {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::weakmain::stream::wm::w_main_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::weakmain::stream::wm::w_main_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] d => $c:expr, $($r:tt)*) => { $crate::weakmain::stream::wm::w_main_stream!(@f [$($a)* WANT_d on_d: $crate::weakmain::stream::wd::WDep<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::weakmain::stream::wm::w_main_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::weakmain::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`w_main_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `d`, `unknown`")) };
-      (@f $a:tt) => { $crate::weakmain::rp_rt::stream_visitor!($crate::weakmain::stream::wm::WMainVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::weakmain::rp_rt::stream_visitor!($crate::weakmain::stream::wm::WMainVisitor<'rp_a>, [$($f),*], [], $($f [$crate::weakmain::stream::wm::w_main_stream!(@r bound 'rp_a $f)] [$crate::weakmain::stream::wm::w_main_stream!(@r ctor '_ $f)] [$crate::weakmain::stream::wm::w_main_stream!{@r item 'rp_a $f}] [$crate::weakmain::stream::wm::w_main_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::weakmain::rp_rt::stream_visitor!($crate::weakmain::stream::wm::WMainVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::weakmain::stream::wm::w_main_stream!(@r bound 'rp_a $f)] [$crate::weakmain::stream::wm::w_main_stream!(@r ctor2 '_ $f)] [$crate::weakmain::stream::wm::w_main_stream!{@r item2 'rp_a $f}] [$crate::weakmain::stream::wm::w_main_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime d) => { $crate::weakmain::rp_rt::stream_visitor!{@$m d WANT_d on_d: $crate::weakmain::stream::wd::WDep<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::weakmain::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::weakmain::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::weakmain::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`w_main_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `d`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_8weakmain_2wm5WMain as w_main_stream;

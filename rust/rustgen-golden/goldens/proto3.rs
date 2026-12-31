@@ -3360,35 +3360,34 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6proto3_2p33Msg {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::proto3::stream::p3::msg_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto3::stream::p3::msg_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] implicit_i => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_implicit_i on_implicit_i: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] explicit_i => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_explicit_i on_explicit_i: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] name => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_name on_name: $crate::proto3::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] state => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_state on_state: $crate::proto3::common::p3::State = $c;] $($r)*) };
-      (@f [$($a:tt)*] self_ => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_self_ on_self_: $crate::proto3::stream::p3::Msg<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] nums => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_nums on_nums: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unpacked => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_unpacked on_unpacked: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] states => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_states on_states: $crate::proto3::common::p3::State = $c;] $($r)*) };
-      (@f [$($a:tt)*] reals => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_reals on_reals: ::core::primitive::f64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] codes => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_codes on_codes: ::core::primitive::u32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] bools => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_bools on_bools: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] ratio => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_ratio on_ratio: ::core::primitive::f64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] scale => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_scale on_scale: ::core::primitive::f32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] chunks => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_chunks on_chunks: $crate::proto3::rp_rt::ProtoBytes<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] counts => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_counts on_counts: ($crate::proto3::rp_rt::ProtoStr<'rp_a>, ::core::primitive::i32) = $c;] $($r)*) };
-      (@f [$($a:tt)*] flags => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_flags on_flags: (::core::primitive::bool, $crate::proto3::rp_rt::ProtoStr<'rp_a>) = $c;] $($r)*) };
-      (@f [$($a:tt)*] toggles => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_toggles on_toggles: ($crate::proto3::rp_rt::ProtoStr<'rp_a>, ::core::primitive::bool) = $c;] $($r)*) };
-      (@f [$($a:tt)*] ratios => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_ratios on_ratios: ($crate::proto3::rp_rt::ProtoStr<'rp_a>, ::core::primitive::f64) = $c;] $($r)*) };
-      (@f [$($a:tt)*] blobs => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_blobs on_blobs: ($crate::proto3::rp_rt::ProtoStr<'rp_a>, $crate::proto3::rp_rt::ProtoBytes<'rp_a>) = $c;] $($r)*) };
-      (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] b => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_b on_b: $crate::proto3::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] c => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_c on_c: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] d => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_d on_d: ::core::primitive::f64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] e => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_e on_e: $crate::proto3::rp_rt::ProtoBytes<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::proto3::stream::p3::msg_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::proto3::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`msg_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `implicit_i`, `explicit_i`, `name`, `state`, `self_`, `nums`, `unpacked`, `states`, `reals`, `codes`, `bools`, `ratio`, `scale`, `chunks`, `counts`, `flags`, `toggles`, `ratios`, `blobs`, `a`, `b`, `c`, `d`, `e`, `unknown`")) };
-      (@f $a:tt) => { $crate::proto3::rp_rt::stream_visitor!($crate::proto3::stream::p3::MsgVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::proto3::rp_rt::stream_visitor!($crate::proto3::stream::p3::MsgVisitor<'rp_a>, [$($f),*], [], $($f [$crate::proto3::stream::p3::msg_stream!(@r bound 'rp_a $f)] [$crate::proto3::stream::p3::msg_stream!(@r ctor '_ $f)] [$crate::proto3::stream::p3::msg_stream!{@r item 'rp_a $f}] [$crate::proto3::stream::p3::msg_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::proto3::rp_rt::stream_visitor!($crate::proto3::stream::p3::MsgVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::proto3::stream::p3::msg_stream!(@r bound 'rp_a $f)] [$crate::proto3::stream::p3::msg_stream!(@r ctor2 '_ $f)] [$crate::proto3::stream::p3::msg_stream!{@r item2 'rp_a $f}] [$crate::proto3::stream::p3::msg_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime implicit_i) => { $crate::proto3::rp_rt::stream_visitor!{@$m implicit_i WANT_implicit_i on_implicit_i: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime explicit_i) => { $crate::proto3::rp_rt::stream_visitor!{@$m explicit_i WANT_explicit_i on_explicit_i: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime name) => { $crate::proto3::rp_rt::stream_visitor!{@$m name WANT_name on_name: $crate::proto3::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime state) => { $crate::proto3::rp_rt::stream_visitor!{@$m state WANT_state on_state: $crate::proto3::common::p3::State} };
+      (@r $m:ident $l:lifetime self_) => { $crate::proto3::rp_rt::stream_visitor!{@$m self_ WANT_self_ on_self_: $crate::proto3::stream::p3::Msg<$l>} };
+      (@r $m:ident $l:lifetime nums) => { $crate::proto3::rp_rt::stream_visitor!{@$m nums WANT_nums on_nums: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unpacked) => { $crate::proto3::rp_rt::stream_visitor!{@$m unpacked WANT_unpacked on_unpacked: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime states) => { $crate::proto3::rp_rt::stream_visitor!{@$m states WANT_states on_states: $crate::proto3::common::p3::State} };
+      (@r $m:ident $l:lifetime reals) => { $crate::proto3::rp_rt::stream_visitor!{@$m reals WANT_reals on_reals: ::core::primitive::f64} };
+      (@r $m:ident $l:lifetime codes) => { $crate::proto3::rp_rt::stream_visitor!{@$m codes WANT_codes on_codes: ::core::primitive::u32} };
+      (@r $m:ident $l:lifetime bools) => { $crate::proto3::rp_rt::stream_visitor!{@$m bools WANT_bools on_bools: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime ratio) => { $crate::proto3::rp_rt::stream_visitor!{@$m ratio WANT_ratio on_ratio: ::core::primitive::f64} };
+      (@r $m:ident $l:lifetime scale) => { $crate::proto3::rp_rt::stream_visitor!{@$m scale WANT_scale on_scale: ::core::primitive::f32} };
+      (@r $m:ident $l:lifetime chunks) => { $crate::proto3::rp_rt::stream_visitor!{@$m chunks WANT_chunks on_chunks: $crate::proto3::rp_rt::ProtoBytes<$l>} };
+      (@r $m:ident $l:lifetime counts) => { $crate::proto3::rp_rt::stream_visitor!{@$m counts WANT_counts on_counts: ($crate::proto3::rp_rt::ProtoStr<$l>, ::core::primitive::i32)} };
+      (@r $m:ident $l:lifetime flags) => { $crate::proto3::rp_rt::stream_visitor!{@$m flags WANT_flags on_flags: (::core::primitive::bool, $crate::proto3::rp_rt::ProtoStr<$l>)} };
+      (@r $m:ident $l:lifetime toggles) => { $crate::proto3::rp_rt::stream_visitor!{@$m toggles WANT_toggles on_toggles: ($crate::proto3::rp_rt::ProtoStr<$l>, ::core::primitive::bool)} };
+      (@r $m:ident $l:lifetime ratios) => { $crate::proto3::rp_rt::stream_visitor!{@$m ratios WANT_ratios on_ratios: ($crate::proto3::rp_rt::ProtoStr<$l>, ::core::primitive::f64)} };
+      (@r $m:ident $l:lifetime blobs) => { $crate::proto3::rp_rt::stream_visitor!{@$m blobs WANT_blobs on_blobs: ($crate::proto3::rp_rt::ProtoStr<$l>, $crate::proto3::rp_rt::ProtoBytes<$l>)} };
+      (@r $m:ident $l:lifetime a) => { $crate::proto3::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime b) => { $crate::proto3::rp_rt::stream_visitor!{@$m b WANT_b on_b: $crate::proto3::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime c) => { $crate::proto3::rp_rt::stream_visitor!{@$m c WANT_c on_c: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime d) => { $crate::proto3::rp_rt::stream_visitor!{@$m d WANT_d on_d: ::core::primitive::f64} };
+      (@r $m:ident $l:lifetime e) => { $crate::proto3::rp_rt::stream_visitor!{@$m e WANT_e on_e: $crate::proto3::rp_rt::ProtoBytes<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::proto3::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::proto3::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::proto3::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`msg_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `implicit_i`, `explicit_i`, `name`, `state`, `self_`, `nums`, `unpacked`, `states`, `reals`, `codes`, `bools`, `ratio`, `scale`, `chunks`, `counts`, `flags`, `toggles`, `ratios`, `blobs`, `a`, `b`, `c`, `d`, `e`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6proto3_2p33Msg as msg_stream;

@@ -3093,9 +3093,9 @@ void emit_arena_node(Printer& printer, const NameTable& table, const PkgTrie& no
 // (`message_field_wire`, `emit_msg_payload_read`).
 
 // One selectable field of a message's stream visitor: the escaped proto field name, which names
-// `WANT_<name>`, `on_<name>` (also the built visitor's field and type parameter) and the macro key,
-// plus the field. Exactly one of `field` (a regular or oneof-member field) and `map` (a map field,
-// delivered as a `(key, value)` entry) is set.
+// `WANT_<name>`, `on_<name>` and the macro key (also the built visitor's field and type
+// parameter), plus the field. Exactly one of `field` (a regular or oneof-member field) and `map`
+// (a map field, delivered as a `(key, value)` entry) is set.
 struct StreamSlot {
     std::string name;
     const FieldNode* field = nullptr;
@@ -3107,7 +3107,8 @@ struct StreamSlot {
 // can't be prefixed. The user writes this name as the macro key. The arena accessor writes a
 // keyword as `r#kw` instead (only `self`, `Self`, `super` and `crate` get `_` there too). The arena
 // accessor also renames `decode`, the other reserved methods and `rp_` names, which stay as they
-// are here: the stream's own names are prefixed or `unknown`, so they can't collide.
+// are here. A field's stream names can clash only with another field's, the unknown handler's and
+// three of the built visitor's, and collect_stream_slots dedups the keys against all of them.
 std::string stream_ident(const std::string& name) {
     if (name == "_") {
         return "_x";
@@ -3121,9 +3122,11 @@ std::string stream_ident(const std::string& name) {
 // The visitor slots for a message, in accessor order: one per regular field, per map field
 // (delivered as a `(key, value)` entry) and per oneof member, each selectable on its own. Escaped
 // with `stream_ident` and deduped against each other and the unknown handler's names, so a field
-// named `unknown` or `UNKNOWN` is bumped off `WANT_UNKNOWN`, `on_unknown` and the macro key.
+// named `unknown` or `UNKNOWN` is bumped off `WANT_UNKNOWN`, `on_unknown` and the macro key. The
+// keys are also deduped against `RpVis`, `RpS` and `rp_state`, the names `stream_visitor!` gives
+// the built visitor's struct, state type parameter and state field.
 std::vector<StreamSlot> collect_stream_slots(const MessageNode& msg) {
-    std::unordered_set<std::string> taken = {"unknown", "UNKNOWN"};
+    std::unordered_set<std::string> taken = {"unknown", "UNKNOWN", "RpVis", "RpS", "rp_state"};
     std::vector<StreamSlot> slots;
     std::size_t slot_count = msg.fields.size() + msg.map_fields.size();
     for (const OneofNode& oneof : msg.oneofs) {
@@ -3676,17 +3679,18 @@ void emit_stream_decode(Printer& printer, const NameTable& table, const MessageN
 // The per-message `<name>_stream!` macro, whose contract generator.hpp's generate_stream states.
 // Every module on its path from `$crate` must be visible to the caller.
 //
-// It is a token muncher. Each public arm, `{ .. }` or `(&mut state; { .. })`, starts an `@f`
-// accumulator whose head records the form (`[]` or `[state]`). One arm per field, plus `unknown`,
-// appends a row `WANT_<f> on_<f>: V = closure;`; a fallback turns a mistyped field into a
-// `compile_error!` listing the valid keys; the last arm hands the rows to the runtime's
-// `stream_visitor!`, which holds the per-field boilerplate once. A call expands to O(k) for k
-// selected fields; the definition is O(N).
+// Each public arm, `{ .. }` or `(&mut state; { .. })`, hands the runtime's `stream_visitor!` the
+// visitor trait, the keys and, per key, its handler and four calls of the `@r` arms below (one arm
+// per field plus `unknown`). The calls name this macro by its full path, since `stream_visitor!`
+// can't repeat a path per key and a one-segment alias would resolve in the caller's scope.
+// `stream_visitor!` holds the per-field boilerplate once. A fallback `@r` arm turns a mistyped key
+// into a `compile_error!` listing the valid keys. A call expands to O(k) for k selected fields, at
+// a depth that doesn't depend on k (see `stream_visitor!`); the definition is O(N).
 //
 // The `#[doc(inline)] pub use` that re-exports the hidden name (stream_export_name) at the module
 // path binds only the macro namespace. It doesn't clash with a same-named module (E0255), such as
-// `foo_stream` holding the nested types of `message FooStream` beside `message Foo`. The recursion
-// goes through that path: in `include!`d code, the deny-by-default lint
+// `foo_stream` holding the nested types of `message FooStream` beside `message Foo`. The `@r`
+// calls go through that path: in `include!`d code, the deny-by-default lint
 // `macro_expanded_macro_exports_accessed_by_absolute_paths` rejects `$crate::<hidden>!`.
 void emit_stream_macro(Printer& printer, const NameTable& table, const MessageNode& msg,
                        const std::vector<StreamSlot>& slots, const std::string& macro_name) {
@@ -3717,31 +3721,35 @@ void emit_stream_macro(Printer& printer, const NameTable& table, const MessageNo
     printer.print("macro_rules! $def$ {\n");
     printer.indent();
     printer.print(
-        "($$($$f:ident => $$c:expr),* $$(,)?) => { $self$!(@f [[]] $$($$f => $$c,)*) };\n");
+        "($$($$f:ident => $$c:expr),* $$(,)?) => { $rt$::stream_visitor!($trait$<'rp_a>, "
+        "[$$($$f),*], [], $$($$f [$self$!(@r bound 'rp_a $$f)] [$self$!(@r ctor '_ $$f)] "
+        "[$self$!{@r item 'rp_a $$f}] [$self$!(@r check '_ $$f)] => $$c,)*) };\n");
     printer.print(
-        "($$s:expr; {$$($$f:ident => $$c:expr),* $$(,)?}) => { $self$!(@f [[$$s]] "
-        "$$($$f => $$c,)*) };\n");
-    // One row per selectable field: its key, the trait const and method it overrides, and its value
-    // type at the visitor impl's lifetime `'rp_a`.
+        "($$s:expr; {$$($$f:ident => $$c:expr),* $$(,)?}) => { $rt$::stream_visitor!("
+        "$trait$<'rp_a>, [$$($$f),*], [$$s], $$($$f [$self$!(@r bound 'rp_a $$f)] "
+        "[$self$!(@r ctor2 '_ $$f)] [$self$!{@r item2 'rp_a $$f}] [$self$!(@r check '_ $$f)] "
+        "=> $$c,)*) };\n");
+    // One row per selectable field: an arm with its key, the trait const and method it overrides,
+    // and its value type at the lifetime `$l`, which the entry arms set to `'rp_a` for the impl and
+    // `'_` for the constructor.
     const auto row = [&](const std::string& key, const std::string& want, const std::string& type) {
         printer.print(
-            "(@f [$$($$a:tt)*] $k$ => $$c:expr, $$($$r:tt)*) => { $self$!(@f [$$($$a)* $w$ "
-            "on_$k$: $t$ = $$c;] $$($$r)*) };\n",
+            "(@r $$m:ident $$l:lifetime $k$) => { $rt$::stream_visitor!{@$$m $k$ $w$ on_$k$: $t$} "
+            "};\n",
             {{"k", key}, {"w", want}, {"t", type}});
     };
     for (const StreamSlot& slot : slots) {
-        row(slot.name, "WANT_" + slot.name, stream_slot_value_type(table, slot, "'rp_a", true));
+        row(slot.name, "WANT_" + slot.name, stream_slot_value_type(table, slot, "$l", true));
     }
-    row("unknown", "WANT_UNKNOWN", stream_runtime_path(table) + "::stream::UnknownField<'rp_a>");
-    // Fallback: an `ident =>` that matched none of the field arms above is a mistyped field, or a
-    // field written as in the schema when its key was escaped (`type` for `type_`). Name it and
-    // list the keys, instead of the bare "no rules expected this token" a muncher would give. Must
-    // come after every field arm.
+    row("unknown", "WANT_UNKNOWN", stream_runtime_path(table) + "::stream::UnknownField<$l>");
+    // Fallback: a key that matched none of the field arms above is a mistyped field, or a field
+    // written as in the schema when its key was escaped (`type` for `type_`). Name it and list the
+    // keys in one error, instead of a "no rules expected" error at each `@r` call made for it.
+    // Must come after every field arm.
     printer.print(
-        "(@f $$a:tt $$bad:ident => $$c:expr, $$($$r:tt)*) => { "
+        "(@r $$m:ident $$l:lifetime $$bad:ident) => { $rt$::stream_visitor!{@no $$m "
         "::core::compile_error!(::core::concat!(\"`$mac$!` takes no field `\", "
-        "::core::stringify!($$bad), \"`; $valid$\")) };\n");
-    printer.print("(@f $$a:tt) => { $rt$::stream_visitor!($trait$<'rp_a> $$a) };\n");
+        "::core::stringify!($$bad), \"`; $valid$\"))} };\n");
     printer.outdent();
     printer.print("}\n");
     printer.print("#[doc(inline)]\npub use $def$ as $mac$;\n");

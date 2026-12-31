@@ -25,13 +25,11 @@ fn main() {
         for line in text.lines().map(str::trim_start) {
             if line.starts_with("macro_rules! ") {
                 macros += 1;
-            } else if let Some(rest) =
-                line.strip_prefix("($($f:ident => $c:expr),* $(,)?) => { $crate")
-            {
-                path = rest.split_once('!').expect("a macro call").0;
-            } else if let Some(rest) = line.strip_prefix("(@f [$($a:tt)*] ") {
-                keys.push(rest.split_once(" =>").expect("a field row").0);
-            } else if line.starts_with("(@f $a:tt) =>") {
+            } else if let Some(rest) = line.strip_prefix("($($f:ident => $c:expr),* $(,)?) => { ") {
+                // Each key's calls of the macro's `@r` arms name the macro by its path.
+                let (_, rest) = rest.split_once(" [$crate").expect("the macro's path");
+                path = rest.split_once("!(@r").expect("the macro's path").0;
+            } else if line.starts_with("(@r $m:ident $l:lifetime $bad:ident) =>") {
                 // Every macro has at least `unknown`. No rows found means the shape changed.
                 assert!(!keys.is_empty(), "no field rows in {}", file.display());
                 let plain = keys.iter().map(|key| format!("{key} => |_| ()"));
@@ -43,6 +41,8 @@ fn main() {
                 writeln!(calls, "let _ = {path}!(&mut state; {{ {shared} }});").unwrap();
                 keys.clear();
                 called += 1;
+            } else if let Some(rest) = line.strip_prefix("(@r $m:ident $l:lifetime ") {
+                keys.push(rest.split_once(')').expect("a field row").0);
             }
         }
     }

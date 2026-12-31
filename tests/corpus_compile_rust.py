@@ -74,16 +74,15 @@ def macro_calls(name: str, code: str) -> tuple[int, str]:
     leaves a field out never expands that field's row, so rustc never checks it. `macro_calls` finds
     the macros by the same line prefixes that rust/rustgen-golden/macro-check/build.rs matches in
     the goldens."""
-    entry = "($($f:ident => $c:expr),* $(,)?) => { $crate"
-    row, end = "(@f [$($a:tt)*] ", "(@f $a:tt) =>"
+    entry = "($($f:ident => $c:expr),* $(,)?) => { "
+    row, end = "(@r $m:ident $l:lifetime ", "(@r $m:ident $l:lifetime $bad:ident) =>"
     macros, path, keys, calls = 0, "", [], []
     for line in map(str.lstrip, code.splitlines()):
         if line.startswith("macro_rules! "):
             macros += 1
         elif line.startswith(entry):
-            path = "::corpus_schema" + line[len(entry):].split("!", 1)[0]
-        elif line.startswith(row):
-            keys.append(line[len(row):].split(" =>", 1)[0])
+            # The entry arm calls the macro's `@r` arms by its path.
+            path = "::corpus_schema" + line.split(" [$crate", 1)[-1].split("!(@r", 1)[0]
         elif line.startswith(end):
             # The generator gives every macro an `unknown` row, so a macro without rows means the
             # rows' lines no longer match.
@@ -94,17 +93,18 @@ def macro_calls(name: str, code: str) -> tuple[int, str]:
             calls += [f"let _ = {path}! {{ {plain} }};",
                       f"let _ = {path}!(&mut state; {{ {shared} }});"]
             keys = []
+        elif line.startswith(row):
+            keys.append(line[len(row):].split(")", 1)[0])
     # Macros counted without calls, and calls built for macros the count missed, both fail here
     # instead of going unchecked.
     if len(calls) != 2 * macros:
         raise SystemExit(f"{name}: error: the stream macros counted and those given calls differ "
                          f"({macros} and {len(calls) // 2})")
-    # `no_std`, like rust/rustgen-golden/macro-check, so an expansion that needs `std` fails. The
-    # macros take one recursion step per field, and some corpus messages have more fields than
-    # rustc's default limit of 128.
-    return macros, "\n".join(["#![no_std]", '#![recursion_limit = "4096"]',
-                              "pub fn call_every_macro() {", "let mut state = ();", *calls, "}",
-                              ""])
+    # `no_std`, like rust/rustgen-golden/macro-check, so an expansion that needs `std` fails. And no
+    # `recursion_limit`: some sampled messages have more fields than rustc's default limit of 128,
+    # so a call whose expansion depth grew with its keys would fail here.
+    return macros, "\n".join(["#![no_std]", "pub fn call_every_macro() {", "let mut state = ();",
+                              *calls, "}", ""])
 
 
 def check_one(generator: str, rustc: str, link_args: list[str], search_args: list[str],

@@ -1280,12 +1280,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_14collide_option_7collide6Option3Opt {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::stream::collide::Option::opt_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::stream::collide::Option::opt_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::opt_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::opt_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`opt_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
-        (@f $a:tt) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::OptVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::OptVisitor<'rp_a>, [$($f),*], [], $($f [$crate::collide_option::stream::collide::Option::opt_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::opt_stream!(@r ctor '_ $f)] [$crate::collide_option::stream::collide::Option::opt_stream!{@r item 'rp_a $f}] [$crate::collide_option::stream::collide::Option::opt_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::OptVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::collide_option::stream::collide::Option::opt_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::opt_stream!(@r ctor2 '_ $f)] [$crate::collide_option::stream::collide::Option::opt_stream!{@r item2 'rp_a $f}] [$crate::collide_option::stream::collide::Option::opt_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime v) => { $crate::collide_option::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::collide_option::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::collide_option::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`opt_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_14collide_option_7collide6Option3Opt as opt_stream;
@@ -1431,12 +1430,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_14collide_option_7collide6Option2U8 {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::stream::collide::Option::u8_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::stream::collide::Option::u8_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::u8_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide_option::stream::collide::Option::u8::In<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::u8_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`u8_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `nested`, `unknown`")) };
-        (@f $a:tt) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::U8Visitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::U8Visitor<'rp_a>, [$($f),*], [], $($f [$crate::collide_option::stream::collide::Option::u8_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::u8_stream!(@r ctor '_ $f)] [$crate::collide_option::stream::collide::Option::u8_stream!{@r item 'rp_a $f}] [$crate::collide_option::stream::collide::Option::u8_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::U8Visitor<'rp_a>, [$($f),*], [$s], $($f [$crate::collide_option::stream::collide::Option::u8_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::u8_stream!(@r ctor2 '_ $f)] [$crate::collide_option::stream::collide::Option::u8_stream!{@r item2 'rp_a $f}] [$crate::collide_option::stream::collide::Option::u8_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime nested) => { $crate::collide_option::rp_rt::stream_visitor!{@$m nested WANT_nested on_nested: $crate::collide_option::stream::collide::Option::u8::In<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::collide_option::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::collide_option::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`u8_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `nested`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_14collide_option_7collide6Option2U8 as u8_stream;
@@ -1582,12 +1580,11 @@ pub mod stream {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! __rp_14collide_option_7collide6Option2U82In {
-          ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::stream::collide::Option::u8::in_stream!(@f [[]] $($f => $c,)*) };
-          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::stream::collide::Option::u8::in_stream!(@f [[$s]] $($f => $c,)*) };
-          (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::u8::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::u8::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
-          (@f $a:tt) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::u8::InVisitor<'rp_a> $a) };
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::u8::InVisitor<'rp_a>, [$($f),*], [], $($f [$crate::collide_option::stream::collide::Option::u8::in_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::u8::in_stream!(@r ctor '_ $f)] [$crate::collide_option::stream::collide::Option::u8::in_stream!{@r item 'rp_a $f}] [$crate::collide_option::stream::collide::Option::u8::in_stream!(@r check '_ $f)] => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::u8::InVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::collide_option::stream::collide::Option::u8::in_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::u8::in_stream!(@r ctor2 '_ $f)] [$crate::collide_option::stream::collide::Option::u8::in_stream!{@r item2 'rp_a $f}] [$crate::collide_option::stream::collide::Option::u8::in_stream!(@r check '_ $f)] => $c,)*) };
+          (@r $m:ident $l:lifetime v) => { $crate::collide_option::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+          (@r $m:ident $l:lifetime unknown) => { $crate::collide_option::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<$l>} };
+          (@r $m:ident $l:lifetime $bad:ident) => { $crate::collide_option::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`"))} };
         }
         #[doc(inline)]
         pub use __rp_14collide_option_7collide6Option2U82In as in_stream;
@@ -1734,12 +1731,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_14collide_option_7collide6Option3U32 {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::stream::collide::Option::u32_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::stream::collide::Option::u32_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::u32_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide_option::stream::collide::Option::u32::In<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::u32_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`u32_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `nested`, `unknown`")) };
-        (@f $a:tt) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::U32Visitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::U32Visitor<'rp_a>, [$($f),*], [], $($f [$crate::collide_option::stream::collide::Option::u32_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::u32_stream!(@r ctor '_ $f)] [$crate::collide_option::stream::collide::Option::u32_stream!{@r item 'rp_a $f}] [$crate::collide_option::stream::collide::Option::u32_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::U32Visitor<'rp_a>, [$($f),*], [$s], $($f [$crate::collide_option::stream::collide::Option::u32_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::u32_stream!(@r ctor2 '_ $f)] [$crate::collide_option::stream::collide::Option::u32_stream!{@r item2 'rp_a $f}] [$crate::collide_option::stream::collide::Option::u32_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime nested) => { $crate::collide_option::rp_rt::stream_visitor!{@$m nested WANT_nested on_nested: $crate::collide_option::stream::collide::Option::u32::In<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::collide_option::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::collide_option::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`u32_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `nested`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_14collide_option_7collide6Option3U32 as u32_stream;
@@ -1885,12 +1881,11 @@ pub mod stream {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! __rp_14collide_option_7collide6Option3U322In {
-          ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::stream::collide::Option::u32::in_stream!(@f [[]] $($f => $c,)*) };
-          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::stream::collide::Option::u32::in_stream!(@f [[$s]] $($f => $c,)*) };
-          (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::u32::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::u32::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
-          (@f $a:tt) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::u32::InVisitor<'rp_a> $a) };
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::u32::InVisitor<'rp_a>, [$($f),*], [], $($f [$crate::collide_option::stream::collide::Option::u32::in_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::u32::in_stream!(@r ctor '_ $f)] [$crate::collide_option::stream::collide::Option::u32::in_stream!{@r item 'rp_a $f}] [$crate::collide_option::stream::collide::Option::u32::in_stream!(@r check '_ $f)] => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::u32::InVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::collide_option::stream::collide::Option::u32::in_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::u32::in_stream!(@r ctor2 '_ $f)] [$crate::collide_option::stream::collide::Option::u32::in_stream!{@r item2 'rp_a $f}] [$crate::collide_option::stream::collide::Option::u32::in_stream!(@r check '_ $f)] => $c,)*) };
+          (@r $m:ident $l:lifetime v) => { $crate::collide_option::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+          (@r $m:ident $l:lifetime unknown) => { $crate::collide_option::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<$l>} };
+          (@r $m:ident $l:lifetime $bad:ident) => { $crate::collide_option::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`"))} };
         }
         #[doc(inline)]
         pub use __rp_14collide_option_7collide6Option3U322In as in_stream;
@@ -2037,12 +2032,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_14collide_option_7collide6Option4Bool {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::stream::collide::Option::bool_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::stream::collide::Option::bool_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::bool_stream!(@f [$($a)* WANT_nested on_nested: $crate::collide_option::stream::collide::Option::bool::In<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::bool_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`bool_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `nested`, `unknown`")) };
-        (@f $a:tt) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::BoolVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::BoolVisitor<'rp_a>, [$($f),*], [], $($f [$crate::collide_option::stream::collide::Option::bool_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::bool_stream!(@r ctor '_ $f)] [$crate::collide_option::stream::collide::Option::bool_stream!{@r item 'rp_a $f}] [$crate::collide_option::stream::collide::Option::bool_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::BoolVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::collide_option::stream::collide::Option::bool_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::bool_stream!(@r ctor2 '_ $f)] [$crate::collide_option::stream::collide::Option::bool_stream!{@r item2 'rp_a $f}] [$crate::collide_option::stream::collide::Option::bool_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime nested) => { $crate::collide_option::rp_rt::stream_visitor!{@$m nested WANT_nested on_nested: $crate::collide_option::stream::collide::Option::bool::In<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::collide_option::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::collide_option::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`bool_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `nested`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_14collide_option_7collide6Option4Bool as bool_stream;
@@ -2188,12 +2182,11 @@ pub mod stream {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! __rp_14collide_option_7collide6Option4Bool2In {
-          ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::stream::collide::Option::bool::in_stream!(@f [[]] $($f => $c,)*) };
-          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::stream::collide::Option::bool::in_stream!(@f [[$s]] $($f => $c,)*) };
-          (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::bool::in_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::collide_option::stream::collide::Option::bool::in_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
-          (@f $a:tt) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::bool::InVisitor<'rp_a> $a) };
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::bool::InVisitor<'rp_a>, [$($f),*], [], $($f [$crate::collide_option::stream::collide::Option::bool::in_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::bool::in_stream!(@r ctor '_ $f)] [$crate::collide_option::stream::collide::Option::bool::in_stream!{@r item 'rp_a $f}] [$crate::collide_option::stream::collide::Option::bool::in_stream!(@r check '_ $f)] => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::collide_option::rp_rt::stream_visitor!($crate::collide_option::stream::collide::Option::bool::InVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::collide_option::stream::collide::Option::bool::in_stream!(@r bound 'rp_a $f)] [$crate::collide_option::stream::collide::Option::bool::in_stream!(@r ctor2 '_ $f)] [$crate::collide_option::stream::collide::Option::bool::in_stream!{@r item2 'rp_a $f}] [$crate::collide_option::stream::collide::Option::bool::in_stream!(@r check '_ $f)] => $c,)*) };
+          (@r $m:ident $l:lifetime v) => { $crate::collide_option::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+          (@r $m:ident $l:lifetime unknown) => { $crate::collide_option::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::collide_option::rp_rt::stream::UnknownField<$l>} };
+          (@r $m:ident $l:lifetime $bad:ident) => { $crate::collide_option::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`in_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`"))} };
         }
         #[doc(inline)]
         pub use __rp_14collide_option_7collide6Option4Bool2In as in_stream;

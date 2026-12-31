@@ -720,14 +720,13 @@ pub mod stream {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! __rp_4deep_3com7example4deep5Outer {
-          ($($f:ident => $c:expr),* $(,)?) => { $crate::deep::stream::com::example::deep::outer_stream!(@f [[]] $($f => $c,)*) };
-          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::deep::stream::com::example::deep::outer_stream!(@f [[$s]] $($f => $c,)*) };
-          (@f [$($a:tt)*] inner => $c:expr, $($r:tt)*) => { $crate::deep::stream::com::example::deep::outer_stream!(@f [$($a)* WANT_inner on_inner: $crate::deep::stream::com::example::deep::outer::Inner<'rp_a> = $c;] $($r)*) };
-          (@f [$($a:tt)*] self_ => $c:expr, $($r:tt)*) => { $crate::deep::stream::com::example::deep::outer_stream!(@f [$($a)* WANT_self_ on_self_: $crate::deep::stream::com::example::deep::Outer<'rp_a> = $c;] $($r)*) };
-          (@f [$($a:tt)*] mode => $c:expr, $($r:tt)*) => { $crate::deep::stream::com::example::deep::outer_stream!(@f [$($a)* WANT_mode on_mode: $crate::deep::common::com::example::deep::Mode = $c;] $($r)*) };
-          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::deep::stream::com::example::deep::outer_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::deep::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `self_`, `mode`, `unknown`")) };
-          (@f $a:tt) => { $crate::deep::rp_rt::stream_visitor!($crate::deep::stream::com::example::deep::OuterVisitor<'rp_a> $a) };
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::deep::rp_rt::stream_visitor!($crate::deep::stream::com::example::deep::OuterVisitor<'rp_a>, [$($f),*], [], $($f [$crate::deep::stream::com::example::deep::outer_stream!(@r bound 'rp_a $f)] [$crate::deep::stream::com::example::deep::outer_stream!(@r ctor '_ $f)] [$crate::deep::stream::com::example::deep::outer_stream!{@r item 'rp_a $f}] [$crate::deep::stream::com::example::deep::outer_stream!(@r check '_ $f)] => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::deep::rp_rt::stream_visitor!($crate::deep::stream::com::example::deep::OuterVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::deep::stream::com::example::deep::outer_stream!(@r bound 'rp_a $f)] [$crate::deep::stream::com::example::deep::outer_stream!(@r ctor2 '_ $f)] [$crate::deep::stream::com::example::deep::outer_stream!{@r item2 'rp_a $f}] [$crate::deep::stream::com::example::deep::outer_stream!(@r check '_ $f)] => $c,)*) };
+          (@r $m:ident $l:lifetime inner) => { $crate::deep::rp_rt::stream_visitor!{@$m inner WANT_inner on_inner: $crate::deep::stream::com::example::deep::outer::Inner<$l>} };
+          (@r $m:ident $l:lifetime self_) => { $crate::deep::rp_rt::stream_visitor!{@$m self_ WANT_self_ on_self_: $crate::deep::stream::com::example::deep::Outer<$l>} };
+          (@r $m:ident $l:lifetime mode) => { $crate::deep::rp_rt::stream_visitor!{@$m mode WANT_mode on_mode: $crate::deep::common::com::example::deep::Mode} };
+          (@r $m:ident $l:lifetime unknown) => { $crate::deep::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::deep::rp_rt::stream::UnknownField<$l>} };
+          (@r $m:ident $l:lifetime $bad:ident) => { $crate::deep::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `self_`, `mode`, `unknown`"))} };
         }
         #[doc(inline)]
         pub use __rp_4deep_3com7example4deep5Outer as outer_stream;
@@ -873,12 +872,11 @@ pub mod stream {
           #[doc(hidden)]
           #[macro_export]
           macro_rules! __rp_4deep_3com7example4deep5Outer5Inner {
-            ($($f:ident => $c:expr),* $(,)?) => { $crate::deep::stream::com::example::deep::outer::inner_stream!(@f [[]] $($f => $c,)*) };
-            ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::deep::stream::com::example::deep::outer::inner_stream!(@f [[$s]] $($f => $c,)*) };
-            (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::deep::stream::com::example::deep::outer::inner_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
-            (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::deep::stream::com::example::deep::outer::inner_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::deep::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-            (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
-            (@f $a:tt) => { $crate::deep::rp_rt::stream_visitor!($crate::deep::stream::com::example::deep::outer::InnerVisitor<'rp_a> $a) };
+            ($($f:ident => $c:expr),* $(,)?) => { $crate::deep::rp_rt::stream_visitor!($crate::deep::stream::com::example::deep::outer::InnerVisitor<'rp_a>, [$($f),*], [], $($f [$crate::deep::stream::com::example::deep::outer::inner_stream!(@r bound 'rp_a $f)] [$crate::deep::stream::com::example::deep::outer::inner_stream!(@r ctor '_ $f)] [$crate::deep::stream::com::example::deep::outer::inner_stream!{@r item 'rp_a $f}] [$crate::deep::stream::com::example::deep::outer::inner_stream!(@r check '_ $f)] => $c,)*) };
+            ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::deep::rp_rt::stream_visitor!($crate::deep::stream::com::example::deep::outer::InnerVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::deep::stream::com::example::deep::outer::inner_stream!(@r bound 'rp_a $f)] [$crate::deep::stream::com::example::deep::outer::inner_stream!(@r ctor2 '_ $f)] [$crate::deep::stream::com::example::deep::outer::inner_stream!{@r item2 'rp_a $f}] [$crate::deep::stream::com::example::deep::outer::inner_stream!(@r check '_ $f)] => $c,)*) };
+            (@r $m:ident $l:lifetime x) => { $crate::deep::rp_rt::stream_visitor!{@$m x WANT_x on_x: ::core::primitive::i32} };
+            (@r $m:ident $l:lifetime unknown) => { $crate::deep::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::deep::rp_rt::stream::UnknownField<$l>} };
+            (@r $m:ident $l:lifetime $bad:ident) => { $crate::deep::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`"))} };
           }
           #[doc(inline)]
           pub use __rp_4deep_3com7example4deep5Outer5Inner as inner_stream;

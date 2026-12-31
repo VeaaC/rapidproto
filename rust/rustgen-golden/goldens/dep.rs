@@ -452,13 +452,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_3dep_3dep3Dep {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::dep::stream::dep::dep_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::dep::stream::dep::dep_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::dep::stream::dep::dep_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] de => $c:expr, $($r:tt)*) => { $crate::dep::stream::dep::dep_stream!(@f [$($a)* WANT_de on_de: $crate::dep::common::dep::DepEnum = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::dep::stream::dep::dep_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::dep::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`dep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `de`, `unknown`")) };
-      (@f $a:tt) => { $crate::dep::rp_rt::stream_visitor!($crate::dep::stream::dep::DepVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::dep::rp_rt::stream_visitor!($crate::dep::stream::dep::DepVisitor<'rp_a>, [$($f),*], [], $($f [$crate::dep::stream::dep::dep_stream!(@r bound 'rp_a $f)] [$crate::dep::stream::dep::dep_stream!(@r ctor '_ $f)] [$crate::dep::stream::dep::dep_stream!{@r item 'rp_a $f}] [$crate::dep::stream::dep::dep_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::dep::rp_rt::stream_visitor!($crate::dep::stream::dep::DepVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::dep::stream::dep::dep_stream!(@r bound 'rp_a $f)] [$crate::dep::stream::dep::dep_stream!(@r ctor2 '_ $f)] [$crate::dep::stream::dep::dep_stream!{@r item2 'rp_a $f}] [$crate::dep::stream::dep::dep_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime v) => { $crate::dep::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime de) => { $crate::dep::rp_rt::stream_visitor!{@$m de WANT_de on_de: $crate::dep::common::dep::DepEnum} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::dep::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::dep::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::dep::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`dep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `de`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_3dep_3dep3Dep as dep_stream;

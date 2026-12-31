@@ -700,9 +700,9 @@ fn the_same_message_from_two_generated_files_keeps_both_macros() {
     assert_eq!((from_dep, from_main), (9, 9));
 }
 
-// A golden `include!`d into this crate, at the path it was generated for: the expansion's recursion
-// runs through the friendly module path inside the defining crate too, where a `$crate::`-absolute
-// call to the hidden `#[macro_export]` name would be rejected
+// A golden `include!`d into this crate, at the path it was generated for: the expansion calls the
+// macro's `@r` arms through the friendly module path inside the defining crate too, where a
+// `$crate::`-absolute call to the hidden `#[macro_export]` name would be rejected
 // (`macro_expanded_macro_exports_accessed_by_absolute_paths`, since the code is `include!`d).
 mod proto3 {
     include!("../goldens/proto3.rs");
@@ -750,8 +750,8 @@ fn two_globbed_packages_keep_cross_package_types_working() {
 #[test]
 fn the_same_message_name_in_two_modules_keeps_each_macro_usable() {
     // `anv.Outer` and its nested `anv.Outer.Outer` both generate an `Outer`, an `OuterVisitor` and
-    // an `outer_stream!`. Each macro is callable through its path: the expansion's own recursion
-    // and trait impl go through absolute paths, not the bare names.
+    // an `outer_stream!`. Each macro is callable through its path: the expansion reaches the
+    // macro's `@r` arms and the visitor trait by absolute paths, not by the bare names.
     use parent::outer as child;
     use rustgen_golden::arena_naming_valid::stream::anv as parent;
     // anv.Outer { inner: anv.Outer.Outer { v: 5 } }

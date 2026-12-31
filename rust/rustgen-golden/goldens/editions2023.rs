@@ -908,17 +908,16 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_12editions2023_4ed231M {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::editions2023::stream::ed23::m_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::editions2023::stream::ed23::m_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] implicit_scalar => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_implicit_scalar on_implicit_scalar: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] explicit_scalar => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_explicit_scalar on_explicit_scalar: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] child => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_child on_child: $crate::editions2023::stream::ed23::M<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] packed_nums => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_packed_nums on_packed_nums: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] expanded_nums => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_expanded_nums on_expanded_nums: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] delim => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_delim on_delim: $crate::editions2023::stream::ed23::M<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::editions2023::stream::ed23::m_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::editions2023::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `implicit_scalar`, `explicit_scalar`, `child`, `packed_nums`, `expanded_nums`, `delim`, `unknown`")) };
-      (@f $a:tt) => { $crate::editions2023::rp_rt::stream_visitor!($crate::editions2023::stream::ed23::MVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::editions2023::rp_rt::stream_visitor!($crate::editions2023::stream::ed23::MVisitor<'rp_a>, [$($f),*], [], $($f [$crate::editions2023::stream::ed23::m_stream!(@r bound 'rp_a $f)] [$crate::editions2023::stream::ed23::m_stream!(@r ctor '_ $f)] [$crate::editions2023::stream::ed23::m_stream!{@r item 'rp_a $f}] [$crate::editions2023::stream::ed23::m_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::editions2023::rp_rt::stream_visitor!($crate::editions2023::stream::ed23::MVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::editions2023::stream::ed23::m_stream!(@r bound 'rp_a $f)] [$crate::editions2023::stream::ed23::m_stream!(@r ctor2 '_ $f)] [$crate::editions2023::stream::ed23::m_stream!{@r item2 'rp_a $f}] [$crate::editions2023::stream::ed23::m_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime implicit_scalar) => { $crate::editions2023::rp_rt::stream_visitor!{@$m implicit_scalar WANT_implicit_scalar on_implicit_scalar: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime explicit_scalar) => { $crate::editions2023::rp_rt::stream_visitor!{@$m explicit_scalar WANT_explicit_scalar on_explicit_scalar: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime child) => { $crate::editions2023::rp_rt::stream_visitor!{@$m child WANT_child on_child: $crate::editions2023::stream::ed23::M<$l>} };
+      (@r $m:ident $l:lifetime packed_nums) => { $crate::editions2023::rp_rt::stream_visitor!{@$m packed_nums WANT_packed_nums on_packed_nums: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime expanded_nums) => { $crate::editions2023::rp_rt::stream_visitor!{@$m expanded_nums WANT_expanded_nums on_expanded_nums: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime delim) => { $crate::editions2023::rp_rt::stream_visitor!{@$m delim WANT_delim on_delim: $crate::editions2023::stream::ed23::M<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::editions2023::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::editions2023::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::editions2023::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `implicit_scalar`, `explicit_scalar`, `child`, `packed_nums`, `expanded_nums`, `delim`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_12editions2023_4ed231M as m_stream;

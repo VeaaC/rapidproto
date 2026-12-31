@@ -2344,13 +2344,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_12arena_layout_2al5Point {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::stream::al::point_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::stream::al::point_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::point_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] y => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::point_stream!(@f [$($a)* WANT_y on_y: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::point_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`point_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `y`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::PointVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::PointVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_layout::stream::al::point_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::point_stream!(@r ctor '_ $f)] [$crate::arena_layout::stream::al::point_stream!{@r item 'rp_a $f}] [$crate::arena_layout::stream::al::point_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::PointVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_layout::stream::al::point_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::point_stream!(@r ctor2 '_ $f)] [$crate::arena_layout::stream::al::point_stream!{@r item2 'rp_a $f}] [$crate::arena_layout::stream::al::point_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime x) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m x WANT_x on_x: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime y) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m y WANT_y on_y: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_layout::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`point_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `y`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_12arena_layout_2al5Point as point_stream;
@@ -2564,14 +2563,13 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_12arena_layout_2al3Big {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::stream::al::big_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::stream::al::big_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::big_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::u64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] b => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::big_stream!(@f [$($a)* WANT_b on_b: ::core::primitive::u64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] c => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::big_stream!(@f [$($a)* WANT_c on_c: ::core::primitive::u64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::big_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`big_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `b`, `c`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::BigVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::BigVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_layout::stream::al::big_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::big_stream!(@r ctor '_ $f)] [$crate::arena_layout::stream::al::big_stream!{@r item 'rp_a $f}] [$crate::arena_layout::stream::al::big_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::BigVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_layout::stream::al::big_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::big_stream!(@r ctor2 '_ $f)] [$crate::arena_layout::stream::al::big_stream!{@r item2 'rp_a $f}] [$crate::arena_layout::stream::al::big_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime a) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::u64} };
+      (@r $m:ident $l:lifetime b) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m b WANT_b on_b: ::core::primitive::u64} };
+      (@r $m:ident $l:lifetime c) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m c WANT_c on_c: ::core::primitive::u64} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_layout::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`big_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `b`, `c`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_12arena_layout_2al3Big as big_stream;
@@ -2715,12 +2713,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_12arena_layout_2al9HasString {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::stream::al::has_string_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::stream::al::has_string_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::has_string_stream!(@f [$($a)* WANT_s on_s: $crate::arena_layout::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::has_string_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`has_string_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::HasStringVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::HasStringVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_layout::stream::al::has_string_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::has_string_stream!(@r ctor '_ $f)] [$crate::arena_layout::stream::al::has_string_stream!{@r item 'rp_a $f}] [$crate::arena_layout::stream::al::has_string_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::HasStringVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_layout::stream::al::has_string_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::has_string_stream!(@r ctor2 '_ $f)] [$crate::arena_layout::stream::al::has_string_stream!{@r item2 'rp_a $f}] [$crate::arena_layout::stream::al::has_string_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime s) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::arena_layout::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_layout::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`has_string_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_12arena_layout_2al9HasString as has_string_stream;
@@ -2864,12 +2861,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_12arena_layout_2al8BoolWrap {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::stream::al::bool_wrap_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::stream::al::bool_wrap_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::bool_wrap_stream!(@f [$($a)* WANT_value on_value: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::bool_wrap_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`bool_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::BoolWrapVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::BoolWrapVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_layout::stream::al::bool_wrap_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::bool_wrap_stream!(@r ctor '_ $f)] [$crate::arena_layout::stream::al::bool_wrap_stream!{@r item 'rp_a $f}] [$crate::arena_layout::stream::al::bool_wrap_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::BoolWrapVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_layout::stream::al::bool_wrap_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::bool_wrap_stream!(@r ctor2 '_ $f)] [$crate::arena_layout::stream::al::bool_wrap_stream!{@r item2 'rp_a $f}] [$crate::arena_layout::stream::al::bool_wrap_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime value) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m value WANT_value on_value: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_layout::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`bool_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_12arena_layout_2al8BoolWrap as bool_wrap_stream;
@@ -3050,13 +3046,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_12arena_layout_2al7SelfRef {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::stream::al::self_ref_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::stream::al::self_ref_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] next => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::self_ref_stream!(@f [$($a)* WANT_next on_next: $crate::arena_layout::stream::al::SelfRef<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::self_ref_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::self_ref_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`self_ref_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `next`, `v`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::SelfRefVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::SelfRefVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_layout::stream::al::self_ref_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::self_ref_stream!(@r ctor '_ $f)] [$crate::arena_layout::stream::al::self_ref_stream!{@r item 'rp_a $f}] [$crate::arena_layout::stream::al::self_ref_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::SelfRefVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_layout::stream::al::self_ref_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::self_ref_stream!(@r ctor2 '_ $f)] [$crate::arena_layout::stream::al::self_ref_stream!{@r item2 'rp_a $f}] [$crate::arena_layout::stream::al::self_ref_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime next) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m next WANT_next on_next: $crate::arena_layout::stream::al::SelfRef<$l>} };
+      (@r $m:ident $l:lifetime v) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_layout::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`self_ref_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `next`, `v`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_12arena_layout_2al7SelfRef as self_ref_stream;
@@ -4099,31 +4094,30 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_12arena_layout_2al6Layout {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::stream::al::layout_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::stream::al::layout_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] b1 => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_b1 on_b1: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] big => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_big on_big: ::core::primitive::i64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] b2 => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_b2 on_b2: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] small => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_small on_small: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] opt => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_opt on_opt: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] name => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_name on_name: $crate::arena_layout::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] oname => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_oname on_oname: $crate::arena_layout::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] color => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_color on_color: $crate::arena_layout::common::al::Color = $c;] $($r)*) };
-      (@f [$($a:tt)*] pt => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_pt on_pt: $crate::arena_layout::stream::al::Point<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] bg => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_bg on_bg: $crate::arena_layout::stream::al::Big<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] hs => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_hs on_hs: $crate::arena_layout::stream::al::HasString<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] flag => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_flag on_flag: $crate::arena_layout::stream::al::BoolWrap<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] nums => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_nums on_nums: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] points => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_points on_points: $crate::arena_layout::stream::al::Point<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] labels => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_labels on_labels: $crate::arena_layout::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] counts => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_counts on_counts: ($crate::arena_layout::rp_rt::ProtoStr<'rp_a>, ::core::primitive::i32) = $c;] $($r)*) };
-      (@f [$($a:tt)*] grid => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_grid on_grid: (::core::primitive::i32, $crate::arena_layout::stream::al::Point<'rp_a>) = $c;] $($r)*) };
-      (@f [$($a:tt)*] ci => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_ci on_ci: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] cs => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_cs on_cs: $crate::arena_layout::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] cp => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_cp on_cp: $crate::arena_layout::stream::al::Point<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_layout::stream::al::layout_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`layout_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `b1`, `big`, `b2`, `small`, `opt`, `name`, `oname`, `color`, `pt`, `bg`, `hs`, `flag`, `nums`, `points`, `labels`, `counts`, `grid`, `ci`, `cs`, `cp`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::LayoutVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::LayoutVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_layout::stream::al::layout_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::layout_stream!(@r ctor '_ $f)] [$crate::arena_layout::stream::al::layout_stream!{@r item 'rp_a $f}] [$crate::arena_layout::stream::al::layout_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_layout::rp_rt::stream_visitor!($crate::arena_layout::stream::al::LayoutVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_layout::stream::al::layout_stream!(@r bound 'rp_a $f)] [$crate::arena_layout::stream::al::layout_stream!(@r ctor2 '_ $f)] [$crate::arena_layout::stream::al::layout_stream!{@r item2 'rp_a $f}] [$crate::arena_layout::stream::al::layout_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime b1) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m b1 WANT_b1 on_b1: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime big) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m big WANT_big on_big: ::core::primitive::i64} };
+      (@r $m:ident $l:lifetime b2) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m b2 WANT_b2 on_b2: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime small) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m small WANT_small on_small: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime opt) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m opt WANT_opt on_opt: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime name) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m name WANT_name on_name: $crate::arena_layout::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime oname) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m oname WANT_oname on_oname: $crate::arena_layout::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime color) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m color WANT_color on_color: $crate::arena_layout::common::al::Color} };
+      (@r $m:ident $l:lifetime pt) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m pt WANT_pt on_pt: $crate::arena_layout::stream::al::Point<$l>} };
+      (@r $m:ident $l:lifetime bg) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m bg WANT_bg on_bg: $crate::arena_layout::stream::al::Big<$l>} };
+      (@r $m:ident $l:lifetime hs) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m hs WANT_hs on_hs: $crate::arena_layout::stream::al::HasString<$l>} };
+      (@r $m:ident $l:lifetime flag) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m flag WANT_flag on_flag: $crate::arena_layout::stream::al::BoolWrap<$l>} };
+      (@r $m:ident $l:lifetime nums) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m nums WANT_nums on_nums: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime points) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m points WANT_points on_points: $crate::arena_layout::stream::al::Point<$l>} };
+      (@r $m:ident $l:lifetime labels) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m labels WANT_labels on_labels: $crate::arena_layout::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime counts) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m counts WANT_counts on_counts: ($crate::arena_layout::rp_rt::ProtoStr<$l>, ::core::primitive::i32)} };
+      (@r $m:ident $l:lifetime grid) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m grid WANT_grid on_grid: (::core::primitive::i32, $crate::arena_layout::stream::al::Point<$l>)} };
+      (@r $m:ident $l:lifetime ci) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m ci WANT_ci on_ci: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime cs) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m cs WANT_cs on_cs: $crate::arena_layout::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime cp) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m cp WANT_cp on_cp: $crate::arena_layout::stream::al::Point<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_layout::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_layout::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_layout::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`layout_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `b1`, `big`, `b2`, `small`, `opt`, `name`, `oname`, `color`, `pt`, `bg`, `hs`, `flag`, `nums`, `points`, `labels`, `counts`, `grid`, `ci`, `cs`, `cp`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_12arena_layout_2al6Layout as layout_stream;

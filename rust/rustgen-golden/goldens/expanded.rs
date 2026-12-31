@@ -1033,16 +1033,15 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_8expanded_2xp8Expanded {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::expanded::stream::xp::expanded_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::expanded::stream::xp::expanded_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] uzz => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_uzz on_uzz: ::core::primitive::i64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] ub => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_ub on_ub: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] uk => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_uk on_uk: $crate::expanded::common::xp::expanded::Kind = $c;] $($r)*) };
-      (@f [$($a:tt)*] ufx => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_ufx on_ufx: ::core::primitive::u64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] usf => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_usf on_usf: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::expanded::stream::xp::expanded_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::expanded::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`expanded_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `uzz`, `ub`, `uk`, `ufx`, `usf`, `unknown`")) };
-      (@f $a:tt) => { $crate::expanded::rp_rt::stream_visitor!($crate::expanded::stream::xp::ExpandedVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::expanded::rp_rt::stream_visitor!($crate::expanded::stream::xp::ExpandedVisitor<'rp_a>, [$($f),*], [], $($f [$crate::expanded::stream::xp::expanded_stream!(@r bound 'rp_a $f)] [$crate::expanded::stream::xp::expanded_stream!(@r ctor '_ $f)] [$crate::expanded::stream::xp::expanded_stream!{@r item 'rp_a $f}] [$crate::expanded::stream::xp::expanded_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::expanded::rp_rt::stream_visitor!($crate::expanded::stream::xp::ExpandedVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::expanded::stream::xp::expanded_stream!(@r bound 'rp_a $f)] [$crate::expanded::stream::xp::expanded_stream!(@r ctor2 '_ $f)] [$crate::expanded::stream::xp::expanded_stream!{@r item2 'rp_a $f}] [$crate::expanded::stream::xp::expanded_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime uzz) => { $crate::expanded::rp_rt::stream_visitor!{@$m uzz WANT_uzz on_uzz: ::core::primitive::i64} };
+      (@r $m:ident $l:lifetime ub) => { $crate::expanded::rp_rt::stream_visitor!{@$m ub WANT_ub on_ub: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime uk) => { $crate::expanded::rp_rt::stream_visitor!{@$m uk WANT_uk on_uk: $crate::expanded::common::xp::expanded::Kind} };
+      (@r $m:ident $l:lifetime ufx) => { $crate::expanded::rp_rt::stream_visitor!{@$m ufx WANT_ufx on_ufx: ::core::primitive::u64} };
+      (@r $m:ident $l:lifetime usf) => { $crate::expanded::rp_rt::stream_visitor!{@$m usf WANT_usf on_usf: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::expanded::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::expanded::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::expanded::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`expanded_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `uzz`, `ub`, `uk`, `ufx`, `usf`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_8expanded_2xp8Expanded as expanded_stream;
