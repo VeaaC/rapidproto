@@ -290,6 +290,11 @@ TEST_CASE("wire: varint values", "[wire]") {
     // 10-byte maximum: 9 * 0x7f data bits + bit 63 => UINT64_MAX.
     CHECK(decode_varint({0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01}).value ==
           std::numeric_limits<std::uint64_t>::max());
+    // A 10th byte of 0 ends the varint without adding a bit: ten bytes that decode to 0.
+    const VarintRead ten_zero =
+        decode_varint({0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00});
+    CHECK(ten_zero.ok);
+    CHECK(ten_zero.value == 0U);
 }
 
 TEST_CASE("wire: varint errors set the code", "[wire]") {
