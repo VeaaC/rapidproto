@@ -356,5 +356,5 @@ they gained as the first step.
 Which optimizations matter depends on the data. Messages with many strings gain from borrowing,
 packed arrays from pre-sizing and the SWAR kernels, and messages of many small fields from the
 fused tag read, the hub and threading. Forced inlining sped up five of the seven benchmarks.
-RapidProto's Rust arena decoder borrows strings, pre-sizes packed arrays, runs the same SWAR kernels
-and has a hub too, but this series measured only C++.
+RapidProto's Rust arena decoder borrows strings, pre-sizes packed arrays, runs the SWAR kernels and
+has a hub too, but this series measured only C++.
