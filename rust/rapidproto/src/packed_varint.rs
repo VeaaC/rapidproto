@@ -600,8 +600,9 @@ impl<'a, T> DecodeVec<'a, T> {
     /// Decodes a whole packed-varint `span` into `self`, applying `conv` to each raw value.
     ///
     /// Reserves the span's element upper bound (each varint is at least 1 byte), fills it with the
-    /// SWAR kernel (large spans) or the scalar loop (small spans), then trims the over-estimate.
-    /// Generated decoders call this for every packed-varint field, so the `unsafe` stays here.
+    /// byte loop (small spans) or a kernel chosen from the varint widths (large spans), then trims
+    /// the over-estimate. Generated decoders call this for every packed-varint field, so the
+    /// `unsafe` stays here.
     // A plain `#[inline]`: forcing this into the generated decoders measured slower on small packed
     // arrays.
     #[inline]

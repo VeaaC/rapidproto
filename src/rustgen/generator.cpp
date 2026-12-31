@@ -1249,20 +1249,49 @@ void emit_peek_hub(Printer& printer, const std::string& src, const std::string& 
     printer.print("};\n");
 }
 
+// The conversion a packed varint field passes to `fill_packed_varints`. A field of a scalar type
+// passes the runtime's `wire::varint_<type>`, which must agree with `scalar_convert_expr`;
+// rust/rapidproto/src/wire.rs says why it's a named function. The runtime can't name an enum's
+// type, so an enum field passes the `rp_conv_<number>` that emit_packed_enum_convs declares.
+std::string packed_varint_conv(const FieldNode& field) {
+    if (field.is_enum_type) {
+        return "rp_conv_" + std::to_string(field.number);
+    }
+    return "::rapidproto::wire::varint_" + field.type_name;
+}
+
+// Declare in `rp_decode_into` each repeated enum field's conversion for `fill_packed_varints`,
+// except a dropped field's, which has no packed arm. The field's packed arm and, if the field is
+// threaded, the prologue's packed probe pass the same function, so they can share one copy of
+// `fill_packed_varints`. The element loops call it per value, hence `#[inline(always)]`.
+void emit_packed_enum_convs(Printer& printer, const NameTable& table, const MessageNode& msg,
+                            const FieldModes& modes) {
+    for (const FieldNode& field : msg.fields) {
+        if (field.is_enum_type && is_packable_repeated(field) &&
+            field_mode(modes, field) != arenagen::FieldMode::Drop) {
+            printer.print(
+                "#[inline(always)]\nfn rp_conv_$n$(rp_v: u64) -> $t$ {\n",
+                {{"n", std::to_string(field.number)}, {"t", field_value_type(table, field)}});
+            printer.indent();
+            printer.print("$c$\n", {{"c", scalar_convert_expr(table, field)}});
+            printer.outdent();
+            printer.print("}\n");
+        }
+    }
+}
+
 // Emit the decode of a packed run of a repeated numeric field, without the arm around it; the hub's
 // packed arm and the threaded prologue's packed probe share it. Each path sizes the array from the
 // span before it fills it.
 void emit_packed_body(Printer& printer, const NameTable& table, const FieldNode& field) {
     const std::string acc = "rp_acc_" + std::to_string(field.number);
     const std::string wire = scalar_wire_variant(field);
-    const std::string conv = scalar_convert_expr(table, field);
     emit_len_read(printer, "rp_rest");
     if (wire == "Varint") {
         // `fill_packed_varints` reserves one element per span byte (a varint takes at least one),
-        // fills with the SWAR kernel or the scalar loop, then trims the rest. `conv` reads the raw
-        // value as `rp_v`.
-        printer.print("$acc$.fill_packed_varints(rp_p, |rp_v| $conv$)?;\n",
-                      {{"acc", acc}, {"conv", conv}});
+        // fills them with the kernels in rust/rapidproto/src/packed_varint.rs, then trims the rest.
+        printer.print("$acc$.fill_packed_varints(rp_p, $conv$)?;\n",
+                      {{"acc", acc}, {"conv", packed_varint_conv(field)}});
     } else {
         // On a little-endian host a span of whole elements is their native image, copied in one
         // go. Otherwise reserve `span / width` elements and read them one by one, so a truncated
@@ -1282,7 +1311,7 @@ void emit_packed_body(Printer& printer, const NameTable& table, const FieldNode&
         printer.print("while !rp_p.is_empty() {\n");
         printer.indent();
         emit_scalar_value_read(printer, field, "rp_p");
-        emit_push(printer, acc, conv);
+        emit_push(printer, acc, scalar_convert_expr(table, field));
         printer.outdent();
         printer.print("}\n");
         printer.outdent();
@@ -2167,6 +2196,7 @@ void emit_decode(Printer& printer, const NameTable& table, const MessageNode& ms
         "::rapidproto::ErrorKind::DepthLimitExceeded));\n");
     printer.outdent();
     printer.print("}\n");
+    emit_packed_enum_convs(printer, table, msg, modes);
     emit_decode_locals(printer, table, msg, modes, layout);
     emit_threaded_prologue(printer, table, msg, modes, layout);
     printer.print("loop {\n");

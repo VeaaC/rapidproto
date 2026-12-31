@@ -24,6 +24,8 @@ use rustgen_golden::main::arena::main::main::Choice as MainChoice;
 use rustgen_golden::main::arena::main::Main;
 use rustgen_golden::messageset::arena::ms::Outer as MsOuter;
 use rustgen_golden::messageset_unknown::arena::ms::Outer as MsuOuter;
+use rustgen_golden::packed_varints::arena::pv::Varints;
+use rustgen_golden::packed_varints::common::pv::Level;
 use rustgen_golden::proto2::arena::p2::container::{Choice, Nested};
 use rustgen_golden::proto2::arena::p2::oneof_group::Pick as GroupPick;
 use rustgen_golden::proto2::arena::p2::oneof_group_straddle::Pick as StraddlePick;
@@ -236,6 +238,53 @@ fn element_conversions_packed_and_unpacked() {
     put_len(&mut buf2, 1, &zz);
     let e2 = Expanded::decode(&buf2, &arena).unwrap();
     assert_eq!(e2.uzz(), &[-100, -7]);
+}
+
+#[test]
+fn packed_varint_conversions() {
+    // Each run holds the values its conversion must get right: the low 32 bits of a wider varint,
+    // ten-byte negatives, `MAX` and `MIN` through zigzag, `1 << 32` as a bool, an unnamed enum
+    // value. The first input has the runs in field order, so the decoder reads them before its
+    // loop; the second starts with an unknown field, so the loop's arms read them.
+    let run = |values: &[u64]| {
+        let mut b = Vec::new();
+        for &v in values {
+            put_varint(&mut b, v);
+        }
+        b
+    };
+    let mut runs = Vec::new();
+    put_len(&mut runs, 1, &run(&[u64::MAX, 0x1_0000_0005, 0x7fff_ffff]));
+    put_len(&mut runs, 2, &run(&[u64::MAX - 1, 1 << 40]));
+    put_len(&mut runs, 3, &run(&[0x1_0000_0007, 0xffff_ffff]));
+    put_len(&mut runs, 4, &run(&[u64::MAX, 300]));
+    put_len(
+        &mut runs,
+        5,
+        &run(&[1, 2, 0xffff_fffe, 0xffff_ffff, 0x1_0000_0001]),
+    );
+    put_len(&mut runs, 6, &run(&[1, u64::MAX - 1, u64::MAX]));
+    put_len(&mut runs, 7, &run(&[0, 1, 2, 1 << 32]));
+    put_len(&mut runs, 8, &run(&[1, 0, 7, u64::MAX, 0x1_0000_0001]));
+    let mut behind_unknown = Vec::new();
+    put_var(&mut behind_unknown, 9, 0);
+    behind_unknown.extend_from_slice(&runs);
+
+    let arena = Arena::new();
+    for input in [&runs, &behind_unknown] {
+        let m = Varints::decode(input, &arena).unwrap();
+        assert_eq!(m.int32s(), &[-1, 5, i32::MAX]);
+        assert_eq!(m.int64s(), &[-2, 1 << 40]);
+        assert_eq!(m.uint32s(), &[7, u32::MAX]);
+        assert_eq!(m.uint64s(), &[u64::MAX, 300]);
+        assert_eq!(m.sint32s(), &[-1, 1, i32::MAX, i32::MIN, -1]);
+        assert_eq!(m.sint64s(), &[-1, i64::MAX, i64::MIN]);
+        assert_eq!(m.bools(), &[false, true, true, true]);
+        assert_eq!(
+            m.levels(),
+            &[Level::ONE, Level::ZERO, Level(7), Level(-1), Level::ONE]
+        );
+    }
 }
 
 #[test]

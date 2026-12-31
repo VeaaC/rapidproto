@@ -1656,7 +1656,7 @@ pub mod arena {
             ::core::result::Result::Ok(r) => r,
             ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
           };
-          rp_acc_13.fill_packed_varints(rp_p, |rp_v| rp_v as i32)?;
+          rp_acc_13.fill_packed_varints(rp_p, ::rapidproto::wire::varint_int32)?;
         }
         while rp_rest.first() == ::core::option::Option::Some(&114u8) {
           rp_rest = &rp_rest[1..];
@@ -1971,7 +1971,7 @@ pub mod arena {
                 ::core::result::Result::Ok(r) => r,
                 ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
               };
-              rp_acc_13.fill_packed_varints(rp_p, |rp_v| rp_v as i32)?;
+              rp_acc_13.fill_packed_varints(rp_p, ::rapidproto::wire::varint_int32)?;
             }
             114u32 => {
               let mut rp_p: &[u8] = &[];

@@ -258,6 +258,10 @@ pub mod arena {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded));
         }
+        #[inline(always)]
+        fn rp_conv_3(rp_v: u64) -> crate::expanded::common::xp::expanded::Kind {
+          crate::expanded::common::xp::expanded::Kind(rp_v as i32)
+        }
         let mut rp_acc_1 = ::rapidproto::DecodeVec::new(rp_arena);
         let mut rp_acc_2 = ::rapidproto::DecodeVec::new(rp_arena);
         let mut rp_acc_3 = ::rapidproto::DecodeVec::new(rp_arena);
@@ -279,7 +283,7 @@ pub mod arena {
             ::core::result::Result::Ok(r) => r,
             ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
           };
-          rp_acc_1.fill_packed_varints(rp_p, |rp_v| ::rapidproto::wire::zigzag64(rp_v))?;
+          rp_acc_1.fill_packed_varints(rp_p, ::rapidproto::wire::varint_sint64)?;
         }
         while rp_rest.first() == ::core::option::Option::Some(&16u8) {
           rp_rest = &rp_rest[1..];
@@ -297,7 +301,7 @@ pub mod arena {
             ::core::result::Result::Ok(r) => r,
             ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
           };
-          rp_acc_2.fill_packed_varints(rp_p, |rp_v| rp_v != 0)?;
+          rp_acc_2.fill_packed_varints(rp_p, ::rapidproto::wire::varint_bool)?;
         }
         while rp_rest.first() == ::core::option::Option::Some(&24u8) {
           rp_rest = &rp_rest[1..];
@@ -315,7 +319,7 @@ pub mod arena {
             ::core::result::Result::Ok(r) => r,
             ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
           };
-          rp_acc_3.fill_packed_varints(rp_p, |rp_v| crate::expanded::common::xp::expanded::Kind(rp_v as i32))?;
+          rp_acc_3.fill_packed_varints(rp_p, rp_conv_3)?;
         }
         while rp_rest.first() == ::core::option::Option::Some(&33u8) {
           rp_rest = &rp_rest[1..];
@@ -408,7 +412,7 @@ pub mod arena {
                 ::core::result::Result::Ok(r) => r,
                 ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
               };
-              rp_acc_1.fill_packed_varints(rp_p, |rp_v| ::rapidproto::wire::zigzag64(rp_v))?;
+              rp_acc_1.fill_packed_varints(rp_p, ::rapidproto::wire::varint_sint64)?;
             }
             16u32 => {
               let mut rp_v = 0u64;
@@ -424,7 +428,7 @@ pub mod arena {
                 ::core::result::Result::Ok(r) => r,
                 ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
               };
-              rp_acc_2.fill_packed_varints(rp_p, |rp_v| rp_v != 0)?;
+              rp_acc_2.fill_packed_varints(rp_p, ::rapidproto::wire::varint_bool)?;
             }
             24u32 => {
               let mut rp_v = 0u64;
@@ -440,7 +444,7 @@ pub mod arena {
                 ::core::result::Result::Ok(r) => r,
                 ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
               };
-              rp_acc_3.fill_packed_varints(rp_p, |rp_v| crate::expanded::common::xp::expanded::Kind(rp_v as i32))?;
+              rp_acc_3.fill_packed_varints(rp_p, rp_conv_3)?;
             }
             33u32 => {
               let mut rp_v = 0u64;

@@ -14,7 +14,8 @@
 //!
 //! Every reader returns `Result`, never panics and never reads out of bounds, whatever the input;
 //! the module has no `unsafe`. Values come back raw: reading a varint as zigzag or `bool`, or fixed
-//! bits as a float, is the caller's step (see [`zigzag32`] and [`zigzag64`]).
+//! bits as a float, is the caller's step (see [`zigzag32`], [`zigzag64`] and the `varint_*`
+//! conversions).
 
 use crate::error::ErrorKind;
 
@@ -506,6 +507,60 @@ pub fn zigzag32(value: u32) -> i32 {
 #[must_use]
 pub fn zigzag64(value: u64) -> i64 {
     ((value >> 1) as i64) ^ -((value & 1) as i64)
+}
+
+// The conversions a generated arena decoder passes to `DecodeVec::fill_packed_varints` for a packed
+// varint field of a scalar type, one per type and named after it. The call sites in a crate that
+// pass the same function can share one copy of `fill_packed_varints` and the kernels it calls; a
+// closure literal is a type of its own, so each call site passing one gets its own copies.
+
+/// The low 32 bits, as an int32.
+#[inline]
+#[must_use]
+pub fn varint_int32(value: u64) -> i32 {
+    value as i32
+}
+
+/// The 64 bits as a two's-complement int64.
+#[inline]
+#[must_use]
+pub fn varint_int64(value: u64) -> i64 {
+    value as i64
+}
+
+/// Truncates to the low 32 bits.
+#[inline]
+#[must_use]
+pub fn varint_uint32(value: u64) -> u32 {
+    value as u32
+}
+
+/// Returns `value` as is.
+#[inline]
+#[must_use]
+pub fn varint_uint64(value: u64) -> u64 {
+    value
+}
+
+/// Zigzag-decodes the low 32 bits.
+#[inline]
+#[must_use]
+pub fn varint_sint32(value: u64) -> i32 {
+    zigzag32(value as u32)
+}
+
+/// Zigzag-decodes all 64 bits.
+#[inline]
+#[must_use]
+pub fn varint_sint64(value: u64) -> i64 {
+    zigzag64(value)
+}
+
+/// `true` for any value but 0.
+#[inline]
+#[must_use]
+pub fn varint_bool(value: u64) -> bool {
+    value != 0
 }
 
 #[cfg(test)]

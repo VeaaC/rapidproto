@@ -189,7 +189,7 @@ pub mod arena {
             ::core::result::Result::Ok(r) => r,
             ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
           };
-          rp_acc_3.fill_packed_varints(rp_p, |rp_v| rp_v as i64)?;
+          rp_acc_3.fill_packed_varints(rp_p, ::rapidproto::wire::varint_int64)?;
         }
         loop {
           let rp_b = match rp_rest.first() {
@@ -238,7 +238,7 @@ pub mod arena {
                 ::core::result::Result::Ok(r) => r,
                 ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
               };
-              rp_acc_3.fill_packed_varints(rp_p, |rp_v| rp_v as i64)?;
+              rp_acc_3.fill_packed_varints(rp_p, ::rapidproto::wire::varint_int64)?;
             }
             _ => {
               rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {
