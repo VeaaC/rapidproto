@@ -1534,13 +1534,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_11arena_modes_2fm4Blob {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_modes::stream::fm::blob_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_modes::stream::fm::blob_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] payload => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::blob_stream!(@f [$($a)* WANT_payload on_payload: $crate::arena_modes::rp_rt::ProtoBytes<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] kind => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::blob_stream!(@f [$($a)* WANT_kind on_kind: $crate::arena_modes::common::fm::blob::Kind = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::blob_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_modes::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`blob_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `payload`, `kind`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::BlobVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::BlobVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_modes::stream::fm::blob_stream!(@r bound 'rp_a $f)] [$crate::arena_modes::stream::fm::blob_stream!(@r ctor '_ $f)] [$crate::arena_modes::stream::fm::blob_stream!{@r item 'rp_a $f}] [$crate::arena_modes::stream::fm::blob_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::BlobVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_modes::stream::fm::blob_stream!(@r bound 'rp_a $f)] [$crate::arena_modes::stream::fm::blob_stream!(@r ctor2 '_ $f)] [$crate::arena_modes::stream::fm::blob_stream!{@r item2 'rp_a $f}] [$crate::arena_modes::stream::fm::blob_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime payload) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m payload WANT_payload on_payload: $crate::arena_modes::rp_rt::ProtoBytes<$l>} };
+      (@r $m:ident $l:lifetime kind) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m kind WANT_kind on_kind: $crate::arena_modes::common::fm::blob::Kind} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_modes::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_modes::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`blob_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `payload`, `kind`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_11arena_modes_2fm4Blob as blob_stream;
@@ -2356,25 +2355,24 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_11arena_modes_2fm6Holder {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_modes::stream::fm::holder_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_modes::stream::fm::holder_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] keep => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_keep on_keep: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] debug => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_debug on_debug: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] extra => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_extra on_extra: $crate::arena_modes::stream::fm::Blob<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] old_ids => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_old_ids on_old_ids: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] must => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_must on_must: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] big_num => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_big_num on_big_num: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] blob => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_blob on_blob: $crate::arena_modes::stream::fm::Blob<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] blobs => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_blobs on_blobs: $crate::arena_modes::stream::fm::Blob<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] samples => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_samples on_samples: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] spread => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_spread on_spread: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] level => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_level on_level: $crate::arena_modes::common::fm::Level = $c;] $($r)*) };
-      (@f [$($a:tt)*] req_blob => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_req_blob on_req_blob: $crate::arena_modes::stream::fm::Blob<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] grp => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_grp on_grp: $crate::arena_modes::stream::fm::holder::Grp<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] by_name => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_by_name on_by_name: ($crate::arena_modes::rp_rt::ProtoStr<'rp_a>, $crate::arena_modes::stream::fm::Blob<'rp_a>) = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_modes::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `keep`, `debug`, `extra`, `old_ids`, `must`, `big_num`, `blob`, `blobs`, `samples`, `spread`, `level`, `req_blob`, `grp`, `by_name`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::HolderVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::HolderVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_modes::stream::fm::holder_stream!(@r bound 'rp_a $f)] [$crate::arena_modes::stream::fm::holder_stream!(@r ctor '_ $f)] [$crate::arena_modes::stream::fm::holder_stream!{@r item 'rp_a $f}] [$crate::arena_modes::stream::fm::holder_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::HolderVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_modes::stream::fm::holder_stream!(@r bound 'rp_a $f)] [$crate::arena_modes::stream::fm::holder_stream!(@r ctor2 '_ $f)] [$crate::arena_modes::stream::fm::holder_stream!{@r item2 'rp_a $f}] [$crate::arena_modes::stream::fm::holder_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime keep) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m keep WANT_keep on_keep: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime debug) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m debug WANT_debug on_debug: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime extra) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m extra WANT_extra on_extra: $crate::arena_modes::stream::fm::Blob<$l>} };
+      (@r $m:ident $l:lifetime old_ids) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m old_ids WANT_old_ids on_old_ids: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime must) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m must WANT_must on_must: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime big_num) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m big_num WANT_big_num on_big_num: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime blob) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m blob WANT_blob on_blob: $crate::arena_modes::stream::fm::Blob<$l>} };
+      (@r $m:ident $l:lifetime blobs) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m blobs WANT_blobs on_blobs: $crate::arena_modes::stream::fm::Blob<$l>} };
+      (@r $m:ident $l:lifetime samples) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m samples WANT_samples on_samples: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime spread) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m spread WANT_spread on_spread: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime level) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m level WANT_level on_level: $crate::arena_modes::common::fm::Level} };
+      (@r $m:ident $l:lifetime req_blob) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m req_blob WANT_req_blob on_req_blob: $crate::arena_modes::stream::fm::Blob<$l>} };
+      (@r $m:ident $l:lifetime grp) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m grp WANT_grp on_grp: $crate::arena_modes::stream::fm::holder::Grp<$l>} };
+      (@r $m:ident $l:lifetime by_name) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m by_name WANT_by_name on_by_name: ($crate::arena_modes::rp_rt::ProtoStr<$l>, $crate::arena_modes::stream::fm::Blob<$l>)} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_modes::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_modes::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `keep`, `debug`, `extra`, `old_ids`, `must`, `big_num`, `blob`, `blobs`, `samples`, `spread`, `level`, `req_blob`, `grp`, `by_name`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_11arena_modes_2fm6Holder as holder_stream;
@@ -2520,12 +2518,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_11arena_modes_2fm6Holder3Grp {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_modes::stream::fm::holder::grp_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_modes::stream::fm::holder::grp_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] g => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder::grp_stream!(@f [$($a)* WANT_g on_g: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_modes::stream::fm::holder::grp_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_modes::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`grp_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `g`, `unknown`")) };
-        (@f $a:tt) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::holder::GrpVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::holder::GrpVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_modes::stream::fm::holder::grp_stream!(@r bound 'rp_a $f)] [$crate::arena_modes::stream::fm::holder::grp_stream!(@r ctor '_ $f)] [$crate::arena_modes::stream::fm::holder::grp_stream!{@r item 'rp_a $f}] [$crate::arena_modes::stream::fm::holder::grp_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_modes::rp_rt::stream_visitor!($crate::arena_modes::stream::fm::holder::GrpVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_modes::stream::fm::holder::grp_stream!(@r bound 'rp_a $f)] [$crate::arena_modes::stream::fm::holder::grp_stream!(@r ctor2 '_ $f)] [$crate::arena_modes::stream::fm::holder::grp_stream!{@r item2 'rp_a $f}] [$crate::arena_modes::stream::fm::holder::grp_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime g) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m g WANT_g on_g: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::arena_modes::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_modes::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_modes::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`grp_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `g`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_11arena_modes_2fm6Holder3Grp as grp_stream;

@@ -151,13 +151,16 @@ fn goldens_match(backend: Backend) {
     let generated = gen_plain(&wide_mask, "wide_mask", backend);
     check("wide_mask", &generated, backend, &mut verified);
 
-    // The two stream-only goldens (no arena), generated as test_rustgen.cpp generates them.
+    // The stream-only goldens (no arena), generated as test_rustgen.cpp generates them.
     let nestenum = root.join("tests/corpus/nsedge/nestenum.proto");
     let generated = gen_stream_only(&nestenum, "streamonly", backend);
     check("streamonly", &generated, backend, &mut verified);
     let sibpkg = root.join("tests/corpus/nsedge/sibpkg.proto");
     let generated = gen_stream_only(&sibpkg, "streamonly_flat", backend);
     check("streamonly_flat", &generated, backend, &mut verified);
+    let stream_keys = root.join("tests/rustgen_fixtures/stream_keys.proto");
+    let generated = gen_stream_only(&stream_keys, "stream_keys", backend);
+    check("stream_keys", &generated, backend, &mut verified);
 
     // Decode-profile goldens, with the profiles of test_rustgen.cpp's `*_spec()` helpers (no
     // `name` directive, since their `profile_name` is empty).

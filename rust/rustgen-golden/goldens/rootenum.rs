@@ -609,14 +609,13 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_8rootenum_2re6Holder {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::rootenum::stream::re::holder_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rootenum::stream::re::holder_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::rootenum::stream::re::holder_stream!(@f [$($a)* WANT_s on_s: $crate::rootenum::common::re::stream = $c;] $($r)*) };
-      (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::rootenum::stream::re::holder_stream!(@f [$($a)* WANT_a on_a: $crate::rootenum::common::re::arena = $c;] $($r)*) };
-      (@f [$($a:tt)*] c => $c:expr, $($r:tt)*) => { $crate::rootenum::stream::re::holder_stream!(@f [$($a)* WANT_c on_c: $crate::rootenum::common::re::common = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::rootenum::stream::re::holder_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::rootenum::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `a`, `c`, `unknown`")) };
-      (@f $a:tt) => { $crate::rootenum::rp_rt::stream_visitor!($crate::rootenum::stream::re::HolderVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::rootenum::rp_rt::stream_visitor!($crate::rootenum::stream::re::HolderVisitor<'rp_a>, [$($f),*], [], $($f [$crate::rootenum::stream::re::holder_stream!(@r bound 'rp_a $f)] [$crate::rootenum::stream::re::holder_stream!(@r ctor '_ $f)] [$crate::rootenum::stream::re::holder_stream!{@r item 'rp_a $f}] [$crate::rootenum::stream::re::holder_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::rootenum::rp_rt::stream_visitor!($crate::rootenum::stream::re::HolderVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::rootenum::stream::re::holder_stream!(@r bound 'rp_a $f)] [$crate::rootenum::stream::re::holder_stream!(@r ctor2 '_ $f)] [$crate::rootenum::stream::re::holder_stream!{@r item2 'rp_a $f}] [$crate::rootenum::stream::re::holder_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime s) => { $crate::rootenum::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::rootenum::common::re::stream} };
+      (@r $m:ident $l:lifetime a) => { $crate::rootenum::rp_rt::stream_visitor!{@$m a WANT_a on_a: $crate::rootenum::common::re::arena} };
+      (@r $m:ident $l:lifetime c) => { $crate::rootenum::rp_rt::stream_visitor!{@$m c WANT_c on_c: $crate::rootenum::common::re::common} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::rootenum::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::rootenum::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::rootenum::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `a`, `c`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_8rootenum_2re6Holder as holder_stream;

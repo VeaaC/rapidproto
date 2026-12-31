@@ -715,14 +715,13 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6packed_2pk6Packed {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::packed::stream::pk::packed_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::packed::stream::pk::packed_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] pd => $c:expr, $($r:tt)*) => { $crate::packed::stream::pk::packed_stream!(@f [$($a)* WANT_pd on_pd: ::core::primitive::f64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] psf => $c:expr, $($r:tt)*) => { $crate::packed::stream::pk::packed_stream!(@f [$($a)* WANT_psf on_psf: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] pf => $c:expr, $($r:tt)*) => { $crate::packed::stream::pk::packed_stream!(@f [$($a)* WANT_pf on_pf: ::core::primitive::f32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::packed::stream::pk::packed_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::packed::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`packed_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `pd`, `psf`, `pf`, `unknown`")) };
-      (@f $a:tt) => { $crate::packed::rp_rt::stream_visitor!($crate::packed::stream::pk::PackedVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::packed::rp_rt::stream_visitor!($crate::packed::stream::pk::PackedVisitor<'rp_a>, [$($f),*], [], $($f [$crate::packed::stream::pk::packed_stream!(@r bound 'rp_a $f)] [$crate::packed::stream::pk::packed_stream!(@r ctor '_ $f)] [$crate::packed::stream::pk::packed_stream!{@r item 'rp_a $f}] [$crate::packed::stream::pk::packed_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::packed::rp_rt::stream_visitor!($crate::packed::stream::pk::PackedVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::packed::stream::pk::packed_stream!(@r bound 'rp_a $f)] [$crate::packed::stream::pk::packed_stream!(@r ctor2 '_ $f)] [$crate::packed::stream::pk::packed_stream!{@r item2 'rp_a $f}] [$crate::packed::stream::pk::packed_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime pd) => { $crate::packed::rp_rt::stream_visitor!{@$m pd WANT_pd on_pd: ::core::primitive::f64} };
+      (@r $m:ident $l:lifetime psf) => { $crate::packed::rp_rt::stream_visitor!{@$m psf WANT_psf on_psf: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime pf) => { $crate::packed::rp_rt::stream_visitor!{@$m pf WANT_pf on_pf: ::core::primitive::f32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::packed::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::packed::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::packed::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`packed_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `pd`, `psf`, `pf`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6packed_2pk6Packed as packed_stream;

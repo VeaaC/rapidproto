@@ -6583,13 +6583,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr1A {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::a_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::a_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] b => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::a_stream!(@f [$($a)* WANT_b on_b: $crate::xref::stream::xr::B<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] id => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::a_stream!(@f [$($a)* WANT_id on_id: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::a_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`a_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `b`, `id`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::AVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::AVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::a_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::a_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::a_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::a_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::AVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::a_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::a_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::a_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::a_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime b) => { $crate::xref::rp_rt::stream_visitor!{@$m b WANT_b on_b: $crate::xref::stream::xr::B<$l>} };
+      (@r $m:ident $l:lifetime id) => { $crate::xref::rp_rt::stream_visitor!{@$m id WANT_id on_id: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`a_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `b`, `id`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr1A as a_stream;
@@ -6735,12 +6734,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr1B {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::b_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::b_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::b_stream!(@f [$($a)* WANT_a on_a: $crate::xref::stream::xr::A<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::b_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`b_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::b_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::b_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::b_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::b_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::b_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::b_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::b_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::b_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime a) => { $crate::xref::rp_rt::stream_visitor!{@$m a WANT_a on_a: $crate::xref::stream::xr::A<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`b_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr1B as b_stream;
@@ -6849,11 +6847,10 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr6Nested {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::nested_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::nested_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`nested_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::NestedVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::NestedVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::nested_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::nested_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::nested_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::NestedVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::nested_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::nested_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::nested_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`nested_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr6Nested as nested_stream;
@@ -7546,21 +7543,20 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr6Nested4User {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::nested::user_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::nested::user_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] single => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_single on_single: $crate::xref::stream::xr::nested::Def<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] many => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_many on_many: $crate::xref::stream::xr::nested::Def<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] kind => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_kind on_kind: $crate::xref::common::xr::nested::def::Kind = $c;] $($r)*) };
-        (@f [$($a:tt)*] kinds => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_kinds on_kinds: $crate::xref::common::xr::nested::def::Kind = $c;] $($r)*) };
-        (@f [$($a:tt)*] inner => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_inner on_inner: $crate::xref::stream::xr::nested::def::Inner<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] inners => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_inners on_inners: $crate::xref::stream::xr::nested::def::Inner<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] by_name => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_by_name on_by_name: ($crate::xref::rp_rt::ProtoStr<'rp_a>, $crate::xref::stream::xr::nested::Def<'rp_a>) = $c;] $($r)*) };
-        (@f [$($a:tt)*] ranked => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_ranked on_ranked: (::core::primitive::i32, $crate::xref::common::xr::nested::def::Kind) = $c;] $($r)*) };
-        (@f [$($a:tt)*] chosen => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_chosen on_chosen: $crate::xref::stream::xr::nested::Def<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] tagged => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_tagged on_tagged: $crate::xref::common::xr::nested::def::Kind = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::user_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`user_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `single`, `many`, `kind`, `kinds`, `inner`, `inners`, `by_name`, `ranked`, `chosen`, `tagged`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::UserVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::UserVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::nested::user_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::user_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::nested::user_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::nested::user_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::UserVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::nested::user_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::user_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::nested::user_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::nested::user_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime single) => { $crate::xref::rp_rt::stream_visitor!{@$m single WANT_single on_single: $crate::xref::stream::xr::nested::Def<$l>} };
+        (@r $m:ident $l:lifetime many) => { $crate::xref::rp_rt::stream_visitor!{@$m many WANT_many on_many: $crate::xref::stream::xr::nested::Def<$l>} };
+        (@r $m:ident $l:lifetime kind) => { $crate::xref::rp_rt::stream_visitor!{@$m kind WANT_kind on_kind: $crate::xref::common::xr::nested::def::Kind} };
+        (@r $m:ident $l:lifetime kinds) => { $crate::xref::rp_rt::stream_visitor!{@$m kinds WANT_kinds on_kinds: $crate::xref::common::xr::nested::def::Kind} };
+        (@r $m:ident $l:lifetime inner) => { $crate::xref::rp_rt::stream_visitor!{@$m inner WANT_inner on_inner: $crate::xref::stream::xr::nested::def::Inner<$l>} };
+        (@r $m:ident $l:lifetime inners) => { $crate::xref::rp_rt::stream_visitor!{@$m inners WANT_inners on_inners: $crate::xref::stream::xr::nested::def::Inner<$l>} };
+        (@r $m:ident $l:lifetime by_name) => { $crate::xref::rp_rt::stream_visitor!{@$m by_name WANT_by_name on_by_name: ($crate::xref::rp_rt::ProtoStr<$l>, $crate::xref::stream::xr::nested::Def<$l>)} };
+        (@r $m:ident $l:lifetime ranked) => { $crate::xref::rp_rt::stream_visitor!{@$m ranked WANT_ranked on_ranked: (::core::primitive::i32, $crate::xref::common::xr::nested::def::Kind)} };
+        (@r $m:ident $l:lifetime chosen) => { $crate::xref::rp_rt::stream_visitor!{@$m chosen WANT_chosen on_chosen: $crate::xref::stream::xr::nested::Def<$l>} };
+        (@r $m:ident $l:lifetime tagged) => { $crate::xref::rp_rt::stream_visitor!{@$m tagged WANT_tagged on_tagged: $crate::xref::common::xr::nested::def::Kind} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`user_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `single`, `many`, `kind`, `kinds`, `inner`, `inners`, `by_name`, `ranked`, `chosen`, `tagged`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr6Nested4User as user_stream;
@@ -7739,13 +7735,12 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr6Nested3Def {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::nested::def_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::nested::def_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::def_stream!(@f [$($a)* WANT_s on_s: $crate::xref::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] n => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::def_stream!(@f [$($a)* WANT_n on_n: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::def_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`def_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `n`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::DefVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::DefVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::nested::def_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::def_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::nested::def_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::nested::def_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::DefVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::nested::def_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::def_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::nested::def_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::nested::def_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime s) => { $crate::xref::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::xref::rp_rt::ProtoStr<$l>} };
+        (@r $m:ident $l:lifetime n) => { $crate::xref::rp_rt::stream_visitor!{@$m n WANT_n on_n: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`def_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `n`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr6Nested3Def as def_stream;
@@ -7891,12 +7886,11 @@ pub mod stream {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! __rp_4xref_2xr6Nested3Def5Inner {
-          ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::nested::def::inner_stream!(@f [[]] $($f => $c,)*) };
-          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::nested::def::inner_stream!(@f [[$s]] $($f => $c,)*) };
-          (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::def::inner_stream!(@f [$($a)* WANT_s on_s: $crate::xref::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::def::inner_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`")) };
-          (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::def::InnerVisitor<'rp_a> $a) };
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::def::InnerVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::nested::def::inner_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::def::inner_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::nested::def::inner_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::nested::def::inner_stream!(@r check '_ $f)] => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::def::InnerVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::nested::def::inner_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::def::inner_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::nested::def::inner_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::nested::def::inner_stream!(@r check '_ $f)] => $c,)*) };
+          (@r $m:ident $l:lifetime s) => { $crate::xref::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::xref::rp_rt::ProtoStr<$l>} };
+          (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+          (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`"))} };
         }
         #[doc(inline)]
         pub use __rp_4xref_2xr6Nested3Def5Inner as inner_stream;
@@ -8043,12 +8037,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr6Nested1P {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::nested::p_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::nested::p_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] q => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::p_stream!(@f [$($a)* WANT_q on_q: $crate::xref::stream::xr::nested::Q<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::p_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`p_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `q`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::PVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::PVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::nested::p_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::p_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::nested::p_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::nested::p_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::PVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::nested::p_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::p_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::nested::p_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::nested::p_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime q) => { $crate::xref::rp_rt::stream_visitor!{@$m q WANT_q on_q: $crate::xref::stream::xr::nested::Q<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`p_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `q`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr6Nested1P as p_stream;
@@ -8194,12 +8187,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr6Nested1Q {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::nested::q_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::nested::q_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] p => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::q_stream!(@f [$($a)* WANT_p on_p: $crate::xref::stream::xr::nested::P<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::nested::q_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`q_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `p`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::QVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::QVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::nested::q_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::q_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::nested::q_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::nested::q_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::nested::QVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::nested::q_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::nested::q_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::nested::q_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::nested::q_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime p) => { $crate::xref::rp_rt::stream_visitor!{@$m p WANT_p on_p: $crate::xref::stream::xr::nested::P<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`q_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `p`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr6Nested1Q as q_stream;
@@ -8309,11 +8301,10 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr6FwdMsg {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::fwd_msg_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::fwd_msg_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`fwd_msg_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::FwdMsgVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::FwdMsgVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::fwd_msg_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::fwd_msg_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::fwd_msg_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::fwd_msg_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::FwdMsgVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::fwd_msg_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::fwd_msg_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::fwd_msg_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::fwd_msg_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`fwd_msg_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr6FwdMsg as fwd_msg_stream;
@@ -8658,15 +8649,14 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr6FwdMsg3Ref {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::fwd_msg::ref_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::fwd_msg::ref_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] one => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg::ref_stream!(@f [$($a)* WANT_one on_one: $crate::xref::stream::xr::fwd_msg::Target<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] many => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg::ref_stream!(@f [$($a)* WANT_many on_many: $crate::xref::stream::xr::fwd_msg::Target<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] by_id => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg::ref_stream!(@f [$($a)* WANT_by_id on_by_id: (::core::primitive::i32, $crate::xref::stream::xr::fwd_msg::Target<'rp_a>) = $c;] $($r)*) };
-        (@f [$($a:tt)*] chosen => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg::ref_stream!(@f [$($a)* WANT_chosen on_chosen: $crate::xref::stream::xr::fwd_msg::Target<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg::ref_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`ref_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `one`, `many`, `by_id`, `chosen`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::fwd_msg::RefVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::fwd_msg::RefVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::fwd_msg::ref_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::fwd_msg::ref_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::fwd_msg::ref_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::fwd_msg::ref_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::fwd_msg::RefVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::fwd_msg::ref_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::fwd_msg::ref_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::fwd_msg::ref_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::fwd_msg::ref_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime one) => { $crate::xref::rp_rt::stream_visitor!{@$m one WANT_one on_one: $crate::xref::stream::xr::fwd_msg::Target<$l>} };
+        (@r $m:ident $l:lifetime many) => { $crate::xref::rp_rt::stream_visitor!{@$m many WANT_many on_many: $crate::xref::stream::xr::fwd_msg::Target<$l>} };
+        (@r $m:ident $l:lifetime by_id) => { $crate::xref::rp_rt::stream_visitor!{@$m by_id WANT_by_id on_by_id: (::core::primitive::i32, $crate::xref::stream::xr::fwd_msg::Target<$l>)} };
+        (@r $m:ident $l:lifetime chosen) => { $crate::xref::rp_rt::stream_visitor!{@$m chosen WANT_chosen on_chosen: $crate::xref::stream::xr::fwd_msg::Target<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`ref_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `one`, `many`, `by_id`, `chosen`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr6FwdMsg3Ref as ref_stream;
@@ -8845,13 +8835,12 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr6FwdMsg6Target {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::fwd_msg::target_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::fwd_msg::target_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg::target_stream!(@f [$($a)* WANT_s on_s: $crate::xref::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] n => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg::target_stream!(@f [$($a)* WANT_n on_n: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::fwd_msg::target_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`target_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `n`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::fwd_msg::TargetVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::fwd_msg::TargetVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::fwd_msg::target_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::fwd_msg::target_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::fwd_msg::target_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::fwd_msg::target_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::fwd_msg::TargetVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::fwd_msg::target_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::fwd_msg::target_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::fwd_msg::target_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::fwd_msg::target_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime s) => { $crate::xref::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::xref::rp_rt::ProtoStr<$l>} };
+        (@r $m:ident $l:lifetime n) => { $crate::xref::rp_rt::stream_visitor!{@$m n WANT_n on_n: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`target_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `n`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr6FwdMsg6Target as target_stream;
@@ -8961,11 +8950,10 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr7CousinA {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::cousin_a_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::cousin_a_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::cousin_a_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`cousin_a_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::CousinAVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::CousinAVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::cousin_a_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::cousin_a_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::cousin_a_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::cousin_a_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::CousinAVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::cousin_a_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::cousin_a_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::cousin_a_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::cousin_a_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`cousin_a_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr7CousinA as cousin_a_stream;
@@ -9185,14 +9173,13 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr7CousinA3Use {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::cousin_a::use_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::cousin_a::use_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] thing => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::cousin_a::use_stream!(@f [$($a)* WANT_thing on_thing: $crate::xref::stream::xr::cousin_b::Thing<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] things => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::cousin_a::use_stream!(@f [$($a)* WANT_things on_things: $crate::xref::stream::xr::cousin_b::Thing<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] tag => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::cousin_a::use_stream!(@f [$($a)* WANT_tag on_tag: $crate::xref::common::xr::cousin_b::Tag = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::cousin_a::use_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`use_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `thing`, `things`, `tag`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::cousin_a::UseVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::cousin_a::UseVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::cousin_a::use_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::cousin_a::use_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::cousin_a::use_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::cousin_a::use_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::cousin_a::UseVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::cousin_a::use_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::cousin_a::use_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::cousin_a::use_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::cousin_a::use_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime thing) => { $crate::xref::rp_rt::stream_visitor!{@$m thing WANT_thing on_thing: $crate::xref::stream::xr::cousin_b::Thing<$l>} };
+        (@r $m:ident $l:lifetime things) => { $crate::xref::rp_rt::stream_visitor!{@$m things WANT_things on_things: $crate::xref::stream::xr::cousin_b::Thing<$l>} };
+        (@r $m:ident $l:lifetime tag) => { $crate::xref::rp_rt::stream_visitor!{@$m tag WANT_tag on_tag: $crate::xref::common::xr::cousin_b::Tag} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`use_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `thing`, `things`, `tag`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr7CousinA3Use as use_stream;
@@ -9302,11 +9289,10 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr7CousinB {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::cousin_b_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::cousin_b_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::cousin_b_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`cousin_b_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::CousinBVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::CousinBVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::cousin_b_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::cousin_b_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::cousin_b_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::cousin_b_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::CousinBVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::cousin_b_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::cousin_b_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::cousin_b_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::cousin_b_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`cousin_b_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr7CousinB as cousin_b_stream;
@@ -9452,12 +9438,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr7CousinB5Thing {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::cousin_b::thing_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::cousin_b::thing_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::cousin_b::thing_stream!(@f [$($a)* WANT_s on_s: $crate::xref::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::cousin_b::thing_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`thing_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::cousin_b::ThingVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::cousin_b::ThingVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::cousin_b::thing_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::cousin_b::thing_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::cousin_b::thing_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::cousin_b::thing_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::cousin_b::ThingVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::cousin_b::thing_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::cousin_b::thing_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::cousin_b::thing_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::cousin_b::thing_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime s) => { $crate::xref::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::xref::rp_rt::ProtoStr<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`thing_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr7CousinB5Thing as thing_stream;
@@ -9841,15 +9826,14 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr4Left {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::left_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::left_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] side => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::left_stream!(@f [$($a)* WANT_side on_side: $crate::xref::common::xr::right::Side = $c;] $($r)*) };
-      (@f [$($a:tt)*] sides => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::left_stream!(@f [$($a)* WANT_sides on_sides: $crate::xref::common::xr::right::Side = $c;] $($r)*) };
-      (@f [$($a:tt)*] by_name => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::left_stream!(@f [$($a)* WANT_by_name on_by_name: ($crate::xref::rp_rt::ProtoStr<'rp_a>, $crate::xref::common::xr::right::Side) = $c;] $($r)*) };
-      (@f [$($a:tt)*] chosen => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::left_stream!(@f [$($a)* WANT_chosen on_chosen: $crate::xref::common::xr::right::Side = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::left_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`left_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `side`, `sides`, `by_name`, `chosen`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::LeftVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::LeftVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::left_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::left_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::left_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::left_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::LeftVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::left_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::left_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::left_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::left_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime side) => { $crate::xref::rp_rt::stream_visitor!{@$m side WANT_side on_side: $crate::xref::common::xr::right::Side} };
+      (@r $m:ident $l:lifetime sides) => { $crate::xref::rp_rt::stream_visitor!{@$m sides WANT_sides on_sides: $crate::xref::common::xr::right::Side} };
+      (@r $m:ident $l:lifetime by_name) => { $crate::xref::rp_rt::stream_visitor!{@$m by_name WANT_by_name on_by_name: ($crate::xref::rp_rt::ProtoStr<$l>, $crate::xref::common::xr::right::Side)} };
+      (@r $m:ident $l:lifetime chosen) => { $crate::xref::rp_rt::stream_visitor!{@$m chosen WANT_chosen on_chosen: $crate::xref::common::xr::right::Side} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`left_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `side`, `sides`, `by_name`, `chosen`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr4Left as left_stream;
@@ -9995,12 +9979,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr4Left4Leaf {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::left::leaf_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::left::leaf_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::left::leaf_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::left::leaf_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`leaf_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::left::LeafVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::left::LeafVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::left::leaf_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::left::leaf_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::left::leaf_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::left::leaf_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::left::LeafVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::left::leaf_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::left::leaf_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::left::leaf_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::left::leaf_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime v) => { $crate::xref::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`leaf_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr4Left4Leaf as leaf_stream;
@@ -10147,12 +10130,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr5Right {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::right_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::right_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] leaf => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::right_stream!(@f [$($a)* WANT_leaf on_leaf: $crate::xref::stream::xr::left::Leaf<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::right_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`right_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `leaf`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::RightVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::RightVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::right_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::right_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::right_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::right_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::RightVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::right_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::right_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::right_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::right_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime leaf) => { $crate::xref::rp_rt::stream_visitor!{@$m leaf WANT_leaf on_leaf: $crate::xref::stream::xr::left::Leaf<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`right_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `leaf`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr5Right as right_stream;
@@ -10296,12 +10278,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr4Tick {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] at => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick_stream!(@f [$($a)* WANT_at on_at: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`tick_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `at`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::TickVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::TickVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::tick_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::tick_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::tick_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::TickVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::tick_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::tick_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::tick_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime at) => { $crate::xref::rp_rt::stream_visitor!{@$m at WANT_at on_at: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`tick_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `at`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr4Tick as tick_stream;
@@ -10486,13 +10467,12 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr4Tick4Span {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick::span_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick::span_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] from => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span_stream!(@f [$($a)* WANT_from on_from: $crate::xref::stream::xr::Tick<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] to => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span_stream!(@f [$($a)* WANT_to on_to: $crate::xref::stream::xr::Tick<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`span_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `from`, `to`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::SpanVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::SpanVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::tick::span_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::span_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::tick::span_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::tick::span_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::SpanVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::tick::span_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::span_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::tick::span_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::tick::span_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime from) => { $crate::xref::rp_rt::stream_visitor!{@$m from WANT_from on_from: $crate::xref::stream::xr::Tick<$l>} };
+        (@r $m:ident $l:lifetime to) => { $crate::xref::rp_rt::stream_visitor!{@$m to WANT_to on_to: $crate::xref::stream::xr::Tick<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`span_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `from`, `to`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr4Tick4Span as span_stream;
@@ -10640,12 +10620,11 @@ pub mod stream {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! __rp_4xref_2xr4Tick4Span4Note {
-          ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick::span::note_stream!(@f [[]] $($f => $c,)*) };
-          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick::span::note_stream!(@f [[$s]] $($f => $c,)*) };
-          (@f [$($a:tt)*] of => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span::note_stream!(@f [$($a)* WANT_of on_of: $crate::xref::stream::xr::tick::Span<'rp_a> = $c;] $($r)*) };
-          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::span::note_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`note_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `of`, `unknown`")) };
-          (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::span::NoteVisitor<'rp_a> $a) };
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::span::NoteVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::tick::span::note_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::span::note_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::tick::span::note_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::tick::span::note_stream!(@r check '_ $f)] => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::span::NoteVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::tick::span::note_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::span::note_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::tick::span::note_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::tick::span::note_stream!(@r check '_ $f)] => $c,)*) };
+          (@r $m:ident $l:lifetime of) => { $crate::xref::rp_rt::stream_visitor!{@$m of WANT_of on_of: $crate::xref::stream::xr::tick::Span<$l>} };
+          (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+          (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`note_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `of`, `unknown`"))} };
         }
         #[doc(inline)]
         pub use __rp_4xref_2xr4Tick4Span4Note as note_stream;
@@ -10792,12 +10771,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr4Tick5Track {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick::track_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick::track_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] first => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::track_stream!(@f [$($a)* WANT_first on_first: $crate::xref::stream::xr::tick::Span<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::track_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`track_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `first`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::TrackVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::TrackVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::tick::track_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::track_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::tick::track_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::tick::track_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::TrackVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::tick::track_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::track_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::tick::track_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::tick::track_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime first) => { $crate::xref::rp_rt::stream_visitor!{@$m first WANT_first on_first: $crate::xref::stream::xr::tick::Span<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`track_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `first`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr4Tick5Track as track_stream;
@@ -10943,12 +10921,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr4Tick3Log {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick::log_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick::log_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] notes => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::log_stream!(@f [$($a)* WANT_notes on_notes: $crate::xref::stream::xr::tick::span::Note<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::log_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`log_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `notes`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::LogVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::LogVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::tick::log_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::log_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::tick::log_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::tick::log_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::LogVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::tick::log_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::log_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::tick::log_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::tick::log_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime notes) => { $crate::xref::rp_rt::stream_visitor!{@$m notes WANT_notes on_notes: $crate::xref::stream::xr::tick::span::Note<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`log_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `notes`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr4Tick3Log as log_stream;
@@ -11094,12 +11071,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr4Tick4Mark {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::tick::mark_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::tick::mark_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] note => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::mark_stream!(@f [$($a)* WANT_note on_note: $crate::xref::stream::xr::tick::span::Note<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::tick::mark_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`mark_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `note`, `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::MarkVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::MarkVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::tick::mark_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::mark_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::tick::mark_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::tick::mark_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::tick::MarkVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::tick::mark_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::tick::mark_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::tick::mark_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::tick::mark_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime note) => { $crate::xref::rp_rt::stream_visitor!{@$m note WANT_note on_note: $crate::xref::stream::xr::tick::span::Note<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`mark_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `note`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr4Tick4Mark as mark_stream;
@@ -11281,13 +11257,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr4Grid {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::grid_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::grid_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] width => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::grid_stream!(@f [$($a)* WANT_width on_width: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] row => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::grid_stream!(@f [$($a)* WANT_row on_row: $crate::xref::stream::xr::grid::Row<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::grid_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`grid_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `width`, `row`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::GridVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::GridVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::grid_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::grid_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::grid_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::grid_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::GridVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::grid_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::grid_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::grid_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::grid_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime width) => { $crate::xref::rp_rt::stream_visitor!{@$m width WANT_width on_width: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime row) => { $crate::xref::rp_rt::stream_visitor!{@$m row WANT_row on_row: $crate::xref::stream::xr::grid::Row<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`grid_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `width`, `row`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr4Grid as grid_stream;
@@ -11398,11 +11373,10 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_4xref_2xr4Grid3Row {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::grid::row_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::grid::row_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::grid::row_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`row_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`")) };
-        (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::grid::RowVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::grid::RowVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::grid::row_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::grid::row_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::grid::row_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::grid::row_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::grid::RowVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::grid::row_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::grid::row_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::grid::row_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::grid::row_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`row_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_4xref_2xr4Grid3Row as row_stream;
@@ -11550,12 +11524,11 @@ pub mod stream {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! __rp_4xref_2xr4Grid3Row4Cell {
-          ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::grid::row::cell_stream!(@f [[]] $($f => $c,)*) };
-          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::grid::row::cell_stream!(@f [[$s]] $($f => $c,)*) };
-          (@f [$($a:tt)*] grid => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::grid::row::cell_stream!(@f [$($a)* WANT_grid on_grid: $crate::xref::stream::xr::Grid<'rp_a> = $c;] $($r)*) };
-          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::grid::row::cell_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`cell_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `grid`, `unknown`")) };
-          (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::grid::row::CellVisitor<'rp_a> $a) };
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::grid::row::CellVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::grid::row::cell_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::grid::row::cell_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::grid::row::cell_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::grid::row::cell_stream!(@r check '_ $f)] => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::grid::row::CellVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::grid::row::cell_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::grid::row::cell_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::grid::row::cell_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::grid::row::cell_stream!(@r check '_ $f)] => $c,)*) };
+          (@r $m:ident $l:lifetime grid) => { $crate::xref::rp_rt::stream_visitor!{@$m grid WANT_grid on_grid: $crate::xref::stream::xr::Grid<$l>} };
+          (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+          (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`cell_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `grid`, `unknown`"))} };
         }
         #[doc(inline)]
         pub use __rp_4xref_2xr4Grid3Row4Cell as cell_stream;
@@ -11911,18 +11884,17 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr13ReservedNames {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::reserved_names_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::reserved_names_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::reserved_names_stream!(@f [$($a)* WANT_value on_value: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] tag => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::reserved_names_stream!(@f [$($a)* WANT_tag on_tag: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] status => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::reserved_names_stream!(@f [$($a)* WANT_status on_status: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] reader => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::reserved_names_stream!(@f [$($a)* WANT_reader on_reader: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] dispatch => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::reserved_names_stream!(@f [$($a)* WANT_dispatch on_dispatch: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] callbacks => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::reserved_names_stream!(@f [$($a)* WANT_callbacks on_callbacks: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] read => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::reserved_names_stream!(@f [$($a)* WANT_read on_read: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::reserved_names_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`reserved_names_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `tag`, `status`, `reader`, `dispatch`, `callbacks`, `read`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::ReservedNamesVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::ReservedNamesVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::reserved_names_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::reserved_names_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::reserved_names_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::reserved_names_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::ReservedNamesVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::reserved_names_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::reserved_names_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::reserved_names_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::reserved_names_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime value) => { $crate::xref::rp_rt::stream_visitor!{@$m value WANT_value on_value: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime tag) => { $crate::xref::rp_rt::stream_visitor!{@$m tag WANT_tag on_tag: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime status) => { $crate::xref::rp_rt::stream_visitor!{@$m status WANT_status on_status: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime reader) => { $crate::xref::rp_rt::stream_visitor!{@$m reader WANT_reader on_reader: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime dispatch) => { $crate::xref::rp_rt::stream_visitor!{@$m dispatch WANT_dispatch on_dispatch: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime callbacks) => { $crate::xref::rp_rt::stream_visitor!{@$m callbacks WANT_callbacks on_callbacks: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime read) => { $crate::xref::rp_rt::stream_visitor!{@$m read WANT_read on_read: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`reserved_names_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `tag`, `status`, `reader`, `dispatch`, `callbacks`, `read`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr13ReservedNames as reserved_names_stream;
@@ -12066,12 +12038,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr7IntWrap {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::int_wrap_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::int_wrap_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::int_wrap_stream!(@f [$($a)* WANT_value on_value: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::int_wrap_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`int_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::IntWrapVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::IntWrapVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::int_wrap_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::int_wrap_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::int_wrap_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::int_wrap_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::IntWrapVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::int_wrap_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::int_wrap_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::int_wrap_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::int_wrap_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime value) => { $crate::xref::rp_rt::stream_visitor!{@$m value WANT_value on_value: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`int_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr7IntWrap as int_wrap_stream;
@@ -12215,12 +12186,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr8BoolWrap {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::bool_wrap_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::bool_wrap_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::bool_wrap_stream!(@f [$($a)* WANT_value on_value: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::bool_wrap_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`bool_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BoolWrapVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BoolWrapVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::bool_wrap_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::bool_wrap_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::bool_wrap_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::bool_wrap_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BoolWrapVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::bool_wrap_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::bool_wrap_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::bool_wrap_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::bool_wrap_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime value) => { $crate::xref::rp_rt::stream_visitor!{@$m value WANT_value on_value: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`bool_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr8BoolWrap as bool_wrap_stream;
@@ -12364,12 +12334,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_4xref_2xr9BytesWrap {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::stream::xr::bytes_wrap_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::stream::xr::bytes_wrap_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::bytes_wrap_stream!(@f [$($a)* WANT_value on_value: $crate::xref::rp_rt::ProtoBytes<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::xref::stream::xr::bytes_wrap_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`bytes_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`")) };
-      (@f $a:tt) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BytesWrapVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BytesWrapVisitor<'rp_a>, [$($f),*], [], $($f [$crate::xref::stream::xr::bytes_wrap_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::bytes_wrap_stream!(@r ctor '_ $f)] [$crate::xref::stream::xr::bytes_wrap_stream!{@r item 'rp_a $f}] [$crate::xref::stream::xr::bytes_wrap_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::xref::rp_rt::stream_visitor!($crate::xref::stream::xr::BytesWrapVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::xref::stream::xr::bytes_wrap_stream!(@r bound 'rp_a $f)] [$crate::xref::stream::xr::bytes_wrap_stream!(@r ctor2 '_ $f)] [$crate::xref::stream::xr::bytes_wrap_stream!{@r item2 'rp_a $f}] [$crate::xref::stream::xr::bytes_wrap_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime value) => { $crate::xref::rp_rt::stream_visitor!{@$m value WANT_value on_value: $crate::xref::rp_rt::ProtoBytes<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::xref::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::xref::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::xref::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`bytes_wrap_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_4xref_2xr9BytesWrap as bytes_wrap_stream;

@@ -5859,17 +5859,16 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm1M {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::m_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::m_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] decode => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_stream!(@f [$($a)* WANT_decode on_decode: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] decode_ => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_stream!(@f [$($a)* WANT_decode_ on_decode_: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] int_field => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_stream!(@f [$($a)* WANT_int_field on_int_field: $crate::naming::stream::nm::m::int<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] int_ => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_stream!(@f [$($a)* WANT_int_ on_int_: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] e => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_stream!(@f [$($a)* WANT_e on_e: $crate::naming::common::nm::E = $c;] $($r)*) };
-      (@f [$($a:tt)*] decode__ => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_stream!(@f [$($a)* WANT_decode__ on_decode__: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `decode`, `decode_`, `int_field`, `int_`, `e`, `decode__`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::MVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::MVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::m_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::m_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::m_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::m_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::MVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::m_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::m_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::m_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::m_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime decode) => { $crate::naming::rp_rt::stream_visitor!{@$m decode WANT_decode on_decode: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime decode_) => { $crate::naming::rp_rt::stream_visitor!{@$m decode_ WANT_decode_ on_decode_: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime int_field) => { $crate::naming::rp_rt::stream_visitor!{@$m int_field WANT_int_field on_int_field: $crate::naming::stream::nm::m::int<$l>} };
+      (@r $m:ident $l:lifetime int_) => { $crate::naming::rp_rt::stream_visitor!{@$m int_ WANT_int_ on_int_: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime e) => { $crate::naming::rp_rt::stream_visitor!{@$m e WANT_e on_e: $crate::naming::common::nm::E} };
+      (@r $m:ident $l:lifetime decode__) => { $crate::naming::rp_rt::stream_visitor!{@$m decode__ WANT_decode__ on_decode__: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`m_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `decode`, `decode_`, `int_field`, `int_`, `e`, `decode__`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm1M as m_stream;
@@ -6015,12 +6014,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_6naming_2nm1M3int {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::m::int_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::m::int_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m::int_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m::int_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`int_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
-        (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::m::intVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::m::intVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::m::int_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::m::int_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::m::int_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::m::int_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::m::intVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::m::int_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::m::int_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::m::int_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::m::int_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime x) => { $crate::naming::rp_rt::stream_visitor!{@$m x WANT_x on_x: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`int_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_6naming_2nm1M3int as int_stream;
@@ -6167,12 +6165,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm5Outer {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::outer_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::outer_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] inner => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::outer_stream!(@f [$($a)* WANT_inner on_inner: $crate::naming::stream::nm::outer::Outer<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::outer_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::OuterVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::OuterVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::outer_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::outer_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::outer_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::outer_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::OuterVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::outer_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::outer_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::outer_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::outer_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime inner) => { $crate::naming::rp_rt::stream_visitor!{@$m inner WANT_inner on_inner: $crate::naming::stream::nm::outer::Outer<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm5Outer as outer_stream;
@@ -6353,13 +6350,12 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_6naming_2nm5Outer5Outer {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::outer::outer_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::outer::outer_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::outer::outer_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] k => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::outer::outer_stream!(@f [$($a)* WANT_k on_k: $crate::naming::common::nm::outer::outer::K = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::outer::outer_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `k`, `unknown`")) };
-        (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::outer::OuterVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::outer::OuterVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::outer::outer_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::outer::outer_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::outer::outer_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::outer::outer_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::outer::OuterVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::outer::outer_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::outer::outer_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::outer::outer_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::outer::outer_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime v) => { $crate::naming::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime k) => { $crate::naming::rp_rt::stream_visitor!{@$m k WANT_k on_k: $crate::naming::common::nm::outer::outer::K} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `k`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_6naming_2nm5Outer5Outer as outer_stream;
@@ -6541,13 +6537,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm3Gnu {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::gnu_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::gnu_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] l => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::gnu_stream!(@f [$($a)* WANT_l on_l: $crate::naming::stream::nm::gnu::linux<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unix => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::gnu_stream!(@f [$($a)* WANT_unix on_unix: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::gnu_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`gnu_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `l`, `unix`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::GnuVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::GnuVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::gnu_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::gnu_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::gnu_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::gnu_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::GnuVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::gnu_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::gnu_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::gnu_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::gnu_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime l) => { $crate::naming::rp_rt::stream_visitor!{@$m l WANT_l on_l: $crate::naming::stream::nm::gnu::linux<$l>} };
+      (@r $m:ident $l:lifetime unix) => { $crate::naming::rp_rt::stream_visitor!{@$m unix WANT_unix on_unix: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`gnu_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `l`, `unix`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm3Gnu as gnu_stream;
@@ -6693,12 +6688,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_6naming_2nm3Gnu5linux {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::gnu::linux_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::gnu::linux_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::gnu::linux_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::gnu::linux_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`linux_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`")) };
-        (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::gnu::linuxVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::gnu::linuxVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::gnu::linux_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::gnu::linux_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::gnu::linux_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::gnu::linux_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::gnu::linuxVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::gnu::linux_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::gnu::linux_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::gnu::linux_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::gnu::linux_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime a) => { $crate::naming::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`linux_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_6naming_2nm3Gnu5linux as linux_stream;
@@ -6878,13 +6872,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm6Stdint {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::stdint_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::stdint_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] INT32_MAX => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::stdint_stream!(@f [$($a)* WANT_INT32_MAX on_INT32_MAX: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] INT8_C => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::stdint_stream!(@f [$($a)* WANT_INT8_C on_INT8_C: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::stdint_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`stdint_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `INT32_MAX`, `INT8_C`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdintVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdintVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::stdint_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::stdint_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::stdint_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::stdint_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdintVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::stdint_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::stdint_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::stdint_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::stdint_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime INT32_MAX) => { $crate::naming::rp_rt::stream_visitor!{@$m INT32_MAX WANT_INT32_MAX on_INT32_MAX: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime INT8_C) => { $crate::naming::rp_rt::stream_visitor!{@$m INT8_C WANT_INT8_C on_INT8_C: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`stdint_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `INT32_MAX`, `INT8_C`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm6Stdint as stdint_stream;
@@ -7028,12 +7021,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm4unix {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::unix_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::unix_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::unix_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::unix_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`unix_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::unixVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::unixVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::unix_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::unix_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::unix_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::unix_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::unixVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::unix_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::unix_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::unix_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::unix_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime a) => { $crate::naming::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`unix_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm4unix as unix_stream;
@@ -7177,12 +7169,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm7m_bytes {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::m_bytes_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::m_bytes_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_bytes_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::m_bytes_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`m_bytes_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::m_bytesVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::m_bytesVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::m_bytes_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::m_bytes_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::m_bytes_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::m_bytes_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::m_bytesVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::m_bytes_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::m_bytes_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::m_bytes_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::m_bytes_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime v) => { $crate::naming::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`m_bytes_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm7m_bytes as m_bytes_stream;
@@ -7361,13 +7352,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm10UsesMBytes {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::uses_m_bytes_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::uses_m_bytes_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] m_bytes => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::uses_m_bytes_stream!(@f [$($a)* WANT_m_bytes on_m_bytes: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] other => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::uses_m_bytes_stream!(@f [$($a)* WANT_other on_other: $crate::naming::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::uses_m_bytes_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`uses_m_bytes_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `m_bytes`, `other`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::UsesMBytesVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::UsesMBytesVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::uses_m_bytes_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::uses_m_bytes_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::uses_m_bytes_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::uses_m_bytes_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::UsesMBytesVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::uses_m_bytes_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::uses_m_bytes_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::uses_m_bytes_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::uses_m_bytes_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime m_bytes) => { $crate::naming::rp_rt::stream_visitor!{@$m m_bytes WANT_m_bytes on_m_bytes: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime other) => { $crate::naming::rp_rt::stream_visitor!{@$m other WANT_other on_other: $crate::naming::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`uses_m_bytes_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `m_bytes`, `other`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm10UsesMBytes as uses_m_bytes_stream;
@@ -7513,12 +7503,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm6Shadow {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::shadow_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::shadow_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] inner => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::shadow_stream!(@f [$($a)* WANT_inner on_inner: $crate::naming::stream::nm::shadow::Inner<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::shadow_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`shadow_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::ShadowVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::ShadowVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::shadow_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::shadow_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::shadow_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::shadow_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::ShadowVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::shadow_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::shadow_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::shadow_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::shadow_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime inner) => { $crate::naming::rp_rt::stream_visitor!{@$m inner WANT_inner on_inner: $crate::naming::stream::nm::shadow::Inner<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`shadow_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm6Shadow as shadow_stream;
@@ -7664,12 +7653,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_6naming_2nm6Shadow5Inner {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::shadow::inner_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::shadow::inner_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] e => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::shadow::inner_stream!(@f [$($a)* WANT_e on_e: $crate::naming::common::nm::shadow::inner::Shadow = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::shadow::inner_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `e`, `unknown`")) };
-        (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::shadow::InnerVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::shadow::InnerVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::shadow::inner_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::shadow::inner_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::shadow::inner_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::shadow::inner_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::shadow::InnerVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::shadow::inner_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::shadow::inner_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::shadow::inner_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::shadow::inner_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime e) => { $crate::naming::rp_rt::stream_visitor!{@$m e WANT_e on_e: $crate::naming::common::nm::shadow::inner::Shadow} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`inner_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `e`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_6naming_2nm6Shadow5Inner as inner_stream;
@@ -7816,12 +7804,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm4Deep {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::deep_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::deep_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] mid => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::deep_stream!(@f [$($a)* WANT_mid on_mid: $crate::naming::stream::nm::deep::Deep<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::deep_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`deep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `mid`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::DeepVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::DeepVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::deep_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::deep_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::deep_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::deep_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::DeepVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::deep_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::deep_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::deep_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::deep_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime mid) => { $crate::naming::rp_rt::stream_visitor!{@$m mid WANT_mid on_mid: $crate::naming::stream::nm::deep::Deep<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`deep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `mid`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm4Deep as deep_stream;
@@ -7969,12 +7956,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_6naming_2nm4Deep4Deep {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::deep::deep_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::deep::deep_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] inner => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::deep::deep_stream!(@f [$($a)* WANT_inner on_inner: $crate::naming::stream::nm::deep::deep::Deep<'rp_a> = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::deep::deep_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`deep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `unknown`")) };
-        (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::deep::DeepVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::deep::DeepVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::deep::deep_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::deep::deep_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::deep::deep_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::deep::deep_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::deep::DeepVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::deep::deep_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::deep::deep_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::deep::deep_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::deep::deep_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime inner) => { $crate::naming::rp_rt::stream_visitor!{@$m inner WANT_inner on_inner: $crate::naming::stream::nm::deep::deep::Deep<$l>} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`deep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `inner`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_6naming_2nm4Deep4Deep as deep_stream;
@@ -8120,12 +8106,11 @@ pub mod stream {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! __rp_6naming_2nm4Deep4Deep4Deep {
-          ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::deep::deep::deep_stream!(@f [[]] $($f => $c,)*) };
-          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::deep::deep::deep_stream!(@f [[$s]] $($f => $c,)*) };
-          (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::deep::deep::deep_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
-          (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::deep::deep::deep_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-          (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`deep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`")) };
-          (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::deep::deep::DeepVisitor<'rp_a> $a) };
+          ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::deep::deep::DeepVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::deep::deep::deep_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::deep::deep::deep_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::deep::deep::deep_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::deep::deep::deep_stream!(@r check '_ $f)] => $c,)*) };
+          ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::deep::deep::DeepVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::deep::deep::deep_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::deep::deep::deep_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::deep::deep::deep_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::deep::deep::deep_stream!(@r check '_ $f)] => $c,)*) };
+          (@r $m:ident $l:lifetime x) => { $crate::naming::rp_rt::stream_visitor!{@$m x WANT_x on_x: ::core::primitive::i32} };
+          (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+          (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`deep_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `unknown`"))} };
         }
         #[doc(inline)]
         pub use __rp_6naming_2nm4Deep4Deep4Deep as deep_stream;
@@ -8273,12 +8258,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm3Std {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::std_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::std_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std_stream!(@f [$($a)* WANT_s on_s: $crate::naming::stream::nm::std::std<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`std_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::std_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::std_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::std_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::std_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::std_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::std_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime s) => { $crate::naming::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::naming::stream::nm::std::std<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`std_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm3Std as std_stream;
@@ -8424,12 +8408,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_6naming_2nm3Std3std {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::std::std_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::std::std_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std::std_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std::std_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`std_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`")) };
-        (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::std::stdVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::std::stdVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::std::std_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std::std_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::std::std_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::std::std_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::std::stdVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::std::std_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std::std_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::std::std_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::std::std_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime a) => { $crate::naming::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`std_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_6naming_2nm3Std3std as std_stream;
@@ -8574,12 +8557,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm7StdEnum {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::std_enum_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::std_enum_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] e => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std_enum_stream!(@f [$($a)* WANT_e on_e: $crate::naming::common::nm::std_enum::std = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std_enum_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`std_enum_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `e`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdEnumVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdEnumVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::std_enum_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std_enum_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::std_enum_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::std_enum_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdEnumVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::std_enum_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std_enum_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::std_enum_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::std_enum_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime e) => { $crate::naming::rp_rt::stream_visitor!{@$m e WANT_e on_e: $crate::naming::common::nm::std_enum::std} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`std_enum_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `e`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm7StdEnum as std_enum_stream;
@@ -8723,12 +8705,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm8StdField {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::std_field_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::std_field_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] std => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std_field_stream!(@f [$($a)* WANT_std on_std: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std_field_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`std_field_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `std`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdFieldVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdFieldVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::std_field_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std_field_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::std_field_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::std_field_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdFieldVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::std_field_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std_field_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::std_field_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::std_field_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime std) => { $crate::naming::rp_rt::stream_visitor!{@$m std WANT_std on_std: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`std_field_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `std`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm8StdField as std_field_stream;
@@ -8960,12 +8941,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm6StdMap {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::std_map_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::std_map_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] std => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std_map_stream!(@f [$($a)* WANT_std on_std: ($crate::naming::rp_rt::ProtoStr<'rp_a>, ::core::primitive::i32) = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::std_map_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`std_map_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `std`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdMapVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdMapVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::std_map_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std_map_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::std_map_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::std_map_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::StdMapVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::std_map_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::std_map_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::std_map_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::std_map_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime std) => { $crate::naming::rp_rt::stream_visitor!{@$m std WANT_std on_std: ($crate::naming::rp_rt::ProtoStr<$l>, ::core::primitive::i32)} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`std_map_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `std`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm6StdMap as std_map_stream;
@@ -9269,14 +9249,13 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm6Macros {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::macros_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::macros_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] m => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::macros_stream!(@f [$($a)* WANT_m on_m: $crate::naming::stream::nm::macros::RP_FLATTEN<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] RP_NOINLINE => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::macros_stream!(@f [$($a)* WANT_RP_NOINLINE on_RP_NOINLINE: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] rP_x => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::macros_stream!(@f [$($a)* WANT_rP_x on_rP_x: ($crate::naming::rp_rt::ProtoStr<'rp_a>, ::core::primitive::i32) = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::macros_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`macros_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `m`, `RP_NOINLINE`, `rP_x`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::MacrosVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::MacrosVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::macros_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::macros_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::macros_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::macros_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::MacrosVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::macros_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::macros_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::macros_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::macros_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime m) => { $crate::naming::rp_rt::stream_visitor!{@$m m WANT_m on_m: $crate::naming::stream::nm::macros::RP_FLATTEN<$l>} };
+      (@r $m:ident $l:lifetime RP_NOINLINE) => { $crate::naming::rp_rt::stream_visitor!{@$m RP_NOINLINE WANT_RP_NOINLINE on_RP_NOINLINE: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime rP_x) => { $crate::naming::rp_rt::stream_visitor!{@$m rP_x WANT_rP_x on_rP_x: ($crate::naming::rp_rt::ProtoStr<$l>, ::core::primitive::i32)} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`macros_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `m`, `RP_NOINLINE`, `rP_x`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm6Macros as macros_stream;
@@ -9422,12 +9401,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_6naming_2nm6Macros10RP_FLATTEN {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::macros::rp_flatten_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::macros::rp_flatten_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::macros::rp_flatten_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::macros::rp_flatten_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`rp_flatten_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`")) };
-        (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::macros::RP_FLATTENVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::macros::RP_FLATTENVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::macros::rp_flatten_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::macros::rp_flatten_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::macros::rp_flatten_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::macros::rp_flatten_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::macros::RP_FLATTENVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::macros::rp_flatten_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::macros::rp_flatten_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::macros::rp_flatten_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::macros::rp_flatten_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime a) => { $crate::naming::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`rp_flatten_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_6naming_2nm6Macros10RP_FLATTEN as rp_flatten_stream;
@@ -9642,14 +9620,13 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm9OneofTags {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::oneof_tags_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::oneof_tags_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::oneof_tags_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] b => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::oneof_tags_stream!(@f [$($a)* WANT_b on_b: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] c => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::oneof_tags_stream!(@f [$($a)* WANT_c on_c: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::oneof_tags_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`oneof_tags_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `b`, `c`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::OneofTagsVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::OneofTagsVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::oneof_tags_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::oneof_tags_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::oneof_tags_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::oneof_tags_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::OneofTagsVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::oneof_tags_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::oneof_tags_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::oneof_tags_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::oneof_tags_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime a) => { $crate::naming::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime b) => { $crate::naming::rp_rt::stream_visitor!{@$m b WANT_b on_b: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime c) => { $crate::naming::rp_rt::stream_visitor!{@$m c WANT_c on_c: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`oneof_tags_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `b`, `c`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm9OneofTags as oneof_tags_stream;
@@ -9793,12 +9770,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm10UsesStream {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::uses_stream_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::uses_stream_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] stream => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::uses_stream_stream!(@f [$($a)* WANT_stream on_stream: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::uses_stream_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`uses_stream_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `stream`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::UsesStreamVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::UsesStreamVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::uses_stream_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::uses_stream_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::uses_stream_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::uses_stream_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::UsesStreamVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::uses_stream_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::uses_stream_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::uses_stream_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::uses_stream_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime stream) => { $crate::naming::rp_rt::stream_visitor!{@$m stream WANT_stream on_stream: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`uses_stream_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `stream`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm10UsesStream as uses_stream_stream;
@@ -10082,16 +10058,15 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm5Freed {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::freed_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::freed_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] Callbacks => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::freed_stream!(@f [$($a)* WANT_Callbacks on_Callbacks: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] RpFs => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::freed_stream!(@f [$($a)* WANT_RpFs on_RpFs: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] RpT => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::freed_stream!(@f [$($a)* WANT_RpT on_RpT: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] RpTag => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::freed_stream!(@f [$($a)* WANT_RpTag on_RpTag: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::freed_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::freed_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`freed_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `Callbacks`, `RpFs`, `RpT`, `RpTag`, `x`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::FreedVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::FreedVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::freed_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::freed_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::freed_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::freed_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::FreedVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::freed_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::freed_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::freed_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::freed_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime Callbacks) => { $crate::naming::rp_rt::stream_visitor!{@$m Callbacks WANT_Callbacks on_Callbacks: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime RpFs) => { $crate::naming::rp_rt::stream_visitor!{@$m RpFs WANT_RpFs on_RpFs: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime RpT) => { $crate::naming::rp_rt::stream_visitor!{@$m RpT WANT_RpT on_RpT: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime RpTag) => { $crate::naming::rp_rt::stream_visitor!{@$m RpTag WANT_RpTag on_RpTag: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime x) => { $crate::naming::rp_rt::stream_visitor!{@$m x WANT_x on_x: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`freed_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `Callbacks`, `RpFs`, `RpT`, `RpTag`, `x`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm5Freed as freed_stream;
@@ -10235,12 +10210,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6naming_2nm10FreedOneof {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::stream::nm::freed_oneof_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::stream::nm::freed_oneof_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::freed_oneof_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::naming::stream::nm::freed_oneof_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`freed_oneof_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`")) };
-      (@f $a:tt) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::FreedOneofVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::FreedOneofVisitor<'rp_a>, [$($f),*], [], $($f [$crate::naming::stream::nm::freed_oneof_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::freed_oneof_stream!(@r ctor '_ $f)] [$crate::naming::stream::nm::freed_oneof_stream!{@r item 'rp_a $f}] [$crate::naming::stream::nm::freed_oneof_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::naming::rp_rt::stream_visitor!($crate::naming::stream::nm::FreedOneofVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::naming::stream::nm::freed_oneof_stream!(@r bound 'rp_a $f)] [$crate::naming::stream::nm::freed_oneof_stream!(@r ctor2 '_ $f)] [$crate::naming::stream::nm::freed_oneof_stream!{@r item2 'rp_a $f}] [$crate::naming::stream::nm::freed_oneof_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime a) => { $crate::naming::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::naming::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::naming::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::naming::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`freed_oneof_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6naming_2nm10FreedOneof as freed_oneof_stream;

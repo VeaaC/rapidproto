@@ -671,13 +671,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_10messageset_2ms5Outer {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::messageset::stream::ms::outer_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::messageset::stream::ms::outer_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] ordinary => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::outer_stream!(@f [$($a)* WANT_ordinary on_ordinary: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] container => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::outer_stream!(@f [$($a)* WANT_container on_container: $crate::messageset::stream::ms::outer::Container<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::outer_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `ordinary`, `container`, `unknown`")) };
-      (@f $a:tt) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::OuterVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::OuterVisitor<'rp_a>, [$($f),*], [], $($f [$crate::messageset::stream::ms::outer_stream!(@r bound 'rp_a $f)] [$crate::messageset::stream::ms::outer_stream!(@r ctor '_ $f)] [$crate::messageset::stream::ms::outer_stream!{@r item 'rp_a $f}] [$crate::messageset::stream::ms::outer_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::OuterVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::messageset::stream::ms::outer_stream!(@r bound 'rp_a $f)] [$crate::messageset::stream::ms::outer_stream!(@r ctor2 '_ $f)] [$crate::messageset::stream::ms::outer_stream!{@r item2 'rp_a $f}] [$crate::messageset::stream::ms::outer_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime ordinary) => { $crate::messageset::rp_rt::stream_visitor!{@$m ordinary WANT_ordinary on_ordinary: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime container) => { $crate::messageset::rp_rt::stream_visitor!{@$m container WANT_container on_container: $crate::messageset::stream::ms::outer::Container<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::messageset::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::messageset::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`outer_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `ordinary`, `container`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_10messageset_2ms5Outer as outer_stream;
@@ -788,11 +787,10 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_10messageset_2ms5Outer9Container {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::messageset::stream::ms::outer::container_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::messageset::stream::ms::outer::container_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::outer::container_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`container_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`")) };
-        (@f $a:tt) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::outer::ContainerVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::outer::ContainerVisitor<'rp_a>, [$($f),*], [], $($f [$crate::messageset::stream::ms::outer::container_stream!(@r bound 'rp_a $f)] [$crate::messageset::stream::ms::outer::container_stream!(@r ctor '_ $f)] [$crate::messageset::stream::ms::outer::container_stream!{@r item 'rp_a $f}] [$crate::messageset::stream::ms::outer::container_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::outer::ContainerVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::messageset::stream::ms::outer::container_stream!(@r bound 'rp_a $f)] [$crate::messageset::stream::ms::outer::container_stream!(@r ctor2 '_ $f)] [$crate::messageset::stream::ms::outer::container_stream!{@r item2 'rp_a $f}] [$crate::messageset::stream::ms::outer::container_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime unknown) => { $crate::messageset::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::messageset::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`container_stream!` takes no field `", ::core::stringify!($bad), "`; use `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_10messageset_2ms5Outer9Container as container_stream;
@@ -937,12 +935,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_10messageset_2ms3Ext {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::messageset::stream::ms::ext_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::messageset::stream::ms::ext_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::ext_stream!(@f [$($a)* WANT_s on_s: $crate::messageset::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::messageset::stream::ms::ext_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`ext_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`")) };
-      (@f $a:tt) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::ExtVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::ExtVisitor<'rp_a>, [$($f),*], [], $($f [$crate::messageset::stream::ms::ext_stream!(@r bound 'rp_a $f)] [$crate::messageset::stream::ms::ext_stream!(@r ctor '_ $f)] [$crate::messageset::stream::ms::ext_stream!{@r item 'rp_a $f}] [$crate::messageset::stream::ms::ext_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::messageset::rp_rt::stream_visitor!($crate::messageset::stream::ms::ExtVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::messageset::stream::ms::ext_stream!(@r bound 'rp_a $f)] [$crate::messageset::stream::ms::ext_stream!(@r ctor2 '_ $f)] [$crate::messageset::stream::ms::ext_stream!{@r item2 'rp_a $f}] [$crate::messageset::stream::ms::ext_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime s) => { $crate::messageset::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::messageset::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::messageset::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::messageset::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::messageset::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`ext_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_10messageset_2ms3Ext as ext_stream;

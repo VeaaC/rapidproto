@@ -316,12 +316,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_9samepkg_b_7samepkg7SecondB {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::samepkg_b::stream::samepkg::second_b_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::samepkg_b::stream::samepkg::second_b_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] v => $c:expr, $($r:tt)*) => { $crate::samepkg_b::stream::samepkg::second_b_stream!(@f [$($a)* WANT_v on_v: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::samepkg_b::stream::samepkg::second_b_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::samepkg_b::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`second_b_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`")) };
-      (@f $a:tt) => { $crate::samepkg_b::rp_rt::stream_visitor!($crate::samepkg_b::stream::samepkg::SecondBVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::samepkg_b::rp_rt::stream_visitor!($crate::samepkg_b::stream::samepkg::SecondBVisitor<'rp_a>, [$($f),*], [], $($f [$crate::samepkg_b::stream::samepkg::second_b_stream!(@r bound 'rp_a $f)] [$crate::samepkg_b::stream::samepkg::second_b_stream!(@r ctor '_ $f)] [$crate::samepkg_b::stream::samepkg::second_b_stream!{@r item 'rp_a $f}] [$crate::samepkg_b::stream::samepkg::second_b_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::samepkg_b::rp_rt::stream_visitor!($crate::samepkg_b::stream::samepkg::SecondBVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::samepkg_b::stream::samepkg::second_b_stream!(@r bound 'rp_a $f)] [$crate::samepkg_b::stream::samepkg::second_b_stream!(@r ctor2 '_ $f)] [$crate::samepkg_b::stream::samepkg::second_b_stream!{@r item2 'rp_a $f}] [$crate::samepkg_b::stream::samepkg::second_b_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime v) => { $crate::samepkg_b::rp_rt::stream_visitor!{@$m v WANT_v on_v: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::samepkg_b::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::samepkg_b::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::samepkg_b::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`second_b_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `v`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_9samepkg_b_7samepkg7SecondB as second_b_stream;

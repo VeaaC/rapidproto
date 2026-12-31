@@ -3449,13 +3449,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_13arena_manyreq_2mr5Small {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_manyreq::stream::mr::small_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_manyreq::stream::mr::small_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] x => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::small_stream!(@f [$($a)* WANT_x on_x: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] y => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::small_stream!(@f [$($a)* WANT_y on_y: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::small_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`small_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `y`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::SmallVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::SmallVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_manyreq::stream::mr::small_stream!(@r bound 'rp_a $f)] [$crate::arena_manyreq::stream::mr::small_stream!(@r ctor '_ $f)] [$crate::arena_manyreq::stream::mr::small_stream!{@r item 'rp_a $f}] [$crate::arena_manyreq::stream::mr::small_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::SmallVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_manyreq::stream::mr::small_stream!(@r bound 'rp_a $f)] [$crate::arena_manyreq::stream::mr::small_stream!(@r ctor2 '_ $f)] [$crate::arena_manyreq::stream::mr::small_stream!{@r item2 'rp_a $f}] [$crate::arena_manyreq::stream::mr::small_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime x) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m x WANT_x on_x: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime y) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m y WANT_y on_y: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`small_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `x`, `y`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_13arena_manyreq_2mr5Small as small_stream;
@@ -3636,13 +3635,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_13arena_manyreq_2mr9ReqInline {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_manyreq::stream::mr::req_inline_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_manyreq::stream::mr::req_inline_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::req_inline_stream!(@f [$($a)* WANT_s on_s: $crate::arena_manyreq::stream::mr::Small<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] tag => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::req_inline_stream!(@f [$($a)* WANT_tag on_tag: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::req_inline_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`req_inline_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `tag`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::ReqInlineVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::ReqInlineVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_manyreq::stream::mr::req_inline_stream!(@r bound 'rp_a $f)] [$crate::arena_manyreq::stream::mr::req_inline_stream!(@r ctor '_ $f)] [$crate::arena_manyreq::stream::mr::req_inline_stream!{@r item 'rp_a $f}] [$crate::arena_manyreq::stream::mr::req_inline_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::ReqInlineVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_manyreq::stream::mr::req_inline_stream!(@r bound 'rp_a $f)] [$crate::arena_manyreq::stream::mr::req_inline_stream!(@r ctor2 '_ $f)] [$crate::arena_manyreq::stream::mr::req_inline_stream!{@r item2 'rp_a $f}] [$crate::arena_manyreq::stream::mr::req_inline_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime s) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::arena_manyreq::stream::mr::Small<$l>} };
+      (@r $m:ident $l:lifetime tag) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m tag WANT_tag on_tag: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`req_inline_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `s`, `tag`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_13arena_manyreq_2mr9ReqInline as req_inline_stream;
@@ -6026,76 +6024,75 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_13arena_manyreq_2mr12ManyRequired {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] f1 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f1 on_f1: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f2 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f2 on_f2: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f3 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f3 on_f3: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f4 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f4 on_f4: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f5 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f5 on_f5: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f6 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f6 on_f6: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f7 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f7 on_f7: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f8 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f8 on_f8: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f9 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f9 on_f9: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f10 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f10 on_f10: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f11 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f11 on_f11: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f12 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f12 on_f12: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f13 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f13 on_f13: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f14 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f14 on_f14: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f15 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f15 on_f15: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f16 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f16 on_f16: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f17 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f17 on_f17: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f18 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f18 on_f18: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f19 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f19 on_f19: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f20 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f20 on_f20: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f21 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f21 on_f21: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f22 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f22 on_f22: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f23 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f23 on_f23: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f24 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f24 on_f24: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f25 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f25 on_f25: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f26 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f26 on_f26: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f27 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f27 on_f27: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f28 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f28 on_f28: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f29 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f29 on_f29: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f30 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f30 on_f30: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f31 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f31 on_f31: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f32 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f32 on_f32: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f33 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f33 on_f33: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f34 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f34 on_f34: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f35 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f35 on_f35: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f36 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f36 on_f36: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f37 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f37 on_f37: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f38 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f38 on_f38: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f39 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f39 on_f39: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f40 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f40 on_f40: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f41 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f41 on_f41: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f42 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f42 on_f42: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f43 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f43 on_f43: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f44 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f44 on_f44: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f45 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f45 on_f45: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f46 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f46 on_f46: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f47 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f47 on_f47: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f48 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f48 on_f48: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f49 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f49 on_f49: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f50 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f50 on_f50: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f51 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f51 on_f51: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f52 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f52 on_f52: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f53 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f53 on_f53: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f54 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f54 on_f54: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f55 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f55 on_f55: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f56 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f56 on_f56: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f57 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f57 on_f57: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f58 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f58 on_f58: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f59 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f59 on_f59: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f60 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f60 on_f60: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f61 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f61 on_f61: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f62 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f62 on_f62: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f63 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f63 on_f63: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f64 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f64 on_f64: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] f65 => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_f65 on_f65: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_manyreq::stream::mr::many_required_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`many_required_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `f1`, `f2`, `f3`, `f4`, `f5`, `f6`, `f7`, `f8`, `f9`, `f10`, `f11`, `f12`, `f13`, `f14`, `f15`, `f16`, `f17`, `f18`, `f19`, `f20`, `f21`, `f22`, `f23`, `f24`, `f25`, `f26`, `f27`, `f28`, `f29`, `f30`, `f31`, `f32`, `f33`, `f34`, `f35`, `f36`, `f37`, `f38`, `f39`, `f40`, `f41`, `f42`, `f43`, `f44`, `f45`, `f46`, `f47`, `f48`, `f49`, `f50`, `f51`, `f52`, `f53`, `f54`, `f55`, `f56`, `f57`, `f58`, `f59`, `f60`, `f61`, `f62`, `f63`, `f64`, `f65`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::ManyRequiredVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::ManyRequiredVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_manyreq::stream::mr::many_required_stream!(@r bound 'rp_a $f)] [$crate::arena_manyreq::stream::mr::many_required_stream!(@r ctor '_ $f)] [$crate::arena_manyreq::stream::mr::many_required_stream!{@r item 'rp_a $f}] [$crate::arena_manyreq::stream::mr::many_required_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_manyreq::rp_rt::stream_visitor!($crate::arena_manyreq::stream::mr::ManyRequiredVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_manyreq::stream::mr::many_required_stream!(@r bound 'rp_a $f)] [$crate::arena_manyreq::stream::mr::many_required_stream!(@r ctor2 '_ $f)] [$crate::arena_manyreq::stream::mr::many_required_stream!{@r item2 'rp_a $f}] [$crate::arena_manyreq::stream::mr::many_required_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime f1) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f1 WANT_f1 on_f1: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f2) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f2 WANT_f2 on_f2: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f3) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f3 WANT_f3 on_f3: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f4) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f4 WANT_f4 on_f4: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f5) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f5 WANT_f5 on_f5: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f6) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f6 WANT_f6 on_f6: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f7) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f7 WANT_f7 on_f7: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f8) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f8 WANT_f8 on_f8: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f9) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f9 WANT_f9 on_f9: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f10) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f10 WANT_f10 on_f10: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f11) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f11 WANT_f11 on_f11: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f12) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f12 WANT_f12 on_f12: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f13) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f13 WANT_f13 on_f13: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f14) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f14 WANT_f14 on_f14: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f15) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f15 WANT_f15 on_f15: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f16) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f16 WANT_f16 on_f16: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f17) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f17 WANT_f17 on_f17: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f18) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f18 WANT_f18 on_f18: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f19) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f19 WANT_f19 on_f19: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f20) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f20 WANT_f20 on_f20: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f21) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f21 WANT_f21 on_f21: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f22) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f22 WANT_f22 on_f22: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f23) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f23 WANT_f23 on_f23: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f24) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f24 WANT_f24 on_f24: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f25) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f25 WANT_f25 on_f25: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f26) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f26 WANT_f26 on_f26: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f27) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f27 WANT_f27 on_f27: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f28) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f28 WANT_f28 on_f28: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f29) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f29 WANT_f29 on_f29: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f30) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f30 WANT_f30 on_f30: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f31) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f31 WANT_f31 on_f31: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f32) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f32 WANT_f32 on_f32: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f33) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f33 WANT_f33 on_f33: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f34) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f34 WANT_f34 on_f34: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f35) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f35 WANT_f35 on_f35: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f36) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f36 WANT_f36 on_f36: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f37) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f37 WANT_f37 on_f37: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f38) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f38 WANT_f38 on_f38: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f39) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f39 WANT_f39 on_f39: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f40) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f40 WANT_f40 on_f40: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f41) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f41 WANT_f41 on_f41: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f42) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f42 WANT_f42 on_f42: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f43) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f43 WANT_f43 on_f43: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f44) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f44 WANT_f44 on_f44: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f45) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f45 WANT_f45 on_f45: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f46) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f46 WANT_f46 on_f46: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f47) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f47 WANT_f47 on_f47: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f48) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f48 WANT_f48 on_f48: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f49) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f49 WANT_f49 on_f49: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f50) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f50 WANT_f50 on_f50: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f51) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f51 WANT_f51 on_f51: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f52) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f52 WANT_f52 on_f52: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f53) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f53 WANT_f53 on_f53: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f54) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f54 WANT_f54 on_f54: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f55) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f55 WANT_f55 on_f55: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f56) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f56 WANT_f56 on_f56: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f57) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f57 WANT_f57 on_f57: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f58) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f58 WANT_f58 on_f58: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f59) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f59 WANT_f59 on_f59: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f60) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f60 WANT_f60 on_f60: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f61) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f61 WANT_f61 on_f61: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f62) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f62 WANT_f62 on_f62: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f63) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f63 WANT_f63 on_f63: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f64) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f64 WANT_f64 on_f64: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime f65) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m f65 WANT_f65 on_f65: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_manyreq::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_manyreq::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`many_required_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `f1`, `f2`, `f3`, `f4`, `f5`, `f6`, `f7`, `f8`, `f9`, `f10`, `f11`, `f12`, `f13`, `f14`, `f15`, `f16`, `f17`, `f18`, `f19`, `f20`, `f21`, `f22`, `f23`, `f24`, `f25`, `f26`, `f27`, `f28`, `f29`, `f30`, `f31`, `f32`, `f33`, `f34`, `f35`, `f36`, `f37`, `f38`, `f39`, `f40`, `f41`, `f42`, `f43`, `f44`, `f45`, `f46`, `f47`, `f48`, `f49`, `f50`, `f51`, `f52`, `f53`, `f54`, `f55`, `f56`, `f57`, `f58`, `f59`, `f60`, `f61`, `f62`, `f63`, `f64`, `f65`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_13arena_manyreq_2mr12ManyRequired as many_required_stream;

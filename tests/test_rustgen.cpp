@@ -623,7 +623,7 @@ TEST_CASE("rustgen stream: a visitor trait yields to a sibling item of its name"
     CHECK(has(out, "pub struct NodeVisitor<'a> {"));
     CHECK(has(out, "pub trait NodeVisitor_<'a> {"));
     CHECK(has(out, "pub fn decode<V: NodeVisitor_<'a>>("));
-    CHECK(has(out, "stream_visitor!($crate::stream::p::NodeVisitor_<'rp_a> $a)"));
+    CHECK(has(out, "stream_visitor!($crate::stream::p::NodeVisitor_<'rp_a>, "));
     CHECK(has(out, "pub trait NodeVisitorVisitor<'a> {"));
 }
 
@@ -1366,6 +1366,15 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
                                                  /*module_path=*/golden_module("streamonly_flat"),
                                                  /*serde=*/true}));
     stems.emplace_back("streamonly_flat");
+    // Fields named like `stream_visitor!`'s own names or a primitive type, and a message with more
+    // fields than rustc's default recursion limit. Stream-only, since only the stream tree has
+    // macros.
+    check_golden("stream_keys",
+                 gen_corpus("../rustgen_fixtures/stream_keys.proto",
+                            rustgen::RustOptions{/*arena=*/false, /*stream=*/true,
+                                                 /*module_path=*/golden_module("stream_keys"),
+                                                 /*serde=*/true}));
+    stems.emplace_back("stream_keys");
     // Golden file names (and lib.rs module names) are the bare stems, so they must be distinct
     // across subdirectories; otherwise two schemas (nsedge/foo and imports/foo, say) would share
     // one golden and one module.
@@ -1714,13 +1723,13 @@ TEST_CASE("rustgen frame: generated paths and macro names start from the module 
     CHECK(has(out, "fn on_child(&mut self, value: crate::a::r#type::stream::p::Child<'a>)"));
     CHECK(has(out, "fn on_e(&mut self, value: crate::a::r#type::common::p::E)"));
     CHECK(has(out, "macro_rules! __rp_1a4type_1p6Parent {"));
-    CHECK(has(out, "=> { $crate::a::r#type::stream::p::parent_stream!(@f [[]] "));
-    CHECK(has(out, "on_child: $crate::a::r#type::stream::p::Child<'rp_a> = $c;"));
-    CHECK(has(out, "on_e: $crate::a::r#type::common::p::E = $c;"));
-    CHECK(has(out, "on_s: $crate::a::r#type::rp_rt::ProtoStr<'rp_a> = $c;"));
     CHECK(has(out,
               "$crate::a::r#type::rp_rt::stream_visitor!("
-              "$crate::a::r#type::stream::p::ParentVisitor<'rp_a> $a)"));
+              "$crate::a::r#type::stream::p::ParentVisitor<'rp_a>, [$($f),*], [], "
+              "$($f [$crate::a::r#type::stream::p::parent_stream!(@r bound 'rp_a $f)] "));
+    CHECK(has(out, "on_child: $crate::a::r#type::stream::p::Child<$l>} };"));
+    CHECK(has(out, "on_e: $crate::a::r#type::common::p::E} };"));
+    CHECK(has(out, "on_s: $crate::a::r#type::rp_rt::ProtoStr<$l>} };"));
 
     const std::string root = run_frame(frame_for(kSchema, {true, true, "crate", ""})).text;
     CHECK(has(root, "const _: () = crate::rp_check::C;"));

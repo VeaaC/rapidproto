@@ -49,12 +49,6 @@
 //! [`MAX_DECODE_DEPTH`](crate::MAX_DECODE_DEPTH) applies only to arena decoders. Groups are the
 //! exception. Nesting them deeper than `MAX_DECODE_DEPTH` fails, even when they are skipped.
 //!
-//! # Many fields
-//!
-//! The macro takes one recursion step per selected field, and macro calls nested in handlers share
-//! rustc's recursion limit. Above about 120 selected fields, add `#![recursion_limit = "256"]` to your
-//! crate.
-//!
 //! # Writing a visitor by hand
 //!
 //! The `msg_stream!` macro is the usual way to build a visitor, but you can also implement the
@@ -207,61 +201,88 @@ pub fn typed2<S: ?Sized, V, R, F: FnMut(&mut S, V) -> R>(_state_hint: &S, f: F) 
 }
 
 /// Builds the visitor a generated `<msg>_stream!` expands to, implementing its visitor trait `$Tr`
-/// at `'rp_a`. A row `WANT_<f> on_<f>: V = closure;` gives the trait's const and method and the
-/// field's value type, and `on_<f>` also names the struct field and its type parameter. Each `V`
-/// gets a local alias named after its const, so the constructor can name it at `'_` and pin the
-/// closure's parameter types. `[]` starts the plain form, `[state]` the shared-state one.
+/// at `'rp_a`. The generated macro passes the keys, the form (`[]`, or `[state]` for the
+/// shared-state one) and, per key, its handler and four calls of its own `@r <mode> <lifetime>
+/// <key>` arm. Each key names a field of the visitor and its type parameter. The `@r` arm calls the
+/// `@<mode>` arm here with the key, its trait const, method and value type: `bound` gives the value
+/// type for the impl's bound, `ctor` and `ctor2` the [`typed`] or [`typed2`] function that fixes
+/// the handler's parameter types, `item` and `item2` the impl's const and method, and `check` just
+/// `()`. A key the generated macro doesn't take reaches `@no` instead. The calls sit side by side
+/// rather than one inside the next, so the expansion depth doesn't grow with the number of keys.
 ///
 /// It expands at the call site, where names resolve as in the caller's code, so it names every
 /// outside item by an absolute path.
 #[macro_export]
 #[doc(hidden)]
 macro_rules! stream_visitor {
-    ($Tr:path [[] $($W:ident $on:ident: $V:ty = $c:expr;)*]) => {{
-        $(#[allow(nonstandard_style)] type $W<'rp_a> = $V;)*
-        #[allow(nonstandard_style)]
-        struct RpVis<$($on),*> { $($on: $on),* }
-        #[allow(nonstandard_style)]
-        impl<'rp_a, $($on: $crate::stream::Handler<$W<'rp_a>>),*> $Tr
-            for RpVis<$($on),*>
-        {
-            $(
-                const $W: ::core::primitive::bool = true;
-                #[inline(always)]
-                fn $on(&mut self, rp_x: $W<'rp_a>)
-                    -> ::core::result::Result<$crate::stream::Flow, $crate::DecodeError> {
-                    $crate::stream::Handler::call(&mut self.$on, rp_x)
-                }
-            )*
+    // The keys come ahead of the per-key calls as types, since a keyword can't name a field. Most
+    // keywords can't begin a type, so rustc skips the two arms that build the visitor, and the
+    // third reports the keys the generated macro doesn't take. Of those that can, `self`, `super`,
+    // `crate`, `fn`, `impl` and `dyn` reach a building arm, whose `ctor` call reports them beside
+    // rustc's own errors, and `Self`, `for`, `unsafe`, `extern`, `typeof` and, from a 2024-edition
+    // caller, `gen` get only rustc's.
+    ($Tr:path, [$($p:ty),*], [],
+        $($f:ident [$B:ty] [$C:expr] [$($I:tt)*] [$K:expr] => $c:expr,)*) => {{
+        #[allow(nonstandard_style, clippy::builtin_type_shadow)]
+        struct RpVis<$($f),*> { $($f: $f),* }
+        #[allow(nonstandard_style, clippy::builtin_type_shadow)]
+        impl<'rp_a, $($f: $crate::stream::Handler<$B>),*> $Tr for RpVis<$($f),*> {
+            $($($I)*)*
         }
-        RpVis { $($on: $crate::stream::typed::<$W<'_>, _, _>($c)),* }
+        RpVis { $($f: ($C)($c)),* }
     }};
-    ($Tr:path [[$state:expr] $($W:ident $on:ident: $V:ty = $c:expr;)*]) => {{
-        $(#[allow(nonstandard_style)] type $W<'rp_a> = $V;)*
+    ($Tr:path, [$($p:ty),*], [$state:expr],
+        $($f:ident [$B:ty] [$C:expr] [$($I:tt)*] [$K:expr] => $c:expr,)*) => {{
         // `dead_code`: a zero-field selection leaves `rp_state` read by no handler.
-        #[allow(nonstandard_style, dead_code)]
-        struct RpVis<'rp_s, RpS: ?::core::marker::Sized, $($on),*> {
-            $($on: $on,)*
+        #[allow(nonstandard_style, clippy::builtin_type_shadow, dead_code)]
+        struct RpVis<'rp_s, RpS: ?::core::marker::Sized, $($f),*> {
+            $($f: $f,)*
             rp_state: &'rp_s mut RpS,
         }
-        #[allow(nonstandard_style)]
-        impl<'rp_a, 'rp_s, RpS: ?::core::marker::Sized, $($on: $crate::stream::Handler2<RpS, $W<'rp_a>>),*>
-            $Tr for RpVis<'rp_s, RpS, $($on),*>
+        #[allow(nonstandard_style, clippy::builtin_type_shadow)]
+        impl<'rp_a, 'rp_s, RpS: ?::core::marker::Sized, $($f: $crate::stream::Handler2<RpS, $B>),*>
+            $Tr for RpVis<'rp_s, RpS, $($f),*>
         {
-            $(
-                const $W: ::core::primitive::bool = true;
-                #[inline(always)]
-                fn $on(&mut self, rp_x: $W<'rp_a>)
-                    -> ::core::result::Result<$crate::stream::Flow, $crate::DecodeError> {
-                    $crate::stream::Handler2::call(&mut self.$on, &mut *self.rp_state, rp_x)
-                }
-            )*
+            $($($I)*)*
         }
         // Evaluated once, before the handlers: their `&*rp_state` hints pin the state type, and the
         // `&mut` moves into the struct last.
         let rp_state = $state;
-        RpVis { $($on: $crate::stream::typed2::<_, $W<'_>, _, _>(&*rp_state, $c),)* rp_state }
+        RpVis { $($f: ($C)(&*rp_state, $c),)* rp_state }
     }};
+    // A tuple of `()` and the errors. Its type holds an error, so rustc accepts it as any visitor
+    // and reports nothing more.
+    ($Tr:path, $p:tt, $st:tt, $($f:ident [$B:ty] [$C:expr] [$($I:tt)*] [$K:expr] => $c:expr,)*) => {
+        ($($K,)*)
+    };
+    (@bound $f:ident $W:ident $on:ident: $V:ty) => { $V };
+    (@ctor $f:ident $W:ident $on:ident: $V:ty) => { $crate::stream::typed::<$V, _, _> };
+    (@ctor2 $f:ident $W:ident $on:ident: $V:ty) => { $crate::stream::typed2::<_, $V, _, _> };
+    (@item $f:ident $W:ident $on:ident: $V:ty) => {
+        const $W: ::core::primitive::bool = true;
+        #[inline(always)]
+        fn $on(&mut self, rp_x: $V)
+            -> ::core::result::Result<$crate::stream::Flow, $crate::DecodeError> {
+            $crate::stream::Handler::call(&mut self.$f, rp_x)
+        }
+    };
+    (@item2 $f:ident $W:ident $on:ident: $V:ty) => {
+        const $W: ::core::primitive::bool = true;
+        #[inline(always)]
+        fn $on(&mut self, rp_x: $V)
+            -> ::core::result::Result<$crate::stream::Flow, $crate::DecodeError> {
+            $crate::stream::Handler2::call(&mut self.$f, &mut *self.rp_state, rp_x)
+        }
+    };
+    (@check $($row:tt)*) => { () };
+    // `$e` is the error, reported once per key. `ctor` and `ctor2` put it in place of `typed` or
+    // `typed2`, so the handler isn't checked against a value type the key doesn't have, and `check`
+    // gives it where no visitor is built. `bound` gives `()` to fill the impl's bound.
+    (@no ctor $($e:tt)*) => { $($e)* };
+    (@no ctor2 $($e:tt)*) => { $($e)* };
+    (@no check $($e:tt)*) => { $($e)* };
+    (@no bound $($e:tt)*) => { () };
+    (@no $mode:ident $($e:tt)*) => {};
 }
 
 /// A field the schema does not declare, passed to the `unknown` handler.

@@ -560,13 +560,12 @@ pub mod stream {
   #[doc(hidden)]
   #[macro_export]
   macro_rules! __rp_5nopkg_4Root {
-    ($($f:ident => $c:expr),* $(,)?) => { $crate::nopkg::stream::root_stream!(@f [[]] $($f => $c,)*) };
-    ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::nopkg::stream::root_stream!(@f [[$s]] $($f => $c,)*) };
-    (@f [$($a:tt)*] sub => $c:expr, $($r:tt)*) => { $crate::nopkg::stream::root_stream!(@f [$($a)* WANT_sub on_sub: $crate::nopkg::stream::root::Sub<'rp_a> = $c;] $($r)*) };
-    (@f [$($a:tt)*] self_ => $c:expr, $($r:tt)*) => { $crate::nopkg::stream::root_stream!(@f [$($a)* WANT_self_ on_self_: $crate::nopkg::stream::Root<'rp_a> = $c;] $($r)*) };
-    (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::nopkg::stream::root_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::nopkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-    (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`root_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `sub`, `self_`, `unknown`")) };
-    (@f $a:tt) => { $crate::nopkg::rp_rt::stream_visitor!($crate::nopkg::stream::RootVisitor<'rp_a> $a) };
+    ($($f:ident => $c:expr),* $(,)?) => { $crate::nopkg::rp_rt::stream_visitor!($crate::nopkg::stream::RootVisitor<'rp_a>, [$($f),*], [], $($f [$crate::nopkg::stream::root_stream!(@r bound 'rp_a $f)] [$crate::nopkg::stream::root_stream!(@r ctor '_ $f)] [$crate::nopkg::stream::root_stream!{@r item 'rp_a $f}] [$crate::nopkg::stream::root_stream!(@r check '_ $f)] => $c,)*) };
+    ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::nopkg::rp_rt::stream_visitor!($crate::nopkg::stream::RootVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::nopkg::stream::root_stream!(@r bound 'rp_a $f)] [$crate::nopkg::stream::root_stream!(@r ctor2 '_ $f)] [$crate::nopkg::stream::root_stream!{@r item2 'rp_a $f}] [$crate::nopkg::stream::root_stream!(@r check '_ $f)] => $c,)*) };
+    (@r $m:ident $l:lifetime sub) => { $crate::nopkg::rp_rt::stream_visitor!{@$m sub WANT_sub on_sub: $crate::nopkg::stream::root::Sub<$l>} };
+    (@r $m:ident $l:lifetime self_) => { $crate::nopkg::rp_rt::stream_visitor!{@$m self_ WANT_self_ on_self_: $crate::nopkg::stream::Root<$l>} };
+    (@r $m:ident $l:lifetime unknown) => { $crate::nopkg::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::nopkg::rp_rt::stream::UnknownField<$l>} };
+    (@r $m:ident $l:lifetime $bad:ident) => { $crate::nopkg::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`root_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `sub`, `self_`, `unknown`"))} };
   }
   #[doc(inline)]
   pub use __rp_5nopkg_4Root as root_stream;
@@ -712,12 +711,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_5nopkg_4Root3Sub {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::nopkg::stream::root::sub_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::nopkg::stream::root::sub_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] y => $c:expr, $($r:tt)*) => { $crate::nopkg::stream::root::sub_stream!(@f [$($a)* WANT_y on_y: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::nopkg::stream::root::sub_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::nopkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `y`, `unknown`")) };
-      (@f $a:tt) => { $crate::nopkg::rp_rt::stream_visitor!($crate::nopkg::stream::root::SubVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::nopkg::rp_rt::stream_visitor!($crate::nopkg::stream::root::SubVisitor<'rp_a>, [$($f),*], [], $($f [$crate::nopkg::stream::root::sub_stream!(@r bound 'rp_a $f)] [$crate::nopkg::stream::root::sub_stream!(@r ctor '_ $f)] [$crate::nopkg::stream::root::sub_stream!{@r item 'rp_a $f}] [$crate::nopkg::stream::root::sub_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::nopkg::rp_rt::stream_visitor!($crate::nopkg::stream::root::SubVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::nopkg::stream::root::sub_stream!(@r bound 'rp_a $f)] [$crate::nopkg::stream::root::sub_stream!(@r ctor2 '_ $f)] [$crate::nopkg::stream::root::sub_stream!{@r item2 'rp_a $f}] [$crate::nopkg::stream::root::sub_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime y) => { $crate::nopkg::rp_rt::stream_visitor!{@$m y WANT_y on_y: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::nopkg::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::nopkg::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::nopkg::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `y`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_5nopkg_4Root3Sub as sub_stream;

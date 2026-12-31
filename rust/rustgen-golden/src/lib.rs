@@ -284,3 +284,7 @@ pub mod streamonly {
 pub mod streamonly_flat {
     include!("../goldens/streamonly_flat.rs");
 }
+
+pub mod stream_keys {
+    include!("../goldens/stream_keys.rs");
+}

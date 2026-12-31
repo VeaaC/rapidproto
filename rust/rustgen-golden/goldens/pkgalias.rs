@@ -744,14 +744,13 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_8pkgalias_2pa6linux_ {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::pkgalias::stream::pa::linux___stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgalias::stream::pa::linux___stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] e => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux___stream!(@f [$($a)* WANT_e on_e: $crate::pkgalias::common::pa::linux_::E = $c;] $($r)*) };
-      (@f [$($a:tt)*] sub => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux___stream!(@f [$($a)* WANT_sub on_sub: $crate::pkgalias::stream::pa::linux::Sub<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] f => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux___stream!(@f [$($a)* WANT_f on_f: $crate::pkgalias::common::pa::linux::E = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux___stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::pkgalias::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`linux___stream!` takes no field `", ::core::stringify!($bad), "`; use one of `e`, `sub`, `f`, `unknown`")) };
-      (@f $a:tt) => { $crate::pkgalias::rp_rt::stream_visitor!($crate::pkgalias::stream::pa::linux__Visitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::pkgalias::rp_rt::stream_visitor!($crate::pkgalias::stream::pa::linux__Visitor<'rp_a>, [$($f),*], [], $($f [$crate::pkgalias::stream::pa::linux___stream!(@r bound 'rp_a $f)] [$crate::pkgalias::stream::pa::linux___stream!(@r ctor '_ $f)] [$crate::pkgalias::stream::pa::linux___stream!{@r item 'rp_a $f}] [$crate::pkgalias::stream::pa::linux___stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgalias::rp_rt::stream_visitor!($crate::pkgalias::stream::pa::linux__Visitor<'rp_a>, [$($f),*], [$s], $($f [$crate::pkgalias::stream::pa::linux___stream!(@r bound 'rp_a $f)] [$crate::pkgalias::stream::pa::linux___stream!(@r ctor2 '_ $f)] [$crate::pkgalias::stream::pa::linux___stream!{@r item2 'rp_a $f}] [$crate::pkgalias::stream::pa::linux___stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime e) => { $crate::pkgalias::rp_rt::stream_visitor!{@$m e WANT_e on_e: $crate::pkgalias::common::pa::linux_::E} };
+      (@r $m:ident $l:lifetime sub) => { $crate::pkgalias::rp_rt::stream_visitor!{@$m sub WANT_sub on_sub: $crate::pkgalias::stream::pa::linux::Sub<$l>} };
+      (@r $m:ident $l:lifetime f) => { $crate::pkgalias::rp_rt::stream_visitor!{@$m f WANT_f on_f: $crate::pkgalias::common::pa::linux::E} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::pkgalias::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::pkgalias::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::pkgalias::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`linux___stream!` takes no field `", ::core::stringify!($bad), "`; use one of `e`, `sub`, `f`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_8pkgalias_2pa6linux_ as linux___stream;
@@ -897,12 +896,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_8pkgalias_2pa5linux3Sub {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::pkgalias::stream::pa::linux::sub_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgalias::stream::pa::linux::sub_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] f => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux::sub_stream!(@f [$($a)* WANT_f on_f: $crate::pkgalias::common::pa::linux::E = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::pkgalias::stream::pa::linux::sub_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::pkgalias::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `f`, `unknown`")) };
-        (@f $a:tt) => { $crate::pkgalias::rp_rt::stream_visitor!($crate::pkgalias::stream::pa::linux::SubVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::pkgalias::rp_rt::stream_visitor!($crate::pkgalias::stream::pa::linux::SubVisitor<'rp_a>, [$($f),*], [], $($f [$crate::pkgalias::stream::pa::linux::sub_stream!(@r bound 'rp_a $f)] [$crate::pkgalias::stream::pa::linux::sub_stream!(@r ctor '_ $f)] [$crate::pkgalias::stream::pa::linux::sub_stream!{@r item 'rp_a $f}] [$crate::pkgalias::stream::pa::linux::sub_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::pkgalias::rp_rt::stream_visitor!($crate::pkgalias::stream::pa::linux::SubVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::pkgalias::stream::pa::linux::sub_stream!(@r bound 'rp_a $f)] [$crate::pkgalias::stream::pa::linux::sub_stream!(@r ctor2 '_ $f)] [$crate::pkgalias::stream::pa::linux::sub_stream!{@r item2 'rp_a $f}] [$crate::pkgalias::stream::pa::linux::sub_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime f) => { $crate::pkgalias::rp_rt::stream_visitor!{@$m f WANT_f on_f: $crate::pkgalias::common::pa::linux::E} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::pkgalias::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::pkgalias::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::pkgalias::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`sub_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `f`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_8pkgalias_2pa5linux3Sub as sub_stream;

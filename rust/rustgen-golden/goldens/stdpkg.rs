@@ -523,14 +523,13 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_6stdpkg_3std5Types {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::stdpkg::stream::std::types_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::stdpkg::stream::std::types_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] n => $c:expr, $($r:tt)*) => { $crate::stdpkg::stream::std::types_stream!(@f [$($a)* WANT_n on_n: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::stdpkg::stream::std::types_stream!(@f [$($a)* WANT_s on_s: $crate::stdpkg::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] many => $c:expr, $($r:tt)*) => { $crate::stdpkg::stream::std::types_stream!(@f [$($a)* WANT_many on_many: ::core::primitive::i64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::stdpkg::stream::std::types_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::stdpkg::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`types_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `n`, `s`, `many`, `unknown`")) };
-      (@f $a:tt) => { $crate::stdpkg::rp_rt::stream_visitor!($crate::stdpkg::stream::std::TypesVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::stdpkg::rp_rt::stream_visitor!($crate::stdpkg::stream::std::TypesVisitor<'rp_a>, [$($f),*], [], $($f [$crate::stdpkg::stream::std::types_stream!(@r bound 'rp_a $f)] [$crate::stdpkg::stream::std::types_stream!(@r ctor '_ $f)] [$crate::stdpkg::stream::std::types_stream!{@r item 'rp_a $f}] [$crate::stdpkg::stream::std::types_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::stdpkg::rp_rt::stream_visitor!($crate::stdpkg::stream::std::TypesVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::stdpkg::stream::std::types_stream!(@r bound 'rp_a $f)] [$crate::stdpkg::stream::std::types_stream!(@r ctor2 '_ $f)] [$crate::stdpkg::stream::std::types_stream!{@r item2 'rp_a $f}] [$crate::stdpkg::stream::std::types_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime n) => { $crate::stdpkg::rp_rt::stream_visitor!{@$m n WANT_n on_n: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime s) => { $crate::stdpkg::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::stdpkg::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime many) => { $crate::stdpkg::rp_rt::stream_visitor!{@$m many WANT_many on_many: ::core::primitive::i64} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::stdpkg::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::stdpkg::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::stdpkg::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`types_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `n`, `s`, `many`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_6stdpkg_3std5Types as types_stream;

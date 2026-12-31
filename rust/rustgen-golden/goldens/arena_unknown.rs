@@ -688,12 +688,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_13arena_unknown_2au4Flag {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_unknown::stream::au::flag_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_unknown::stream::au::flag_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] value => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::flag_stream!(@f [$($a)* WANT_value on_value: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::flag_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_unknown::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`flag_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::FlagVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::FlagVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_unknown::stream::au::flag_stream!(@r bound 'rp_a $f)] [$crate::arena_unknown::stream::au::flag_stream!(@r ctor '_ $f)] [$crate::arena_unknown::stream::au::flag_stream!{@r item 'rp_a $f}] [$crate::arena_unknown::stream::au::flag_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::FlagVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_unknown::stream::au::flag_stream!(@r bound 'rp_a $f)] [$crate::arena_unknown::stream::au::flag_stream!(@r ctor2 '_ $f)] [$crate::arena_unknown::stream::au::flag_stream!{@r item2 'rp_a $f}] [$crate::arena_unknown::stream::au::flag_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime value) => { $crate::arena_unknown::rp_rt::stream_visitor!{@$m value WANT_value on_value: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_unknown::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_unknown::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_unknown::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`flag_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `value`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_13arena_unknown_2au4Flag as flag_stream;
@@ -874,13 +873,12 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_13arena_unknown_2au6Holder {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_unknown::stream::au::holder_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_unknown::stream::au::holder_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] flag => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::holder_stream!(@f [$($a)* WANT_flag on_flag: $crate::arena_unknown::stream::au::Flag<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] n => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::holder_stream!(@f [$($a)* WANT_n on_n: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::holder_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_unknown::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `flag`, `n`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::HolderVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::HolderVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_unknown::stream::au::holder_stream!(@r bound 'rp_a $f)] [$crate::arena_unknown::stream::au::holder_stream!(@r ctor '_ $f)] [$crate::arena_unknown::stream::au::holder_stream!{@r item 'rp_a $f}] [$crate::arena_unknown::stream::au::holder_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::HolderVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_unknown::stream::au::holder_stream!(@r bound 'rp_a $f)] [$crate::arena_unknown::stream::au::holder_stream!(@r ctor2 '_ $f)] [$crate::arena_unknown::stream::au::holder_stream!{@r item2 'rp_a $f}] [$crate::arena_unknown::stream::au::holder_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime flag) => { $crate::arena_unknown::rp_rt::stream_visitor!{@$m flag WANT_flag on_flag: $crate::arena_unknown::stream::au::Flag<$l>} };
+      (@r $m:ident $l:lifetime n) => { $crate::arena_unknown::rp_rt::stream_visitor!{@$m n WANT_n on_n: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_unknown::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_unknown::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_unknown::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`holder_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `flag`, `n`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_13arena_unknown_2au6Holder as holder_stream;
@@ -1024,12 +1022,11 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_13arena_unknown_2au5Clash {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_unknown::stream::au::clash_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_unknown::stream::au::clash_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] has_unknown_fields => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::clash_stream!(@f [$($a)* WANT_has_unknown_fields on_has_unknown_fields: ::core::primitive::bool = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::arena_unknown::stream::au::clash_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::arena_unknown::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`clash_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `has_unknown_fields`, `unknown`")) };
-      (@f $a:tt) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::ClashVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::ClashVisitor<'rp_a>, [$($f),*], [], $($f [$crate::arena_unknown::stream::au::clash_stream!(@r bound 'rp_a $f)] [$crate::arena_unknown::stream::au::clash_stream!(@r ctor '_ $f)] [$crate::arena_unknown::stream::au::clash_stream!{@r item 'rp_a $f}] [$crate::arena_unknown::stream::au::clash_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::arena_unknown::rp_rt::stream_visitor!($crate::arena_unknown::stream::au::ClashVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::arena_unknown::stream::au::clash_stream!(@r bound 'rp_a $f)] [$crate::arena_unknown::stream::au::clash_stream!(@r ctor2 '_ $f)] [$crate::arena_unknown::stream::au::clash_stream!{@r item2 'rp_a $f}] [$crate::arena_unknown::stream::au::clash_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime has_unknown_fields) => { $crate::arena_unknown::rp_rt::stream_visitor!{@$m has_unknown_fields WANT_has_unknown_fields on_has_unknown_fields: ::core::primitive::bool} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::arena_unknown::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::arena_unknown::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::arena_unknown::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`clash_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `has_unknown_fields`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_13arena_unknown_2au5Clash as clash_stream;

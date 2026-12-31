@@ -1232,21 +1232,20 @@ pub mod stream {
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __rp_8wire_all_4wire7AllWire {
-      ($($f:ident => $c:expr),* $(,)?) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [[]] $($f => $c,)*) };
-      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [[$s]] $($f => $c,)*) };
-      (@f [$($a:tt)*] zz => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_zz on_zz: ::core::primitive::i64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] db => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_db on_db: ::core::primitive::f64 = $c;] $($r)*) };
-      (@f [$($a:tt)*] fx => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_fx on_fx: ::core::primitive::u32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] s => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_s on_s: $crate::wire_all::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] by => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_by on_by: $crate::wire_all::rp_rt::ProtoBytes<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] nested => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_nested on_nested: $crate::wire_all::stream::wire::AllWire<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] packed => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_packed on_packed: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] g => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_g on_g: $crate::wire_all::stream::wire::all_wire::G<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] oi => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_oi on_oi: ::core::primitive::i32 = $c;] $($r)*) };
-      (@f [$($a:tt)*] os => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_os on_os: $crate::wire_all::rp_rt::ProtoStr<'rp_a> = $c;] $($r)*) };
-      (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::wire_all::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-      (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`all_wire_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `zz`, `db`, `fx`, `s`, `by`, `nested`, `packed`, `g`, `oi`, `os`, `unknown`")) };
-      (@f $a:tt) => { $crate::wire_all::rp_rt::stream_visitor!($crate::wire_all::stream::wire::AllWireVisitor<'rp_a> $a) };
+      ($($f:ident => $c:expr),* $(,)?) => { $crate::wire_all::rp_rt::stream_visitor!($crate::wire_all::stream::wire::AllWireVisitor<'rp_a>, [$($f),*], [], $($f [$crate::wire_all::stream::wire::all_wire_stream!(@r bound 'rp_a $f)] [$crate::wire_all::stream::wire::all_wire_stream!(@r ctor '_ $f)] [$crate::wire_all::stream::wire::all_wire_stream!{@r item 'rp_a $f}] [$crate::wire_all::stream::wire::all_wire_stream!(@r check '_ $f)] => $c,)*) };
+      ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::wire_all::rp_rt::stream_visitor!($crate::wire_all::stream::wire::AllWireVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::wire_all::stream::wire::all_wire_stream!(@r bound 'rp_a $f)] [$crate::wire_all::stream::wire::all_wire_stream!(@r ctor2 '_ $f)] [$crate::wire_all::stream::wire::all_wire_stream!{@r item2 'rp_a $f}] [$crate::wire_all::stream::wire::all_wire_stream!(@r check '_ $f)] => $c,)*) };
+      (@r $m:ident $l:lifetime zz) => { $crate::wire_all::rp_rt::stream_visitor!{@$m zz WANT_zz on_zz: ::core::primitive::i64} };
+      (@r $m:ident $l:lifetime db) => { $crate::wire_all::rp_rt::stream_visitor!{@$m db WANT_db on_db: ::core::primitive::f64} };
+      (@r $m:ident $l:lifetime fx) => { $crate::wire_all::rp_rt::stream_visitor!{@$m fx WANT_fx on_fx: ::core::primitive::u32} };
+      (@r $m:ident $l:lifetime s) => { $crate::wire_all::rp_rt::stream_visitor!{@$m s WANT_s on_s: $crate::wire_all::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime by) => { $crate::wire_all::rp_rt::stream_visitor!{@$m by WANT_by on_by: $crate::wire_all::rp_rt::ProtoBytes<$l>} };
+      (@r $m:ident $l:lifetime nested) => { $crate::wire_all::rp_rt::stream_visitor!{@$m nested WANT_nested on_nested: $crate::wire_all::stream::wire::AllWire<$l>} };
+      (@r $m:ident $l:lifetime packed) => { $crate::wire_all::rp_rt::stream_visitor!{@$m packed WANT_packed on_packed: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime g) => { $crate::wire_all::rp_rt::stream_visitor!{@$m g WANT_g on_g: $crate::wire_all::stream::wire::all_wire::G<$l>} };
+      (@r $m:ident $l:lifetime oi) => { $crate::wire_all::rp_rt::stream_visitor!{@$m oi WANT_oi on_oi: ::core::primitive::i32} };
+      (@r $m:ident $l:lifetime os) => { $crate::wire_all::rp_rt::stream_visitor!{@$m os WANT_os on_os: $crate::wire_all::rp_rt::ProtoStr<$l>} };
+      (@r $m:ident $l:lifetime unknown) => { $crate::wire_all::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::wire_all::rp_rt::stream::UnknownField<$l>} };
+      (@r $m:ident $l:lifetime $bad:ident) => { $crate::wire_all::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`all_wire_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `zz`, `db`, `fx`, `s`, `by`, `nested`, `packed`, `g`, `oi`, `os`, `unknown`"))} };
     }
     #[doc(inline)]
     pub use __rp_8wire_all_4wire7AllWire as all_wire_stream;
@@ -1392,12 +1391,11 @@ pub mod stream {
       #[doc(hidden)]
       #[macro_export]
       macro_rules! __rp_8wire_all_4wire7AllWire1G {
-        ($($f:ident => $c:expr),* $(,)?) => { $crate::wire_all::stream::wire::all_wire::g_stream!(@f [[]] $($f => $c,)*) };
-        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::wire_all::stream::wire::all_wire::g_stream!(@f [[$s]] $($f => $c,)*) };
-        (@f [$($a:tt)*] a => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire::g_stream!(@f [$($a)* WANT_a on_a: ::core::primitive::i32 = $c;] $($r)*) };
-        (@f [$($a:tt)*] unknown => $c:expr, $($r:tt)*) => { $crate::wire_all::stream::wire::all_wire::g_stream!(@f [$($a)* WANT_UNKNOWN on_unknown: $crate::wire_all::rp_rt::stream::UnknownField<'rp_a> = $c;] $($r)*) };
-        (@f $a:tt $bad:ident => $c:expr, $($r:tt)*) => { ::core::compile_error!(::core::concat!("`g_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`")) };
-        (@f $a:tt) => { $crate::wire_all::rp_rt::stream_visitor!($crate::wire_all::stream::wire::all_wire::GVisitor<'rp_a> $a) };
+        ($($f:ident => $c:expr),* $(,)?) => { $crate::wire_all::rp_rt::stream_visitor!($crate::wire_all::stream::wire::all_wire::GVisitor<'rp_a>, [$($f),*], [], $($f [$crate::wire_all::stream::wire::all_wire::g_stream!(@r bound 'rp_a $f)] [$crate::wire_all::stream::wire::all_wire::g_stream!(@r ctor '_ $f)] [$crate::wire_all::stream::wire::all_wire::g_stream!{@r item 'rp_a $f}] [$crate::wire_all::stream::wire::all_wire::g_stream!(@r check '_ $f)] => $c,)*) };
+        ($s:expr; {$($f:ident => $c:expr),* $(,)?}) => { $crate::wire_all::rp_rt::stream_visitor!($crate::wire_all::stream::wire::all_wire::GVisitor<'rp_a>, [$($f),*], [$s], $($f [$crate::wire_all::stream::wire::all_wire::g_stream!(@r bound 'rp_a $f)] [$crate::wire_all::stream::wire::all_wire::g_stream!(@r ctor2 '_ $f)] [$crate::wire_all::stream::wire::all_wire::g_stream!{@r item2 'rp_a $f}] [$crate::wire_all::stream::wire::all_wire::g_stream!(@r check '_ $f)] => $c,)*) };
+        (@r $m:ident $l:lifetime a) => { $crate::wire_all::rp_rt::stream_visitor!{@$m a WANT_a on_a: ::core::primitive::i32} };
+        (@r $m:ident $l:lifetime unknown) => { $crate::wire_all::rp_rt::stream_visitor!{@$m unknown WANT_UNKNOWN on_unknown: $crate::wire_all::rp_rt::stream::UnknownField<$l>} };
+        (@r $m:ident $l:lifetime $bad:ident) => { $crate::wire_all::rp_rt::stream_visitor!{@no $m ::core::compile_error!(::core::concat!("`g_stream!` takes no field `", ::core::stringify!($bad), "`; use one of `a`, `unknown`"))} };
       }
       #[doc(inline)]
       pub use __rp_8wire_all_4wire7AllWire1G as g_stream;
