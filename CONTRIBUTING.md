@@ -176,11 +176,14 @@ one on what they have to do about it, if anything. A change that breaks compatib
 compatibility policy at the top of `CHANGELOG.md` says which releases may break what.
 
 Benchmark numbers live in [docs/benchmarks.md](docs/benchmarks.md), and the README's headline
-figures come from it. When a change moves them, update `docs/benchmarks.md` first and the README
-after. [docs/running-benchmarks.md](docs/running-benchmarks.md) shows how to run and compare
-benchmarks, the benchmark page's [Reproducing](docs/benchmarks.md#reproducing) section lists what
-they need, and [docs/benchmark-method.md](docs/benchmark-method.md) explains what the numbers
-measure.
+figures come from it. Only a release pull request changes them, whether the release is of C++ or
+of Rust. It measures every benchmark again, in both languages, and the compile cost. Then it
+updates the numbers, the comparison between the two languages, the dates the page gives them and
+every claim the docs and READMEs make from them. A pull request that adds a payload, a competitor
+crate or a column to the benchmarks leaves its numbers off the page until the next release.
+[docs/running-benchmarks.md](docs/running-benchmarks.md) shows how to run and compare benchmarks,
+the benchmark page's [Reproducing](docs/benchmarks.md#reproducing) section lists what they need,
+and [docs/benchmark-method.md](docs/benchmark-method.md) explains what the numbers measure.
 
 Keep commit messages short. A pull request's description says what the change does once it's
 merged. It leaves out how the change got there and the test results (CI shows those). It lists
@@ -397,7 +400,8 @@ C++ and the Rust crates release separately. For a C++ release:
    `### Breaking` entry saying that `find_package` with the previous minor version no longer
    finds the package, so that call and a Conan reference need the new version. Rerun
    `tests/regen_goldens.sh` and `build-wasm.sh` in it too, since every generated header and
-   `version.hpp` carry the version.
+   `version.hpp` carry the version. The pull request also carries the benchmark numbers, measured
+   again as [Making a change](#making-a-change) describes.
 2. Tag the merged commit on `main` as `v<version>` and push the tag.
    [`release.yml`](.github/workflows/release.yml) reruns the checks for each platform, refuses to
    publish if `rapidprotoc --version` doesn't match the tag, and publishes a GitHub Release that
@@ -416,5 +420,6 @@ For the Rust crates, one pull request changes:
   [`rust/rapidproto-build/src/lib.rs`](rust/rapidproto-build/src/lib.rs)
 - [`rust/Cargo.lock`](rust/Cargo.lock) and
   [`rust/rustgen-golden/fuzz/Cargo.lock`](rust/rustgen-golden/fuzz/Cargo.lock)
+- the benchmark numbers, measured again as [Making a change](#making-a-change) describes
 
 Tag its merged commit `rapidproto-<version>`.
