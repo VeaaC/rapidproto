@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <initializer_list>
 #include <optional>
 #include <set>
 #include <string>
@@ -1123,6 +1124,75 @@ TEST_CASE("streamgen: a generated decoder reports malformed input and callback a
         CHECK_FALSE(s.ok());
         CHECK(s.aborted);
         CHECK(s.wire == WireError::None);  // an abort is distinct from a wire error
+    }
+}
+
+// Each input holds two values of one field. The catch-all is called at each call site for `Msg`'s
+// fields, one per field and encoding, and the unknown handler at the one for fields `Msg` doesn't
+// declare, here 127. Both abort at the first value, so the decode returns an aborted status after
+// one call.
+TEST_CASE("streamgen: a handler's abort ends the decode from every field shape", "[streamgen]") {
+    const auto bytes = [](std::initializer_list<unsigned char> in) {
+        return std::string(in.begin(), in.end());
+    };
+    const std::string d(8, '\0');  // a double
+    struct Shape {
+        const char* name;
+        std::uint32_t field;
+        std::string input;
+    };
+    const std::vector<Shape> shapes = {
+        {"implicit_i", 1, bytes({0x08, 1, 0x08, 2})},
+        {"explicit_i", 2, bytes({0x10, 1, 0x10, 2})},
+        {"name", 3, bytes({0x1a, 1, 'a', 0x1a, 1, 'b'})},
+        {"state", 4, bytes({0x20, 1, 0x20, 1})},
+        {"self", 5, bytes({0x2a, 0, 0x2a, 0})},
+        {"nums", 6, bytes({0x30, 1, 0x30, 2})},
+        {"nums, packed", 6, bytes({0x32, 2, 1, 2})},
+        {"unpacked", 7, bytes({0x38, 1, 0x38, 2})},
+        {"unpacked, packed", 7, bytes({0x3a, 2, 1, 2})},
+        {"states", 8, bytes({0x40, 1, 0x40, 1})},
+        {"states, packed", 8, bytes({0x42, 2, 1, 1})},
+        {"counts", 9, bytes({0x4a, 0, 0x4a, 0})},
+        {"a", 10, bytes({0x50, 1, 0x50, 2})},
+        {"b", 11, bytes({0x5a, 0, 0x5a, 0})},
+        {"reals", 12, bytes({0x61}) + d + bytes({0x61}) + d},
+        {"reals, packed", 12, bytes({0x62, 16}) + d + d},
+        {"codes", 13, bytes({0x6d, 0, 0, 0, 0, 0x6d, 0, 0, 0, 0})},
+        {"codes, packed", 13, bytes({0x6a, 8, 0, 0, 0, 0, 0, 0, 0, 0})},
+        {"flags", 14, bytes({0x72, 0, 0x72, 0})},
+        {"c", 15, bytes({0x78, 1, 0x78, 0})},
+        {"d", 16, bytes({0x81, 0x01}) + d + bytes({0x81, 0x01}) + d},
+        {"bools", 17, bytes({0x88, 0x01, 1, 0x88, 0x01, 0})},
+        {"bools, packed", 17, bytes({0x8a, 0x01, 2, 1, 0})},
+        {"toggles", 18, bytes({0x92, 0x01, 0, 0x92, 0x01, 0})},
+        {"ratios", 19, bytes({0x9a, 0x01, 0, 0x9a, 0x01, 0})},
+        {"ratio", 20, bytes({0xa1, 0x01}) + d + bytes({0xa1, 0x01}) + d},
+        {"scale", 21, bytes({0xad, 0x01, 0, 0, 0, 0, 0xad, 0x01, 0, 0, 0, 0})},
+        {"blobs", 22, bytes({0xb2, 0x01, 0, 0xb2, 0x01, 0})},
+        {"e", 23, bytes({0xba, 0x01, 0, 0xba, 0x01, 0})},
+        {"chunks", 24, bytes({0xc2, 0x01, 0, 0xc2, 0x01, 0})},
+        {"unknown", 127, bytes({0xf8, 0x07, 1, 0xf8, 0x07, 1})},
+    };
+    for (const Shape& shape : shapes) {
+        CAPTURE(shape.name);
+        int calls = 0;
+        const auto abort_at = [&](std::uint32_t number) {
+            if (number != shape.field) {
+                return DecodeStatus::success();
+            }
+            ++calls;
+            return DecodeStatus::abort();
+        };
+        const rp::stream::p3::Msg msg{ByteView(shape.input)};
+        const DecodeStatus s = msg.decode(
+            [&](auto tag, const auto&... /*value*/) -> DecodeStatus {
+                return abort_at(tag.kNumber);
+            },
+            [&](UnknownField uf) { return abort_at(uf.field_number); });
+        CHECK(s.aborted);
+        CHECK(s.wire == WireError::None);
+        CHECK(calls == 1);
     }
 }
 
