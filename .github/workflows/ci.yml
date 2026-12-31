@@ -45,12 +45,13 @@ jobs:
       - name: Sweep it (./check.sh, corpus stage)
         run: RAPIDPROTO_GATE_STAGES='corpus' ./check.sh
       # The compile samples run here because this job has the fetch. The sweep generates code for
-      # every schema and compiles none; these steps compile a bounded sample, first as C++ with
-      # both decoders in one file, then as Rust with a crate per schema. The deep job's runs of
-      # them skip themselves without a corpus.
+      # every schema and compiles none; these steps compile a bounded sample, first as C++ with both
+      # decoders in one file, then as Rust with a crate per schema and, for a schema with messages,
+      # a second one calling its stream macros. The deep job's runs of them skip themselves without
+      # a corpus.
       - name: Compile a bounded sample of it (both decoders in one file)
         run: python3 tests/corpus_compile.py --rapidprotoc ./build/gcc/rapidprotoc --jobs "$(nproc)"
-      - name: Compile the sample as Rust (arena, streaming and serde, a crate per schema)
+      - name: Compile the sample as Rust (arena, streaming, serde and stream macro calls)
         run: python3 tests/corpus_compile_rust.py --jobs "$(nproc)"
 
   # arm64, for the packed-varint SWAR kernels: they compile to different instructions on AArch64,
