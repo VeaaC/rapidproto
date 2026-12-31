@@ -535,6 +535,14 @@ Some features are out of scope, and some behavior differs from protobuf.
   holds when one stores the other by value and the other uses a type nested in it, and when a
   class can't be defined before or after the class it waits for, such as a message using a type
   nested in a class that stores the message. The Rust generator handles all of these.
+- On a message with several hundred singular varint fields, LLVM can overflow the compiler's stack
+  while its ScalarEvolution analysis recurses through the arena decoder's pointer arithmetic. rustc
+  1.91.1 at opt-level 3 compiles a message of 350 `int32` fields and crashes at 375. At 400 it
+  crashes at opt-level 2 as well, and so does rustc 1.97.1 at opt-level 3. At `-O2`, clang++-20
+  compiles the C++ arena decoder at 700 such fields; at 1,000 it crashes at `-O2` and `-O3`, where
+  g++-13 still compiles it. A nightly rustc on LLVM 23 compiles the Rust arena decoder at 1,000 too.
+  Neither generator works around the crash, because the widest message in the
+  [fetched corpus](CONTRIBUTING.md#the-fetched-corpus) has 281 fields.
 - Type resolution searches scopes progressively, where protobuf binds the first name component.
   Valid input resolves the same way, and the shadowing cases protoc rejects go undiagnosed.
 - The parser accepts more than protoc. It takes `optional` and `required` in editions, and
