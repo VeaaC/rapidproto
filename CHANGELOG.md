@@ -103,6 +103,14 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
 - The arena decoders check for the end of a packed varint field under 256 bytes once per varint
   instead of once per byte when the field's last byte ends a varint, as it does in every
   well-formed field. Short fields of multi-byte values decode faster.
+- `wire::read_varint` checks a varint's tenth byte after its loop over the first nine, as
+  `wire::skip_varint` does. Built with GCC, the streaming decoders read a long packed `int32` field
+  of multi-byte values 2.5 times as fast as before, a run of small groups 1.4 times as fast and the
+  benchmarks' `Dataset` message 13% faster. They read records of one-byte fields with a handler for
+  every field 14% slower, and the streaming decoder for a message of many `int32` fields compiles
+  to 22% more machine code. Built with Clang, the streaming decoders read a long packed field of
+  one-byte values 8% slower and one of mostly one-byte values 10% faster, and the arena decoder
+  reads records of one-byte fields 9% slower.
 
 ### Fixed
 
