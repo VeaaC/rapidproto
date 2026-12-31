@@ -7,8 +7,9 @@
 //! repeated field fired per element, an enum delivered as its typed newtype, a oneof member
 //! selected individually, a recursive sub-message handed its typed reader handle
 //! (`sub.decode(..)`), error propagation from a malformed sub-message, the `unknown`-field handler,
-//! `Flow::Stop`, map entries (scalar, bytes and message values), the field-order probes agreeing
-//! with the decode loop, and a hand-implemented visitor; the shared-state form
+//! a handler's `Flow::Stop` or `Err` ending the decode from every field shape and passing up
+//! through a group and a map value, map entries (scalar, bytes and message values), the field-order
+//! probes agreeing with the decode loop, and a hand-implemented visitor; the shared-state form
 //! `msg_stream!(&mut state; { field => |state, value| .. })` aggregating many fields into one
 //! accumulator passed on through nested decodes. An expansion names everything by an absolute path,
 //! so what the caller has in scope can't change what it means (the `*_globbed_*` tests), and names
@@ -346,22 +347,31 @@ fn one_handler_can_stop_a_child_or_everything() {
     assert_eq!(st.seen, [1, 3]);
 }
 
+// An unknown field matches no probe, so what follows it goes through the dispatch loop. Neither
+// `p3.Msg` nor `al.Layout` declares field 99.
+const LATE: &[u8] = &[0x98, 0x06, 0x2a];
+
 #[test]
-fn a_stop_ends_the_decode_from_every_field_shape() {
-    // An unknown field matches no probe, so what follows it goes through the dispatch loop.
-    const LATE: &[u8] = &[0x98, 0x06, 0x2a]; // field 99
-    macro_rules! stops {
+fn a_stop_or_an_error_ends_the_decode_from_every_field_shape() {
+    // C++: "a handler's abort ends the decode from every field shape"
+    // No decoder returns this kind, so the decode can only get it from the handler.
+    let err = DecodeError::new(ErrorKind::InvalidUtf8);
+    macro_rules! ends {
         ($($field:ident: $bytes:expr;)*) => {$(
             for prefix in [&[][..], LATE] {
                 let (bytes, mut calls): (Vec<u8>, _) = ([prefix, &$bytes[..]].concat(), 0);
                 let flow = Msg::new(&bytes).unwrap()
                     .decode(msg_stream! { $field => |_| { calls += 1; Flow::Stop } });
                 assert_eq!((flow, calls), (Ok(Flow::Stop), 1), "{}", stringify!($field));
+                calls = 0;
+                let flow = Msg::new(&bytes).unwrap()
+                    .decode(msg_stream! { $field => |_| { calls += 1; Err::<Flow, _>(err) } });
+                assert_eq!((flow, calls), (Err(err), 1), "{}", stringify!($field));
             }
         )*};
     }
     let d = [0u8; 8];
-    stops! {
+    ends! {
         implicit_i: [0x08, 1, 0x08, 2];
         explicit_i: [0x10, 1, 0x10, 2];
         name: [0x1a, 1, b'a', 0x1a, 1, b'b'];
@@ -397,10 +407,12 @@ fn a_stop_ends_the_decode_from_every_field_shape() {
 }
 
 #[test]
-fn a_stop_passes_up_through_a_group_and_a_map_value() {
+fn a_stop_or_an_error_passes_up_through_a_group_and_a_map_value() {
     use rustgen_golden::arena_layout::stream::al::*;
     use rustgen_golden::proto2::stream::p2::repeated_group::*;
     use rustgen_golden::proto2::stream::p2::*;
+    // A kind no decoder returns, as in the test above.
+    let err = DecodeError::new(ErrorKind::InvalidUtf8);
     // RepeatedGroup { Item { v: 1 }, Item { v: 2 }, tail: 9 }
     const GROUPS: &[u8] = &[0x0b, 0x10, 1, 0x0c, 0x0b, 0x10, 2, 0x0c, 0x18, 9];
     let mut seen = Vec::new();
@@ -409,17 +421,40 @@ fn a_stop_passes_up_through_a_group_and_a_map_value() {
         tail => |s, v| s.push(v),
     }));
     assert_eq!((flow, seen), (Ok(Flow::Stop), vec![1]));
+    let mut seen = Vec::new();
+    let flow = RepeatedGroup::new(GROUPS)
+        .unwrap()
+        .decode(repeated_group_stream!(&mut seen; {
+            item => |s, g| g.decode(item_stream!(&mut *s; {
+                v => |s, v| { s.push(v); Err::<Flow, _>(err) },
+            })),
+            tail => |s, v| s.push(v),
+        }));
+    assert_eq!((flow, seen), (Err(err), vec![1]));
 
-    // Layout { grid[7] = { x: 3 }, grid[8] = { x: 5 } }
+    // Layout { grid[7] = { x: 3 }, grid[8] = { x: 5 } }, read by the probe and, behind `LATE`, by
+    // the dispatch loop
     const GRID: &[u8] = &[
         0x82, 0x01, 0x06, 0x08, 0x07, 0x12, 0x02, 0x08, 0x03, //
         0x82, 0x01, 0x06, 0x08, 0x08, 0x12, 0x02, 0x08, 0x05,
     ];
-    let mut seen = Vec::new();
-    let flow = Layout::new(GRID).unwrap().decode(layout_stream! {
-        grid => |(_k, pt)| pt.decode(point_stream! { x => |v| { seen.push(v); Flow::Stop } }),
-    });
-    assert_eq!((flow, seen), (Ok(Flow::Stop), vec![3]));
+    for prefix in [&[][..], LATE] {
+        let input = [prefix, GRID].concat();
+        let mut seen = Vec::new();
+        let flow = Layout::new(&input).unwrap().decode(layout_stream! {
+            grid => |(_k, pt)| pt.decode(point_stream! {
+                x => |v| { seen.push(v); Flow::Stop },
+            }),
+        });
+        assert_eq!((flow, seen), (Ok(Flow::Stop), vec![3]));
+        let mut seen = Vec::new();
+        let flow = Layout::new(&input).unwrap().decode(layout_stream! {
+            grid => |(_k, pt)| pt.decode(point_stream! {
+                x => |v| { seen.push(v); Err::<Flow, _>(err) },
+            }),
+        });
+        assert_eq!((flow, seen), (Err(err), vec![3]));
+    }
 }
 
 #[test]
