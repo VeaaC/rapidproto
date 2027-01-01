@@ -27,13 +27,8 @@ defaults:
     working-directory: rust
 
 jobs:
-  # `--all-features` covers the workspace except rapidproto-bench: rapidproto with `serde`,
-  # rapidproto-build (both generator backends, and its golden check through each),
-  # consumer-example (whose build.rs runs the generator end to end), osm-pbf-example and its golden
-  # fixture test, rapidproto-diff (the differential test's Serializer) and the rustgen-golden
-  # crates. rapidproto-bench is linted and tested on its own at its default features: its optional
-  # `google-upb` arm pulls Google's upb `protobuf` crate, which needs an exact protoc version and a
-  # C toolchain this runner lacks.
+  # The lint, test and bench jobs each run `./ci.sh <job>`, which holds their commands, so that
+  # check.sh's rust stage can run the same ones.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -47,29 +42,8 @@ jobs:
         with:
           workspaces: rust
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Format
-        run: cargo fmt --all --check
-      - name: Clippy
-        run: cargo clippy --workspace --exclude rapidproto-bench --all-targets --all-features -- -D warnings
-      - name: Clippy (rapidproto-bench, default features)
-        run: cargo clippy -p rapidproto-bench --all-targets -- -D warnings
-      - name: Clippy (rapidproto, default features, so without serde)
-        run: cargo clippy -p rapidproto --all-targets -- -D warnings
-      - name: Clippy (no-alloc)
-        run: cargo clippy -p rapidproto --all-targets --no-default-features -- -D warnings
-      # The no-alloc tier gets its own runs because a link to an alloc-gated item breaks only there.
-      # rapidproto is documented alone, so that rustgen-golden's dependency doesn't turn on its
-      # `serde`. Generated code allows warnings, and `-D warnings` misses its broken links.
-      # rustdoc_check.py finds them in the goldens' docs.
-      - name: Docs
-        env:
-          RUSTDOCFLAGS: -D warnings
-        run: |
-          cargo doc --workspace --exclude rapidproto-bench --no-deps --all-features
-          python3 ../tests/rustdoc_check.py target/doc rustgen_golden
-          cargo doc -p rapidproto-bench --no-deps
-          cargo doc -p rapidproto --no-deps --no-default-features
-          cargo doc -p rustgen-golden --no-deps --no-default-features
+      - name: Format, clippy and docs (ci.sh lint)
+        run: ./ci.sh lint
 
   docs-rs:
     # The published crates as docs.rs gets them: packaged, so a file the package leaves out fails
@@ -112,37 +86,10 @@ jobs:
         with:
           workspaces: rust
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Test
-        run: cargo test --workspace --exclude rapidproto-bench --all-features
-      # These two select one package each and build the generated code and rapidproto without serde.
-      # In a workspace command, rustgen-golden's dependency turns on `rapidproto/serde`.
-      - name: Run the consumer example (build.rs -> generator -> decode)
-        run: cargo run -p consumer-example
-      - name: Test (rapidproto, default features, so without serde)
-        run: cargo test -p rapidproto
-      - name: Test (no-alloc)
-        # The test harness keeps std (the crate is no_std only outside tests) while `alloc` is off,
-        # so this tests the arena without an allocator, including running out of memory.
-        run: cargo test -p rapidproto --no-default-features
-      # A plain build leaves dev-dependencies out, so the generated decoders build on the no-alloc
-      # tier here too, including their serde Serialize impls.
-      - name: Build the no-alloc tier
-        run: cargo build -p rapidproto -p rustgen-golden --no-default-features
-      # rapidproto-build with one generator backend at a time (`wasm` alone: no C++ compiler needed;
-      # `native` alone: no interpreter).
-      - name: rapidproto-build with only the wasm generator, then only the native one
-        run: |
-          cargo clippy -p rapidproto-build --all-targets --no-default-features --features wasm -- -D warnings
-          cargo test -p rapidproto-build --no-default-features --features wasm --test smoke
-          cargo clippy -p rapidproto-build --all-targets --no-default-features --features native -- -D warnings
-          cargo test -p rapidproto-build --no-default-features --features native --test smoke
-      # Last, since changing CXX rebuilds rapidproto-build's C++: a failing compiler must fall back
-      # to the wasm generator (the smoke test checks that it did).
-      - name: rapidproto-build falls back to the wasm generator when the C++ build fails
-        run: CXX=false RAPIDPROTO_EXPECT_FALLBACK=1 cargo test -p rapidproto-build --test smoke
+      - name: Tests, the consumer example and rapidproto-build's backends (ci.sh test)
+        run: ./ci.sh test
 
   bench:
-    # rapidproto-bench at its default features (see lint): its tests in debug, then in release.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -151,13 +98,8 @@ jobs:
         with:
           workspaces: rust
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Test the ecosystem bench (debug, default features)
-        run: cargo test -p rapidproto-bench
-      # The step above skips the release-only `bigset` agreement test: quick-protobuf borrows
-      # `Big.reals` as an unaligned `&[f64]`, which a debug build's alignment check aborts on (see
-      # rapidproto-bench/tests/agreement.rs).
-      - name: Test the ecosystem bench in release (exercises the release-only quick-protobuf arm)
-        run: cargo test -p rapidproto-bench --release
+      - name: The ecosystem bench's tests, debug and release (ci.sh bench)
+        run: ./ci.sh bench
 
   msrv:
     # The `rust-version` both published crates inherit from the workspace: the runtime at both

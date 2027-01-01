@@ -4,8 +4,10 @@
 # stage and tier; this is the map.
 #
 #   ./check.sh            the default gate, the stages in DEFAULT_STAGES below
-#   ./check.sh fix        apply clang-format, then run the default gate
-#   ./check.sh quick      apply clang-format, then build and test with gcc only
+#   ./check.sh fix        apply clang-format and rustfmt, then run the default gate
+#   ./check.sh quick      apply clang-format and rustfmt, then build and test with gcc only
+#   ./check.sh format     only the format stage's checks, without configuring the presets or writing
+#                         stage logs; the pre-commit hook (.githooks/pre-commit) runs it
 #   ./check.sh compilers  only the stages whose results can depend on the CPU
 #   ./check.sh deep       outside the default gate: ASan and UBSan over the test suite, a line
 #                         coverage floor, a fuzz run per target, the corpus sweep, the C++ and
@@ -18,6 +20,7 @@
 #   RAPIDPROTO_TIDY_SHARD=i/N          lint only slice i of N of the tidy stage's files
 #   FUZZ_TIME=30, COV_FLOOR=85         deep: seconds per fuzz target, line coverage floor in %
 #   JOBS, CLANG_FORMAT, CLANG_TIDY     build parallelism and tool names
+#   WASI_SDK=/opt/wasi-sdk             rust stage: the wasi-sdk that check-wasm.sh builds with
 #
 # The stages run concurrently, except those in SEQUENTIAL_STAGES, which use build/gcc and run one
 # after another once the others have finished. Each stage's output goes to build/gate-logs/<stage>
@@ -81,14 +84,14 @@ section() { printf '\n=== %s ===\n' "$1"; }
 # An unknown or extra argument is an error, so a typo such as `deeep` can't run the default gate
 # in place of the tier that was meant.
 case "${1:-}" in
-  ""|fix|quick|deep|compilers) ;;
+  ""|fix|quick|format|deep|compilers) ;;
   *) echo "error: unknown argument '$1'" >&2
-     echo "usage: ./check.sh [fix | quick | compilers | deep]" >&2
+     echo "usage: ./check.sh [fix | quick | format | compilers | deep]" >&2
      exit 2 ;;
 esac
 if [[ $# -gt 1 ]]; then
   echo "error: expected at most one argument, got '$*'" >&2
-  echo "usage: ./check.sh [fix | quick | compilers | deep]" >&2
+  echo "usage: ./check.sh [fix | quick | format | compilers | deep]" >&2
   exit 2
 fi
 
@@ -154,14 +157,49 @@ if [[ -v RAPIDPROTO_REGEN_GOLDEN ]]; then
   unset RAPIDPROTO_REGEN_GOLDEN
 fi
 
-# Apply clang-format to every authored file; shared by `fix` and `quick`.
+# Apply clang-format to every authored C++ file and rustfmt to the Rust workspace; shared by `fix`
+# and `quick`.
 apply_format() {
-  section "clang-format (apply)"
+  section "clang-format and rustfmt (apply)"
   if ! "$CLANG_FORMAT" -i "${FORMAT_FILES[@]}"; then
     echo "error: $CLANG_FORMAT failed, and may have reformatted some files already"
     return 1
   fi
   echo "formatted ${#FORMAT_FILES[@]} files"
+  if ! (cd rust && cargo fmt --version) >/dev/null 2>&1; then
+    echo "note: cargo fmt (rustfmt) not found; the Rust files were not formatted"
+  elif ! (cd rust && cargo fmt --all); then
+    echo "error: cargo fmt failed"
+    return 1
+  else
+    echo "formatted the Rust workspace"
+  fi
+}
+
+# The format stage, and `./check.sh format`: clang-format's dry run over every authored C++ file,
+# then rustfmt's over the Rust workspace.
+job_format() {
+  local rc=0
+  if ! "$CLANG_FORMAT" --version >/dev/null 2>&1; then
+    echo "error: cannot run $CLANG_FORMAT"
+    return 1
+  fi
+  if "$CLANG_FORMAT" --dry-run --Werror "${FORMAT_FILES[@]}"; then
+    echo "clang-format clean"
+  else
+    echo "error: C++ files need formatting"
+    rc=1
+  fi
+  if ! (cd rust && cargo fmt --version) >/dev/null 2>&1; then
+    echo "note: cargo fmt (rustfmt) not found; the Rust formatting was not checked"
+  elif (cd rust && cargo fmt --all --check); then
+    echo "rustfmt clean"
+  else
+    echo "error: cargo fmt --all --check failed"
+    rc=1
+  fi
+  [[ $rc -ne 0 ]] && echo "note: run ./check.sh fix"
+  return "$rc"
 }
 
 # Runs a test binary and grades it, for quick and job_build_test. An assertion failure, a failure at
@@ -201,6 +239,13 @@ run_test_binary() {  # $1 = binary path, $2 = label for messages
 
 if [[ "${1:-}" == "fix" ]]; then
   apply_format || exit 1
+fi
+
+# format: the format stage alone. It configures nothing and writes no stage logs, so the pre-commit
+# hook can run it while a gate runs.
+if [[ "${1:-}" == "format" ]]; then
+  job_format
+  exit
 fi
 
 # quick: apply formatting, then build and test with gcc. Every other stage is skipped.
@@ -578,22 +623,9 @@ if [[ $rc_cfg_gcc -ne 0 || $rc_cfg_clang -ne 0 ]]; then
   exit 1
 fi
 
-# Stages. Each prints to its log and returns 0 when clean, 1 on a problem, or 77 (corpus and
-# differential only) when it had to skip its work.
-
-job_format() {
-  if ! "$CLANG_FORMAT" --version >/dev/null 2>&1; then
-    echo "error: cannot run $CLANG_FORMAT"
-    return 1
-  fi
-  if "$CLANG_FORMAT" --dry-run --Werror "${FORMAT_FILES[@]}"; then
-    echo "format clean"
-  else
-    echo "error: files need formatting"
-    echo "note: run ./check.sh fix"
-    return 1
-  fi
-}
+# Stages. Each prints to its log and returns 0 when clean, 1 on a problem, or 77 (corpus,
+# differential and rust only) when it had to skip its work. job_format is defined above, for
+# `./check.sh format`.
 
 # Check every relative link and anchor in the markdown docs (tests/check_doc_links.py); a renamed
 # heading breaks them silently. Then scan for code spellings the generator no longer emits.
@@ -681,7 +713,7 @@ job_fixtures() {
       return 1
     fi
     _sh_count=$((_sh_count + 1))
-  done < <(git ls-files '*.sh')
+  done < <(git ls-files '*.sh' '.githooks/*')
   # A floor, because process substitution hides git's exit status, and a failed listing would
   # check nothing and pass.
   if [[ $_sh_count -lt 10 ]]; then
@@ -993,20 +1025,40 @@ job_differential() {
   python3 tests/differential.py --build-dir ./build/gcc --jobs "$JOBS"
 }
 
+# Rust CI's lint, test and bench jobs, run from rust/ci.sh as CI runs them, then check-wasm.sh, the
+# wasm-blob job's check. Rust CI's other jobs need nightly with Miri or cargo-fuzz, the MSRV
+# toolchain, cargo-docs-rs, or macOS and Windows. The commands use the toolchain rustup picks
+# (RUSTUP_TOOLCHAIN overrides it); CI's is the latest stable. Cargo builds with JOBS jobs.
+job_rust() {
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "note: cargo not found; the Rust checks were skipped"
+    return 77
+  fi
+  local rc=0
+  CARGO_BUILD_JOBS="$JOBS" rust/ci.sh lint test bench || rc=1
+  if [[ ! -x "${WASI_SDK:-/opt/wasi-sdk}/bin/clang++" ]]; then
+    echo "note: wasi-sdk not found (WASI_SDK, or /opt/wasi-sdk); check-wasm.sh was skipped"
+  elif ! rust/rapidproto-build/wasm/check-wasm.sh; then
+    rc=1
+  fi
+  return "$rc"
+}
+
 # The stage table. Validation, the run loops, the print order and the summary all read these
 # lists. A new stage needs a key in STAGE_KEYS, a title, a job, and one entry in each pair below:
 # DEFAULT_STAGES or NON_DEFAULT_STAGES, and PARALLEL_STAGES or SEQUENTIAL_STAGES. Both pairs are
 # checked to partition STAGE_KEYS before any stage runs.
-readonly STAGE_KEYS=(format docs fixtures gcc clang cf fuzz tidy corpus cxx20 names differential)
+readonly STAGE_KEYS=(format docs fixtures gcc clang cf fuzz tidy rust corpus cxx20 names
+                     differential)
 
 # What a bare ./check.sh runs. corpus is left out: sweeping some 8000 third-party schemas is too
 # slow for every change. The deep tier and CI's corpus job run it.
-readonly DEFAULT_STAGES=(format docs fixtures gcc clang cf fuzz tidy cxx20 names differential)
+readonly DEFAULT_STAGES=(format docs fixtures gcc clang cf fuzz tidy rust cxx20 names differential)
 # The stages outside the default gate.
 readonly NON_DEFAULT_STAGES=(corpus)
 # How the stages run: the first list concurrently, the second one at a time after it, in this
 # order, since those stages use build/gcc. The print loop takes its order from these too.
-readonly PARALLEL_STAGES=(format docs fixtures gcc clang fuzz tidy)
+readonly PARALLEL_STAGES=(format docs fixtures gcc clang fuzz tidy rust)
 readonly SEQUENTIAL_STAGES=(cf corpus cxx20 names differential)
 # One partition check for both pairs: the two lists' lengths add up to the number of keys, every
 # entry is a key, and every key is in one of the lists. Otherwise a stage could never run, run
@@ -1043,7 +1095,7 @@ _check_partition DEFAULT_STAGES NON_DEFAULT_STAGES
 
 stage_title() {
   case $1 in
-    format)       echo "clang-format (check)" ;;
+    format)       echo "clang-format and rustfmt (check)" ;;
     docs)         echo "doc links + stale spellings" ;;
     fixtures)     echo "script syntax, registrations and fixture coverage" ;;
     gcc)          echo "build + test (gcc)" ;;
@@ -1051,6 +1103,7 @@ stage_title() {
     cf)           echo "compile-fail (generated decoder rejects misuse)" ;;
     fuzz)         echo "fuzz harness compile-check" ;;
     tidy)         echo "clang-tidy (library = strict, tests = relaxed)" ;;
+    rust)         echo "Rust CI's lint, test and bench jobs + check-wasm.sh" ;;
     corpus)       echo "corpus sweep" ;;
     cxx20)        echo "generated headers at c++20/c++23" ;;
     names)        echo "cmake helper predicts the CLI's header paths" ;;
@@ -1068,6 +1121,7 @@ stage_job() {
     cf)           job_compile_fail ;;
     fuzz)         job_fuzz_compile ;;
     tidy)         job_tidy ;;
+    rust)         job_rust ;;
     corpus)       job_corpus ;;
     cxx20)        job_cxx20_smoke ;;
     names)        job_generate_names ;;
@@ -1137,9 +1191,9 @@ run_stage() {  # $1 = stage key
   stage_job "$key" >"$LOG/$key" 2>&1
   rc=$?
   # 77: the stage ran but had to skip its work for a documented reason (no protoc, no protobuf
-  # bindings, no fetched corpus), which the summary reports apart from passes and failures. Only
-  # corpus and differential use it; from any other stage, 77 is a failure.
-  if [[ $rc -eq 77 && ( $key == corpus || $key == differential ) ]]; then
+  # bindings, no fetched corpus, no cargo), which the summary reports apart from passes and
+  # failures. Only corpus, differential and rust use it; from any other stage, 77 is a failure.
+  if [[ $rc -eq 77 && ( $key == corpus || $key == differential || $key == rust ) ]]; then
     echo selfskip >"$LOG/$key.rc"
     echo "$((SECONDS - start))" >"$LOG/$key.dur"
     return 0

@@ -81,6 +81,7 @@ the benchmarks in [docs/running-benchmarks.md](docs/running-benchmarks.md).
   ([package managers](docs/integration.md#package-managers)).
 - [`.github/`](.github/): the workflows. [`ci.yml`](.github/workflows/ci.yml) runs the gate and
   [`rust-ci.yml`](.github/workflows/rust-ci.yml) the Rust jobs.
+- [`.githooks/`](.githooks/): the pre-commit hook, which runs `./check.sh format`.
 - The root: [`check.sh`](check.sh) (the gate) and [`CMakePresets.json`](CMakePresets.json) with the
   presets `gcc`, `clang`, `default` and `release`.
 

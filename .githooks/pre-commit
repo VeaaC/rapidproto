@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs the gate's format checks, clang-format and rustfmt, before every commit (./check.sh format).
+# It checks the files as they are on disk, staged or not, and needs bash 4.4 and clang-format-20.
+# Enable it once per clone with `git config core.hooksPath .githooks`; `git commit --no-verify`
+# skips it for one commit. Git runs it from the top of the working tree.
+if ! out=$(./check.sh format 2>&1); then
+  echo "$out"
+  echo "pre-commit: error: stopped the commit because ./check.sh format failed"
+  echo "note: git commit --no-verify skips this check"
+  exit 1
+fi

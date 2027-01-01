@@ -25,12 +25,16 @@ doesn't do.
   [The quality gate](#the-quality-gate).
 - `python3` and `git`
 
-The rest is optional. [The differential test](#the-differential-test) needs `protoc` and
-protobuf's Python bindings, plus plain `g++` for its harnesses unless you pass `--cxx`. It also
-uses `cargo` and `rustc` if they're installed. `./check.sh deep` needs `llvm-cov-20`,
+The rest is optional. [The differential test](#the-differential-test) needs `protoc` and protobuf's
+Python bindings, plus plain `g++` for its harnesses unless you pass `--cxx`. It also uses `cargo`
+and `rustc` if they're installed. The `rust` stage needs `cargo` with clippy and rustfmt, and runs
+[`check-wasm.sh`](rust/rapidproto-build/wasm/check-wasm.sh) when it finds a wasi-sdk, which must
+then be 34.0 (see [Rust](#rust)). Its C and C++ builds use `cc` and `c++` unless `CC` and `CXX` name
+others. The `format` stage checks the Rust files only if rustfmt is installed, and prints a note
+when it isn't. `./check.sh deep` needs `llvm-cov-20`,
 `llvm-profdata-20` and clang-20's libFuzzer and sanitizer runtimes. CI installs its tools with
-[`.github/actions/setup-toolchain/action.yml`](.github/actions/setup-toolchain/action.yml), which
-is the full package list.
+[`.github/actions/setup-toolchain/action.yml`](.github/actions/setup-toolchain/action.yml), which is
+the full package list.
 
 ## Building and testing
 
@@ -59,13 +63,14 @@ one check, named by a short key. The default gate runs these:
 
 | Stage | What it checks |
 |---|---|
-| `format` | The hand-written C++ matches clang-format-20 (a dry run) |
+| `format` | The hand-written C++ matches clang-format-20 and the Rust workspace matches rustfmt (dry runs) |
 | `docs` | Relative links and anchors in tracked Markdown files, a link to every `docs/` page from `README.md` and `docs/README.md`, and a few checks for outdated code names |
 | `fixtures` | Shell and Python syntax, test-file and public-header registration, the embedded well-known types, `tests/check_fixture_coverage.sh` |
 | `gcc`, `clang` | A build with zero warnings, `rapidproto_tests`, a test case from every test file, the two programs in [`examples/consumer`](examples/consumer/); `gcc` also runs [`tests/streamgen_compile_bench.sh`](tests/streamgen_compile_bench.sh) `--check` and the [decode profile](docs/profiles.md) link check |
 | `cf` | Compile-fail tests for the streaming decoder, the arena decoder and the [debug dumper](docs/dumper.md) |
 | `fuzz` | The fuzz harnesses pass a syntax-only compile |
 | `tidy` | clang-tidy-20, strict on the library and relaxed on tests |
+| `rust` | Rust CI's `lint`, `test` and `bench` jobs, and `check-wasm.sh` |
 | `cxx20` | Generated headers compile as C++20 and C++23 |
 | `names` | The header paths `rapidproto_generate()` predicts match the ones `rapidprotoc` writes |
 | `differential` | The differential test |
@@ -90,19 +95,23 @@ RAPIDPROTO_GATE_STAGES='gcc tidy' ./check.sh
 RAPIDPROTO_GATE_SKIP='tidy' ./check.sh
 ```
 
-Separate keys with spaces. Setting both variables is an error. `corpus` and `differential` build
-the binaries they need in `build/gcc`, so they also run without `gcc`. Both can skip without
-turning the gate red: `differential` when `protoc` or the protobuf bindings are missing,
-`corpus` when nothing has been fetched. The summary lists such a stage as "self-skipped (missing
-tool or data)".
+Separate keys with spaces. Setting both variables is an error. `corpus` and `differential` build the
+binaries they need in `build/gcc`, so they also run without `gcc`. Three stages can skip without
+turning the gate red: `differential` when `protoc` or the protobuf bindings are missing, `corpus`
+when nothing has been fetched, and `rust` when `cargo` is missing. The summary lists such a stage as
+"self-skipped (missing tool or data)".
 
-The default gate is one tier, a fixed set of checks. Given an argument, `check.sh` runs `fix` or
-one of three other tiers:
+The default gate is one tier, a fixed set of checks. Given an argument, `check.sh` runs `fix`,
+`format` or one of three other tiers:
 
-- `./check.sh fix` applies clang-format to your files, then runs the default gate. You don't need
-  a plain `./check.sh` after it.
-- `./check.sh quick` also rewrites your files with clang-format, then builds and tests with gcc
-  only. It isn't enough before a commit.
+- `./check.sh fix` applies clang-format and rustfmt to your files, then runs the default gate. You
+  don't need a plain `./check.sh` after it.
+- `./check.sh format` runs only the `format` stage's checks, in a few seconds, without configuring
+  the presets. To run it before each commit, enable the pre-commit hook in
+  [`.githooks/`](.githooks/) with `git config core.hooksPath .githooks`. The hook checks the working
+  tree, so unstaged changes count too.
+- `./check.sh quick` rewrites your files as `fix` does, then builds and tests with gcc only. It
+  isn't enough before a commit.
 - `./check.sh compilers` runs `gcc`, `clang`, `cf` and `fuzz`, the stages whose results can depend
   on the CPU.
 - `./check.sh deep` runs none of the default stages. It runs the test suite under ASan and UBSan,
@@ -119,7 +128,8 @@ compiler but skips the warnings check. CI's Linux jobs run everything else on yo
 ## CI
 
 [`ci.yml`](.github/workflows/ci.yml) runs the default gate on every pull request and every push to
-`main`, spread over several jobs. Other jobs add what a local `./check.sh` doesn't run:
+`main`, spread over several jobs. It leaves out the `rust` stage, whose checks [Rust CI](#rust)
+runs. Other jobs add what a local `./check.sh` doesn't run:
 
 - `./check.sh deep` and the checks over the fetched corpus
 - `./check.sh compilers` on arm64
@@ -137,10 +147,11 @@ run the same build locally with Docker as the comment at the top of `pages.yml` 
 
 ## Making a change
 
-The `format` stage checks all hand-written C++ against clang-format-20: everything under
-`include/`, `src/`, `tests/` and `examples/`, benchmarks and fuzz harnesses included, and the
-Conan test package. Only the vendored Catch2 and the generated `src/wellknown_generated.cpp` are
-exempt. clang-format doesn't rewrap comments. Keep them within 100 columns yourself.
+The `format` stage checks all hand-written C++ against clang-format-20: everything under `include/`,
+`src/`, `tests/` and `examples/`, benchmarks and fuzz harnesses included, and the Conan test
+package. Only the vendored Catch2 and the generated `src/wellknown_generated.cpp` are exempt. It
+checks the Rust workspace against rustfmt. Neither tool rewraps comments. Keep them within 100
+columns yourself.
 
 Write docs, comments and messages in plain words, using the terms in the
 [glossary](agents/glossary.md). Comments hold what the code can't show, such as an invariant or the
@@ -232,10 +243,14 @@ steps.
 ## Rust
 
 [rust/README.md](rust/README.md) describes the crates in the [`rust/`](rust/) Cargo workspace.
-[`rust-ci.yml`](.github/workflows/rust-ci.yml) checks them on every pull request and push to
-`main`. The only Rust that the default gate touches is the differential stage's build, and a
-failure there fails the stage. `./check.sh deep` adds the [Rust compile sample](#the-fetched-corpus)
-over the fetched corpus.
+[`rust-ci.yml`](.github/workflows/rust-ci.yml) checks them on every pull request and push to `main`.
+Its `lint`, `test` and `bench` jobs run [`rust/ci.sh`](rust/ci.sh). The gate's `rust` stage runs it
+too, then the wasm-blob job's `check-wasm.sh`. Only CI runs Miri, the fuzzer, the MSRV build, the
+docs.rs build and the generators on macOS and Windows. The stage builds with the toolchain rustup
+picks, while CI uses the latest stable, so if your default toolchain is older, set
+`RUSTUP_TOOLCHAIN=stable`. Without the C++ tools the gate needs, run `rust/ci.sh lint test bench` on
+its own. The differential stage builds Rust too, and `./check.sh deep` adds the
+[Rust compile sample](#the-fetched-corpus) over the fetched corpus.
 
 Changing only C++ can still break Rust CI, because the Rust generator in
 [`src/rustgen/`](src/rustgen/) is C++. It's built from the same schema-reader sources as
@@ -249,26 +264,22 @@ project headers they include, with a `version.hpp` made from `project(VERSION)` 
 generator built for WebAssembly. The crates' tests and the Rust compile sample run these committed
 copies, so they don't see a change until you rebuild them. After you change a file that `cpp/`
 copies, [`src/rustgen/wasm_entry.cpp`](src/rustgen/wasm_entry.cpp) or the project version,
-regenerate the goldens, rebuild both copies, then run Rust CI's main test step and its format
-check:
+regenerate the goldens and rebuild both copies, then run the gate:
 
 ```sh
 tests/regen_goldens.sh
 rust/rapidproto-build/wasm/build-wasm.sh
-cd rust
-cargo test --workspace --exclude rapidproto-bench --all-features
-cargo fmt --all --check
+./check.sh
 ```
 
-Commit what the first two write. `rapidproto_tests` compares the Rust goldens' text, but nothing in
-`check.sh` compiles them, and a regenerated golden can break a Rust test that never mentions it.
-`rust-ci.yml` runs more than the two `cargo` commands, including Miri and an MSRV build, and
-fails on any clippy warning.
+Commit what the first two write. `rapidproto_tests` compares the Rust goldens' text but doesn't
+compile them. The `rust` stage compiles and tests them, and a regenerated golden can break a Rust
+test that never mentions it.
 
 `build-wasm.sh` only works with wasi-sdk 34.0, installed in `/opt/wasi-sdk` or wherever `WASI_SDK`
 points. Rust CI's wasm-blob job shows where to download it.
-[`check-wasm.sh`](rust/rapidproto-build/wasm/check-wasm.sh), next to it, rebuilds in a temporary
-directory and tells you whether the committed files are out of date. The wasm-blob job runs it.
+`check-wasm.sh`, next to it, rebuilds in a temporary directory and tells you whether the committed
+files are out of date. The wasm-blob job runs it.
 
 ## The differential test
 
