@@ -1,7 +1,8 @@
 # CI for the C++ side, on every push to main and every pull request. The jobs run in parallel: the
-# default gate minus tidy, tidy in three shards, the corpus sweep and compile samples, `./check.sh
-# compilers` on arm64, builds and tests on macOS and Windows, the deep tier, Release builds on both
-# pinned compilers, an installed package used through find_package, and `conan create`.
+# default gate minus tidy and rust, tidy in three shards, the corpus sweep and compile samples,
+# `./check.sh compilers` on arm64, builds and tests on macOS and Windows, the deep tier, Release
+# builds on both pinned compilers, an installed package used through find_package, and
+# `conan create`.
 name: CI
 
 on:
@@ -15,19 +16,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The default gate minus tidy. setup-toolchain installs protoc and the protobuf Python bindings
-  # for the differential stage, whose Rust half uses the runner's cargo.
+  # The default gate minus tidy and rust. setup-toolchain installs protoc and the protobuf Python
+  # bindings for the differential stage, whose Rust half uses the runner's cargo, as the format
+  # stage's rustfmt check does.
   gate:
     name: gate (format + dual-compiler build/test)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-toolchain
-      - name: Quality gate minus tidy (./check.sh)
+      - name: Quality gate minus tidy and rust (./check.sh)
         # The skip list keeps this job in step with check.sh's DEFAULT_STAGES, so a new default
-        # stage runs here without a second list to update. tidy, the slowest stage, has its own
-        # sharded job below.
-        run: RAPIDPROTO_GATE_SKIP=tidy ./check.sh
+        # stage runs here without a second list to update. tidy, the slowest C++ stage, has its own
+        # sharded job below, and rust-ci.yml runs the rust stage's checks in jobs of its own.
+        run: RAPIDPROTO_GATE_SKIP='tidy rust' ./check.sh
 
   # The fetched corpus (tests/corpus_gate.py says what it checks), in a job of its own because only
   # it needs the ~100 MB fetch. The fetch isn't cached; if it becomes the slow part, key an

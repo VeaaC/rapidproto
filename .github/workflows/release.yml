@@ -28,13 +28,14 @@ jobs:
       matrix:
         include:
           # verify: the command that checks the tag on this runner. linux-x86_64 runs the default
-          # gate, linux-arm64 `./check.sh compilers` and macos tests/system_build_test.sh, as
-          # ci.yml's arm64 and macos jobs do. windows has no verify value: its MSVC steps below
-          # configure, build and test, as ci.yml's windows job does.
+          # gate minus the rust stage, whose checks Rust CI runs. linux-arm64 runs
+          # `./check.sh compilers` and macos tests/system_build_test.sh, as ci.yml's arm64 and macos
+          # jobs do. windows has no verify value: its MSVC steps below configure, build and test, as
+          # ci.yml's windows job does.
           - os: linux
             arch: x86_64
             runner: ubuntu-24.04
-            verify: './check.sh'
+            verify: 'RAPIDPROTO_GATE_SKIP=rust ./check.sh'
           - os: linux
             arch: arm64
             runner: ubuntu-24.04-arm
