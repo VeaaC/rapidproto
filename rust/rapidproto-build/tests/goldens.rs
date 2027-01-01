@@ -8,12 +8,12 @@
 //!
 //! The golden set is that C++ case's, and the two lists change together: one plain golden per
 //! `tests/corpus/**.proto` (the stem is the file's base name), the `tests/bench/bench.proto`,
-//! `tests/wire_fixtures/wire_all.proto` and `tests/rustgen_fixtures/wide_mask.proto` goldens, the
-//! two stream-only goldens, four decode-profile goldens whose profiles are copied from the
-//! `*_spec()` helpers in `test_rustgen.cpp`, and the bench schema under
-//! `tests/bench/records_sparse.modes`, a profile file both sides read. Each is generated for its
-//! module in the golden crate, named after its stem. A mismatch fails the test with the golden's
-//! path.
+//! `tests/wire_fixtures/wire_all.proto`, `tests/rustgen_fixtures/wide_mask.proto` and
+//! `tests/rustgen_fixtures/packed_varints.proto` goldens, the three stream-only goldens, four
+//! decode-profile goldens whose profiles are copied from the `*_spec()` helpers in
+//! `test_rustgen.cpp`, and the bench schema under `tests/bench/records_sparse.modes`, a profile
+//! file both sides read. Each is generated for its module in the golden crate, named after its
+//! stem. A mismatch fails the test with the golden's path.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -150,6 +150,10 @@ fn goldens_match(backend: Backend) {
     let wide_mask = root.join("tests/rustgen_fixtures/wide_mask.proto");
     let generated = gen_plain(&wide_mask, "wide_mask", backend);
     check("wide_mask", &generated, backend, &mut verified);
+    // The packed-varint conversions' golden (from tests/rustgen_fixtures/).
+    let packed_varints = root.join("tests/rustgen_fixtures/packed_varints.proto");
+    let generated = gen_plain(&packed_varints, "packed_varints", backend);
+    check("packed_varints", &generated, backend, &mut verified);
 
     // The stream-only goldens (no arena), generated as test_rustgen.cpp generates them.
     let nestenum = root.join("tests/corpus/nsedge/nestenum.proto");

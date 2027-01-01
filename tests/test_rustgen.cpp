@@ -1097,6 +1097,19 @@ TEST_CASE(
     CHECK(has(out, "let mut rp_field_1: i32 = 0;"));
 }
 
+TEST_CASE("rustgen modes: a dropped repeated enum declares no packed conversion") {
+    // Each repeated enum field with a packed arm gets an `rp_conv_<number>` for it; a dropped
+    // field has no arm, so it gets none.
+    const char* schema = R"(syntax = "proto3"; package p;
+        enum E { E_ZERO = 0; E_ONE = 1; }
+        message M { repeated E kept = 1; repeated E gone = 2; })";
+    arenagen::FieldModesSpec spec;
+    spec.entries.push_back({arenagen::FieldMode::Drop, "p.M.gone", {}});
+    const std::string out = gen_arena_modes(schema, spec);
+    CHECK(has(out, "fn rp_conv_1(rp_v: u64)"));
+    CHECK_FALSE(has(out, "rp_conv_2"));
+}
+
 TEST_CASE("rustgen modes: drop / raw / unknown-fields on a decodable message") {
     const char* schema = R"(syntax = "proto3"; package p;
         message Sub { int32 x = 1; }
@@ -1349,6 +1362,11 @@ TEST_CASE("rustgen goldens match the corpus (compile smoke-test)", "[rustgen-gol
     // A presence mask past one 64-bit word, which no corpus schema needs.
     check_golden("wide_mask", gen_corpus("../rustgen_fixtures/wide_mask.proto", both("wide_mask")));
     stems.emplace_back("wide_mask");
+    // One packed field per runtime conversion and one of an enum type, which converts locally. No
+    // other golden has a packed uint64 or sint32 field.
+    check_golden("packed_varints",
+                 gen_corpus("../rustgen_fixtures/packed_varints.proto", both("packed_varints")));
+    stems.emplace_back("packed_varints");
     // A stream-only golden (no arena): `common` and the stream tree must compile on their own, the
     // public `Config::arena(false).stream(true)` path, which the goldens with both decoders never
     // take. nestenum is small but has enums (common) and nested messages.

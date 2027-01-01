@@ -277,6 +277,10 @@ pub mod wide_mask {
     include!("../goldens/wide_mask.rs");
 }
 
+pub mod packed_varints {
+    include!("../goldens/packed_varints.rs");
+}
+
 pub mod streamonly {
     include!("../goldens/streamonly.rs");
 }

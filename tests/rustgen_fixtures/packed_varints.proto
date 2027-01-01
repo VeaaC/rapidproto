@@ -1,0 +1,22 @@
+// A Rust golden only: a packed field of each scalar varint type and of an enum, so a
+// `fill_packed_varints` call with each kind of conversion compiles and
+// rust/rustgen-golden/tests/decode.rs decodes a run through each.
+syntax = "proto3";
+
+package pv;
+
+enum Level {
+  LEVEL_ZERO = 0;
+  LEVEL_ONE = 1;
+}
+
+message Varints {
+  repeated int32 int32s = 1;
+  repeated int64 int64s = 2;
+  repeated uint32 uint32s = 3;
+  repeated uint64 uint64s = 4;
+  repeated sint32 sint32s = 5;
+  repeated sint64 sint64s = 6;
+  repeated bool bools = 7;
+  repeated Level levels = 8;
+}

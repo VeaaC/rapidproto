@@ -2616,7 +2616,7 @@ pub mod arena {
             ::core::result::Result::Ok(r) => r,
             ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
           };
-          rp_acc_17.fill_packed_varints(rp_p, |rp_v| rp_v as i32)?;
+          rp_acc_17.fill_packed_varints(rp_p, ::rapidproto::wire::varint_int32)?;
         }
         while rp_rest.first_chunk::<2>() == ::core::option::Option::Some(&[144u8, 1u8]) {
           rp_rest = &rp_rest[2..];
@@ -2634,7 +2634,7 @@ pub mod arena {
             ::core::result::Result::Ok(r) => r,
             ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
           };
-          rp_acc_18.fill_packed_varints(rp_p, |rp_v| rp_v as i32)?;
+          rp_acc_18.fill_packed_varints(rp_p, ::rapidproto::wire::varint_int32)?;
         }
         loop {
           let rp_b = match rp_rest.first() {
@@ -2815,7 +2815,7 @@ pub mod arena {
                 ::core::result::Result::Ok(r) => r,
                 ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
               };
-              rp_acc_17.fill_packed_varints(rp_p, |rp_v| rp_v as i32)?;
+              rp_acc_17.fill_packed_varints(rp_p, ::rapidproto::wire::varint_int32)?;
             }
             144u32 => {
               let mut rp_v = 0u64;
@@ -2831,7 +2831,7 @@ pub mod arena {
                 ::core::result::Result::Ok(r) => r,
                 ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
               };
-              rp_acc_18.fill_packed_varints(rp_p, |rp_v| rp_v as i32)?;
+              rp_acc_18.fill_packed_varints(rp_p, ::rapidproto::wire::varint_int32)?;
             }
             _ => {
               rp_rest = match ::rapidproto::wire::skip_field(rp_rest, rp_tagkey) {

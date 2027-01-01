@@ -1201,6 +1201,10 @@ pub mod arena {
           if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
             return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded));
           }
+          #[inline(always)]
+          fn rp_conv_6(rp_v: u64) -> crate::xref::common::xr::nested::def::Kind {
+            crate::xref::common::xr::nested::def::Kind(rp_v as i32)
+          }
           let mut rp_field_1: ::core::option::Option<&'a crate::xref::arena::xr::nested::Def<'a>> = ::core::option::Option::None;
           let mut rp_acc_2 = ::rapidproto::DecodeVec::new(rp_arena);
           let mut rp_field_5: crate::xref::common::xr::nested::def::Kind = crate::xref::common::xr::nested::def::Kind(0);
@@ -1329,7 +1333,7 @@ pub mod arena {
               ::core::result::Result::Ok(r) => r,
               ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
             };
-            rp_acc_6.fill_packed_varints(rp_p, |rp_v| crate::xref::common::xr::nested::def::Kind(rp_v as i32))?;
+            rp_acc_6.fill_packed_varints(rp_p, rp_conv_6)?;
           }
           while rp_rest.first() == ::core::option::Option::Some(&58u8) {
             rp_rest = &rp_rest[1..];
@@ -1472,7 +1476,7 @@ pub mod arena {
                   ::core::result::Result::Ok(r) => r,
                   ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
                 };
-                rp_acc_6.fill_packed_varints(rp_p, |rp_v| crate::xref::common::xr::nested::def::Kind(rp_v as i32))?;
+                rp_acc_6.fill_packed_varints(rp_p, rp_conv_6)?;
               }
               74u32 => {
                 if rp_field_9.is_some() {
@@ -5502,6 +5506,10 @@ pub mod arena {
         if rp_depth > ::rapidproto::MAX_DECODE_DEPTH {
           return ::core::result::Result::Err(::rapidproto::DecodeError::new(::rapidproto::ErrorKind::DepthLimitExceeded));
         }
+        #[inline(always)]
+        fn rp_conv_2(rp_v: u64) -> crate::xref::common::xr::right::Side {
+          crate::xref::common::xr::right::Side(rp_v as i32)
+        }
         let mut rp_field_1: crate::xref::common::xr::right::Side = crate::xref::common::xr::right::Side(0);
         let mut rp_acc_2 = ::rapidproto::DecodeVec::new(rp_arena);
         let mut rp_map_3 = ::rapidproto::DecodeVec::new(rp_arena);
@@ -5531,7 +5539,7 @@ pub mod arena {
             ::core::result::Result::Ok(r) => r,
             ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
           };
-          rp_acc_2.fill_packed_varints(rp_p, |rp_v| crate::xref::common::xr::right::Side(rp_v as i32))?;
+          rp_acc_2.fill_packed_varints(rp_p, rp_conv_2)?;
         }
         while rp_rest.first() == ::core::option::Option::Some(&26u8) {
           rp_rest = &rp_rest[1..];
@@ -5634,7 +5642,7 @@ pub mod arena {
                 ::core::result::Result::Ok(r) => r,
                 ::core::result::Result::Err(k) => return ::core::result::Result::Err(::rapidproto::DecodeError::new(k)),
               };
-              rp_acc_2.fill_packed_varints(rp_p, |rp_v| crate::xref::common::xr::right::Side(rp_v as i32))?;
+              rp_acc_2.fill_packed_varints(rp_p, rp_conv_2)?;
             }
             26u32 => {
               let mut rp_p: &[u8] = &[];
