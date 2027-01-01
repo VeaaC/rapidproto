@@ -190,10 +190,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_nums = [&]() noexcept -> std::int32_t* {
     if (rp_n_nums == rp_cap_nums) {
       const std::size_t rp_nc = rp_cap_nums == 0 ? std::size_t{4} : rp_cap_nums * 2;
-      std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_nums; ++rp_i) { rp_nb[rp_i] = rp_acc_nums[rp_i]; }
-      rp_acc_nums = rp_nb;
+      if (rp_cap_nums == 0) {
+        rp_acc_nums = arena.allocate_array<std::int32_t>(rp_nc);
+      } else {
+        rp_acc_nums = ::rapidproto::arena_detail::grow_array(arena, rp_acc_nums, rp_n_nums, rp_cap_nums, rp_nc);
+      }
+      if (rp_acc_nums == nullptr) { return nullptr; }
       rp_cap_nums = rp_nc;
     }
     return &rp_acc_nums[rp_n_nums++];
@@ -204,10 +206,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_unpacked = [&]() noexcept -> std::int32_t* {
     if (rp_n_unpacked == rp_cap_unpacked) {
       const std::size_t rp_nc = rp_cap_unpacked == 0 ? std::size_t{4} : rp_cap_unpacked * 2;
-      std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_unpacked; ++rp_i) { rp_nb[rp_i] = rp_acc_unpacked[rp_i]; }
-      rp_acc_unpacked = rp_nb;
+      if (rp_cap_unpacked == 0) {
+        rp_acc_unpacked = arena.allocate_array<std::int32_t>(rp_nc);
+      } else {
+        rp_acc_unpacked = ::rapidproto::arena_detail::grow_array(arena, rp_acc_unpacked, rp_n_unpacked, rp_cap_unpacked, rp_nc);
+      }
+      if (rp_acc_unpacked == nullptr) { return nullptr; }
       rp_cap_unpacked = rp_nc;
     }
     return &rp_acc_unpacked[rp_n_unpacked++];
@@ -218,10 +222,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_states = [&]() noexcept -> ::rp::common::p3::State* {
     if (rp_n_states == rp_cap_states) {
       const std::size_t rp_nc = rp_cap_states == 0 ? std::size_t{4} : rp_cap_states * 2;
-      ::rp::common::p3::State* const rp_nb = arena.allocate_array<::rp::common::p3::State>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_states; ++rp_i) { rp_nb[rp_i] = rp_acc_states[rp_i]; }
-      rp_acc_states = rp_nb;
+      if (rp_cap_states == 0) {
+        rp_acc_states = arena.allocate_array<::rp::common::p3::State>(rp_nc);
+      } else {
+        rp_acc_states = ::rapidproto::arena_detail::grow_array(arena, rp_acc_states, rp_n_states, rp_cap_states, rp_nc);
+      }
+      if (rp_acc_states == nullptr) { return nullptr; }
       rp_cap_states = rp_nc;
     }
     return &rp_acc_states[rp_n_states++];
@@ -232,10 +238,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_reals = [&]() noexcept -> double* {
     if (rp_n_reals == rp_cap_reals) {
       const std::size_t rp_nc = rp_cap_reals == 0 ? std::size_t{4} : rp_cap_reals * 2;
-      double* const rp_nb = arena.allocate_array<double>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_reals; ++rp_i) { rp_nb[rp_i] = rp_acc_reals[rp_i]; }
-      rp_acc_reals = rp_nb;
+      if (rp_cap_reals == 0) {
+        rp_acc_reals = arena.allocate_array<double>(rp_nc);
+      } else {
+        rp_acc_reals = ::rapidproto::arena_detail::grow_array(arena, rp_acc_reals, rp_n_reals, rp_cap_reals, rp_nc);
+      }
+      if (rp_acc_reals == nullptr) { return nullptr; }
       rp_cap_reals = rp_nc;
     }
     return &rp_acc_reals[rp_n_reals++];
@@ -246,10 +254,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_codes = [&]() noexcept -> std::uint32_t* {
     if (rp_n_codes == rp_cap_codes) {
       const std::size_t rp_nc = rp_cap_codes == 0 ? std::size_t{4} : rp_cap_codes * 2;
-      std::uint32_t* const rp_nb = arena.allocate_array<std::uint32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_codes; ++rp_i) { rp_nb[rp_i] = rp_acc_codes[rp_i]; }
-      rp_acc_codes = rp_nb;
+      if (rp_cap_codes == 0) {
+        rp_acc_codes = arena.allocate_array<std::uint32_t>(rp_nc);
+      } else {
+        rp_acc_codes = ::rapidproto::arena_detail::grow_array(arena, rp_acc_codes, rp_n_codes, rp_cap_codes, rp_nc);
+      }
+      if (rp_acc_codes == nullptr) { return nullptr; }
       rp_cap_codes = rp_nc;
     }
     return &rp_acc_codes[rp_n_codes++];
@@ -260,10 +270,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_bools = [&]() noexcept -> bool* {
     if (rp_n_bools == rp_cap_bools) {
       const std::size_t rp_nc = rp_cap_bools == 0 ? std::size_t{4} : rp_cap_bools * 2;
-      bool* const rp_nb = arena.allocate_array<bool>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_bools; ++rp_i) { rp_nb[rp_i] = rp_acc_bools[rp_i]; }
-      rp_acc_bools = rp_nb;
+      if (rp_cap_bools == 0) {
+        rp_acc_bools = arena.allocate_array<bool>(rp_nc);
+      } else {
+        rp_acc_bools = ::rapidproto::arena_detail::grow_array(arena, rp_acc_bools, rp_n_bools, rp_cap_bools, rp_nc);
+      }
+      if (rp_acc_bools == nullptr) { return nullptr; }
       rp_cap_bools = rp_nc;
     }
     return &rp_acc_bools[rp_n_bools++];
@@ -274,10 +286,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_chunks = [&]() noexcept -> ::rapidproto::ArenaString* {
     if (rp_n_chunks == rp_cap_chunks) {
       const std::size_t rp_nc = rp_cap_chunks == 0 ? std::size_t{4} : rp_cap_chunks * 2;
-      ::rapidproto::ArenaString* const rp_nb = arena.allocate_array<::rapidproto::ArenaString>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_chunks; ++rp_i) { rp_nb[rp_i] = rp_acc_chunks[rp_i]; }
-      rp_acc_chunks = rp_nb;
+      if (rp_cap_chunks == 0) {
+        rp_acc_chunks = arena.allocate_array<::rapidproto::ArenaString>(rp_nc);
+      } else {
+        rp_acc_chunks = ::rapidproto::arena_detail::grow_array(arena, rp_acc_chunks, rp_n_chunks, rp_cap_chunks, rp_nc);
+      }
+      if (rp_acc_chunks == nullptr) { return nullptr; }
       rp_cap_chunks = rp_nc;
     }
     return &rp_acc_chunks[rp_n_chunks++];
@@ -288,10 +302,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_counts = [&]() noexcept -> CountsEntry* {
     if (rp_n_counts == rp_cap_counts) {
       const std::size_t rp_nc = rp_cap_counts == 0 ? std::size_t{4} : rp_cap_counts * 2;
-      CountsEntry* const rp_nb = arena.allocate_array<CountsEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_counts; ++rp_i) { rp_nb[rp_i] = rp_acc_counts[rp_i]; }
-      rp_acc_counts = rp_nb;
+      if (rp_cap_counts == 0) {
+        rp_acc_counts = arena.allocate_array<CountsEntry>(rp_nc);
+      } else {
+        rp_acc_counts = ::rapidproto::arena_detail::grow_array(arena, rp_acc_counts, rp_n_counts, rp_cap_counts, rp_nc);
+      }
+      if (rp_acc_counts == nullptr) { return nullptr; }
       rp_cap_counts = rp_nc;
     }
     return &rp_acc_counts[rp_n_counts++];
@@ -302,10 +318,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_flags = [&]() noexcept -> FlagsEntry* {
     if (rp_n_flags == rp_cap_flags) {
       const std::size_t rp_nc = rp_cap_flags == 0 ? std::size_t{4} : rp_cap_flags * 2;
-      FlagsEntry* const rp_nb = arena.allocate_array<FlagsEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_flags; ++rp_i) { rp_nb[rp_i] = rp_acc_flags[rp_i]; }
-      rp_acc_flags = rp_nb;
+      if (rp_cap_flags == 0) {
+        rp_acc_flags = arena.allocate_array<FlagsEntry>(rp_nc);
+      } else {
+        rp_acc_flags = ::rapidproto::arena_detail::grow_array(arena, rp_acc_flags, rp_n_flags, rp_cap_flags, rp_nc);
+      }
+      if (rp_acc_flags == nullptr) { return nullptr; }
       rp_cap_flags = rp_nc;
     }
     return &rp_acc_flags[rp_n_flags++];
@@ -316,10 +334,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_toggles = [&]() noexcept -> TogglesEntry* {
     if (rp_n_toggles == rp_cap_toggles) {
       const std::size_t rp_nc = rp_cap_toggles == 0 ? std::size_t{4} : rp_cap_toggles * 2;
-      TogglesEntry* const rp_nb = arena.allocate_array<TogglesEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_toggles; ++rp_i) { rp_nb[rp_i] = rp_acc_toggles[rp_i]; }
-      rp_acc_toggles = rp_nb;
+      if (rp_cap_toggles == 0) {
+        rp_acc_toggles = arena.allocate_array<TogglesEntry>(rp_nc);
+      } else {
+        rp_acc_toggles = ::rapidproto::arena_detail::grow_array(arena, rp_acc_toggles, rp_n_toggles, rp_cap_toggles, rp_nc);
+      }
+      if (rp_acc_toggles == nullptr) { return nullptr; }
       rp_cap_toggles = rp_nc;
     }
     return &rp_acc_toggles[rp_n_toggles++];
@@ -330,10 +350,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_ratios = [&]() noexcept -> RatiosEntry* {
     if (rp_n_ratios == rp_cap_ratios) {
       const std::size_t rp_nc = rp_cap_ratios == 0 ? std::size_t{4} : rp_cap_ratios * 2;
-      RatiosEntry* const rp_nb = arena.allocate_array<RatiosEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_ratios; ++rp_i) { rp_nb[rp_i] = rp_acc_ratios[rp_i]; }
-      rp_acc_ratios = rp_nb;
+      if (rp_cap_ratios == 0) {
+        rp_acc_ratios = arena.allocate_array<RatiosEntry>(rp_nc);
+      } else {
+        rp_acc_ratios = ::rapidproto::arena_detail::grow_array(arena, rp_acc_ratios, rp_n_ratios, rp_cap_ratios, rp_nc);
+      }
+      if (rp_acc_ratios == nullptr) { return nullptr; }
       rp_cap_ratios = rp_nc;
     }
     return &rp_acc_ratios[rp_n_ratios++];
@@ -344,10 +366,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
   const auto rp_slot_blobs = [&]() noexcept -> BlobsEntry* {
     if (rp_n_blobs == rp_cap_blobs) {
       const std::size_t rp_nc = rp_cap_blobs == 0 ? std::size_t{4} : rp_cap_blobs * 2;
-      BlobsEntry* const rp_nb = arena.allocate_array<BlobsEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_blobs; ++rp_i) { rp_nb[rp_i] = rp_acc_blobs[rp_i]; }
-      rp_acc_blobs = rp_nb;
+      if (rp_cap_blobs == 0) {
+        rp_acc_blobs = arena.allocate_array<BlobsEntry>(rp_nc);
+      } else {
+        rp_acc_blobs = ::rapidproto::arena_detail::grow_array(arena, rp_acc_blobs, rp_n_blobs, rp_cap_blobs, rp_nc);
+      }
+      if (rp_acc_blobs == nullptr) { return nullptr; }
       rp_cap_blobs = rp_nc;
     }
     return &rp_acc_blobs[rp_n_blobs++];
@@ -452,10 +476,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_nums < rp_n_nums + rp_ub) {
         const std::size_t rp_nc = rp_n_nums + rp_ub;
-        std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_nums; ++rp_i) { rp_nb[rp_i] = rp_acc_nums[rp_i]; }
-        rp_acc_nums = rp_nb;
+        if (rp_cap_nums == 0) {
+          rp_acc_nums = arena.allocate_array<std::int32_t>(rp_nc);
+        } else {
+          rp_acc_nums = ::rapidproto::arena_detail::grow_array(arena, rp_acc_nums, rp_n_nums, rp_cap_nums, rp_nc);
+        }
+        if (rp_acc_nums == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_nums = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
@@ -494,10 +520,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_unpacked < rp_n_unpacked + rp_ub) {
         const std::size_t rp_nc = rp_n_unpacked + rp_ub;
-        std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_unpacked; ++rp_i) { rp_nb[rp_i] = rp_acc_unpacked[rp_i]; }
-        rp_acc_unpacked = rp_nb;
+        if (rp_cap_unpacked == 0) {
+          rp_acc_unpacked = arena.allocate_array<std::int32_t>(rp_nc);
+        } else {
+          rp_acc_unpacked = ::rapidproto::arena_detail::grow_array(arena, rp_acc_unpacked, rp_n_unpacked, rp_cap_unpacked, rp_nc);
+        }
+        if (rp_acc_unpacked == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_unpacked = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
@@ -536,10 +564,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_states < rp_n_states + rp_ub) {
         const std::size_t rp_nc = rp_n_states + rp_ub;
-        ::rp::common::p3::State* const rp_nb = arena.allocate_array<::rp::common::p3::State>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_states; ++rp_i) { rp_nb[rp_i] = rp_acc_states[rp_i]; }
-        rp_acc_states = rp_nb;
+        if (rp_cap_states == 0) {
+          rp_acc_states = arena.allocate_array<::rp::common::p3::State>(rp_nc);
+        } else {
+          rp_acc_states = ::rapidproto::arena_detail::grow_array(arena, rp_acc_states, rp_n_states, rp_cap_states, rp_nc);
+        }
+        if (rp_acc_states == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_states = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
@@ -600,10 +630,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
       const std::size_t rp_ub = rp_p.size() / 8;
       if (rp_ub != 0 && rp_cap_reals < rp_n_reals + rp_ub) {
         const std::size_t rp_nc = rp_n_reals + rp_ub;
-        double* const rp_nb = arena.allocate_array<double>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_reals; ++rp_i) { rp_nb[rp_i] = rp_acc_reals[rp_i]; }
-        rp_acc_reals = rp_nb;
+        if (rp_cap_reals == 0) {
+          rp_acc_reals = arena.allocate_array<double>(rp_nc);
+        } else {
+          rp_acc_reals = ::rapidproto::arena_detail::grow_array(arena, rp_acc_reals, rp_n_reals, rp_cap_reals, rp_nc);
+        }
+        if (rp_acc_reals == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_reals = rp_nc;
       }
       if constexpr (::rapidproto::arena_detail::kFixedIsNativeLE) {
@@ -646,10 +678,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
       const std::size_t rp_ub = rp_p.size() / 4;
       if (rp_ub != 0 && rp_cap_codes < rp_n_codes + rp_ub) {
         const std::size_t rp_nc = rp_n_codes + rp_ub;
-        std::uint32_t* const rp_nb = arena.allocate_array<std::uint32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_codes; ++rp_i) { rp_nb[rp_i] = rp_acc_codes[rp_i]; }
-        rp_acc_codes = rp_nb;
+        if (rp_cap_codes == 0) {
+          rp_acc_codes = arena.allocate_array<std::uint32_t>(rp_nc);
+        } else {
+          rp_acc_codes = ::rapidproto::arena_detail::grow_array(arena, rp_acc_codes, rp_n_codes, rp_cap_codes, rp_nc);
+        }
+        if (rp_acc_codes == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_codes = rp_nc;
       }
       if constexpr (::rapidproto::arena_detail::kFixedIsNativeLE) {
@@ -757,10 +791,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::p3::Msg::rp_decode_into([[maybe_
           const std::size_t rp_ub = rp_p.size();
           if (rp_ub != 0 && rp_cap_bools < rp_n_bools + rp_ub) {
             const std::size_t rp_nc = rp_n_bools + rp_ub;
-            bool* const rp_nb = arena.allocate_array<bool>(rp_nc);
-            if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-            for (std::size_t rp_i = 0; rp_i < rp_n_bools; ++rp_i) { rp_nb[rp_i] = rp_acc_bools[rp_i]; }
-            rp_acc_bools = rp_nb;
+            if (rp_cap_bools == 0) {
+              rp_acc_bools = arena.allocate_array<bool>(rp_nc);
+            } else {
+              rp_acc_bools = ::rapidproto::arena_detail::grow_array(arena, rp_acc_bools, rp_n_bools, rp_cap_bools, rp_nc);
+            }
+            if (rp_acc_bools == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
             rp_cap_bools = rp_nc;
           }
           const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);

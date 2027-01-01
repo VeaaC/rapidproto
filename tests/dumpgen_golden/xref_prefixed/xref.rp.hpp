@@ -695,10 +695,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::Nested::User::rp_decode_int
   const auto rp_slot_many = [&]() noexcept -> ::pfx::arena::xr::Nested::Def* {
     if (rp_n_many == rp_cap_many) {
       const std::size_t rp_nc = rp_cap_many == 0 ? std::size_t{4} : rp_cap_many * 2;
-      ::pfx::arena::xr::Nested::Def* const rp_nb = arena.allocate_array<::pfx::arena::xr::Nested::Def>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_many; ++rp_i) { rp_nb[rp_i] = rp_acc_many[rp_i]; }
-      rp_acc_many = rp_nb;
+      if (rp_cap_many == 0) {
+        rp_acc_many = arena.allocate_array<::pfx::arena::xr::Nested::Def>(rp_nc);
+      } else {
+        rp_acc_many = ::rapidproto::arena_detail::grow_array(arena, rp_acc_many, rp_n_many, rp_cap_many, rp_nc);
+      }
+      if (rp_acc_many == nullptr) { return nullptr; }
       rp_cap_many = rp_nc;
     }
     return &rp_acc_many[rp_n_many++];
@@ -709,10 +711,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::Nested::User::rp_decode_int
   const auto rp_slot_kinds = [&]() noexcept -> ::pfx::common::xr::Nested::Def::Kind* {
     if (rp_n_kinds == rp_cap_kinds) {
       const std::size_t rp_nc = rp_cap_kinds == 0 ? std::size_t{4} : rp_cap_kinds * 2;
-      ::pfx::common::xr::Nested::Def::Kind* const rp_nb = arena.allocate_array<::pfx::common::xr::Nested::Def::Kind>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_kinds; ++rp_i) { rp_nb[rp_i] = rp_acc_kinds[rp_i]; }
-      rp_acc_kinds = rp_nb;
+      if (rp_cap_kinds == 0) {
+        rp_acc_kinds = arena.allocate_array<::pfx::common::xr::Nested::Def::Kind>(rp_nc);
+      } else {
+        rp_acc_kinds = ::rapidproto::arena_detail::grow_array(arena, rp_acc_kinds, rp_n_kinds, rp_cap_kinds, rp_nc);
+      }
+      if (rp_acc_kinds == nullptr) { return nullptr; }
       rp_cap_kinds = rp_nc;
     }
     return &rp_acc_kinds[rp_n_kinds++];
@@ -723,10 +727,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::Nested::User::rp_decode_int
   const auto rp_slot_inners = [&]() noexcept -> ::pfx::arena::xr::Nested::Def::Inner* {
     if (rp_n_inners == rp_cap_inners) {
       const std::size_t rp_nc = rp_cap_inners == 0 ? std::size_t{4} : rp_cap_inners * 2;
-      ::pfx::arena::xr::Nested::Def::Inner* const rp_nb = arena.allocate_array<::pfx::arena::xr::Nested::Def::Inner>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_inners; ++rp_i) { rp_nb[rp_i] = rp_acc_inners[rp_i]; }
-      rp_acc_inners = rp_nb;
+      if (rp_cap_inners == 0) {
+        rp_acc_inners = arena.allocate_array<::pfx::arena::xr::Nested::Def::Inner>(rp_nc);
+      } else {
+        rp_acc_inners = ::rapidproto::arena_detail::grow_array(arena, rp_acc_inners, rp_n_inners, rp_cap_inners, rp_nc);
+      }
+      if (rp_acc_inners == nullptr) { return nullptr; }
       rp_cap_inners = rp_nc;
     }
     return &rp_acc_inners[rp_n_inners++];
@@ -737,10 +743,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::Nested::User::rp_decode_int
   const auto rp_slot_by_name = [&]() noexcept -> By_nameEntry* {
     if (rp_n_by_name == rp_cap_by_name) {
       const std::size_t rp_nc = rp_cap_by_name == 0 ? std::size_t{4} : rp_cap_by_name * 2;
-      By_nameEntry* const rp_nb = arena.allocate_array<By_nameEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_by_name; ++rp_i) { rp_nb[rp_i] = rp_acc_by_name[rp_i]; }
-      rp_acc_by_name = rp_nb;
+      if (rp_cap_by_name == 0) {
+        rp_acc_by_name = arena.allocate_array<By_nameEntry>(rp_nc);
+      } else {
+        rp_acc_by_name = ::rapidproto::arena_detail::grow_array(arena, rp_acc_by_name, rp_n_by_name, rp_cap_by_name, rp_nc);
+      }
+      if (rp_acc_by_name == nullptr) { return nullptr; }
       rp_cap_by_name = rp_nc;
     }
     return &rp_acc_by_name[rp_n_by_name++];
@@ -751,10 +759,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::Nested::User::rp_decode_int
   const auto rp_slot_ranked = [&]() noexcept -> RankedEntry* {
     if (rp_n_ranked == rp_cap_ranked) {
       const std::size_t rp_nc = rp_cap_ranked == 0 ? std::size_t{4} : rp_cap_ranked * 2;
-      RankedEntry* const rp_nb = arena.allocate_array<RankedEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_ranked; ++rp_i) { rp_nb[rp_i] = rp_acc_ranked[rp_i]; }
-      rp_acc_ranked = rp_nb;
+      if (rp_cap_ranked == 0) {
+        rp_acc_ranked = arena.allocate_array<RankedEntry>(rp_nc);
+      } else {
+        rp_acc_ranked = ::rapidproto::arena_detail::grow_array(arena, rp_acc_ranked, rp_n_ranked, rp_cap_ranked, rp_nc);
+      }
+      if (rp_acc_ranked == nullptr) { return nullptr; }
       rp_cap_ranked = rp_nc;
     }
     return &rp_acc_ranked[rp_n_ranked++];
@@ -844,10 +854,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::Nested::User::rp_decode_int
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_kinds < rp_n_kinds + rp_ub) {
         const std::size_t rp_nc = rp_n_kinds + rp_ub;
-        ::pfx::common::xr::Nested::Def::Kind* const rp_nb = arena.allocate_array<::pfx::common::xr::Nested::Def::Kind>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_kinds; ++rp_i) { rp_nb[rp_i] = rp_acc_kinds[rp_i]; }
-        rp_acc_kinds = rp_nb;
+        if (rp_cap_kinds == 0) {
+          rp_acc_kinds = arena.allocate_array<::pfx::common::xr::Nested::Def::Kind>(rp_nc);
+        } else {
+          rp_acc_kinds = ::rapidproto::arena_detail::grow_array(arena, rp_acc_kinds, rp_n_kinds, rp_cap_kinds, rp_nc);
+        }
+        if (rp_acc_kinds == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_kinds = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
@@ -1253,10 +1265,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::FwdMsg::Ref::rp_decode_into
   const auto rp_slot_many = [&]() noexcept -> ::pfx::arena::xr::FwdMsg::Target* {
     if (rp_n_many == rp_cap_many) {
       const std::size_t rp_nc = rp_cap_many == 0 ? std::size_t{4} : rp_cap_many * 2;
-      ::pfx::arena::xr::FwdMsg::Target* const rp_nb = arena.allocate_array<::pfx::arena::xr::FwdMsg::Target>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_many; ++rp_i) { rp_nb[rp_i] = rp_acc_many[rp_i]; }
-      rp_acc_many = rp_nb;
+      if (rp_cap_many == 0) {
+        rp_acc_many = arena.allocate_array<::pfx::arena::xr::FwdMsg::Target>(rp_nc);
+      } else {
+        rp_acc_many = ::rapidproto::arena_detail::grow_array(arena, rp_acc_many, rp_n_many, rp_cap_many, rp_nc);
+      }
+      if (rp_acc_many == nullptr) { return nullptr; }
       rp_cap_many = rp_nc;
     }
     return &rp_acc_many[rp_n_many++];
@@ -1267,10 +1281,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::FwdMsg::Ref::rp_decode_into
   const auto rp_slot_by_id = [&]() noexcept -> By_idEntry* {
     if (rp_n_by_id == rp_cap_by_id) {
       const std::size_t rp_nc = rp_cap_by_id == 0 ? std::size_t{4} : rp_cap_by_id * 2;
-      By_idEntry* const rp_nb = arena.allocate_array<By_idEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_by_id; ++rp_i) { rp_nb[rp_i] = rp_acc_by_id[rp_i]; }
-      rp_acc_by_id = rp_nb;
+      if (rp_cap_by_id == 0) {
+        rp_acc_by_id = arena.allocate_array<By_idEntry>(rp_nc);
+      } else {
+        rp_acc_by_id = ::rapidproto::arena_detail::grow_array(arena, rp_acc_by_id, rp_n_by_id, rp_cap_by_id, rp_nc);
+      }
+      if (rp_acc_by_id == nullptr) { return nullptr; }
       rp_cap_by_id = rp_nc;
     }
     return &rp_acc_by_id[rp_n_by_id++];
@@ -1564,10 +1580,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::pfx::arena::xr::CousinA::Use::rp_decode_int
   const auto rp_slot_things = [&]() noexcept -> ::pfx::arena::xr::CousinB::Thing* {
     if (rp_n_things == rp_cap_things) {
       const std::size_t rp_nc = rp_cap_things == 0 ? std::size_t{4} : rp_cap_things * 2;
-      ::pfx::arena::xr::CousinB::Thing* const rp_nb = arena.allocate_array<::pfx::arena::xr::CousinB::Thing>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_things; ++rp_i) { rp_nb[rp_i] = rp_acc_things[rp_i]; }
-      rp_acc_things = rp_nb;
+      if (rp_cap_things == 0) {
+        rp_acc_things = arena.allocate_array<::pfx::arena::xr::CousinB::Thing>(rp_nc);
+      } else {
+        rp_acc_things = ::rapidproto::arena_detail::grow_array(arena, rp_acc_things, rp_n_things, rp_cap_things, rp_nc);
+      }
+      if (rp_acc_things == nullptr) { return nullptr; }
       rp_cap_things = rp_nc;
     }
     return &rp_acc_things[rp_n_things++];
@@ -1652,10 +1670,12 @@ RP_FLATTEN inline bool ::pfx::arena::xr::Left::rp_decode_into([[maybe_unused]] :
   const auto rp_slot_sides = [&]() noexcept -> ::pfx::common::xr::Right::Side* {
     if (rp_n_sides == rp_cap_sides) {
       const std::size_t rp_nc = rp_cap_sides == 0 ? std::size_t{4} : rp_cap_sides * 2;
-      ::pfx::common::xr::Right::Side* const rp_nb = arena.allocate_array<::pfx::common::xr::Right::Side>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_sides; ++rp_i) { rp_nb[rp_i] = rp_acc_sides[rp_i]; }
-      rp_acc_sides = rp_nb;
+      if (rp_cap_sides == 0) {
+        rp_acc_sides = arena.allocate_array<::pfx::common::xr::Right::Side>(rp_nc);
+      } else {
+        rp_acc_sides = ::rapidproto::arena_detail::grow_array(arena, rp_acc_sides, rp_n_sides, rp_cap_sides, rp_nc);
+      }
+      if (rp_acc_sides == nullptr) { return nullptr; }
       rp_cap_sides = rp_nc;
     }
     return &rp_acc_sides[rp_n_sides++];
@@ -1666,10 +1686,12 @@ RP_FLATTEN inline bool ::pfx::arena::xr::Left::rp_decode_into([[maybe_unused]] :
   const auto rp_slot_by_name = [&]() noexcept -> By_nameEntry* {
     if (rp_n_by_name == rp_cap_by_name) {
       const std::size_t rp_nc = rp_cap_by_name == 0 ? std::size_t{4} : rp_cap_by_name * 2;
-      By_nameEntry* const rp_nb = arena.allocate_array<By_nameEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_by_name; ++rp_i) { rp_nb[rp_i] = rp_acc_by_name[rp_i]; }
-      rp_acc_by_name = rp_nb;
+      if (rp_cap_by_name == 0) {
+        rp_acc_by_name = arena.allocate_array<By_nameEntry>(rp_nc);
+      } else {
+        rp_acc_by_name = ::rapidproto::arena_detail::grow_array(arena, rp_acc_by_name, rp_n_by_name, rp_cap_by_name, rp_nc);
+      }
+      if (rp_acc_by_name == nullptr) { return nullptr; }
       rp_cap_by_name = rp_nc;
     }
     return &rp_acc_by_name[rp_n_by_name++];
@@ -1716,10 +1738,12 @@ RP_FLATTEN inline bool ::pfx::arena::xr::Left::rp_decode_into([[maybe_unused]] :
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_sides < rp_n_sides + rp_ub) {
         const std::size_t rp_nc = rp_n_sides + rp_ub;
-        ::pfx::common::xr::Right::Side* const rp_nb = arena.allocate_array<::pfx::common::xr::Right::Side>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_sides; ++rp_i) { rp_nb[rp_i] = rp_acc_sides[rp_i]; }
-        rp_acc_sides = rp_nb;
+        if (rp_cap_sides == 0) {
+          rp_acc_sides = arena.allocate_array<::pfx::common::xr::Right::Side>(rp_nc);
+        } else {
+          rp_acc_sides = ::rapidproto::arena_detail::grow_array(arena, rp_acc_sides, rp_n_sides, rp_cap_sides, rp_nc);
+        }
+        if (rp_acc_sides == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_sides = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
@@ -2109,10 +2133,12 @@ RP_FLATTEN inline bool ::pfx::arena::xr::Tick::Log::rp_decode_into([[maybe_unuse
   const auto rp_slot_notes = [&]() noexcept -> ::pfx::arena::xr::Tick::Span::Note* {
     if (rp_n_notes == rp_cap_notes) {
       const std::size_t rp_nc = rp_cap_notes == 0 ? std::size_t{4} : rp_cap_notes * 2;
-      ::pfx::arena::xr::Tick::Span::Note* const rp_nb = arena.allocate_array<::pfx::arena::xr::Tick::Span::Note>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_notes; ++rp_i) { rp_nb[rp_i] = rp_acc_notes[rp_i]; }
-      rp_acc_notes = rp_nb;
+      if (rp_cap_notes == 0) {
+        rp_acc_notes = arena.allocate_array<::pfx::arena::xr::Tick::Span::Note>(rp_nc);
+      } else {
+        rp_acc_notes = ::rapidproto::arena_detail::grow_array(arena, rp_acc_notes, rp_n_notes, rp_cap_notes, rp_nc);
+      }
+      if (rp_acc_notes == nullptr) { return nullptr; }
       rp_cap_notes = rp_nc;
     }
     return &rp_acc_notes[rp_n_notes++];

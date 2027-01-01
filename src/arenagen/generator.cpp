@@ -1190,8 +1190,8 @@ void emit_singular_arm(const Emit& emit, const MessageLayout& layout, const Memb
 
 void emit_growable_setup(const Emit& emit, const std::string& id, const std::string& elem);
 
-// A repeated field accumulates into a growable arena array, filled in one pass, that doubles by
-// copying when full. Maps share the array and its grow-and-return-slot code (emit_growable_setup).
+// A repeated field accumulates into a growable arena array, filled in one pass, that doubles when
+// full (emit_grow). Maps share the array and its grow-and-return-slot code (emit_growable_setup).
 void emit_repeated_setup(const Emit& emit, const FieldNode& field) {
     emit_growable_setup(emit, emit.names.local.at(&field), repeated_elem_type(emit, field));
 }
@@ -1215,13 +1215,39 @@ void emit_repeated_element(const Emit& emit, const FieldNode& field) {
     }
 }
 
+// Gives field `id`'s array room for rp_nc elements. A later grow calls arena_detail::grow_array,
+// which extends the array in place while it is the arena's latest allocation and its chunk has
+// room, else copies it. The first array is allocated inline, since every array makes that
+// allocation. Taking it through the call too ran 15% more instructions on `many msgs, tiny arrays`,
+// whose 50,000 messages each hold six arrays of two or three values. `on_oom` runs when the arena
+// can't allocate.
+void emit_grow(const Emit& emit, const std::string& id, const std::string& elem,
+               const char* on_oom) {
+    Printer& p = emit.printer;
+    p.print("if (rp_cap_$id$ == 0) {\n", {{"id", id}});
+    p.indent();
+    p.print("rp_acc_$id$ = arena.allocate_array<$E$>(rp_nc);\n", {{"id", id}, {"E", elem}});
+    p.outdent();
+    p.print("} else {\n");
+    p.indent();
+    p.print(
+        "rp_acc_$id$ = ::rapidproto::arena_detail::grow_array(arena, rp_acc_$id$, rp_n_$id$, "
+        "rp_cap_$id$, rp_nc);\n",
+        {{"id", id}});
+    p.outdent();
+    p.print("}\n");
+    p.print("if (rp_acc_$id$ == nullptr) { $f$ }\n", {{"id", id}, {"f", on_oom}});
+    p.print("rp_cap_$id$ = rp_nc;\n", {{"id", id}});
+}
+
 // Packed fill, from the span the caller read into `rp_p`. The array grows at most once to hold the
 // span's element count, exact for fixed-width elements (span.size() / width) and an upper bound for
 // varints (at least one byte each, so span.size()), and the fill then runs without per-element
 // capacity checks. A varint array is trimmed to its length afterwards with Arena::shrink_last,
 // which does nothing if anything was allocated after the array, and rp_cap is reset so a later
-// occurrence of the field grows the array again. Counting the varints first would size the array
-// exactly, but that second pass over the span measured slower on long arrays of multibyte varints.
+// occurrence of the field grows the array again, in place if it is still the latest allocation and
+// its chunk has room. Counting the varints first would size the array exactly, but that second pass
+// over the span measured slower on long arrays of multibyte varints.
 void emit_packed_fill(const Emit& emit, const FieldNode& field) {
     Printer& p = emit.printer;
     const std::string id = emit.names.local.at(&field);
@@ -1244,15 +1270,7 @@ void emit_packed_fill(const Emit& emit, const FieldNode& field) {
         p.print("if (rp_ub != 0 && rp_cap_$id$ < rp_n_$id$ + rp_ub) {\n", {{"id", id}});
         p.indent();
         p.print("const std::size_t rp_nc = rp_n_$id$ + rp_ub;\n", {{"id", id}});
-        p.print("$E$* const rp_nb = arena.allocate_array<$E$>(rp_nc);\n", {{"E", elem}});
-        p.print("if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }\n");
-        p.print(
-            "for (std::size_t rp_i = 0; rp_i < rp_n_$id$; ++rp_i) { rp_nb[rp_i] = "
-            "rp_acc_$id$[rp_i]; "
-            "}\n",
-            {{"id", id}});
-        p.print("rp_acc_$id$ = rp_nb;\n", {{"id", id}});
-        p.print("rp_cap_$id$ = rp_nc;\n", {{"id", id}});
+        emit_grow(emit, id, elem, "::rapidproto::rp_fail_oom(err); return false;");
         p.outdent();
         p.print("}\n");
         p.print("const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);\n");
@@ -1292,14 +1310,7 @@ void emit_packed_fill(const Emit& emit, const FieldNode& field) {
     p.print("if (rp_ub != 0 && rp_cap_$id$ < rp_n_$id$ + rp_ub) {\n", {{"id", id}});
     p.indent();
     p.print("const std::size_t rp_nc = rp_n_$id$ + rp_ub;\n", {{"id", id}});
-    p.print("$E$* const rp_nb = arena.allocate_array<$E$>(rp_nc);\n", {{"E", elem}});
-    p.print("if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }\n");
-    p.print(
-        "for (std::size_t rp_i = 0; rp_i < rp_n_$id$; ++rp_i) { rp_nb[rp_i] = rp_acc_$id$[rp_i]; "
-        "}\n",
-        {{"id", id}});
-    p.print("rp_acc_$id$ = rp_nb;\n", {{"id", id}});
-    p.print("rp_cap_$id$ = rp_nc;\n", {{"id", id}});
+    emit_grow(emit, id, elem, "::rapidproto::rp_fail_oom(err); return false;");
     p.outdent();
     p.print("}\n");
     // Fixed-width values are little-endian on the wire, so on a little-endian host the packed span
@@ -1438,14 +1449,7 @@ void emit_growable_setup(const Emit& emit, const std::string& id, const std::str
     p.indent();
     p.print("const std::size_t rp_nc = rp_cap_$id$ == 0 ? std::size_t{4} : rp_cap_$id$ * 2;\n",
             {{"id", id}});
-    p.print("$E$* const rp_nb = arena.allocate_array<$E$>(rp_nc);\n", {{"E", elem}});
-    p.print("if (rp_nb == nullptr) { return nullptr; }\n");
-    p.print(
-        "for (std::size_t rp_i = 0; rp_i < rp_n_$id$; ++rp_i) { rp_nb[rp_i] = rp_acc_$id$[rp_i]; "
-        "}\n",
-        {{"id", id}});
-    p.print("rp_acc_$id$ = rp_nb;\n", {{"id", id}});
-    p.print("rp_cap_$id$ = rp_nc;\n", {{"id", id}});
+    emit_grow(emit, id, elem, "return nullptr;");
     p.outdent();
     p.print("}\n");
     p.print("return &rp_acc_$id$[rp_n_$id$++];\n", {{"id", id}});

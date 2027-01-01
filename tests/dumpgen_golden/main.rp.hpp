@@ -99,10 +99,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::main::Main::rp_decode_into([[may
   const auto rp_slot_ds = [&]() noexcept -> ::rp::arena::dep::Dep* {
     if (rp_n_ds == rp_cap_ds) {
       const std::size_t rp_nc = rp_cap_ds == 0 ? std::size_t{4} : rp_cap_ds * 2;
-      ::rp::arena::dep::Dep* const rp_nb = arena.allocate_array<::rp::arena::dep::Dep>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_ds; ++rp_i) { rp_nb[rp_i] = rp_acc_ds[rp_i]; }
-      rp_acc_ds = rp_nb;
+      if (rp_cap_ds == 0) {
+        rp_acc_ds = arena.allocate_array<::rp::arena::dep::Dep>(rp_nc);
+      } else {
+        rp_acc_ds = ::rapidproto::arena_detail::grow_array(arena, rp_acc_ds, rp_n_ds, rp_cap_ds, rp_nc);
+      }
+      if (rp_acc_ds == nullptr) { return nullptr; }
       rp_cap_ds = rp_nc;
     }
     return &rp_acc_ds[rp_n_ds++];
@@ -113,10 +115,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::main::Main::rp_decode_into([[may
   const auto rp_slot_dm = [&]() noexcept -> DmEntry* {
     if (rp_n_dm == rp_cap_dm) {
       const std::size_t rp_nc = rp_cap_dm == 0 ? std::size_t{4} : rp_cap_dm * 2;
-      DmEntry* const rp_nb = arena.allocate_array<DmEntry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_dm; ++rp_i) { rp_nb[rp_i] = rp_acc_dm[rp_i]; }
-      rp_acc_dm = rp_nb;
+      if (rp_cap_dm == 0) {
+        rp_acc_dm = arena.allocate_array<DmEntry>(rp_nc);
+      } else {
+        rp_acc_dm = ::rapidproto::arena_detail::grow_array(arena, rp_acc_dm, rp_n_dm, rp_cap_dm, rp_nc);
+      }
+      if (rp_acc_dm == nullptr) { return nullptr; }
       rp_cap_dm = rp_nc;
     }
     return &rp_acc_dm[rp_n_dm++];

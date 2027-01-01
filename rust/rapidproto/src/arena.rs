@@ -198,8 +198,9 @@ pub struct Arena<'buf> {
     // Hot bump state (plain `Cell`s so the fast path never borrows the chunk list).
     cur: Cell<NonNull<u8>>,
     limit: Cell<NonNull<u8>>,
-    // Where the active chunk's usable region starts. `shrink_last` reclaims only inside it: a block
-    // ending at `cur` may also be in an earlier chunk that ends where the active one begins.
+    // Where the active chunk's usable region starts. `shrink_last` and `extend_last` act only on a
+    // block inside it: a block ending at `cur` may also be in an earlier chunk that ends where the
+    // active one begins.
     start: Cell<NonNull<u8>>,
     used: Cell<usize>,
     reserved: Cell<usize>,
@@ -330,7 +331,8 @@ impl<'buf> Arena<'buf> {
     ///
     /// It first reserves room for the iterator's [`size_hint`](Iterator::size_hint) lower bound,
     /// which for an iterator that knows its length is the one array it needs. Past that bound the
-    /// array doubles as it fills, and each array it outgrows stays unused until a
+    /// array doubles as it fills, in place while it is the arena's latest allocation and the arena
+    /// has room right after it. Otherwise it moves, leaving the old array unused until a
     /// [`reset`](Arena::reset). At the end the arena takes back the room the last array doesn't
     /// use, unless the iterator allocated from the arena after that array was made. A lower bound
     /// the arena can't hold fails, even if the iterator then yields fewer items. An empty iterator
@@ -484,6 +486,44 @@ impl<'buf> Arena<'buf> {
             self.cur.set(unsafe { cur.sub(old_bytes - new_bytes) });
             self.used.set(self.used.get() - (old_bytes - new_bytes));
         }
+    }
+
+    /// Grows the most recent allocation from `old_bytes` to `new_bytes` where it lies and returns
+    /// `true`. Returns `false` and changes nothing if `new_bytes < old_bytes`, if the `old_bytes`
+    /// block at `ptr` doesn't lie in the active chunk and end at the bump cursor, or if the chunk
+    /// has no room for the rest.
+    ///
+    /// [`DecodeVec`](crate::DecodeVec) calls it before it allocates a larger array and copies.
+    ///
+    /// # Safety
+    /// `ptr` must start one allocation from this arena, made since the last `reset`, and
+    /// `old_bytes` must not exceed its size. A smaller `old_bytes` gets `false`, since
+    /// `ptr + old_bytes` then lies inside the allocation, and the cursor never does.
+    #[inline]
+    pub(crate) unsafe fn extend_last(
+        &self,
+        ptr: NonNull<u8>,
+        old_bytes: usize,
+        new_bytes: usize,
+    ) -> bool {
+        let Some(extra) = new_bytes.checked_sub(old_bytes) else {
+            return false;
+        };
+        let cur = self.cur.get();
+        let addr = ptr.as_ptr().addr();
+        // As in `shrink_last`: address compares only, and the `start` check.
+        if addr + old_bytes != cur.as_ptr().addr() || addr < self.start.get().as_ptr().addr() {
+            return false;
+        }
+        // `cur <= limit` always holds, so this doesn't underflow.
+        if extra > self.limit.get().as_ptr().addr() - cur.as_ptr().addr() {
+            return false;
+        }
+        // SAFETY: `extra` fits between `cur` and `limit`, so the new cursor stays within (or one
+        // past) the active chunk.
+        self.cur.set(unsafe { cur.add(extra) });
+        self.used.set(self.used.get() + extra);
+        true
     }
 
     /// Returns the number of bytes in use, not counting alignment padding.
@@ -850,6 +890,51 @@ mod tests {
             q.as_ptr().addr(),
             "shrink-to-zero reclaims fully"
         );
+    }
+
+    #[test]
+    fn extend_last_grows_the_last_alloc_in_place() {
+        let mut buf = [MaybeUninit::uninit(); 256];
+        let a = Arena::with_buffer(&mut buf);
+        let p = a.alloc_bytes(64, 1).unwrap();
+        // SAFETY: `p` is a 64-byte allocation of `a`.
+        assert!(unsafe { a.extend_last(p, 64, 128) });
+        assert_eq!(a.bytes_used(), 128);
+        let q = a.alloc_bytes(8, 1).unwrap();
+        assert_eq!(q.as_ptr().addr(), p.as_ptr().addr() + 128);
+    }
+
+    #[test]
+    fn extend_last_is_a_noop_when_not_the_last_alloc() {
+        let mut buf = [MaybeUninit::uninit(); 256];
+        let a = Arena::with_buffer(&mut buf);
+        let p = a.alloc_bytes(64, 1).unwrap();
+        let r = a.alloc_bytes(8, 1).unwrap();
+        // SAFETY: `p` is a 64-byte allocation of `a`.
+        assert!(!unsafe { a.extend_last(p, 64, 128) });
+        let s = a.alloc_bytes(8, 1).unwrap();
+        assert_eq!(
+            s.as_ptr().addr(),
+            r.as_ptr().addr() + 8,
+            "cursor must be untouched"
+        );
+    }
+
+    #[test]
+    fn extend_last_stops_at_the_chunk_end_and_rejects_shrinking() {
+        let mut buf = [MaybeUninit::uninit(); 256];
+        let end = buf.as_ptr_range().end.addr();
+        let a = Arena::with_buffer(&mut buf);
+        let p = a.alloc_bytes(64, 1).unwrap();
+        let fit = end - p.as_ptr().addr();
+        // SAFETY: `p` is a 64-byte allocation of `a`.
+        assert!(!unsafe { a.extend_last(p, 64, 32) });
+        // SAFETY: as above; the failed calls changed nothing.
+        assert!(!unsafe { a.extend_last(p, 64, fit + 1) });
+        assert_eq!(a.bytes_used(), 64);
+        // SAFETY: as above.
+        assert!(unsafe { a.extend_last(p, 64, fit) });
+        assert_eq!(a.bytes_used(), fit);
     }
 
     #[test]

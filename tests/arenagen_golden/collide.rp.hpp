@@ -519,10 +519,12 @@ RP_FLATTEN inline bool ::rp::arena::collide::SearchResponse::rp_decode_into([[ma
   const auto rp_slot_results = [&]() noexcept -> ::rp::arena::collide::SearchResponse::Result* {
     if (rp_n_results == rp_cap_results) {
       const std::size_t rp_nc = rp_cap_results == 0 ? std::size_t{4} : rp_cap_results * 2;
-      ::rp::arena::collide::SearchResponse::Result* const rp_nb = arena.allocate_array<::rp::arena::collide::SearchResponse::Result>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_results; ++rp_i) { rp_nb[rp_i] = rp_acc_results[rp_i]; }
-      rp_acc_results = rp_nb;
+      if (rp_cap_results == 0) {
+        rp_acc_results = arena.allocate_array<::rp::arena::collide::SearchResponse::Result>(rp_nc);
+      } else {
+        rp_acc_results = ::rapidproto::arena_detail::grow_array(arena, rp_acc_results, rp_n_results, rp_cap_results, rp_nc);
+      }
+      if (rp_acc_results == nullptr) { return nullptr; }
       rp_cap_results = rp_nc;
     }
     return &rp_acc_results[rp_n_results++];
@@ -1080,10 +1082,12 @@ RP_FLATTEN inline bool ::rp::arena::collide::usize::rp_decode_into([[maybe_unuse
   const auto rp_slot_flags = [&]() noexcept -> bool* {
     if (rp_n_flags == rp_cap_flags) {
       const std::size_t rp_nc = rp_cap_flags == 0 ? std::size_t{4} : rp_cap_flags * 2;
-      bool* const rp_nb = arena.allocate_array<bool>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_flags; ++rp_i) { rp_nb[rp_i] = rp_acc_flags[rp_i]; }
-      rp_acc_flags = rp_nb;
+      if (rp_cap_flags == 0) {
+        rp_acc_flags = arena.allocate_array<bool>(rp_nc);
+      } else {
+        rp_acc_flags = ::rapidproto::arena_detail::grow_array(arena, rp_acc_flags, rp_n_flags, rp_cap_flags, rp_nc);
+      }
+      if (rp_acc_flags == nullptr) { return nullptr; }
       rp_cap_flags = rp_nc;
     }
     return &rp_acc_flags[rp_n_flags++];
@@ -1117,10 +1121,12 @@ RP_FLATTEN inline bool ::rp::arena::collide::usize::rp_decode_into([[maybe_unuse
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_flags < rp_n_flags + rp_ub) {
         const std::size_t rp_nc = rp_n_flags + rp_ub;
-        bool* const rp_nb = arena.allocate_array<bool>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_flags; ++rp_i) { rp_nb[rp_i] = rp_acc_flags[rp_i]; }
-        rp_acc_flags = rp_nb;
+        if (rp_cap_flags == 0) {
+          rp_acc_flags = arena.allocate_array<bool>(rp_nc);
+        } else {
+          rp_acc_flags = ::rapidproto::arena_detail::grow_array(arena, rp_acc_flags, rp_n_flags, rp_cap_flags, rp_nc);
+        }
+        if (rp_acc_flags == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_flags = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
@@ -1448,10 +1454,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::collide::Prims::rp_decode_into([
   const auto rp_slot_j = [&]() noexcept -> std::uint32_t* {
     if (rp_n_j == rp_cap_j) {
       const std::size_t rp_nc = rp_cap_j == 0 ? std::size_t{4} : rp_cap_j * 2;
-      std::uint32_t* const rp_nb = arena.allocate_array<std::uint32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_j; ++rp_i) { rp_nb[rp_i] = rp_acc_j[rp_i]; }
-      rp_acc_j = rp_nb;
+      if (rp_cap_j == 0) {
+        rp_acc_j = arena.allocate_array<std::uint32_t>(rp_nc);
+      } else {
+        rp_acc_j = ::rapidproto::arena_detail::grow_array(arena, rp_acc_j, rp_n_j, rp_cap_j, rp_nc);
+      }
+      if (rp_acc_j == nullptr) { return nullptr; }
       rp_cap_j = rp_nc;
     }
     return &rp_acc_j[rp_n_j++];
@@ -1462,10 +1470,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::collide::Prims::rp_decode_into([
   const auto rp_slot_k = [&]() noexcept -> std::uint32_t* {
     if (rp_n_k == rp_cap_k) {
       const std::size_t rp_nc = rp_cap_k == 0 ? std::size_t{4} : rp_cap_k * 2;
-      std::uint32_t* const rp_nb = arena.allocate_array<std::uint32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_k; ++rp_i) { rp_nb[rp_i] = rp_acc_k[rp_i]; }
-      rp_acc_k = rp_nb;
+      if (rp_cap_k == 0) {
+        rp_acc_k = arena.allocate_array<std::uint32_t>(rp_nc);
+      } else {
+        rp_acc_k = ::rapidproto::arena_detail::grow_array(arena, rp_acc_k, rp_n_k, rp_cap_k, rp_nc);
+      }
+      if (rp_acc_k == nullptr) { return nullptr; }
       rp_cap_k = rp_nc;
     }
     return &rp_acc_k[rp_n_k++];
@@ -1603,10 +1613,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::collide::Prims::rp_decode_into([
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_j < rp_n_j + rp_ub) {
         const std::size_t rp_nc = rp_n_j + rp_ub;
-        std::uint32_t* const rp_nb = arena.allocate_array<std::uint32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_j; ++rp_i) { rp_nb[rp_i] = rp_acc_j[rp_i]; }
-        rp_acc_j = rp_nb;
+        if (rp_cap_j == 0) {
+          rp_acc_j = arena.allocate_array<std::uint32_t>(rp_nc);
+        } else {
+          rp_acc_j = ::rapidproto::arena_detail::grow_array(arena, rp_acc_j, rp_n_j, rp_cap_j, rp_nc);
+        }
+        if (rp_acc_j == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_j = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
@@ -1642,10 +1654,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::collide::Prims::rp_decode_into([
       const std::size_t rp_ub = rp_p.size() / 4;
       if (rp_ub != 0 && rp_cap_k < rp_n_k + rp_ub) {
         const std::size_t rp_nc = rp_n_k + rp_ub;
-        std::uint32_t* const rp_nb = arena.allocate_array<std::uint32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_k; ++rp_i) { rp_nb[rp_i] = rp_acc_k[rp_i]; }
-        rp_acc_k = rp_nb;
+        if (rp_cap_k == 0) {
+          rp_acc_k = arena.allocate_array<std::uint32_t>(rp_nc);
+        } else {
+          rp_acc_k = ::rapidproto::arena_detail::grow_array(arena, rp_acc_k, rp_n_k, rp_cap_k, rp_nc);
+        }
+        if (rp_acc_k == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_k = rp_nc;
       }
       if constexpr (::rapidproto::arena_detail::kFixedIsNativeLE) {

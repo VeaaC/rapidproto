@@ -661,6 +661,119 @@ TEST_CASE("arena-decode: packed-varint fill (pre-size / trim / re-grow / mixed f
     }
 }
 
+// A repeated field's array grows where it lies while it is the arena's latest allocation. The first
+// three sections, one per grow site (the expanded element, the packed varint fill and the packed
+// fixed-width fill), allocate only the message and the array, so the arena's bytes in use show
+// whether a grow moved the array: a moved array leaves its old copy behind.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a flat list of accessor assertions
+TEST_CASE("arena-decode: a repeated field's array grows in place", "[arena-decode]") {
+    SECTION("expanded elements double the array where it lies") {
+        std::string buf;
+        for (std::uint64_t i = 0; i < 100; ++i) {
+            put_tag(buf, 7, 0);  // unpacked: repeated int32, [packed = false]
+            put_varint(buf, i);
+        }
+        Arena arena;
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->unpacked().size() == 100);
+        CHECK(m->unpacked()[0] == 0);
+        CHECK(m->unpacked()[99] == 99);
+        // Capacity 4 doubled to 128 in place; moving would have left 4 + 8 + ... + 64 behind.
+        CHECK(arena.bytes_used() == sizeof(p3::Msg) + (128 * sizeof(std::int32_t)));
+    }
+
+    SECTION("a second packed varint occurrence extends the trimmed array") {
+        std::string buf;
+        put_len(buf, 6, std::string_view("\x01\x02", 2));  // nums: packed int32
+        put_len(buf, 6, std::string_view("\x03\x04\x05", 3));
+        Arena arena;
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->nums().size() == 5);
+        CHECK(m->nums()[0] == 1);
+        CHECK(m->nums()[4] == 5);
+        CHECK(arena.bytes_used() == sizeof(p3::Msg) + (5 * sizeof(std::int32_t)));
+    }
+
+    SECTION("a second packed fixed-width occurrence extends the array") {
+        std::string buf;
+        put_len(buf, 13, std::string_view("\x01\x00\x00\x00\x02\x00\x00\x00", 8));  // codes
+        put_len(buf, 13, std::string_view("\x03\x00\x00\x00", 4));
+        Arena arena;
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->codes().size() == 3);
+        CHECK(m->codes()[0] == 1);
+        CHECK(m->codes()[2] == 3);
+        CHECK(arena.bytes_used() == sizeof(p3::Msg) + (3 * sizeof(std::uint32_t)));
+    }
+
+    SECTION("a packed occurrence extends an array of expanded elements from its capacity") {
+        std::string buf;
+        for (std::uint64_t i = 0; i < 5; ++i) {  // capacity 8, 5 used
+            put_tag(buf, 7, 0);
+            put_varint(buf, i);
+        }
+        put_len(buf, 7, std::string_view("\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e", 10));
+        Arena arena;
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->unpacked().size() == 15);
+        CHECK(m->unpacked()[4] == 4);
+        CHECK(m->unpacked()[14] == 14);
+        CHECK(arena.bytes_used() == sizeof(p3::Msg) + (15 * sizeof(std::int32_t)));
+    }
+
+    SECTION("a trimmed packed array records its trimmed size, so it moves past a later array") {
+        std::string buf;
+        put_len(buf, 6, std::string_view("\xac\x02", 2));  // nums: 300, room for 2, trimmed to 1
+        for (std::uint64_t i = 100; i < 104; ++i) {        // unpacked: right after the trim
+            put_tag(buf, 7, 0);
+            put_varint(buf, i);
+        }
+        put_len(buf, 6, std::string_view("\x07", 1));
+        Arena arena;
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->nums().size() == 2);
+        CHECK(m->nums()[0] == 300);
+        CHECK(m->nums()[1] == 7);
+        REQUIRE(m->unpacked().size() == 4);
+        CHECK(m->unpacked()[0] == 100);
+        CHECK(m->unpacked()[3] == 103);
+    }
+
+    SECTION("an array with a sub-message after it moves, and the sub-message stays intact") {
+        std::string sub;
+        put_tag(sub, 1, 0);  // implicit_i
+        put_varint(sub, 77);
+        put_tag(sub, 2, 0);  // explicit_i
+        put_varint(sub, 88);
+        put_len(sub, 3, std::string_view("sub"));  // name
+        std::string buf;
+        for (std::uint64_t i = 0; i < 4; ++i) {  // fills the first capacity of 4
+            put_tag(buf, 7, 0);
+            put_varint(buf, 1000 + i);
+        }
+        put_len(buf, 5, sub);  // self: allocated right after the array
+        for (std::uint64_t i = 4; i < 40; ++i) {
+            put_tag(buf, 7, 0);
+            put_varint(buf, 1000 + i);
+        }
+        Arena arena;
+        const p3::Msg* m = p3::Msg::decode(ByteView(buf), arena);
+        REQUIRE(m != nullptr);
+        REQUIRE(m->unpacked().size() == 40);
+        CHECK(m->unpacked()[0] == 1000);
+        CHECK(m->unpacked()[39] == 1039);
+        REQUIRE(m->self() != nullptr);
+        CHECK(m->self()->implicit_i() == 77);
+        CHECK(m->self()->explicit_i() == std::optional<std::int32_t>(88));
+        CHECK(m->self()->name() == "sub");
+    }
+}
+
 TEST_CASE("arena-decode: message-value and enum-value maps fixture", "[arena-decode]") {
     const std::string bin = fixture("container.bin");
     Arena arena;
