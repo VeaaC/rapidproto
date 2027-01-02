@@ -1,9 +1,10 @@
 //! A growable array in the arena that a decode fills, finished into a borrowed slice.
 //!
 //! Generated decoders use it to gather a repeated field in one pass: elements are pushed as they
-//! are read, then [`into_slice`](DecodeVec::into_slice) returns the finished `&'a [T]`. A grow
-//! allocates a larger arena array and copies the elements over. The old array is abandoned, since
-//! the arena never frees.
+//! are read, then [`into_slice`](DecodeVec::into_slice) returns the finished `&'a [T]`. While the
+//! array is the arena's most recent allocation and its chunk has room, a grow extends it where it
+//! lies. Otherwise the grow allocates a larger arena array and copies the elements over, and the
+//! old array is abandoned, since the arena never frees.
 
 use core::ptr::{self, NonNull};
 
@@ -38,9 +39,11 @@ const FIRST_CAP: usize = 4;
 
 /// A growable array of `T` in `arena`, built during one field loop or one `Arena::alloc_slice` or
 /// `Arena::try_alloc_from_iter` call, then finished into a slice.
-/// Elements are never dropped: a grow moves them with a bitwise copy and abandons the old array,
-/// and the arena runs no destructors. A `T` with `Drop` leaks. No decoded type has one (messages,
-/// scalars, enums, `ProtoStr`, `ProtoBytes`, `PackedSlice`), and the arena's docs warn users.
+///
+/// Elements are never dropped: a grow that can't extend the array moves them with a bitwise copy
+/// and abandons the old array, and the arena runs no destructors. A `T` with `Drop` leaks. No
+/// decoded type has one (messages, scalars, enums, `ProtoStr`, `ProtoBytes`, `PackedSlice`), and
+/// the arena's docs warn users.
 pub struct DecodeVec<'a, T> {
     arena: &'a Arena<'a>,
     ptr: NonNull<T>, // dangling while `cap == 0`
@@ -167,10 +170,14 @@ impl<'a, T> DecodeVec<'a, T> {
         self.grow_to(new_cap)
     }
 
-    /// Moves the elements, with a bitwise copy, into a fresh arena array of `new_cap` elements
-    /// (`new_cap > cap`). The old array is abandoned, since the arena never frees.
+    /// Gives the array room for `new_cap` elements (`new_cap > cap`): in place if
+    /// [`extend_in_place`](Self::extend_in_place) can, else by moving the elements, with a bitwise
+    /// copy, into a fresh arena array and abandoning the old one, which the arena never frees.
     fn grow_to(&mut self, new_cap: usize) -> Result<(), ArenaExhausted> {
         debug_assert!(new_cap > self.cap);
+        if self.cap > 0 && self.extend_in_place(new_cap) {
+            return Ok(());
+        }
         let new = self.arena.alloc_array::<T>(new_cap)?;
         if self.len > 0 {
             // SAFETY: the old array holds `len` initialized `T`s, the new one has room for at least
@@ -181,6 +188,32 @@ impl<'a, T> DecodeVec<'a, T> {
         self.ptr = new;
         self.cap = new_cap;
         Ok(())
+    }
+
+    /// Grows the array to `new_cap` elements where it lies, if it is the arena's most recent
+    /// allocation and the chunk has room, and returns whether it did.
+    // Out of line, so that `grow_to` stays small enough to inline into the packed fills, whose
+    // `reserve` gets here only when an earlier occurrence of the field allocated the array.
+    #[inline(never)]
+    fn extend_in_place(&mut self, new_cap: usize) -> bool {
+        let size = core::mem::size_of::<T>();
+        if size == 0 {
+            return false;
+        }
+        let Some(new_bytes) = new_cap.checked_mul(size) else {
+            return false;
+        };
+        // SAFETY: `ptr` starts this array, one arena allocation made since the last reset (the
+        // arena can't be reset while this `DecodeVec` borrows it), of at least `cap * size` bytes:
+        // exactly that, unless a `shrink_to_fit` took nothing back and left `cap` below it.
+        let extended = unsafe {
+            self.arena
+                .extend_last(self.ptr.cast::<u8>(), self.cap * size, new_bytes)
+        };
+        if extended {
+            self.cap = new_cap;
+        }
+        extended
     }
 
     /// Returns the elements as a slice borrowed from the arena, or an empty slice, with nothing
@@ -348,6 +381,54 @@ mod tests {
         for (i, &x) in s.iter().enumerate() {
             assert_eq!(x, i as u64);
         }
+    }
+
+    #[test]
+    fn grows_in_place_while_it_is_the_last_allocation() {
+        let arena = Arena::new();
+        let mut v = DecodeVec::<u32>::new(&arena);
+        for i in 0..100u32 {
+            v.push(i).unwrap();
+        }
+        // Capacity 4 doubled to 128 in place; moving would have left 4 + 8 + ... + 64 behind.
+        assert_eq!(arena.bytes_used(), 128 * 4);
+        // A reserve past the capacity extends the array too, as a packed field's second occurrence
+        // does.
+        v.reserve(200).unwrap();
+        assert_eq!(arena.bytes_used(), 300 * 4);
+        let s = v.into_slice();
+        assert_eq!(s.len(), 100);
+        assert!(s.iter().copied().eq(0..100u32));
+    }
+
+    #[test]
+    fn a_grow_whose_size_overflows_fails() {
+        let arena = Arena::new();
+        let mut v = DecodeVec::<u32>::new(&arena);
+        for i in 0..4u32 {
+            v.push(i).unwrap();
+        }
+        // Its size, 4 * (usize::MAX / 4 + 9) bytes, wraps to 32, which `extend_last` would accept.
+        assert!(v.reserve(usize::MAX / 4 + 9 - 4).is_err());
+        assert_eq!(arena.bytes_used(), 16);
+    }
+
+    #[test]
+    fn moves_and_keeps_the_next_allocation_intact_when_not_the_last() {
+        let arena = Arena::new();
+        let mut v = DecodeVec::<u32>::new(&arena);
+        for i in 0..4u32 {
+            v.push(i).unwrap(); // fills the first capacity of 4
+        }
+        let other = arena.alloc_array::<u32>(8).unwrap();
+        // SAFETY: `other` is a fresh allocation of 8 `u32`s that nothing else uses.
+        let other = unsafe { core::slice::from_raw_parts_mut(other.as_ptr(), 8) };
+        other.fill(0xAAAA_AAAA);
+        for i in 4..40u32 {
+            v.push(i).unwrap();
+        }
+        assert!(other.iter().all(|&x| x == 0xAAAA_AAAA));
+        assert!(v.into_slice().iter().copied().eq(0..40u32));
     }
 
     #[test]

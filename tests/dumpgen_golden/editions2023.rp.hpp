@@ -49,10 +49,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::ed23::M::rp_decode_into([[maybe_
   const auto rp_slot_packed_nums = [&]() noexcept -> std::int32_t* {
     if (rp_n_packed_nums == rp_cap_packed_nums) {
       const std::size_t rp_nc = rp_cap_packed_nums == 0 ? std::size_t{4} : rp_cap_packed_nums * 2;
-      std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_packed_nums; ++rp_i) { rp_nb[rp_i] = rp_acc_packed_nums[rp_i]; }
-      rp_acc_packed_nums = rp_nb;
+      if (rp_cap_packed_nums == 0) {
+        rp_acc_packed_nums = arena.allocate_array<std::int32_t>(rp_nc);
+      } else {
+        rp_acc_packed_nums = ::rapidproto::arena_detail::grow_array(arena, rp_acc_packed_nums, rp_n_packed_nums, rp_cap_packed_nums, rp_nc);
+      }
+      if (rp_acc_packed_nums == nullptr) { return nullptr; }
       rp_cap_packed_nums = rp_nc;
     }
     return &rp_acc_packed_nums[rp_n_packed_nums++];
@@ -63,10 +65,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::ed23::M::rp_decode_into([[maybe_
   const auto rp_slot_expanded_nums = [&]() noexcept -> std::int32_t* {
     if (rp_n_expanded_nums == rp_cap_expanded_nums) {
       const std::size_t rp_nc = rp_cap_expanded_nums == 0 ? std::size_t{4} : rp_cap_expanded_nums * 2;
-      std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_expanded_nums; ++rp_i) { rp_nb[rp_i] = rp_acc_expanded_nums[rp_i]; }
-      rp_acc_expanded_nums = rp_nb;
+      if (rp_cap_expanded_nums == 0) {
+        rp_acc_expanded_nums = arena.allocate_array<std::int32_t>(rp_nc);
+      } else {
+        rp_acc_expanded_nums = ::rapidproto::arena_detail::grow_array(arena, rp_acc_expanded_nums, rp_n_expanded_nums, rp_cap_expanded_nums, rp_nc);
+      }
+      if (rp_acc_expanded_nums == nullptr) { return nullptr; }
       rp_cap_expanded_nums = rp_nc;
     }
     return &rp_acc_expanded_nums[rp_n_expanded_nums++];
@@ -139,10 +143,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::ed23::M::rp_decode_into([[maybe_
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_packed_nums < rp_n_packed_nums + rp_ub) {
         const std::size_t rp_nc = rp_n_packed_nums + rp_ub;
-        std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_packed_nums; ++rp_i) { rp_nb[rp_i] = rp_acc_packed_nums[rp_i]; }
-        rp_acc_packed_nums = rp_nb;
+        if (rp_cap_packed_nums == 0) {
+          rp_acc_packed_nums = arena.allocate_array<std::int32_t>(rp_nc);
+        } else {
+          rp_acc_packed_nums = ::rapidproto::arena_detail::grow_array(arena, rp_acc_packed_nums, rp_n_packed_nums, rp_cap_packed_nums, rp_nc);
+        }
+        if (rp_acc_packed_nums == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_packed_nums = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
@@ -178,10 +184,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::ed23::M::rp_decode_into([[maybe_
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_expanded_nums < rp_n_expanded_nums + rp_ub) {
         const std::size_t rp_nc = rp_n_expanded_nums + rp_ub;
-        std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_expanded_nums; ++rp_i) { rp_nb[rp_i] = rp_acc_expanded_nums[rp_i]; }
-        rp_acc_expanded_nums = rp_nb;
+        if (rp_cap_expanded_nums == 0) {
+          rp_acc_expanded_nums = arena.allocate_array<std::int32_t>(rp_nc);
+        } else {
+          rp_acc_expanded_nums = ::rapidproto::arena_detail::grow_array(arena, rp_acc_expanded_nums, rp_n_expanded_nums, rp_cap_expanded_nums, rp_nc);
+        }
+        if (rp_acc_expanded_nums == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_expanded_nums = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);

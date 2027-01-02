@@ -107,21 +107,39 @@ public:
     }
 
     // Shrinks the latest allocation, `ptr` of `old_bytes`, to `new_bytes` and takes back the rest.
-    // Does nothing unless that allocation still ends where the arena's next one would start, that
-    // is, nothing was allocated since. `old_bytes` must be its real size: a wrong one that happens
-    // to reach that point would hand live memory out again. A packed varint field uses this to trim
-    // an array sized for one element per byte back to the element count.
+    // Does nothing unless that allocation lies in the current chunk and still ends where the
+    // arena's next one would start, that is, nothing was allocated since. `old_bytes` must be its
+    // real size: a wrong one that happens to reach that point would hand live memory out again.
+    //
+    // A packed varint field uses this to trim an array sized for one element per byte back to the
+    // element count.
     void shrink_last(void* ptr, std::size_t old_bytes, std::size_t new_bytes) noexcept {
-        if (ptr == nullptr || new_bytes > old_bytes) {
+        if (ptr == nullptr || new_bytes > old_bytes || !is_last(ptr, old_bytes)) {
             return;
         }
-        // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic): tail check/trim, last block
-        char* const base = static_cast<char*>(ptr);
-        if (base + old_bytes == m_cur) {  // still the last allocation: take back the unused tail
-            m_cur = base + new_bytes;
-            m_used -= (old_bytes - new_bytes);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): within the last block
+        m_cur = static_cast<char*>(ptr) + new_bytes;
+        m_used -= (old_bytes - new_bytes);
+    }
+
+    // Grows the latest allocation, `ptr` of `old_bytes`, to `new_bytes` where it lies and returns
+    // true. Returns false and changes nothing if `ptr` is null, if `new_bytes` is less than
+    // `old_bytes`, if that allocation doesn't lie in the current chunk and end where the arena's
+    // next one would start, or if the chunk has no room for the rest. `old_bytes` may be less than
+    // the allocation's real size, which only makes the call return false, but never more: a larger
+    // size that happens to end there would hand live memory out again.
+    //
+    // arena_detail::grow_array calls it before it allocates a larger array and copies. A packed
+    // varint field passes less than the real size after a trim that took nothing back.
+    bool extend_last(void* ptr, std::size_t old_bytes, std::size_t new_bytes) noexcept {
+        if (ptr == nullptr || new_bytes < old_bytes || !is_last(ptr, old_bytes) ||
+            new_bytes - old_bytes > static_cast<std::size_t>(m_limit - m_cur)) {
+            return false;
         }
-        // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): up to m_limit, checked
+        m_cur += new_bytes - old_bytes;
+        m_used += new_bytes - old_bytes;
+        return true;
     }
 
     // Rewinds to the first chunk and keeps the memory for the decodes that follow. Every message
@@ -139,9 +157,11 @@ public:
         m_used = 0;
         m_cursor = 0;
         if (m_live) {
+            m_start = m_head.data;
             m_cur = m_head.data;
             m_limit = m_head.limit;
         } else {
+            m_start = nullptr;
             m_cur = nullptr;
             m_limit = nullptr;
         }
@@ -193,6 +213,15 @@ private:
         return reinterpret_cast<char*>(aligned);
     }
 
+    // Whether the `bytes` at `ptr`, a block from this arena, end where the next allocation would
+    // start, inside the current chunk. A block that ends at the start of the current chunk lies in
+    // an earlier one: trimming it would let the next allocation run across both chunks, and
+    // growing it would run the block itself across them.
+    [[nodiscard]] bool is_last(const void* ptr, std::size_t bytes) const noexcept {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): the block's end
+        return static_cast<const char*>(ptr) + bytes == m_cur && m_cur != m_start;
+    }
+
     // Chunks by index: 0 is the inline head (the seed buffer or the first grown chunk), and 1..N
     // live in m_more. With the head inline, a seeded arena that never grows never uses the heap.
     Chunk& chunk(std::size_t i) noexcept { return i == 0 ? m_head : m_more[i - 1]; }
@@ -238,6 +267,7 @@ private:
     void advance_to(std::size_t i) noexcept {
         m_cursor = i;
         const Chunk& c = chunk(i);
+        m_start = c.data;
         m_cur = c.data;
         m_limit = c.limit;
     }
@@ -346,6 +376,7 @@ private:
         }
     }
 
+    char* m_start = nullptr;  // the current chunk's start, for is_last
     char* m_cur = nullptr;
     char* m_limit = nullptr;
     Chunk m_head;               // chunk 0, inline: seed buffer or the first grown chunk
@@ -717,6 +748,33 @@ template <class T>
     return T::rp_decode_into(out, body, arena, depth, err);
 }
 
+// Grows the arena array `acc`, which has room for `cap` elements and holds `n`, to a capacity of
+// `new_cap`: in place when Arena::extend_last can, else by copying the elements to a new arena
+// array. Returns the array, or nullptr when the arena can't allocate. Generated decoders call it
+// for every grow after an array's first allocation. Out of line, so that a grow site is one call
+// rather than a copy loop.
+template <class T>
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): count, capacity, then the new capacity
+RP_NOINLINE T* grow_array(Arena& arena, T* acc, std::size_t n, std::size_t cap,
+                          std::size_t new_cap) noexcept {
+    // Skips extend_last for a count whose size overflows, which could wrap to a size it accepts;
+    // allocate_array then rejects the count.
+    if (new_cap <= SIZE_MAX / sizeof(T) &&
+        arena.extend_last(acc, cap * sizeof(T), new_cap * sizeof(T))) {
+        return acc;
+    }
+    T* const grown = arena.allocate_array<T>(new_cap);
+    if (grown == nullptr) {
+        return nullptr;
+    }
+    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic): both arrays hold n elements
+    for (std::size_t i = 0; i < n; ++i) {
+        grown[i] = acc[i];
+    }
+    // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    return grown;
+}
+
 // True when the host stores fixed32 and fixed64 values the way the wire does (little-endian), so
 // the decoder can copy a packed fixed-width span into its array with one memcpy. Otherwise it reads
 // one element at a time. It is wire::kIsLittleEndian, the one byte-order test.
@@ -730,7 +788,7 @@ inline constexpr bool kFixedIsNativeLE = wire::kIsLittleEndian;
 // RP_NOINLINE because the generated decoder (each message's rp_decode_into) is flattened, and
 // inlining this kernel at every packed field would grow it with the field count. One instantiation
 // per <Elem, Conv>, that is per protobuf scalar type and per enum, serves every field of that type.
-// The generated caller keeps growing the array, the loop for short spans
+// The generated caller keeps the array's first allocation, the loop for short spans
 // (decode_packed_varints_small) and the final trim inline.
 template <class Elem, class Conv>
 RP_NOINLINE std::size_t decode_packed_varints_large(const std::uint8_t* vp, const std::uint8_t* ve,

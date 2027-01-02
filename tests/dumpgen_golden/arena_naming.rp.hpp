@@ -400,10 +400,12 @@ RP_FLATTEN inline bool ::rp::arena::an::Collide::rp_decode_into([[maybe_unused]]
   const auto rp_slot_foo = [&]() noexcept -> FooEntry_* {
     if (rp_n_foo == rp_cap_foo) {
       const std::size_t rp_nc = rp_cap_foo == 0 ? std::size_t{4} : rp_cap_foo * 2;
-      FooEntry_* const rp_nb = arena.allocate_array<FooEntry_>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_foo; ++rp_i) { rp_nb[rp_i] = rp_acc_foo[rp_i]; }
-      rp_acc_foo = rp_nb;
+      if (rp_cap_foo == 0) {
+        rp_acc_foo = arena.allocate_array<FooEntry_>(rp_nc);
+      } else {
+        rp_acc_foo = ::rapidproto::arena_detail::grow_array(arena, rp_acc_foo, rp_n_foo, rp_cap_foo, rp_nc);
+      }
+      if (rp_acc_foo == nullptr) { return nullptr; }
       rp_cap_foo = rp_nc;
     }
     return &rp_acc_foo[rp_n_foo++];
@@ -689,10 +691,12 @@ RP_FLATTEN inline bool ::rp::arena::an::FooEntry::rp_decode_into([[maybe_unused]
   const auto rp_slot_foo = [&]() noexcept -> FooEntry_* {
     if (rp_n_foo == rp_cap_foo) {
       const std::size_t rp_nc = rp_cap_foo == 0 ? std::size_t{4} : rp_cap_foo * 2;
-      FooEntry_* const rp_nb = arena.allocate_array<FooEntry_>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_foo; ++rp_i) { rp_nb[rp_i] = rp_acc_foo[rp_i]; }
-      rp_acc_foo = rp_nb;
+      if (rp_cap_foo == 0) {
+        rp_acc_foo = arena.allocate_array<FooEntry_>(rp_nc);
+      } else {
+        rp_acc_foo = ::rapidproto::arena_detail::grow_array(arena, rp_acc_foo, rp_n_foo, rp_cap_foo, rp_nc);
+      }
+      if (rp_acc_foo == nullptr) { return nullptr; }
       rp_cap_foo = rp_nc;
     }
     return &rp_acc_foo[rp_n_foo++];

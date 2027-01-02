@@ -8,6 +8,7 @@ use std::cell::{Cell, UnsafeCell};
 use std::mem::MaybeUninit;
 use std::ptr;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use rapidproto::{Arena, ArenaExhausted, DecodeVec};
 
@@ -85,8 +86,14 @@ unsafe impl GlobalAlloc for Host {
 #[global_allocator]
 static HOST: Host = Host;
 
+/// Held while a test runs in `Mode::Bump`. The tests share `BUMP`, and a block another test claims
+/// in between would keep one test's chunks from lying back to back.
+static BUMP_USER: Mutex<()> = Mutex::new(());
+
 /// Run `f` with the host allocator in `mode` on this thread.
 fn with_host<R>(mode: Mode, f: impl FnOnce() -> R) -> R {
+    let _bumping = matches!(mode, Mode::Bump)
+        .then(|| BUMP_USER.lock().unwrap_or_else(PoisonError::into_inner));
     MODE.with(|m| m.set(mode));
     let r = f();
     MODE.with(|m| m.set(Mode::System));
@@ -189,5 +196,41 @@ fn shrink_to_fit_never_moves_the_cursor_into_an_earlier_chunk() {
             next >= chunk1_end || next + 10_000 <= chunk1_end,
             "an allocation runs across chunk 1's end"
         );
+    });
+}
+
+// A full `DecodeVec` that ends where the next chunk begins, with the cursor at that chunk's start:
+// its grow must not extend it where it lies, or the array would run across both chunks.
+#[test]
+fn a_grow_never_extends_an_array_into_the_next_chunk() {
+    with_host(Mode::Bump, || {
+        let arena = Arena::new();
+        arena.alloc_bytes(1, 1).unwrap(); // chunk 0
+        let reserved = arena.bytes_reserved();
+        let p = arena.alloc_bytes(5000, 1).unwrap(); // chunk 1
+        let chunk1_end = p.as_ptr().addr() + (arena.bytes_reserved() - reserved);
+        let room = chunk1_end - p.as_ptr().addr() - 5000;
+        let mut a = DecodeVec::<u8>::new(&arena);
+        a.reserve(room).unwrap(); // fill chunk 1 to its end
+        for _ in 0..room {
+            a.push(7).unwrap(); // full, so the next push grows
+        }
+        let mut b = DecodeVec::<u8>::new(&arena);
+        b.reserve(10).unwrap(); // chunk 2, right behind chunk 1
+        b.shrink_to_fit(); // empty: the cursor returns to chunk 2's start, which is chunk 1's end
+        let cursor = arena.alloc_bytes(0, 1).unwrap().as_ptr().addr();
+        assert_eq!(
+            cursor, chunk1_end,
+            "chunk 2 should start where chunk 1 ends"
+        );
+        a.push(8).unwrap(); // `a` ends at the cursor too, but lies in chunk 1
+        let s = a.into_slice();
+        let start = s.as_ptr().addr();
+        assert!(
+            start >= chunk1_end || start + s.len() <= chunk1_end,
+            "the array runs across chunk 1's end"
+        );
+        assert!(s[..room].iter().all(|&x| x == 7));
+        assert_eq!(s[room], 8);
     });
 }

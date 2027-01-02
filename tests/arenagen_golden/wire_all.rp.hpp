@@ -104,10 +104,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::wire::AllWire::rp_decode_into([[
   const auto rp_slot_packed = [&]() noexcept -> std::int32_t* {
     if (rp_n_packed == rp_cap_packed) {
       const std::size_t rp_nc = rp_cap_packed == 0 ? std::size_t{4} : rp_cap_packed * 2;
-      std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_packed; ++rp_i) { rp_nb[rp_i] = rp_acc_packed[rp_i]; }
-      rp_acc_packed = rp_nb;
+      if (rp_cap_packed == 0) {
+        rp_acc_packed = arena.allocate_array<std::int32_t>(rp_nc);
+      } else {
+        rp_acc_packed = ::rapidproto::arena_detail::grow_array(arena, rp_acc_packed, rp_n_packed, rp_cap_packed, rp_nc);
+      }
+      if (rp_acc_packed == nullptr) { return nullptr; }
       rp_cap_packed = rp_nc;
     }
     return &rp_acc_packed[rp_n_packed++];
@@ -218,10 +220,12 @@ RP_FLATTEN RP_NOINLINE inline bool ::rp::arena::wire::AllWire::rp_decode_into([[
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_packed < rp_n_packed + rp_ub) {
         const std::size_t rp_nc = rp_n_packed + rp_ub;
-        std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_packed; ++rp_i) { rp_nb[rp_i] = rp_acc_packed[rp_i]; }
-        rp_acc_packed = rp_nb;
+        if (rp_cap_packed == 0) {
+          rp_acc_packed = arena.allocate_array<std::int32_t>(rp_nc);
+        } else {
+          rp_acc_packed = ::rapidproto::arena_detail::grow_array(arena, rp_acc_packed, rp_n_packed, rp_cap_packed, rp_nc);
+        }
+        if (rp_acc_packed == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_packed = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);

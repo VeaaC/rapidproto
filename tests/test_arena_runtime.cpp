@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <new>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -25,7 +26,45 @@ std::uintptr_t addr(const void* p) {
     return reinterpret_cast<std::uintptr_t>(p);  // NOLINT(*-reinterpret-cast)
 }
 
+// While `g_bumping` is set, the array new below serves blocks back to back from `g_bump`.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): the replaced new's state
+constexpr std::size_t kBumpSize = std::size_t{64} * 1024;
+alignas(__STDCPP_DEFAULT_NEW_ALIGNMENT__) std::array<unsigned char, kBumpSize> g_bump;
+std::size_t g_bump_next = 0;
+bool g_bumping = false;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+// Sets `g_bumping` for one scope, so a failed REQUIRE can't leave it set for later tests.
+struct Bumping {
+    Bumping() noexcept { g_bumping = true; }
+    Bumping(const Bumping&) = delete;
+    Bumping& operator=(const Bumping&) = delete;
+    Bumping(Bumping&&) = delete;
+    Bumping& operator=(Bumping&&) = delete;
+    ~Bumping() { g_bumping = false; }
+};
+
 }  // namespace
+
+// The array new without exceptions, replaced so that a test can place the arena's heap chunks back
+// to back: Arena::heap_chunk is its only caller. Outside that test it does what the default does.
+// NOLINTNEXTLINE(misc-new-delete-overloads): the bumped blocks never reach delete[]
+void* operator new[](std::size_t size, const std::nothrow_t& /*tag*/) noexcept {
+    if (g_bumping) {
+        constexpr std::size_t align = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
+        const std::size_t start = (g_bump_next + align - 1) / align * align;
+        if (start > kBumpSize || size > kBumpSize - start) {
+            return nullptr;
+        }
+        g_bump_next = start + size;
+        return &g_bump.at(start);
+    }
+    try {
+        return ::operator new[](size);
+    } catch (...) {
+        return nullptr;
+    }
+}
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
 TEST_CASE("arena: allocations are aligned and non-overlapping", "[arena]") {
@@ -89,6 +128,98 @@ TEST_CASE("arena: allocate_array, create", "[arena]") {
     REQUIRE(boxed != nullptr);
     CHECK(addr(boxed) % alignof(Boxed) == 0);
     CHECK(boxed->value == 42);
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
+TEST_CASE("arena: extend_last grows only the latest allocation, within its chunk", "[arena]") {
+    alignas(std::max_align_t) char buffer[512];
+    Arena arena(buffer, sizeof buffer);
+    void* const p = arena.allocate(16, 1);
+    REQUIRE(p != nullptr);
+    const std::size_t used = arena.bytes_used();
+
+    SECTION("the latest allocation grows where it lies") {
+        CHECK(arena.extend_last(p, 16, 32));
+        CHECK(arena.bytes_used() == used + 16);
+        CHECK(addr(arena.allocate(1, 1)) == addr(p) + 32);  // the next allocation follows it
+    }
+    SECTION("an allocation with another one after it stays as it is") {
+        const void* const next = arena.allocate(4, 1);
+        REQUIRE(next != nullptr);
+        CHECK_FALSE(arena.extend_last(p, 16, 32));
+        CHECK(addr(arena.allocate(1, 1)) == addr(next) + 4);  // the cursor didn't move
+    }
+    SECTION("a size short of the allocation's, as after a trim that took nothing back, fails") {
+        CHECK_FALSE(arena.extend_last(p, 12, 32));
+        CHECK(arena.bytes_used() == used);
+    }
+    SECTION("the allocation grows to the chunk's end and no further") {
+        const std::size_t fit = addr(buffer) + sizeof buffer - addr(p);
+        CHECK_FALSE(arena.extend_last(p, 16, fit + 1));
+        CHECK(arena.bytes_used() == used);
+        CHECK(arena.extend_last(p, 16, fit));
+        CHECK(arena.bytes_used() == used + fit - 16);
+    }
+    SECTION("a null pointer or a smaller size fails") {
+        CHECK_FALSE(arena.extend_last(nullptr, 16, 32));
+        CHECK_FALSE(arena.extend_last(p, 16, 8));
+        CHECK(arena.bytes_used() == used);
+    }
+}
+
+// A block that ends where the current chunk begins lies in an earlier chunk, so while that chunk is
+// still empty neither extend_last nor shrink_last may touch it. The replaced array new above places
+// the chunks back to back. The arena is never destroyed or reset, since either would hand the
+// bumped chunks to delete[]; a static pointer keeps it reachable.
+TEST_CASE("arena: a block in an earlier chunk is never the latest allocation", "[arena]") {
+    const Bumping bumping;
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): never freed, see above
+    static auto* const arena = new Arena();
+    // Chunk 0's size is then 9,008 or 9,024 bytes, a multiple of 16 for either maximum alignment,
+    // so the next bumped block starts at its end.
+    REQUIRE(arena->allocate(8999, 1) != nullptr);
+    const std::size_t tail = arena->bytes_reserved() - arena->bytes_used();
+    void* const block = arena->allocate(tail, 1);  // fills chunk 0 to its end
+    REQUIRE(block != nullptr);
+    const std::uintptr_t chunk0_end = addr(block) + tail;
+    void* const next = arena->allocate(16, 1);  // chunk 1
+    REQUIRE(addr(next) == chunk0_end);          // the chunks lie back to back
+    arena->shrink_last(next, 16, 0);  // the cursor is back at chunk 1's start, chunk 0's end
+    CHECK_FALSE(arena->extend_last(block, tail, tail + 8));
+    arena->shrink_last(block, tail, tail - 8);
+    CHECK(addr(arena->allocate(1, 1)) == chunk0_end);  // the cursor stayed in chunk 1
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions
+TEST_CASE("arena: grow_array extends the latest array, else copies it", "[arena]") {
+    Arena arena;
+    auto* const xs = arena.allocate_array<std::uint32_t>(4);
+    REQUIRE(xs != nullptr);
+    for (std::uint32_t i = 0; i < 4; ++i) {
+        xs[i] = 10 + i;
+    }
+    const std::size_t used = arena.bytes_used();
+
+    SECTION("in place while it is the latest allocation") {
+        CHECK(arena_detail::grow_array(arena, xs, 4, 4, 8) == xs);
+        CHECK(arena.bytes_used() == used + (4 * sizeof(std::uint32_t)));
+    }
+    SECTION("copied when something was allocated after it") {
+        const std::uint32_t* const next = arena.create<std::uint32_t>(99U);
+        REQUIRE(next != nullptr);
+        const std::uint32_t* const grown = arena_detail::grow_array(arena, xs, 4, 4, 8);
+        REQUIRE(grown != nullptr);
+        CHECK(grown != xs);
+        CHECK(grown[0] == 10);
+        CHECK(grown[3] == 13);
+        CHECK(*next == 99);
+    }
+    SECTION("a count whose size overflows fails") {
+        // Its size, 4 * (SIZE_MAX / 4 + 9) bytes, wraps to 32, which extend_last would accept.
+        const std::size_t count = SIZE_MAX / sizeof(std::uint32_t) + 9;
+        CHECK(arena_detail::grow_array(arena, xs, 4, 4, count) == nullptr);
+        CHECK(arena.bytes_used() == used);
+    }
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a linear list of assertions

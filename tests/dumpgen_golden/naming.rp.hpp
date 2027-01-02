@@ -1579,10 +1579,12 @@ RP_FLATTEN inline bool ::rp::arena::nm::StdMap::rp_decode_into([[maybe_unused]] 
   const auto rp_slot_std_ = [&]() noexcept -> Std_Entry* {
     if (rp_n_std_ == rp_cap_std_) {
       const std::size_t rp_nc = rp_cap_std_ == 0 ? std::size_t{4} : rp_cap_std_ * 2;
-      Std_Entry* const rp_nb = arena.allocate_array<Std_Entry>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_std_; ++rp_i) { rp_nb[rp_i] = rp_acc_std_[rp_i]; }
-      rp_acc_std_ = rp_nb;
+      if (rp_cap_std_ == 0) {
+        rp_acc_std_ = arena.allocate_array<Std_Entry>(rp_nc);
+      } else {
+        rp_acc_std_ = ::rapidproto::arena_detail::grow_array(arena, rp_acc_std_, rp_n_std_, rp_cap_std_, rp_nc);
+      }
+      if (rp_acc_std_ == nullptr) { return nullptr; }
       rp_cap_std_ = rp_nc;
     }
     return &rp_acc_std_[rp_n_std_++];
@@ -1662,10 +1664,12 @@ RP_FLATTEN inline bool ::rp::arena::nm::Macros::rp_decode_into([[maybe_unused]] 
   const auto rp_slot_rP_x = [&]() noexcept -> RP_xEntry_* {
     if (rp_n_rP_x == rp_cap_rP_x) {
       const std::size_t rp_nc = rp_cap_rP_x == 0 ? std::size_t{4} : rp_cap_rP_x * 2;
-      RP_xEntry_* const rp_nb = arena.allocate_array<RP_xEntry_>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_rP_x; ++rp_i) { rp_nb[rp_i] = rp_acc_rP_x[rp_i]; }
-      rp_acc_rP_x = rp_nb;
+      if (rp_cap_rP_x == 0) {
+        rp_acc_rP_x = arena.allocate_array<RP_xEntry_>(rp_nc);
+      } else {
+        rp_acc_rP_x = ::rapidproto::arena_detail::grow_array(arena, rp_acc_rP_x, rp_n_rP_x, rp_cap_rP_x, rp_nc);
+      }
+      if (rp_acc_rP_x == nullptr) { return nullptr; }
       rp_cap_rP_x = rp_nc;
     }
     return &rp_acc_rP_x[rp_n_rP_x++];

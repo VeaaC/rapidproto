@@ -65,6 +65,8 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
   whose start-group tag is read. `wire::skip_value` uses both.
 - The runtime header defines `RP_COLD` unless it's already defined, as it does `RP_FLATTEN` and
   `RP_NOINLINE`. The arena decoder's failure helpers carry it.
+- `Arena::extend_last` grows the arena's latest allocation where it lies, if its chunk has room, and
+  returns whether it did. It's the counterpart of `shrink_last`.
 
 ### Changed
 
@@ -111,6 +113,13 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
   to 22% more machine code. Built with Clang, the streaming decoders read a long packed field of
   one-byte values 8% slower and one of mostly one-byte values 10% faster, and the arena decoder
   reads records of one-byte fields 9% slower.
+- A repeated field's or map's array in the arena now grows where it lies while it is the arena's
+  latest allocation and its chunk has room. It used to move to a larger array each time it filled
+  up, leaving the old one unused, and still does otherwise. Built with GCC, the arena decoder reads
+  the benchmarks' `compute Instance` message 7% faster into a reused arena. The copy a move makes
+  now runs in one function per element type rather than inline at every repeated field and map. The
+  generated arena decoders compile to between 4% less and 4% more machine code, depending on the
+  schema and the compiler.
 
 ### Fixed
 
@@ -156,6 +165,9 @@ its command line and your schemas, and how `rapidproto_generate()` reads its arg
 - Under a capacity limit, a chunk that would pass the limit now shrinks to what is left under it, if
   that still holds the allocation, where it used to fail the decode. Before, an arena could stop up
   to a whole chunk short of its limit.
+- `Arena::shrink_last` no longer trims an allocation that lies in an earlier chunk, which it did
+  when the allocation ended where the current chunk began and that chunk was still empty. The next
+  allocation could then run past the end of the earlier chunk.
 
 ## 0.5.1 - 2026-09-13
 

@@ -38,10 +38,12 @@ RP_FLATTEN inline bool ::rp::arena::ed24::M::rp_decode_into([[maybe_unused]] ::r
   const auto rp_slot_b = [&]() noexcept -> std::int32_t* {
     if (rp_n_b == rp_cap_b) {
       const std::size_t rp_nc = rp_cap_b == 0 ? std::size_t{4} : rp_cap_b * 2;
-      std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-      if (rp_nb == nullptr) { return nullptr; }
-      for (std::size_t rp_i = 0; rp_i < rp_n_b; ++rp_i) { rp_nb[rp_i] = rp_acc_b[rp_i]; }
-      rp_acc_b = rp_nb;
+      if (rp_cap_b == 0) {
+        rp_acc_b = arena.allocate_array<std::int32_t>(rp_nc);
+      } else {
+        rp_acc_b = ::rapidproto::arena_detail::grow_array(arena, rp_acc_b, rp_n_b, rp_cap_b, rp_nc);
+      }
+      if (rp_acc_b == nullptr) { return nullptr; }
       rp_cap_b = rp_nc;
     }
     return &rp_acc_b[rp_n_b++];
@@ -86,10 +88,12 @@ RP_FLATTEN inline bool ::rp::arena::ed24::M::rp_decode_into([[maybe_unused]] ::r
       const std::size_t rp_ub = rp_p.size();
       if (rp_ub != 0 && rp_cap_b < rp_n_b + rp_ub) {
         const std::size_t rp_nc = rp_n_b + rp_ub;
-        std::int32_t* const rp_nb = arena.allocate_array<std::int32_t>(rp_nc);
-        if (rp_nb == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
-        for (std::size_t rp_i = 0; rp_i < rp_n_b; ++rp_i) { rp_nb[rp_i] = rp_acc_b[rp_i]; }
-        rp_acc_b = rp_nb;
+        if (rp_cap_b == 0) {
+          rp_acc_b = arena.allocate_array<std::int32_t>(rp_nc);
+        } else {
+          rp_acc_b = ::rapidproto::arena_detail::grow_array(arena, rp_acc_b, rp_n_b, rp_cap_b, rp_nc);
+        }
+        if (rp_acc_b == nullptr) { ::rapidproto::rp_fail_oom(err); return false; }
         rp_cap_b = rp_nc;
       }
       const std::uint8_t* rp_vp = ::rapidproto::wire::byte_ptr(rp_p);
